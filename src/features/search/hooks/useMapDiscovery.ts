@@ -86,7 +86,7 @@ export interface UseMapDiscoveryResult {
  * @param reviewStatus - Optional review status filter for admin users.
  *   Defaults to 'approved' when null/undefined.
  * @param urlSync - Optional URL-sync config. When provided the hook
- *   reads `?view=` on mount and writes it back on toggle/set.
+ *   writes `?view=` back on toggle/set. The view itself follows `options.view`.
  * @param options - Section, optional city and filter scope for the pin query.
  *   deferPinsUntilMapOpened skips fetching until the map is opened once.
  */
@@ -113,19 +113,19 @@ export function useMapDiscovery(
     setIsOpenNow(urlOpenNow);
   }, [urlOpenNow]);
 
-  // Resolve initial view: caller value > defaultViewMode
+  // View from the URL (caller value > defaultViewMode); viewMode follows it
   const urlView = options?.view;
-  const initialView: ViewMode =
+  const urlViewMode: ViewMode =
     urlView === 'map' ? 'map' : urlView === 'list' ? 'list' : defaultViewMode;
 
-  const [viewMode, setViewMode] = useState<ViewMode>(initialView);
+  const [viewMode, setViewMode] = useState<ViewMode>(urlViewMode);
   const deferPins = options?.deferPinsUntilMapOpened ?? false;
   const section = options?.section;
   const city = options?.city;
   // Joined to a string so a new array with the same keys doesn't refetch.
   const filterKey = options?.filters?.join(',') ?? '';
   const tier = options?.tier;
-  const [hasOpenedMap, setHasOpenedMap] = useState(initialView === 'map');
+  const [hasOpenedMap, setHasOpenedMap] = useState(urlViewMode === 'map');
   const [allRows, setAllRows] = useState<RawLocationRow[]>([]);
   const [pinsLoading, setPinsLoading] = useState(!deferPins);
   const [pinsError, setPinsError] = useState<Error | null>(null);
@@ -178,6 +178,13 @@ export function useMapDiscovery(
     const url = buildViewUrl(viewMode);
     if (url) urlSyncRef.current?.replace(url, { scroll: false });
   }, [viewMode, buildViewUrl]);
+
+  // Follow ?view= on back/forward (#996). Marked as synced first, so a
+  // URL-driven change never writes the URL again.
+  useEffect(() => {
+    syncedViewRef.current = urlViewMode;
+    setViewMode(urlViewMode);
+  }, [urlViewMode]);
 
   const toggleViewMode = useCallback(() => {
     if (viewMode === 'map') {
