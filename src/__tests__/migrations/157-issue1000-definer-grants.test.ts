@@ -49,7 +49,22 @@ const SCHEMA = `
   -- migration 139 already narrowed this one to authenticated
   REVOKE ALL ON FUNCTION ${OWNER_RPC} FROM PUBLIC;
   REVOKE EXECUTE ON FUNCTION ${OWNER_RPC} FROM anon;
+  -- an older function that anon reaches only through PUBLIC
+  REVOKE EXECUTE ON FUNCTION public.get_city_interest_counts(), ${PUBLIC_RPCS[0]} FROM anon, authenticated;
+  CREATE SCHEMA extensions;
+  GRANT USAGE ON SCHEMA extensions TO anon, authenticated, service_role;
 `;
+
+/** Roles holding a direct EXECUTE grant on `sig` (PUBLIC excluded). */
+const directGrantees = async (sig: string) =>
+  (
+    await db.query<{ grantee: string }>(
+      `SELECT a.grantee::regrole::text AS grantee
+         FROM pg_proc p, aclexplode(p.proacl) a
+        WHERE p.oid = $1::regprocedure AND a.grantee <> 0 AND a.privilege_type = 'EXECUTE'`,
+      [sig],
+    )
+  ).rows.map((r) => r.grantee);
 
 let db: PGlite;
 let migration: string;
@@ -125,6 +140,24 @@ describe('migration 157: SECURITY DEFINER grants sweep (#1000)', () => {
     expect(await canExecute('authenticated', 'public.new_definer_fn_1000()')).toBe(false);
     expect(await canExecute('service_role', 'public.new_definer_fn_1000()')).toBe(true);
     await db.exec('DROP FUNCTION public.new_definer_fn_1000()');
+  });
+
+  it('intentionally public RPCs are granted to anon and authenticated directly, not only through PUBLIC', async () => {
+    for (const sig of PUBLIC_RPCS) {
+      expect({ sig, grantees: await directGrantees(sig) }).toEqual({
+        sig,
+        grantees: expect.arrayContaining(['anon', 'authenticated']),
+      });
+    }
+  });
+
+  it('a new function in the extensions schema stays executable by anon and authenticated', async () => {
+    await db.exec(
+      `CREATE FUNCTION extensions.ext_fn_1000() RETURNS int LANGUAGE sql AS 'SELECT 1'`,
+    );
+    expect(await canExecute('anon', 'extensions.ext_fn_1000()')).toBe(true);
+    expect(await canExecute('authenticated', 'extensions.ext_fn_1000()')).toBe(true);
+    await db.exec('DROP FUNCTION extensions.ext_fn_1000()');
   });
 
   it('the guard fails when a SECURITY DEFINER function outside the allow-list is granted to anon or authenticated', async () => {
