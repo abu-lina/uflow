@@ -3,6 +3,7 @@ import { getUserFromCookie } from '@/lib/supabase/getUserFromCookie';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 import { getAllTrustedImageUrls, type ProviderImages } from '@/utils/imageUtils';
+import { parseStoragePublicUrl } from '@/utils/storageUrl';
 
 function isCrossOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');
@@ -17,31 +18,34 @@ function isCrossOrigin(request: Request): boolean {
   }
 }
 
-const OWNED_BUCKETS = ['provider-images', 'provider-certificates'];
-
-type Certificate = { certificate_url: string | null } | null;
+type CertificateRow = { certificate_url: string | null } | null;
 type OwnedProvider = {
   provider_images: ProviderImages;
-  food_providers: Certificate | Certificate[];
-  store_providers: Certificate | Certificate[];
+  food_providers: CertificateRow | CertificateRow[];
+  store_providers: CertificateRow | CertificateRow[];
 };
+type UploadedFile = { bucket_id: string; name: string };
 
 /**
- * Maps the URLs stored on the user's providers to object paths per bucket.
- * Upload code uses several path layouts, so the stored URLs are the only reliable source.
+ * Object paths per bucket for files on the user's providers that the user uploaded.
+ * Stored URLs give the paths (upload code uses several layouts); the uploader check stops a
+ * provider row that points at someone else's file from getting that file removed.
  */
-function ownedStoragePaths(providers: OwnedProvider[]): Record<string, string[]> {
-  const prefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/`;
+function removablePaths(
+  providers: OwnedProvider[],
+  uploaded: UploadedFile[],
+): Record<string, string[]> {
+  const mine = new Set(uploaded.map((f) => `${f.bucket_id}/${f.name}`));
   const urls = providers.flatMap((p) => [
     ...getAllTrustedImageUrls(p.provider_images),
     ...[p.food_providers, p.store_providers].flat().map((c) => c?.certificate_url),
   ]);
   const byBucket: Record<string, string[]> = {};
   for (const url of urls) {
-    if (!url?.startsWith(prefix)) continue;
-    const [bucket, ...rest] = url.slice(prefix.length).split('/');
-    if (!OWNED_BUCKETS.includes(bucket) || rest.length === 0) continue;
-    (byBucket[bucket] ??= []).push(decodeURIComponent(rest.join('/')));
+    const file = url ? parseStoragePublicUrl(url) : null;
+    if (file && mine.has(`${file.bucket}/${file.path}`)) {
+      (byBucket[file.bucket] ??= []).push(file.path);
+    }
   }
   return byBucket;
 }
@@ -80,7 +84,7 @@ export async function DELETE(request: Request) {
       console.error('[DELETE ACCOUNT] Failed to write deletion log:', logError);
     }
 
-    // Storage objects don't cascade with the rows, so remove the owned providers' files first.
+    // Storage objects don't cascade with the rows, so remove the files the user uploaded first.
     // A failure keeps the account so the user can retry; remove() skips already-missing paths.
     const { data: providers, error: providersError } = await admin
       .from('providers')
@@ -91,7 +95,16 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
     }
 
-    for (const [bucket, paths] of Object.entries(ownedStoragePaths(providers ?? []))) {
+    const { data: uploaded, error: uploadedError } = await admin.rpc(
+      'user_uploaded_provider_files',
+      { p_user_id: user.id },
+    );
+    if (uploadedError) {
+      console.error('[DELETE ACCOUNT] Failed to list uploaded files:', uploadedError);
+      return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
+    }
+
+    for (const [bucket, paths] of Object.entries(removablePaths(providers ?? [], uploaded ?? []))) {
       const { error: removeError } = await admin.storage.from(bucket).remove(paths);
       if (removeError) {
         console.error(`[DELETE ACCOUNT] Failed to remove files from ${bucket}:`, removeError);

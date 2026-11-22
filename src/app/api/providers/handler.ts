@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getUserFromCookie } from '@/lib/supabase/getUserFromCookie';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
+import { storagePublicUrlPrefix } from '@/utils/storageUrl';
 import {
   createProviderOrServiceServer,
   ProviderSubmitError,
@@ -129,7 +130,7 @@ export async function handleProviderSubmit(request: NextRequest, submissionSourc
     formData.submissionSource = submissionSource;
 
     // Media must come from our own storage — no arbitrary remote URLs.
-    const storagePrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/`;
+    const storagePrefix = storagePublicUrlPrefix();
     const isStorageUrl = (url: string) => url.startsWith(storagePrefix);
     const hasBadImage = (formData.imageUrls ?? []).some((url) => !isStorageUrl(url));
     const hasBadCertificate =
