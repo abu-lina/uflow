@@ -13,24 +13,49 @@
 
 BEGIN;
 
-REVOKE ALL ON FUNCTION public.admin_update_provider(uuid, jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.can_delete_need(uuid, uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.can_delete_offer(uuid, uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_city_interest_counts() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_public_url(text, text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_suggested_needs_for_category(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_suggested_offers_for_category(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.enqueue_provider_outreach() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.enqueue_enrichment_on_approval() FROM PUBLIC, anon, authenticated;
+-- Environments drift (#558, #1017): a listed function may not exist there. Each
+-- statement runs only when to_regprocedure finds the exact signature, so a missing
+-- function is skipped with a NOTICE and any other error still aborts the migration.
+DO $$
+DECLARE
+  sig text;
+BEGIN
+  FOREACH sig IN ARRAY ARRAY[
+    'public.admin_update_provider(uuid, jsonb)',
+    'public.can_delete_need(uuid, uuid)',
+    'public.can_delete_offer(uuid, uuid)',
+    'public.get_city_interest_counts()',
+    'public.get_public_url(text, text)',
+    'public.get_suggested_needs_for_category(uuid)',
+    'public.get_suggested_offers_for_category(uuid)',
+    'public.handle_new_user()',
+    'public.enqueue_provider_outreach()',
+    'public.enqueue_enrichment_on_approval()'
+  ] LOOP
+    IF to_regprocedure(sig) IS NULL THEN
+      RAISE NOTICE '157: % does not exist, skipped', sig;
+    ELSE
+      EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', sig);
+    END IF;
+  END LOOP;
 
--- Intentionally public: explicit grants so they never depend on PUBLIC. Reasons per
--- function are in the guard's allow-list.
-GRANT EXECUTE ON FUNCTION public.get_cities_with_counts() TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_provider_count_by_city(text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.provider_route_visibility(uuid) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.update_waitlist_entry_with_token(text, text, text, boolean, boolean) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.validate_outreach_token(text) TO anon, authenticated;
+  -- Intentionally public: explicit grants so they never depend on PUBLIC. Reasons per
+  -- function are in the guard's allow-list.
+  FOREACH sig IN ARRAY ARRAY[
+    'public.get_cities_with_counts()',
+    'public.get_provider_count_by_city(text)',
+    'public.provider_route_visibility(uuid)',
+    'public.update_waitlist_entry_with_token(text, text, text, boolean, boolean)',
+    'public.validate_outreach_token(text)'
+  ] LOOP
+    IF to_regprocedure(sig) IS NULL THEN
+      RAISE NOTICE '157: % does not exist, skipped', sig;
+    ELSE
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO anon, authenticated', sig);
+    END IF;
+  END LOOP;
+END
+$$;
 
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM anon, authenticated;
