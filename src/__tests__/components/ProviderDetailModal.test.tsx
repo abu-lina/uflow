@@ -40,8 +40,8 @@ describe('ProviderDetailModal Component', () => {
         />,
       );
 
-      // The modal renders address, not description
-      expect(screen.getByText(/123 Hauptstraße, 10115 Berlin/)).toBeInTheDocument();
+      // The modal renders address (street, city; #1019), not description
+      expect(screen.getByText('123 Hauptstraße, Berlin')).toBeInTheDocument();
     });
 
     it('should render barakah effects section heading when community services are present', () => {

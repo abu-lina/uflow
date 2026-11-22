@@ -62,6 +62,43 @@ export const formatAddress = (street?: string, zip?: string, city?: string): str
   return parts.join(', ');
 };
 
+type AddressFields = {
+  address_street?: string | null;
+  address_zip?: string | null;
+  address_city?: string | null;
+};
+
+/**
+ * Resolves the address to show for a provider's selected location (#1019).
+ * A primary location without a street borrows the provider address, as long as
+ * the cities don't conflict; other locations show only their own fields.
+ */
+export const resolveDisplayAddress = (
+  location: (AddressFields & { is_primary?: boolean | null }) | null | undefined,
+  provider: AddressFields,
+): { street: string; zip: string; city: string } => {
+  const useProvider =
+    !location ||
+    (!location.address_street &&
+      !!location.is_primary &&
+      (!location.address_city || location.address_city === provider.address_city));
+  const source = useProvider ? provider : location;
+  return {
+    street: source.address_street || '',
+    zip: source.address_zip || '',
+    city: location?.address_city || (useProvider ? provider.address_city : '') || '',
+  };
+};
+
+/** Header subtitle: `street, city`. The ZIP stays in the details section. */
+export const formatHeaderAddress = (
+  location: Parameters<typeof resolveDisplayAddress>[0],
+  provider: AddressFields,
+): string => {
+  const { street, city } = resolveDisplayAddress(location, provider);
+  return [street, city].filter(Boolean).join(', ');
+};
+
 /**
  * Checks if an address is complete enough for navigation
  * @param street - Street address

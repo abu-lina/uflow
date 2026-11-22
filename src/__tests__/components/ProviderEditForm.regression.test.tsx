@@ -11,6 +11,7 @@ const {
   mockCreateRelationship,
   mockProviderUpdateEq,
   mockProviderUpdate,
+  mockLocationsUpdate,
   mockProviderCommunityServicesSelectEq,
   mockProviderCommunityServicesDeleteEq,
   mockProviderCommunityServicesSelect,
@@ -36,6 +37,7 @@ const {
   mockCreateRelationship: vi.fn(),
   mockProviderUpdateEq: vi.fn(),
   mockProviderUpdate: vi.fn(),
+  mockLocationsUpdate: vi.fn(),
   mockProviderCommunityServicesSelectEq: vi.fn(),
   mockProviderCommunityServicesDeleteEq: vi.fn(),
   mockProviderCommunityServicesSelect: vi.fn(),
@@ -203,6 +205,15 @@ vi.mock('@/lib/supabase/client', () => ({
       if (table === 'providers') {
         return {
           update: mockProviderUpdate,
+        };
+      }
+
+      if (table === 'locations') {
+        return {
+          update: (payload: unknown) => {
+            mockLocationsUpdate(payload);
+            return { eq: () => ({ eq: () => Promise.resolve({ error: null }) }) };
+          },
         };
       }
 
@@ -837,6 +848,32 @@ describe('ProviderEditForm clears localStorage drafts after save', () => {
     for (const key of draftKeys) {
       expect(localStorage.getItem(`${key}${pid}`)).toBeNull();
     }
+  });
+
+  it('#1019: owner save copies the provider address onto the primary location', async () => {
+    mockEngagementsSelectEq.mockResolvedValue({ data: [], error: null });
+    mockEngagementsSelect.mockReturnValue({ eq: mockEngagementsSelectEq });
+    mockEngagementsDeleteEq.mockResolvedValue({ error: null });
+    mockEngagementsDelete.mockReturnValue({ eq: mockEngagementsDeleteEq });
+
+    render(
+      <ProviderEditForm
+        enableLocalStorage={false}
+        provider={{ ...baseProvider, address_street: 'Ledergasse 11', address_zip: '73525' }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(mockLocationsUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          address_street: 'Ledergasse 11',
+          address_zip: '73525',
+          address_city: 'Berlin',
+        }),
+      );
+    });
   });
 });
 

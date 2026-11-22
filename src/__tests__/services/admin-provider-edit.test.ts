@@ -5,6 +5,10 @@ const mockRpc = vi.fn();
 vi.mock('@/lib/supabase/admin', () => ({
   getSupabaseAdmin: () => ({
     rpc: mockRpc,
+    // #1019: address saves also sync the primary location row
+    from: () => ({
+      update: () => ({ eq: () => ({ eq: () => Promise.resolve({ error: null }) }) }),
+    }),
   }),
 }));
 
