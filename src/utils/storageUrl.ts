@@ -10,7 +10,9 @@ export function storagePublicUrlPrefix(): string {
 export function parseStoragePublicUrl(url: string): { bucket: string; path: string } | null {
   const prefix = storagePublicUrlPrefix();
   if (!url.startsWith(prefix)) return null;
-  const [bucket, ...rest] = url.slice(prefix.length).split('/');
+  // Prefix already matched, so this parses; pathname drops any ?query or #hash.
+  const objectPath = new URL(url).pathname.slice(new URL(prefix).pathname.length);
+  const [bucket, ...rest] = objectPath.split('/');
   if (!bucket || rest.length === 0) return null;
   try {
     return { bucket, path: decodeURIComponent(rest.join('/')) };

@@ -26,6 +26,9 @@ type OwnedProvider = {
 };
 type UploadedFile = { bucket_id: string; name: string };
 
+const UPLOADED_PAGE_SIZE = 1000;
+const STORAGE_REMOVE_BATCH = 1000;
+
 /**
  * Object paths per bucket for files on the user's providers that the user uploaded.
  * Stored URLs give the paths (upload code uses several layouts); the uploader check stops a
@@ -95,20 +98,36 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
     }
 
-    const { data: uploaded, error: uploadedError } = await admin.rpc(
-      'user_uploaded_provider_files',
-      { p_user_id: user.id },
-    );
-    if (uploadedError) {
-      console.error('[DELETE ACCOUNT] Failed to list uploaded files:', uploadedError);
-      return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
+    // The API caps rows per response (possibly below our page size), so page in a stable order,
+    // advancing by the rows received, until a page comes back empty.
+    const uploaded: UploadedFile[] = [];
+    for (;;) {
+      const from = uploaded.length;
+      const { data: page, error: uploadedError } = await admin
+        .rpc('user_uploaded_provider_files', { p_user_id: user.id })
+        .order('bucket_id')
+        .order('name')
+        .range(from, from + UPLOADED_PAGE_SIZE - 1);
+      if (uploadedError) {
+        console.error('[DELETE ACCOUNT] Failed to list uploaded files:', uploadedError);
+        return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
+      }
+      if (!page?.length) break;
+      uploaded.push(...page);
     }
 
-    for (const [bucket, paths] of Object.entries(removablePaths(providers ?? [], uploaded ?? []))) {
-      const { error: removeError } = await admin.storage.from(bucket).remove(paths);
-      if (removeError) {
-        console.error(`[DELETE ACCOUNT] Failed to remove files from ${bucket}:`, removeError);
-        return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
+    // Buckets (and batches) are removed one after another, not atomically: if a later one fails, files
+    // already removed stay gone, the account stays and its listings show broken images until
+    // the user retries. Accepted for now (#1020).
+    for (const [bucket, paths] of Object.entries(removablePaths(providers ?? [], uploaded))) {
+      // Storage's bulk delete takes at most 1000 paths per call.
+      for (let i = 0; i < paths.length; i += STORAGE_REMOVE_BATCH) {
+        const batch = paths.slice(i, i + STORAGE_REMOVE_BATCH);
+        const { error: removeError } = await admin.storage.from(bucket).remove(batch);
+        if (removeError) {
+          console.error(`[DELETE ACCOUNT] Failed to remove files from ${bucket}:`, removeError);
+          return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
+        }
       }
     }
 
