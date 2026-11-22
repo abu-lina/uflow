@@ -201,12 +201,11 @@ describe('migration 157 on a drifted database where listed functions do not exis
   beforeAll(async () => {
     drifted = new PGlite();
     await drifted.exec(schema(MISSING));
+    // Throws (and fails every test) if 157 cannot apply on the drifted database.
+    await drifted.exec(read('supabase', 'migrations', '157_issue1000_definer_grants_sweep.sql'));
   }, 60_000);
 
   it('running 157 where listed functions do not exist completes and restricts the ones that exist', async () => {
-    await expect(
-      drifted.exec(read('supabase', 'migrations', '157_issue1000_definer_grants_sweep.sql')),
-    ).resolves.toBeDefined();
     for (const sig of RESTRICTED.filter((s) => !MISSING.includes(s))) {
       expect({ sig, anon: await can('anon', sig) }).toEqual({ sig, anon: false });
       expect({ sig, auth: await can('authenticated', sig) }).toEqual({ sig, auth: false });
