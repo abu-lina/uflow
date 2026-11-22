@@ -1,0 +1,151 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+// Runs migration 157 and the allow-list guard against a real (WASM) Postgres.
+// The schema stubs every SECURITY DEFINER function the #1000 sweep found on
+// the local DB, under the default privileges 001_baseline.sql sets (new
+// functions in public get EXECUTE for anon, authenticated and service_role).
+// Only signatures and grants matter here, so bodies are trivial.
+
+const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), 'utf8');
+
+const RESTRICTED = [
+  'public.admin_update_provider(uuid,jsonb)',
+  'public.can_delete_need(uuid,uuid)',
+  'public.can_delete_offer(uuid,uuid)',
+  'public.get_city_interest_counts()',
+  'public.get_public_url(text,text)',
+  'public.get_suggested_needs_for_category(uuid)',
+  'public.get_suggested_offers_for_category(uuid)',
+  'public.handle_new_user()',
+  'public.enqueue_provider_outreach()',
+  'public.enqueue_enrichment_on_approval()',
+];
+
+const PUBLIC_RPCS = [
+  'public.get_cities_with_counts()',
+  'public.get_provider_count_by_city(text)',
+  'public.provider_route_visibility(uuid)',
+  'public.update_waitlist_entry_with_token(text,text,text,boolean,boolean)',
+  'public.validate_outreach_token(text)',
+];
+
+const OWNER_RPC = 'public.owner_update_provider_categories(uuid,uuid[])';
+
+const stub = (sig: string) =>
+  /^public\.(handle_new_user|enqueue_)/.test(sig)
+    ? `CREATE FUNCTION ${sig} RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $f$ BEGIN RETURN NEW; END $f$;`
+    : `CREATE FUNCTION ${sig} RETURNS void LANGUAGE sql SECURITY DEFINER AS $f$ SELECT $f$;`;
+
+const SCHEMA = `
+  CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+  GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+  -- As on the live DB: no global entry, so PUBLIC keeps the built-in EXECUTE too.
+  ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+    GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
+  ${[...RESTRICTED, ...PUBLIC_RPCS, OWNER_RPC].map(stub).join('\n')}
+  -- migration 139 already narrowed this one to authenticated
+  REVOKE ALL ON FUNCTION ${OWNER_RPC} FROM PUBLIC;
+  REVOKE EXECUTE ON FUNCTION ${OWNER_RPC} FROM anon;
+`;
+
+let db: PGlite;
+let migration: string;
+let guard: string;
+
+const canExecute = async (role: string, sig: string) =>
+  (
+    await db.query<{ ok: boolean }>(`SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok`, [
+      role,
+      sig,
+    ])
+  ).rows[0].ok;
+
+/** Run `sql` as `role` in a rolled-back transaction; resolves to the error message or null. */
+async function errorAs(role: string, sql: string): Promise<string | null> {
+  await db.exec('BEGIN');
+  try {
+    await db.exec(`SET LOCAL ROLE ${role}`);
+    await db.exec(sql);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  } finally {
+    await db.exec('ROLLBACK');
+  }
+}
+
+describe('migration 157: SECURITY DEFINER grants sweep (#1000)', () => {
+  // Booting PGlite (WASM Postgres) can exceed the 10s hook default under full-suite load.
+  beforeAll(async () => {
+    migration = read('supabase', 'migrations', '157_issue1000_definer_grants_sweep.sql');
+    guard = read('scripts', 'db', 'check-definer-grants.sql');
+    db = new PGlite();
+    await db.exec(SCHEMA);
+    await db.exec(migration);
+  }, 60_000);
+
+  it('the check query returns only allow-listed functions', async () => {
+    await expect(db.exec(guard)).resolves.toBeDefined();
+  });
+
+  it('calling admin_update_provider as anon or authenticated is refused', async () => {
+    for (const role of ['anon', 'authenticated']) {
+      expect(
+        await errorAs(role, `SELECT public.admin_update_provider(gen_random_uuid(), '{}'::jsonb)`),
+      ).toMatch(/permission denied/);
+    }
+  });
+
+  it('every restricted function is refused to anon and authenticated and kept for service_role', async () => {
+    for (const sig of RESTRICTED) {
+      expect({ sig, anon: await canExecute('anon', sig) }).toEqual({ sig, anon: false });
+      expect({ sig, auth: await canExecute('authenticated', sig) }).toEqual({ sig, auth: false });
+      expect({ sig, service: await canExecute('service_role', sig) }).toEqual({
+        sig,
+        service: true,
+      });
+    }
+  });
+
+  it('intentionally public RPCs stay callable by anon and authenticated', async () => {
+    for (const sig of PUBLIC_RPCS) {
+      expect({ sig, anon: await canExecute('anon', sig) }).toEqual({ sig, anon: true });
+      expect({ sig, auth: await canExecute('authenticated', sig) }).toEqual({ sig, auth: true });
+    }
+    expect(await canExecute('authenticated', OWNER_RPC)).toBe(true);
+    expect(await canExecute('anon', OWNER_RPC)).toBe(false);
+  });
+
+  it('a new function in public is not granted to anon or authenticated by default', async () => {
+    await db.exec(stub('public.new_definer_fn_1000()'));
+    expect(await canExecute('anon', 'public.new_definer_fn_1000()')).toBe(false);
+    expect(await canExecute('authenticated', 'public.new_definer_fn_1000()')).toBe(false);
+    expect(await canExecute('service_role', 'public.new_definer_fn_1000()')).toBe(true);
+    await db.exec('DROP FUNCTION public.new_definer_fn_1000()');
+  });
+
+  it('the guard fails when a SECURITY DEFINER function outside the allow-list is granted to anon or authenticated', async () => {
+    for (const role of ['anon', 'authenticated']) {
+      await db.exec('BEGIN');
+      try {
+        await db.exec(`GRANT EXECUTE ON FUNCTION public.get_public_url(text,text) TO ${role}`);
+        await expect(db.exec(guard)).rejects.toThrow(
+          new RegExp(
+            `outside the allow-list: (public\\.)?get_public_url\\(text,text\\) to ${role}`,
+          ),
+        );
+      } finally {
+        await db.exec('ROLLBACK');
+      }
+    }
+    await expect(db.exec(guard)).resolves.toBeDefined();
+  });
+
+  it('the migration can be re-run without errors', async () => {
+    await expect(db.exec(migration)).resolves.toBeDefined();
+    await expect(db.exec(guard)).resolves.toBeDefined();
+  });
+});
