@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { AboutPageContent } from '@/components/shared/AboutPageContent';
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
 }));
 

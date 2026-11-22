@@ -1,20 +1,19 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ScrollablePageLayout } from '@/components/layout/ScrollablePageLayout';
 import { PageContent } from '@/components/layout/PageContent';
 import { ContentSection } from '@/components/layout/ContentSection';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 export function PrivacyPolicyContent() {
-  const router = useRouter();
+  const goBack = useBackOrFallback('/');
   const { language } = useLanguage();
 
   const handleBack = () => {
-    router.back();
+    goBack();
   };
 
   // Helper function to render bullet-point lists as semantic HTML

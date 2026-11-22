@@ -7,9 +7,11 @@ import { ChatWidget } from '@/features/chat/components/ChatWidget';
 import { useAuth } from '@/providers/auth-provider';
 import { getFeatureFlag } from '@/config/feature-flags';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 export default function ChatPage() {
   const router = useRouter();
+  const goBack = useBackOrFallback('/');
   const { user } = useAuth();
   const { t } = useLanguage();
   const enableChatbot = getFeatureFlag('enableChatbot');
@@ -36,7 +38,7 @@ export default function ChatPage() {
           <button
             aria-label={t('common.close')}
             className="-mr-1 flex h-8 w-8 items-center justify-center"
-            onClick={() => router.back()}
+            onClick={goBack}
           >
             <X className="text-content-heading" size={22} strokeWidth={2} />
           </button>

@@ -10,6 +10,7 @@ const mockReplace = vi.fn();
 const mockBack = vi.fn();
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({
     push: mockPush,
     back: mockBack,

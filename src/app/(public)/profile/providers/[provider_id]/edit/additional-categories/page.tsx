@@ -1,13 +1,13 @@
 'use client';
 
 import { use, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import type { Category } from '@/types/supabase';
 import { supabase } from '@/lib/supabase/client';
 import { getSecondaryCategoryOptions } from '@/services/categories';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 const MAX_SECONDARY_CATEGORIES = 4;
 
@@ -42,7 +42,7 @@ export default function EditAdditionalCategoriesPage({
   );
   const lastScrollY = useRef(0);
   const scrollContainerRef = useRef<Element | null>(null);
-  const router = useRouter();
+  const goBack = useBackOrFallback('/');
   const { t, language } = useLanguage();
 
   useEffect(() => {
@@ -204,7 +204,7 @@ export default function EditAdditionalCategoriesPage({
           <button
             aria-label={t('editProvider.back')}
             className="-ml-1 flex h-8 w-8 items-center justify-center"
-            onClick={() => router.back()}
+            onClick={goBack}
           >
             <Icon className="h-8 w-8 text-[#272727]" icon="material-symbols:chevron-left" />
           </button>

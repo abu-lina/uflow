@@ -1,7 +1,6 @@
 'use client';
 
 import { use, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import type { Category } from '@/types/supabase';
@@ -9,6 +8,7 @@ import { supabase } from '@/lib/supabase/client';
 import { getProviderCategories, PROVIDER_CATEGORY_SECTION_SCOPES } from '@/services/categories';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 export default function EditCategoryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: providerId } = use(params);
@@ -16,7 +16,7 @@ export default function EditCategoryPage({ params }: { params: Promise<{ id: str
   const [searchQuery, setSearchQuery] = useState('');
   const [categoriesLoading, setCategoriesLoading] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
-  const router = useRouter();
+  const goBack = useBackOrFallback('/');
   const { t, language } = useLanguage();
 
   useEffect(() => {
@@ -96,7 +96,7 @@ export default function EditCategoryPage({ params }: { params: Promise<{ id: str
     if (selectedCategoryId) {
       localStorage.setItem(`admin_edit_category_${providerId}`, selectedCategoryId);
     }
-    router.back();
+    goBack();
   };
 
   return (

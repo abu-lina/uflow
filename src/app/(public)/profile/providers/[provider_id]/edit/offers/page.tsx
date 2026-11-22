@@ -1,13 +1,13 @@
 'use client';
 
 import { use, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import { supabase } from '@/lib/supabase/client';
 import type { Offer } from '@/types/offer';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 export default function EditOffersPage({ params }: { params: Promise<{ provider_id: string }> }) {
   const resolvedParams = use(params);
@@ -18,7 +18,7 @@ export default function EditOffersPage({ params }: { params: Promise<{ provider_
   const [providerCategoryId, setProviderCategoryId] = useState<string | null>(null);
   const [newOffer, setNewOffer] = useState('');
   const [isCreating, setIsCreating] = useState(false);
-  const router = useRouter();
+  const goBack = useBackOrFallback('/');
   const { t, language } = useLanguage();
 
   // Load offers from database
@@ -136,7 +136,7 @@ export default function EditOffersPage({ params }: { params: Promise<{ provider_
   };
 
   const handleSave = () => {
-    router.back();
+    goBack();
   };
 
   return (
@@ -147,7 +147,7 @@ export default function EditOffersPage({ params }: { params: Promise<{ provider_
           <button
             aria-label={t('editProvider.back')}
             className="-ml-1 flex h-8 w-8 items-center justify-center"
-            onClick={() => router.back()}
+            onClick={goBack}
           >
             <Icon className="h-8 w-8 text-[#272727]" icon="material-symbols:chevron-left" />
           </button>

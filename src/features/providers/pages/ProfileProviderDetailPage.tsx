@@ -11,6 +11,7 @@ import { useImageSwipe } from '@/hooks/useImageSwipe';
 import { getAllTrustedImageUrls, PLACEHOLDER_IMAGE } from '@/utils/imageUtils';
 import type { Provider } from '@/services/providers';
 import { useCommunityServicesForProvider } from '@/hooks/useCommunityServices';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 interface ProfileProviderDetailPageProps {
   provider: Provider;
@@ -20,6 +21,7 @@ export const ProfileProviderDetailPage: React.FC<ProfileProviderDetailPageProps>
   provider,
 }) => {
   const router = useRouter();
+  const goBack = useBackOrFallback('/');
 
   // Process images using shared utility
   const allImageUrls = getAllTrustedImageUrls(provider.provider_images);
@@ -76,7 +78,7 @@ export const ProfileProviderDetailPage: React.FC<ProfileProviderDetailPageProps>
             <button
               aria-label="Zurück"
               className="-ml-1 flex h-8 w-8 items-center justify-center"
-              onClick={() => router.back()}
+              onClick={goBack}
             >
               <Icon className="h-8 w-8 text-[#272727]" icon="material-symbols:chevron-left" />
             </button>

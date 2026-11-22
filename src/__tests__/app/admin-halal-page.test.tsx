@@ -31,6 +31,7 @@ vi.mock('react', async (importOriginal) => {
 });
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ push: mockPush, back: mockBack, prefetch: vi.fn() }),
 }));
 
@@ -471,8 +472,9 @@ describe('EditHalalPage — admin review footer (#548)', () => {
     await act(async () => {
       resolveUpload?.({ error: null });
     });
+    // No in-app history in this render, so leaving the page falls back to / (#995).
     await waitFor(() => {
-      expect(mockBack).toHaveBeenCalled();
+      expect(mockPush).toHaveBeenCalledWith('/');
     });
   });
 

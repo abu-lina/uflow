@@ -1,13 +1,13 @@
 'use client';
 
 import { use, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import type { Category } from '@/types/supabase';
 import { supabase } from '@/lib/supabase/client';
 import { getSocialProjectCategories } from '@/services/categories';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 /**
  * Category selection sub-page for community service edit.
@@ -26,7 +26,7 @@ export default function CsEditCategoryPage({ params }: { params: Promise<{ id: s
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const lastScrollY = useRef(0);
   const scrollContainerRef = useRef<Element | null>(null);
-  const router = useRouter();
+  const goBack = useBackOrFallback('/');
   const { t, language } = useLanguage();
 
   useEffect(() => {
@@ -113,7 +113,7 @@ export default function CsEditCategoryPage({ params }: { params: Promise<{ id: s
     setSelectedCategoryId(categoryId);
     // CS-specific localStorage key
     localStorage.setItem(`admin_cs_edit_category_${communityServiceId}`, categoryId);
-    router.back();
+    goBack();
   };
 
   return (
@@ -127,7 +127,7 @@ export default function CsEditCategoryPage({ params }: { params: Promise<{ id: s
           <button
             aria-label={t('editProvider.back')}
             className="-ml-1 flex h-8 w-8 items-center justify-center"
-            onClick={() => router.back()}
+            onClick={goBack}
           >
             <Icon className="h-8 w-8 text-[#272727]" icon="material-symbols:chevron-left" />
           </button>

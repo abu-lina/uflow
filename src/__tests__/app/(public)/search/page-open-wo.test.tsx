@@ -6,6 +6,7 @@ import SearchPage from '@/app/(public)/search/page';
 let mockSearchParams = new URLSearchParams('section=food');
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({
     back: vi.fn(),
     push: vi.fn(),

@@ -19,6 +19,7 @@ import { IconWithTitle } from '@/components/ui/IconWithTitle';
 import { BottomActionNavbar } from '@/components/ui/BottomActionNavbar';
 import { useLanguage } from '@/providers/LanguageProvider';
 import type { SupabaseUser } from '@/types/supabase-user';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 interface AccountDeleteContentProps {
   user: SupabaseUser | null;
@@ -27,6 +28,7 @@ interface AccountDeleteContentProps {
 export function AccountDeleteContent({ user }: AccountDeleteContentProps) {
   const { user: clientUser, isLoading: loading } = useAuth();
   const router = useRouter();
+  const goBack = useBackOrFallback('/');
   const { t } = useLanguage();
 
   // Use client-side user if server-side user is null
@@ -112,11 +114,7 @@ export function AccountDeleteContent({ user }: AccountDeleteContentProps) {
 
   return (
     <PageLayout hasBackground={false} maxWidth="full">
-      <PageHeader
-        title={t('profile.deleteAccount')}
-        variant="back-and-title"
-        onBack={() => router.back()}
-      />
+      <PageHeader title={t('profile.deleteAccount')} variant="back-and-title" onBack={goBack} />
 
       <HeaderSpacer />
 

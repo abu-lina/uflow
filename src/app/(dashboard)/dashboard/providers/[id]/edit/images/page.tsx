@@ -2,7 +2,6 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { use, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { toast } from 'sonner';
 
@@ -10,13 +9,14 @@ import { supabase } from '@/lib/supabase/client';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { ImageCandidatesPanel } from '@/features/admin/components/ImageCandidatesPanel';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 export default function EditImagesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: providerId } = use(params);
   const [images, setImages] = useState<File[]>([]);
   const [existingImageUrls, setExistingImageUrls] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  const router = useRouter();
+  const goBack = useBackOrFallback('/');
   const { t } = useLanguage();
 
   useEffect(() => {
@@ -142,7 +142,7 @@ export default function EditImagesPage({ params }: { params: Promise<{ id: strin
       }
 
       toast.success(t('editProvider.editImages.success'));
-      router.back();
+      goBack();
     } catch (error) {
       console.error('Error saving images:', error);
       toast.error(t('editProvider.editImages.error'));
