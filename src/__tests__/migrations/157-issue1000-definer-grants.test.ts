@@ -39,13 +39,16 @@ const stub = (sig: string) =>
     ? `CREATE FUNCTION ${sig} RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $f$ BEGIN RETURN NEW; END $f$;`
     : `CREATE FUNCTION ${sig} RETURNS void LANGUAGE sql SECURITY DEFINER AS $f$ SELECT $f$;`;
 
-const SCHEMA = `
+const schema = (missing: string[] = []) => `
   CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
   GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
   -- As on the live DB: no global entry, so PUBLIC keeps the built-in EXECUTE too.
   ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
     GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
-  ${[...RESTRICTED, ...PUBLIC_RPCS, OWNER_RPC].map(stub).join('\n')}
+  ${[...RESTRICTED, ...PUBLIC_RPCS, OWNER_RPC]
+    .filter((sig) => !missing.includes(sig))
+    .map(stub)
+    .join('\n')}
   -- migration 139 already narrowed this one to authenticated
   REVOKE ALL ON FUNCTION ${OWNER_RPC} FROM PUBLIC;
   REVOKE EXECUTE ON FUNCTION ${OWNER_RPC} FROM anon;
@@ -98,7 +101,7 @@ describe('migration 157: SECURITY DEFINER grants sweep (#1000)', () => {
     migration = read('supabase', 'migrations', '157_issue1000_definer_grants_sweep.sql');
     guard = read('scripts', 'db', 'check-definer-grants.sql');
     db = new PGlite();
-    await db.exec(SCHEMA);
+    await db.exec(schema());
     await db.exec(migration);
   }, 60_000);
 
@@ -180,5 +183,49 @@ describe('migration 157: SECURITY DEFINER grants sweep (#1000)', () => {
   it('the migration can be re-run without errors', async () => {
     await expect(db.exec(migration)).resolves.toBeDefined();
     await expect(db.exec(guard)).resolves.toBeDefined();
+  });
+});
+
+describe('migration 157 on a drifted database where listed functions do not exist (#1017)', () => {
+  // UAT lacks functions that local has (#558); the migration must still apply.
+  const MISSING = ['public.get_public_url(text,text)', 'public.validate_outreach_token(text)'];
+  let drifted: PGlite;
+  const can = async (role: string, sig: string) =>
+    (
+      await drifted.query<{ ok: boolean }>(
+        `SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok`,
+        [role, sig],
+      )
+    ).rows[0].ok;
+
+  beforeAll(async () => {
+    drifted = new PGlite();
+    await drifted.exec(schema(MISSING));
+  }, 60_000);
+
+  it('running 157 where listed functions do not exist completes and restricts the ones that exist', async () => {
+    await expect(
+      drifted.exec(read('supabase', 'migrations', '157_issue1000_definer_grants_sweep.sql')),
+    ).resolves.toBeDefined();
+    for (const sig of RESTRICTED.filter((s) => !MISSING.includes(s))) {
+      expect({ sig, anon: await can('anon', sig) }).toEqual({ sig, anon: false });
+      expect({ sig, auth: await can('authenticated', sig) }).toEqual({ sig, auth: false });
+      expect({ sig, service: await can('service_role', sig) }).toEqual({ sig, service: true });
+    }
+  });
+
+  it('the public RPC grants that exist are applied when one is missing', async () => {
+    for (const sig of PUBLIC_RPCS.filter((s) => !MISSING.includes(s))) {
+      expect({ sig, anon: await can('anon', sig) }).toEqual({ sig, anon: true });
+      expect({ sig, auth: await can('authenticated', sig) }).toEqual({ sig, auth: true });
+    }
+  });
+
+  it('the guard passes and a second run succeeds on the drifted database', async () => {
+    const migration157 = read('supabase', 'migrations', '157_issue1000_definer_grants_sweep.sql');
+    await expect(drifted.exec(migration157)).resolves.toBeDefined();
+    await expect(
+      drifted.exec(read('scripts', 'db', 'check-definer-grants.sql')),
+    ).resolves.toBeDefined();
   });
 });
