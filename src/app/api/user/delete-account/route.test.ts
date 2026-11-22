@@ -29,7 +29,15 @@ vi.mock('@/lib/rate-limit', () => ({
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 
-function mockAdmin({ logError = false, deleteError = false } = {}) {
+const STORAGE = 'https://ci-build-test.supabase.co/storage/v1/object/public';
+
+function mockAdmin({
+  logError = false,
+  deleteError = false,
+  providers = [] as unknown[],
+  providersError = false,
+  removeError = false,
+} = {}) {
   const calls: string[] = [];
   const insert = vi.fn(async () => {
     calls.push('deletion_logs');
@@ -39,12 +47,26 @@ function mockAdmin({ logError = false, deleteError = false } = {}) {
     calls.push('deleteUser');
     return { error: deleteError ? { message: 'auth failed' } : null };
   });
-  const from = vi.fn(() => ({ insert }));
+  const eq = vi.fn(async () => ({
+    data: providersError ? null : providers,
+    error: providersError ? { message: 'select failed' } : null,
+  }));
+  const select = vi.fn(() => ({ eq }));
+  const from = vi.fn((table: string) => (table === 'providers' ? { select } : { insert }));
+  const removed: Record<string, string[]> = {};
+  const storageFrom = vi.fn((bucket: string) => ({
+    remove: vi.fn(async (paths: string[]) => {
+      calls.push(`remove:${bucket}`);
+      removed[bucket] = paths;
+      return { data: [], error: removeError ? { message: 'remove failed' } : null };
+    }),
+  }));
   vi.mocked(getSupabaseAdmin).mockReturnValue({
     from,
+    storage: { from: storageFrom },
     auth: { admin: { deleteUser } },
   } as never);
-  return { calls, from, insert, deleteUser };
+  return { calls, from, insert, deleteUser, eq, removed, storageFrom };
 }
 
 function makeRequest({ origin, body }: { origin?: string; body?: string } = {}) {
@@ -64,6 +86,7 @@ function signedIn() {
 describe('DELETE /api/user/delete-account', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://ci-build-test.supabase.co');
     vi.mocked(checkRateLimit).mockReturnValue(true);
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -176,5 +199,94 @@ describe('DELETE /api/user/delete-account', () => {
 
     expect(res.status).toBe(500);
     expect(res.cookies.get('sb-access-token')).toBeUndefined();
+  });
+
+  describe('#1005 Storage cleanup', () => {
+    it('removes files I uploaded for providers I own from Storage before the auth user is deleted', async () => {
+      signedIn();
+      const { calls, eq, removed } = mockAdmin({
+        providers: [
+          {
+            provider_images: JSON.stringify({
+              urls: [
+                `${STORAGE}/provider-images/providers/${USER_ID}-1-a.jpg`,
+                `${STORAGE}/provider-images/providers/2-b.png`,
+                'https://lh3.googleusercontent.com/not-ours.jpg',
+              ],
+            }),
+            food_providers: {
+              certificate_url: `${STORAGE}/provider-certificates/certificates/c.pdf`,
+            },
+            store_providers: null,
+          },
+          {
+            provider_images: null,
+            food_providers: null,
+            store_providers: [
+              { certificate_url: `${STORAGE}/provider-certificates/pid/uuid-cert.pdf` },
+            ],
+          },
+        ],
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(200);
+      expect(eq).toHaveBeenCalledWith('provider_owner_id', USER_ID);
+      expect(removed).toEqual({
+        'provider-images': [`providers/${USER_ID}-1-a.jpg`, 'providers/2-b.png'],
+        'provider-certificates': ['certificates/c.pdf', 'pid/uuid-cert.pdf'],
+      });
+      expect(calls.indexOf('deleteUser')).toBeGreaterThan(calls.indexOf('remove:provider-images'));
+      expect(calls.indexOf('deleteUser')).toBeGreaterThan(
+        calls.indexOf('remove:provider-certificates'),
+      );
+    });
+
+    it('shows an error and does not delete the account when file removal fails', async () => {
+      signedIn();
+      const { deleteUser } = mockAdmin({
+        removeError: true,
+        providers: [
+          {
+            provider_images: JSON.stringify({
+              urls: [`${STORAGE}/provider-images/providers/x.jpg`],
+            }),
+            food_providers: null,
+            store_providers: null,
+          },
+        ],
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({ error: 'Failed to delete account' });
+      expect(deleteUser).not.toHaveBeenCalled();
+      expect(res.cookies.get('sb-access-token')).toBeUndefined();
+    });
+
+    it('does not delete the account when the owned providers cannot be read', async () => {
+      signedIn();
+      const { deleteUser } = mockAdmin({ providersError: true });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(500);
+      expect(deleteUser).not.toHaveBeenCalled();
+    });
+
+    it('still deletes a user with no files and calls no Storage removal', async () => {
+      signedIn();
+      const { deleteUser, storageFrom } = mockAdmin({
+        providers: [{ provider_images: null, food_providers: null, store_providers: null }],
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(200);
+      expect(storageFrom).not.toHaveBeenCalled();
+      expect(deleteUser).toHaveBeenCalledWith(USER_ID);
+    });
   });
 });
