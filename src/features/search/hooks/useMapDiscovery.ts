@@ -179,6 +179,13 @@ export function useMapDiscovery(
     if (url) urlSyncRef.current?.replace(url, { scroll: false });
   }, [viewMode, buildViewUrl]);
 
+  // Follow ?view= on back/forward (#996). Marked as synced first, so a
+  // URL-driven change never writes the URL again.
+  useEffect(() => {
+    syncedViewRef.current = initialView;
+    setViewMode(initialView);
+  }, [initialView]);
+
   const toggleViewMode = useCallback(() => {
     if (viewMode === 'map') {
       setHeaderHeight(headerRef.current?.offsetHeight ?? 120);
