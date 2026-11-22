@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // Runs migration 157 and the allow-list guard against a real (WASM) Postgres.
 // The schema stubs every SECURITY DEFINER function the #1000 sweep found on
@@ -10,6 +10,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 // Only signatures and grants matter here, so bodies are trivial.
 
 const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), 'utf8');
+const MIGRATION = read('supabase', 'migrations', '157_issue1000_definer_grants_sweep.sql');
+const GUARD = read('scripts', 'db', 'check-definer-grants.sql');
 
 const RESTRICTED = [
   'public.admin_update_provider(uuid,jsonb)',
@@ -39,13 +41,17 @@ const stub = (sig: string) =>
     ? `CREATE FUNCTION ${sig} RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $f$ BEGIN RETURN NEW; END $f$;`
     : `CREATE FUNCTION ${sig} RETURNS void LANGUAGE sql SECURITY DEFINER AS $f$ SELECT $f$;`;
 
-const SCHEMA = `
+const schema = (missing: string[] = [], extra: string[] = []) => `
   CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
   GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
   -- As on the live DB: no global entry, so PUBLIC keeps the built-in EXECUTE too.
   ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
     GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
-  ${[...RESTRICTED, ...PUBLIC_RPCS, OWNER_RPC].map(stub).join('\n')}
+  ${[...RESTRICTED, ...PUBLIC_RPCS, OWNER_RPC]
+    .filter((sig) => !missing.includes(sig))
+    .concat(extra)
+    .map(stub)
+    .join('\n')}
   -- migration 139 already narrowed this one to authenticated
   REVOKE ALL ON FUNCTION ${OWNER_RPC} FROM PUBLIC;
   REVOKE EXECUTE ON FUNCTION ${OWNER_RPC} FROM anon;
@@ -56,9 +62,9 @@ const SCHEMA = `
 `;
 
 /** Roles holding a direct EXECUTE grant on `sig` (PUBLIC excluded). */
-const directGrantees = async (sig: string) =>
+const directGrantees = async (sig: string, on: PGlite = db) =>
   (
-    await db.query<{ grantee: string }>(
+    await on.query<{ grantee: string }>(
       `SELECT a.grantee::regrole::text AS grantee
          FROM pg_proc p, aclexplode(p.proacl) a
         WHERE p.oid = $1::regprocedure AND a.grantee <> 0 AND a.privilege_type = 'EXECUTE'`,
@@ -67,12 +73,10 @@ const directGrantees = async (sig: string) =>
   ).rows.map((r) => r.grantee);
 
 let db: PGlite;
-let migration: string;
-let guard: string;
 
-const canExecute = async (role: string, sig: string) =>
+const canExecute = async (role: string, sig: string, on: PGlite = db) =>
   (
-    await db.query<{ ok: boolean }>(`SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok`, [
+    await on.query<{ ok: boolean }>(`SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok`, [
       role,
       sig,
     ])
@@ -95,15 +99,13 @@ async function errorAs(role: string, sql: string): Promise<string | null> {
 describe('migration 157: SECURITY DEFINER grants sweep (#1000)', () => {
   // Booting PGlite (WASM Postgres) can exceed the 10s hook default under full-suite load.
   beforeAll(async () => {
-    migration = read('supabase', 'migrations', '157_issue1000_definer_grants_sweep.sql');
-    guard = read('scripts', 'db', 'check-definer-grants.sql');
     db = new PGlite();
-    await db.exec(SCHEMA);
-    await db.exec(migration);
+    await db.exec(schema());
+    await db.exec(MIGRATION);
   }, 60_000);
 
   it('the check query returns only allow-listed functions', async () => {
-    await expect(db.exec(guard)).resolves.toBeDefined();
+    await expect(db.exec(GUARD)).resolves.toBeDefined();
   });
 
   it('calling admin_update_provider as anon or authenticated is refused', async () => {
@@ -165,7 +167,7 @@ describe('migration 157: SECURITY DEFINER grants sweep (#1000)', () => {
       await db.exec('BEGIN');
       try {
         await db.exec(`GRANT EXECUTE ON FUNCTION public.get_public_url(text,text) TO ${role}`);
-        await expect(db.exec(guard)).rejects.toThrow(
+        await expect(db.exec(GUARD)).rejects.toThrow(
           new RegExp(
             `outside the allow-list: (public\\.)?get_public_url\\(text,text\\) to ${role}`,
           ),
@@ -174,11 +176,99 @@ describe('migration 157: SECURITY DEFINER grants sweep (#1000)', () => {
         await db.exec('ROLLBACK');
       }
     }
-    await expect(db.exec(guard)).resolves.toBeDefined();
+    await expect(db.exec(GUARD)).resolves.toBeDefined();
   });
 
   it('the migration can be re-run without errors', async () => {
-    await expect(db.exec(migration)).resolves.toBeDefined();
-    await expect(db.exec(guard)).resolves.toBeDefined();
+    await expect(db.exec(MIGRATION)).resolves.toBeDefined();
+    await expect(db.exec(GUARD)).resolves.toBeDefined();
   });
+});
+
+describe('migration 157 on a drifted database (#1017)', () => {
+  // UAT lacks functions that local has (#558). A function missing by name is skipped;
+  // one present under another signature must abort the whole migration.
+
+  /** Boots a fresh database with `missing` dropped and `extra` stubs added. */
+  const boot = async (missing: string[], extra: string[] = []) => {
+    const pg = new PGlite();
+    await pg.exec(schema(missing, extra));
+    return pg;
+  };
+
+  describe('a restricted function and a public RPC missing by name', () => {
+    const MISSING = ['public.get_public_url(text,text)', 'public.validate_outreach_token(text)'];
+    let drifted: PGlite;
+
+    beforeAll(async () => {
+      drifted = await boot(MISSING);
+      // Throws (and fails every test) if 157 cannot apply on the drifted database.
+      await drifted.exec(MIGRATION);
+    }, 60_000);
+    afterAll(() => drifted?.close());
+
+    it('running 157 completes and restricts the restricted functions that exist', async () => {
+      for (const sig of RESTRICTED.filter((s) => !MISSING.includes(s))) {
+        expect({ sig, anon: await canExecute('anon', sig, drifted) }).toEqual({ sig, anon: false });
+        expect({ sig, auth: await canExecute('authenticated', sig, drifted) }).toEqual({
+          sig,
+          auth: false,
+        });
+        expect({ sig, service: await canExecute('service_role', sig, drifted) }).toEqual({
+          sig,
+          service: true,
+        });
+      }
+    });
+
+    it('the public RPC grants that exist are applied', async () => {
+      for (const sig of PUBLIC_RPCS.filter((s) => !MISSING.includes(s))) {
+        expect({ sig, anon: await canExecute('anon', sig, drifted) }).toEqual({ sig, anon: true });
+        expect({ sig, auth: await canExecute('authenticated', sig, drifted) }).toEqual({
+          sig,
+          auth: true,
+        });
+      }
+    });
+
+    it('the guard passes and a second run succeeds', async () => {
+      await expect(drifted.exec(MIGRATION)).resolves.toBeDefined();
+      await expect(drifted.exec(GUARD)).resolves.toBeDefined();
+    });
+  });
+
+  it.each([
+    {
+      loop: 'restricted functions',
+      expected: 'public.get_public_url(text,text)',
+      found: 'public.get_public_url(text)',
+    },
+    {
+      loop: 'public RPC grants',
+      expected: 'public.validate_outreach_token(text)',
+      found: 'public.validate_outreach_token(uuid)',
+    },
+  ])(
+    'a $loop entry present under a different signature aborts 157 and changes nothing',
+    async ({ expected, found }) => {
+      const pg = await boot([expected], [found]);
+      try {
+        const sigText = expected.replace(/^public\./, '').replace(/[()]/g, '\\$&');
+        await expect(pg.exec(MIGRATION)).rejects.toThrow(
+          new RegExp(sigText.replace(/,/g, ',\\s*')),
+        );
+        await pg.exec('ROLLBACK');
+        // first restricted function: still reachable, so no REVOKE survived
+        expect(await canExecute('anon', RESTRICTED[0], pg)).toBe(true);
+        // first public RPC: still no direct anon grant, so no GRANT survived
+        expect(await directGrantees(PUBLIC_RPCS[0], pg)).not.toContain('anon');
+        // default privileges untouched
+        await pg.exec(stub('public.new_fn_1017()'));
+        expect(await canExecute('anon', 'public.new_fn_1017()', pg)).toBe(true);
+      } finally {
+        await pg.close();
+      }
+    },
+    60_000,
+  );
 });
