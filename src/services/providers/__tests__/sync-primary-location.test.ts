@@ -65,10 +65,13 @@ describe('#1019 syncPrimaryLocationAddress', () => {
     expect(client.from).not.toHaveBeenCalled();
   });
 
-  it('throws when the location update fails', async () => {
+  it('a failed location update is logged, not thrown, so the save still succeeds', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { client } = fakeClient({ error: { message: 'denied' } });
     await expect(
       syncPrimaryLocationAddress(client, providerId, { address_city: 'Ulm' }),
-    ).rejects.toBeTruthy();
+    ).resolves.toBeUndefined();
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
   });
 });

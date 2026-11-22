@@ -211,8 +211,8 @@ vi.mock('@/lib/supabase/client', () => ({
       if (table === 'locations') {
         return {
           update: (payload: unknown) => {
-            mockLocationsUpdate(payload);
-            return { eq: () => ({ eq: () => Promise.resolve({ error: null }) }) };
+            const result = mockLocationsUpdate(payload) ?? { error: null };
+            return { eq: () => ({ eq: () => Promise.resolve(result) }) };
           },
         };
       }
@@ -1206,6 +1206,25 @@ describe('ProviderEditForm secondary categories (#254)', () => {
     });
     expect(mockPcDelete).not.toHaveBeenCalled();
     expect(mockPcInsert).not.toHaveBeenCalled();
+  });
+
+  it('#1019: a failed primary-location sync still runs the categories RPC', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockLocationsUpdate.mockReturnValueOnce({ error: { message: 'denied' } });
+    localStorage.setItem(`edit_additional_categories_${pid}`, '["cat-b"]');
+    localStorage.setItem(`edit_additional_categories_for_${pid}`, 'cat-a');
+
+    render(<ProviderEditForm enableLocalStorage={true} provider={providerWithJunction} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(mockRpc).toHaveBeenCalledWith('owner_update_provider_categories', {
+        p_provider_id: pid,
+        p_secondary_category_ids: ['cat-b'],
+      });
+    });
+    expect(mockLocationsUpdate).toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('clears the additional-categories draft key after a successful save (case 52)', async () => {

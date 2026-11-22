@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockRpc = vi.fn();
+const mockLocationsResult = vi.fn(() => ({ error: null as unknown }));
 
 vi.mock('@/lib/supabase/admin', () => ({
   getSupabaseAdmin: () => ({
     rpc: mockRpc,
     // #1019: address saves also sync the primary location row
     from: () => ({
-      update: () => ({ eq: () => ({ eq: () => Promise.resolve({ error: null }) }) }),
+      update: () => ({ eq: () => ({ eq: () => Promise.resolve(mockLocationsResult()) }) }),
     }),
   }),
 }));
@@ -25,6 +26,18 @@ describe('updateProviderFields', () => {
 
   const validProviderId = '123e4567-e89b-12d3-a456-426614174000';
   const validAdminId = '223e4567-e89b-12d3-a456-426614174001';
+
+  it('#1019: a failed primary-location sync does not fail the saved admin edit', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockRpc.mockResolvedValue({ data: { provider_id: validProviderId }, error: null });
+    mockLocationsResult.mockReturnValueOnce({ error: { message: 'boom' } });
+
+    await expect(
+      updateProviderFields(validProviderId, { addressCity: 'Ulm' }, validAdminId),
+    ).resolves.toEqual({ provider_id: validProviderId });
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
 
   it('calls admin_update_provider RPC with correct payload', async () => {
     mockRpc.mockResolvedValue({

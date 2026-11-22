@@ -60,6 +60,14 @@ describe('#1019 formatHeaderAddress', () => {
   });
 });
 
+describe('#1019 empty selected location', () => {
+  it('a location with neither street nor city shows the provider address', () => {
+    expect(formatHeaderAddress(loc({ is_primary: false }), provider)).toBe(
+      'Ledergasse 11, Schwäbisch Gmünd',
+    );
+  });
+});
+
 describe('#1019 resolveDisplayAddress', () => {
   it('keeps the provider ZIP for navigation when the city-only row falls back', () => {
     expect(resolveDisplayAddress(loc({ address_city: 'Schwäbisch Gmünd' }), provider)).toEqual({

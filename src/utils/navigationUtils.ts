@@ -71,7 +71,8 @@ type AddressFields = {
 /**
  * Resolves the address to show for a provider's selected location (#1019).
  * A primary location without a street borrows the provider address, as long as
- * the cities don't conflict; other locations show only their own fields.
+ * the cities don't conflict; other locations show only their own fields. A
+ * location with neither street nor city shows the provider address.
  */
 export const resolveDisplayAddress = (
   location: (AddressFields & { is_primary?: boolean | null }) | null | undefined,
@@ -79,9 +80,10 @@ export const resolveDisplayAddress = (
 ): { street: string; zip: string; city: string } => {
   const useProvider =
     !location ||
+    (!location.address_street && !location.address_city) ||
     (!location.address_street &&
       !!location.is_primary &&
-      (!location.address_city || location.address_city === provider.address_city));
+      location.address_city === provider.address_city);
   const source = useProvider ? provider : location;
   return {
     street: source.address_street || '',

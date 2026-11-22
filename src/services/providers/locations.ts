@@ -10,7 +10,8 @@ export type ProviderAddress = {
 /**
  * #1019: copy the saved provider address onto its primary `locations` row, so
  * the detail header (which prefers the location) doesn't fall out of step.
- * Only keys present in `address` are written.
+ * Only keys present in `address` are written. Best-effort: the provider row is
+ * already saved and the header falls back to it, so a failure is logged, not thrown.
  */
 export async function syncPrimaryLocationAddress(
   client: SupabaseClient,
@@ -25,5 +26,5 @@ export async function syncPrimaryLocationAddress(
     .update(update)
     .eq('provider_id', providerId)
     .eq('is_primary', true);
-  if (error) throw error;
+  if (error) console.error('syncPrimaryLocationAddress failed:', providerId, error);
 }
