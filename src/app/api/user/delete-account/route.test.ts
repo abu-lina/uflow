@@ -37,6 +37,8 @@ function mockAdmin({
   providers = [] as unknown[],
   providersError = false,
   removeError = false,
+  uploaded = [] as { bucket_id: string; name: string }[],
+  uploadedError = false,
 } = {}) {
   const calls: string[] = [];
   const insert = vi.fn(async () => {
@@ -52,6 +54,10 @@ function mockAdmin({
     error: providersError ? { message: 'select failed' } : null,
   }));
   const select = vi.fn(() => ({ eq }));
+  const rpc = vi.fn(async () => ({
+    data: uploadedError ? null : uploaded,
+    error: uploadedError ? { message: 'rpc failed' } : null,
+  }));
   const from = vi.fn((table: string) => (table === 'providers' ? { select } : { insert }));
   const removed: Record<string, string[]> = {};
   const storageFrom = vi.fn((bucket: string) => ({
@@ -63,10 +69,11 @@ function mockAdmin({
   }));
   vi.mocked(getSupabaseAdmin).mockReturnValue({
     from,
+    rpc,
     storage: { from: storageFrom },
     auth: { admin: { deleteUser } },
   } as never);
-  return { calls, from, insert, deleteUser, eq, removed, storageFrom };
+  return { calls, from, insert, deleteUser, eq, rpc, removed, storageFrom };
 }
 
 function makeRequest({ origin, body }: { origin?: string; body?: string } = {}) {
@@ -204,7 +211,13 @@ describe('DELETE /api/user/delete-account', () => {
   describe('#1005 Storage cleanup', () => {
     it('removes files I uploaded for providers I own from Storage before the auth user is deleted', async () => {
       signedIn();
-      const { calls, eq, removed } = mockAdmin({
+      const { calls, eq, rpc, removed } = mockAdmin({
+        uploaded: [
+          { bucket_id: 'provider-images', name: `providers/${USER_ID}-1-a.jpg` },
+          { bucket_id: 'provider-images', name: 'providers/2-b.png' },
+          { bucket_id: 'provider-certificates', name: 'certificates/c.pdf' },
+          { bucket_id: 'provider-certificates', name: 'pid/uuid-cert.pdf' },
+        ],
         providers: [
           {
             provider_images: JSON.stringify({
@@ -233,6 +246,7 @@ describe('DELETE /api/user/delete-account', () => {
 
       expect(res.status).toBe(200);
       expect(eq).toHaveBeenCalledWith('provider_owner_id', USER_ID);
+      expect(rpc).toHaveBeenCalledWith('user_uploaded_provider_files', { p_user_id: USER_ID });
       expect(removed).toEqual({
         'provider-images': [`providers/${USER_ID}-1-a.jpg`, 'providers/2-b.png'],
         'provider-certificates': ['certificates/c.pdf', 'pid/uuid-cert.pdf'],
@@ -247,6 +261,7 @@ describe('DELETE /api/user/delete-account', () => {
       signedIn();
       const { deleteUser } = mockAdmin({
         removeError: true,
+        uploaded: [{ bucket_id: 'provider-images', name: 'providers/x.jpg' }],
         providers: [
           {
             provider_images: JSON.stringify({
@@ -264,6 +279,80 @@ describe('DELETE /api/user/delete-account', () => {
       expect(await res.json()).toEqual({ error: 'Failed to delete account' });
       expect(deleteUser).not.toHaveBeenCalled();
       expect(res.cookies.get('sb-access-token')).toBeUndefined();
+    });
+
+    it('removes only files the user uploaded, never files on their providers uploaded by someone else', async () => {
+      signedIn();
+      const { removed, deleteUser } = mockAdmin({
+        uploaded: [{ bucket_id: 'provider-images', name: 'providers/mine.jpg' }],
+        providers: [
+          {
+            provider_images: JSON.stringify({
+              urls: [
+                `${STORAGE}/provider-images/providers/mine.jpg`,
+                `${STORAGE}/provider-images/providers/someone-elses.jpg`,
+              ],
+            }),
+            food_providers: {
+              certificate_url: `${STORAGE}/provider-certificates/certificates/admin.pdf`,
+            },
+            store_providers: null,
+          },
+        ],
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(200);
+      expect(removed).toEqual({ 'provider-images': ['providers/mine.jpg'] });
+      expect(deleteUser).toHaveBeenCalledWith(USER_ID);
+    });
+
+    it('does not delete the account when the uploaded files cannot be looked up', async () => {
+      signedIn();
+      const { deleteUser, storageFrom } = mockAdmin({
+        uploadedError: true,
+        providers: [
+          {
+            provider_images: JSON.stringify({
+              urls: [`${STORAGE}/provider-images/providers/x.jpg`],
+            }),
+            food_providers: null,
+            store_providers: null,
+          },
+        ],
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(500);
+      expect(storageFrom).not.toHaveBeenCalled();
+      expect(deleteUser).not.toHaveBeenCalled();
+    });
+
+    it('skips a stored URL that cannot be decoded and still deletes the account', async () => {
+      signedIn();
+      const { removed, deleteUser } = mockAdmin({
+        uploaded: [{ bucket_id: 'provider-images', name: 'providers/ok.jpg' }],
+        providers: [
+          {
+            provider_images: JSON.stringify({
+              urls: [
+                `${STORAGE}/provider-images/providers/bad%E0%A4%A.jpg`,
+                `${STORAGE}/provider-images/providers/ok.jpg`,
+              ],
+            }),
+            food_providers: null,
+            store_providers: null,
+          },
+        ],
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(200);
+      expect(removed).toEqual({ 'provider-images': ['providers/ok.jpg'] });
+      expect(deleteUser).toHaveBeenCalledWith(USER_ID);
     });
 
     it('does not delete the account when the owned providers cannot be read', async () => {
