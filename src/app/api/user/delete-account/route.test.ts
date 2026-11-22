@@ -54,10 +54,14 @@ function mockAdmin({
     error: providersError ? { message: 'select failed' } : null,
   }));
   const select = vi.fn(() => ({ eq }));
-  const rpc = vi.fn(async () => ({
-    data: uploadedError ? null : uploaded,
+  // Mimics PostgREST: rows come back only through order().range(), capped at the server max rows.
+  const MAX_ROWS = 1000;
+  const range = vi.fn(async (start: number, end: number) => ({
+    data: uploadedError ? null : uploaded.slice(start, Math.min(end + 1, start + MAX_ROWS)),
     error: uploadedError ? { message: 'rpc failed' } : null,
   }));
+  const rpcQuery = { order: vi.fn(() => rpcQuery), range };
+  const rpc = vi.fn(() => rpcQuery);
   const from = vi.fn((table: string) => (table === 'providers' ? { select } : { insert }));
   const removed: Record<string, string[]> = {};
   const storageFrom = vi.fn((bucket: string) => ({
@@ -73,7 +77,7 @@ function mockAdmin({
     storage: { from: storageFrom },
     auth: { admin: { deleteUser } },
   } as never);
-  return { calls, from, insert, deleteUser, eq, rpc, removed, storageFrom };
+  return { calls, from, insert, deleteUser, eq, rpc, range, removed, storageFrom };
 }
 
 function makeRequest({ origin, body }: { origin?: string; body?: string } = {}) {
@@ -363,6 +367,58 @@ describe('DELETE /api/user/delete-account', () => {
 
       expect(res.status).toBe(500);
       expect(deleteUser).not.toHaveBeenCalled();
+    });
+
+    it('removes every uploaded file when the user has more than one page of them', async () => {
+      signedIn();
+      const names = Array.from({ length: 2500 }, (_, i) => `providers/f${i}.jpg`);
+      const { removed, deleteUser } = mockAdmin({
+        uploaded: names.map((name) => ({ bucket_id: 'provider-images', name })),
+        providers: [
+          {
+            provider_images: JSON.stringify({
+              urls: names.map((n) => `${STORAGE}/provider-images/${n}`),
+            }),
+            food_providers: null,
+            store_providers: null,
+          },
+        ],
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(200);
+      expect(removed['provider-images']).toEqual(names);
+      expect(deleteUser).toHaveBeenCalledWith(USER_ID);
+    });
+
+    it('removes a file whose stored URL carries a query string or hash', async () => {
+      signedIn();
+      const { removed } = mockAdmin({
+        uploaded: [
+          { bucket_id: 'provider-images', name: 'providers/q.jpg' },
+          { bucket_id: 'provider-certificates', name: 'certificates/h.pdf' },
+        ],
+        providers: [
+          {
+            provider_images: JSON.stringify({
+              urls: [`${STORAGE}/provider-images/providers/q.jpg?t=123`],
+            }),
+            food_providers: {
+              certificate_url: `${STORAGE}/provider-certificates/certificates/h.pdf#page=2`,
+            },
+            store_providers: null,
+          },
+        ],
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(200);
+      expect(removed).toEqual({
+        'provider-images': ['providers/q.jpg'],
+        'provider-certificates': ['certificates/h.pdf'],
+      });
     });
 
     it('still deletes a user with no files and calls no Storage removal', async () => {
