@@ -124,4 +124,31 @@ describe('back and close at the remaining router.back() sites (#995)', () => {
 
     expect(offenders).toEqual([]);
   });
+
+  it('every useBackOrFallback call outside the #986 detail pages falls back to /', () => {
+    const src = join(process.cwd(), 'src');
+    // Provider and community-service detail keep the /food default from #986.
+    const detailPages = new Set([
+      'app/(public)/community-services/[community_service_id]/CommunityServiceDetailPageClient.tsx',
+      'app/(public)/p/[id]/ProviderDetailPageClient.tsx',
+      'features/providers/components/MobileProviderDetail.tsx',
+      'features/providers/pages/ProviderDetailPage.tsx',
+    ]);
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) {
+          if (entry !== '__tests__' && entry !== '__mocks__' && entry !== 'hooks') walk(full);
+        } else if (/\.tsx?$/.test(entry) && !detailPages.has(relative(src, full))) {
+          const calls = readFileSync(full, 'utf8').match(/useBackOrFallback\([^)]*\)/g) ?? [];
+          if (calls.some((call) => call !== "useBackOrFallback('/')"))
+            offenders.push(relative(src, full));
+        }
+      }
+    };
+    walk(src);
+
+    expect(offenders).toEqual([]);
+  });
 });
