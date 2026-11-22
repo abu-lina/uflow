@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUserFromCookie } from '@/lib/supabase/getUserFromCookie';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
+import { getAllTrustedImageUrls, type ProviderImages } from '@/utils/imageUtils';
 
 function isCrossOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');
@@ -16,12 +17,41 @@ function isCrossOrigin(request: Request): boolean {
   }
 }
 
+const OWNED_BUCKETS = ['provider-images', 'provider-certificates'];
+
+type Certificate = { certificate_url: string | null } | null;
+type OwnedProvider = {
+  provider_images: ProviderImages;
+  food_providers: Certificate | Certificate[];
+  store_providers: Certificate | Certificate[];
+};
+
+/**
+ * Maps the URLs stored on the user's providers to object paths per bucket.
+ * Upload code uses several path layouts, so the stored URLs are the only reliable source.
+ */
+function ownedStoragePaths(providers: OwnedProvider[]): Record<string, string[]> {
+  const prefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/`;
+  const urls = providers.flatMap((p) => [
+    ...getAllTrustedImageUrls(p.provider_images),
+    ...[p.food_providers, p.store_providers].flat().map((c) => c?.certificate_url),
+  ]);
+  const byBucket: Record<string, string[]> = {};
+  for (const url of urls) {
+    if (!url?.startsWith(prefix)) continue;
+    const [bucket, ...rest] = url.slice(prefix.length).split('/');
+    if (!OWNED_BUCKETS.includes(bucket) || rest.length === 0) continue;
+    (byBucket[bucket] ??= []).push(decodeURIComponent(rest.join('/')));
+  }
+  return byBucket;
+}
+
 /**
  * DELETE /api/user/delete-account
  *
  * Permanently deletes the signed-in user's account. The user id comes from the
  * session only. Owned providers (provider_owner_id), bookmarks and the users row
- * cascade from auth.users, so one auth delete removes everything at once.
+ * cascade from auth.users; their Storage files are removed first (#1005).
  */
 export async function DELETE(request: Request) {
   if (isCrossOrigin(request)) {
@@ -48,6 +78,25 @@ export async function DELETE(request: Request) {
       .insert({ user_id: user.id, reason: 'User requested account deletion' });
     if (logError) {
       console.error('[DELETE ACCOUNT] Failed to write deletion log:', logError);
+    }
+
+    // Storage objects don't cascade with the rows, so remove the owned providers' files first.
+    // A failure keeps the account so the user can retry; remove() skips already-missing paths.
+    const { data: providers, error: providersError } = await admin
+      .from('providers')
+      .select('provider_images, food_providers(certificate_url), store_providers(certificate_url)')
+      .eq('provider_owner_id', user.id);
+    if (providersError) {
+      console.error('[DELETE ACCOUNT] Failed to read owned providers:', providersError);
+      return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
+    }
+
+    for (const [bucket, paths] of Object.entries(ownedStoragePaths(providers ?? []))) {
+      const { error: removeError } = await admin.storage.from(bucket).remove(paths);
+      if (removeError) {
+        console.error(`[DELETE ACCOUNT] Failed to remove files from ${bucket}:`, removeError);
+        return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
+      }
     }
 
     const { error: authError } = await admin.auth.admin.deleteUser(user.id);
