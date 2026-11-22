@@ -55,7 +55,7 @@ function mockAdmin({
   }));
   const select = vi.fn(() => ({ eq }));
   // Mimics PostgREST: rows come back only through order().range(), capped at the server max rows.
-  const MAX_ROWS = 1000;
+  const MAX_ROWS = 500; // below the route's page size: a project can lower max rows
   const range = vi.fn(async (start: number, end: number) => ({
     data: uploadedError ? null : uploaded.slice(start, Math.min(end + 1, start + MAX_ROWS)),
     error: uploadedError ? { message: 'rpc failed' } : null,
@@ -67,8 +67,11 @@ function mockAdmin({
   const storageFrom = vi.fn((bucket: string) => ({
     remove: vi.fn(async (paths: string[]) => {
       calls.push(`remove:${bucket}`);
-      removed[bucket] = paths;
-      return { data: [], error: removeError ? { message: 'remove failed' } : null };
+      // Storage's bulk delete rejects more than 1000 paths per call.
+      if (removeError || paths.length > 1000)
+        return { data: null, error: { message: 'remove failed' } };
+      (removed[bucket] ??= []).push(...paths);
+      return { data: [], error: null };
     }),
   }));
   vi.mocked(getSupabaseAdmin).mockReturnValue({
