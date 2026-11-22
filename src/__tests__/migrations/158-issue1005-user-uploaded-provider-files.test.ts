@@ -4,29 +4,30 @@ import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const MIGRATION = readFileSync(
-  join(__dirname, '../../../supabase/migrations/157_issue1005_user_uploaded_provider_files.sql'),
+  join(__dirname, '../../../supabase/migrations/158_issue1005_user_uploaded_provider_files.sql'),
   'utf-8',
 );
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 
-// Minimal stand-in for Supabase's storage.objects (owner_id is the uploader's auth uid as text).
+// Minimal stand-in for Supabase's storage.objects (owner_id is the uploader's auth uid as text; owner is the legacy uuid column).
 const SCHEMA = `
   CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
   CREATE SCHEMA storage;
-  CREATE TABLE storage.objects (bucket_id text, name text, owner_id text);
+  CREATE TABLE storage.objects (bucket_id text, name text, owner_id text, owner uuid);
   INSERT INTO storage.objects VALUES
-    ('provider-images', 'providers/mine.jpg', '${USER}'),
-    ('provider-certificates', 'certificates/mine.pdf', '${USER}'),
-    ('community-service-images', 'community-services/mine.jpg', '${USER}'),
-    ('provider-images', 'providers/theirs.jpg', '${OTHER}'),
-    ('provider-images', 'providers/admin.jpg', NULL);
+    ('provider-images', 'providers/mine.jpg', '${USER}', NULL),
+    ('provider-images', 'providers/legacy.jpg', NULL, '${USER}'),
+    ('provider-certificates', 'certificates/mine.pdf', '${USER}', NULL),
+    ('community-service-images', 'community-services/mine.jpg', '${USER}', NULL),
+    ('provider-images', 'providers/theirs.jpg', '${OTHER}', NULL),
+    ('provider-images', 'providers/admin.jpg', NULL, NULL);
 `;
 
 const CALL = `SELECT bucket_id, name FROM public.user_uploaded_provider_files($1) ORDER BY bucket_id, name`;
 
-describe('migration 157: user_uploaded_provider_files (#1005)', () => {
+describe('migration 158: user_uploaded_provider_files (#1005)', () => {
   let db: PGlite;
 
   // Booting PGlite (WASM Postgres) can exceed the 10s hook default under full-suite load.
@@ -49,6 +50,7 @@ describe('migration 157: user_uploaded_provider_files (#1005)', () => {
     const res = await callAs('service_role');
     expect(res.rows).toEqual([
       { bucket_id: 'provider-certificates', name: 'certificates/mine.pdf' },
+      { bucket_id: 'provider-images', name: 'providers/legacy.jpg' },
       { bucket_id: 'provider-images', name: 'providers/mine.jpg' },
     ]);
   });
