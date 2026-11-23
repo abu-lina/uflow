@@ -8,7 +8,7 @@ import {
   HalalAttestationFields,
   type HalalAttestationField,
 } from '@/components/shared/HalalAttestationFields';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 interface ValuesData {
   muslimOwned: boolean;
@@ -81,7 +81,7 @@ function ToggleSwitch({
 
 export default function EditValuesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const STORAGE_KEY = `admin_edit_values_${id}`;
 
   const [values, setValues] = useState<ValuesData>(DEFAULT_VALUES);

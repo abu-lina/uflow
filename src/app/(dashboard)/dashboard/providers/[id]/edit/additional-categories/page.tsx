@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase/client';
 import { getSecondaryCategoryOptions } from '@/services/categories';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 const MAX_SECONDARY_CATEGORIES = 4;
 
@@ -36,7 +36,7 @@ export default function AdminEditAdditionalCategoriesPage({
   const [primaryState, setPrimaryState] = useState<'loading' | 'ok' | 'no-primary' | 'all-section'>(
     'loading',
   );
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   useEffect(() => {

@@ -4,8 +4,8 @@ import { use, useCallback, useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
 
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 import type { AdminProviderMenu } from '@/types/adminProvider';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 const DEFAULT_ITEM: AdminProviderMenu = {
   name_de: '',
@@ -18,7 +18,7 @@ const CATEGORIES = ['Hauptgerichte', 'Getränke', 'Vorspeisen', 'Desserts'];
 
 export default function EditMenuPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const STORAGE_KEY = `admin_edit_menu_${id}`;
 
   const [items, setItems] = useState<AdminProviderMenu[]>([]);

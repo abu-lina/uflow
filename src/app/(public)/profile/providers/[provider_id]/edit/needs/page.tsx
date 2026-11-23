@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase/client';
 import type { Need } from '@/types/offer';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { useLanguage } from '@/providers/LanguageProvider';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 export default function EditNeedsPage({ params }: { params: Promise<{ provider_id: string }> }) {
   const resolvedParams = use(params);
@@ -18,7 +18,7 @@ export default function EditNeedsPage({ params }: { params: Promise<{ provider_i
   const [providerCategoryId, setProviderCategoryId] = useState<string | null>(null);
   const [newNeed, setNewNeed] = useState('');
   const [isCreating, setIsCreating] = useState(false);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   // Load needs from database

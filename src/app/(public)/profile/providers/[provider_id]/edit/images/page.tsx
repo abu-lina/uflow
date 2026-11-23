@@ -10,14 +10,14 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase/client';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { useLanguage } from '@/providers/LanguageProvider';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 export default function EditImagesPage({ params }: { params: Promise<{ provider_id: string }> }) {
   const resolvedParams = use(params);
   const [images, setImages] = useState<File[]>([]);
   const [existingImageUrls, setExistingImageUrls] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const { t } = useLanguage();
 
   // Load existing images from provider

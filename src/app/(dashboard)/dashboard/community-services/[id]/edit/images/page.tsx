@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase/client';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { useLanguage } from '@/providers/LanguageProvider';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 /**
  * Images sub-page for community service edit.
@@ -27,7 +27,7 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
   const [images, setImages] = useState<File[]>([]);
   const [existingImageUrls, setExistingImageUrls] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const { t } = useLanguage();
 
   useEffect(() => {

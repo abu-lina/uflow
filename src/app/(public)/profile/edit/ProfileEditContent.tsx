@@ -17,8 +17,8 @@ import { BrokenHeartIcon } from '@/components/ui/BrokenHeartIcon';
 import { BottomActionNavbar } from '@/components/ui/BottomActionNavbar';
 import { FormInput } from '@/components/ui/FormInput';
 import { SectionHeading } from '@/components/ui/SectionHeading';
-import type { SupabaseUser } from '@/types/supabase-user';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import type { SupabaseUser } from '@/types/supabase-user';
 
 interface ProfileEditContentProps {
   user: SupabaseUser | null;

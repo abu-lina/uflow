@@ -9,7 +9,7 @@ import { getFirstImageUrl } from '@/utils/imageUtils';
 import { supabase } from '@/lib/supabase/client';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 export default function EditSocialPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: providerId } = use(params);
@@ -17,7 +17,7 @@ export default function EditSocialPage({ params }: { params: Promise<{ id: strin
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   useEffect(() => {

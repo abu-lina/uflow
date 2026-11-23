@@ -47,7 +47,6 @@ import {
   checkCityExists,
   fetchAvailableFilters,
 } from '@/services/providers';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 // Leaflet accesses browser globals on import — load only on client side
 const SearchMap = dynamic(
@@ -71,7 +70,6 @@ const SearchMap = dynamic(
 
 function SearchPageContent() {
   const router = useRouter();
-  const handleBack = useBackOrFallback('/');
   const searchParams = useSearchParams();
   const { t } = useLanguage();
   const isMobile = useIsMobile();
@@ -548,6 +546,16 @@ function SearchPageContent() {
     const params = new URLSearchParams(searchParams.toString());
     params.set('section', section);
     router.replace(`/search?${params.toString()}`);
+  };
+
+  // Owner decision on #995: keep the history.length guard so a reload or a return to the
+  // entry page still goes back; only a fresh tab falls back to /.
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
   };
 
   const handleWasSelect = (selection: WasSelection) => {

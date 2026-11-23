@@ -12,10 +12,6 @@ export function ImpressumContent() {
   const goBack = useBackOrFallback('/');
   const { language } = useLanguage();
 
-  const handleBack = () => {
-    goBack();
-  };
-
   // Impressum content in all languages
   const content: Record<string, Record<string, string>> = {
     en: {
@@ -96,7 +92,7 @@ export function ImpressumContent() {
         className={cn('md:top-20 md:z-[100] [&>div]:md:max-w-full [&>div]:md:px-0')}
         title={langContent.title}
         variant="back-and-title"
-        onBack={handleBack}
+        onBack={goBack}
       />
 
       <PageContent

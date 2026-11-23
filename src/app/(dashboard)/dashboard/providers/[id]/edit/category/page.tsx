@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase/client';
 import { getProviderCategories, PROVIDER_CATEGORY_SECTION_SCOPES } from '@/services/categories';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 export default function EditCategoryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: providerId } = use(params);
@@ -16,7 +16,7 @@ export default function EditCategoryPage({ params }: { params: Promise<{ id: str
   const [searchQuery, setSearchQuery] = useState('');
   const [categoriesLoading, setCategoriesLoading] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   useEffect(() => {

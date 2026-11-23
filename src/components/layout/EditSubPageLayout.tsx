@@ -9,7 +9,7 @@ import { BottomSpacer } from '@/components/layout/BottomSpacer';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { materialSymbolsClose } from '@/lib/icons';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 interface EditSubPageLayoutProps {
   /** Page title shown in the mobile PageHeader */
@@ -57,7 +57,7 @@ export function EditSubPageLayout({
   secondaryButton,
   reviewFooter,
 }: EditSubPageLayoutProps) {
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const { t } = useLanguage();
 
   const secondary = secondaryButton ?? {

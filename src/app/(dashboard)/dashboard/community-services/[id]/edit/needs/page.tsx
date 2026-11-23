@@ -9,7 +9,7 @@ import type { Need } from '@/types/offer';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { validateAndSanitizeName } from '@/utils/sanitizeInput';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 /**
  * Needs selection sub-page for community service edit.
@@ -28,7 +28,7 @@ export default function CsEditNeedsPage({ params }: { params: Promise<{ id: stri
   const [csCategoryId, setCsCategoryId] = useState<string | null>(null);
   const [newNeed, setNewNeed] = useState('');
   const [isCreating, setIsCreating] = useState(false);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   useEffect(() => {

@@ -4,11 +4,11 @@ import { use } from 'react';
 
 import { EnrichmentReviewPanel } from '@/features/admin/components/EnrichmentReviewPanel';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 export default function EditEnrichmentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
 
   return (
     <EditSubPageLayout

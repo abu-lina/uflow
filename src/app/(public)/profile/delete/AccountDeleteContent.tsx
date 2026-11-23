@@ -18,8 +18,8 @@ import { Button } from '@/components/ui/Button';
 import { IconWithTitle } from '@/components/ui/IconWithTitle';
 import { BottomActionNavbar } from '@/components/ui/BottomActionNavbar';
 import { useLanguage } from '@/providers/LanguageProvider';
-import type { SupabaseUser } from '@/types/supabase-user';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import type { SupabaseUser } from '@/types/supabase-user';
 
 interface AccountDeleteContentProps {
   user: SupabaseUser | null;

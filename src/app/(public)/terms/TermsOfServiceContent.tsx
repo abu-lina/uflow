@@ -12,10 +12,6 @@ export function TermsOfServiceContent() {
   const goBack = useBackOrFallback('/');
   const { language } = useLanguage();
 
-  const handleBack = () => {
-    goBack();
-  };
-
   // Helper function to render bullet-point lists as semantic HTML
   const renderList = (listText: string) => {
     return listText
@@ -266,7 +262,7 @@ export function TermsOfServiceContent() {
         className={cn('md:top-20 md:z-[100] [&>div]:md:max-w-full [&>div]:md:px-0')}
         title={langContent.title}
         variant="back-and-title"
-        onBack={handleBack}
+        onBack={goBack}
       />
 
       <PageContent

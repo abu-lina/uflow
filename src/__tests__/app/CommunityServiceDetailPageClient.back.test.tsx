@@ -4,10 +4,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import type { CommunityServiceDetailPageClient as Client } from '@/app/(public)/community-services/[community_service_id]/CommunityServiceDetailPageClient';
 
-const { back, push } = vi.hoisted(() => ({ back: vi.fn(), push: vi.fn() }));
+const { back, push, replace } = vi.hoisted(() => ({
+  back: vi.fn(),
+  push: vi.fn(),
+  replace: vi.fn(),
+}));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ back, push }),
+  useRouter: () => ({ back, push, replace }),
   usePathname: () => '/community-services/cs-1',
   notFound: vi.fn(),
 }));
@@ -67,6 +71,7 @@ describe('CommunityServiceDetailPageClient back behaviour (#986)', () => {
   beforeEach(() => {
     back.mockClear();
     push.mockClear();
+    replace.mockClear();
   });
 
   it('desktop close on a direct link goes to /food', async () => {
@@ -74,7 +79,7 @@ describe('CommunityServiceDetailPageClient back behaviour (#986)', () => {
 
     fireEvent.click(await screen.findByText('close'));
 
-    expect(push).toHaveBeenCalledWith('/food');
+    expect(replace).toHaveBeenCalledWith('/food');
     expect(back).not.toHaveBeenCalled();
   });
 

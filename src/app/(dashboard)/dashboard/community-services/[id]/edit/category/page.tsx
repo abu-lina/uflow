@@ -7,7 +7,7 @@ import type { Category } from '@/types/supabase';
 import { supabase } from '@/lib/supabase/client';
 import { getSocialProjectCategories } from '@/services/categories';
 import { useLanguage } from '@/providers/LanguageProvider';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 /**
  * Category selection sub-page for community service edit.
@@ -26,7 +26,7 @@ export default function CsEditCategoryPage({ params }: { params: Promise<{ id: s
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const lastScrollY = useRef(0);
   const scrollContainerRef = useRef<Element | null>(null);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   useEffect(() => {

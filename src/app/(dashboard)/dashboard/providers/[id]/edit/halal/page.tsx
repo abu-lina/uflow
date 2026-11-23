@@ -24,7 +24,7 @@ import {
 } from '@/lib/icons';
 import { validateCertificateFile } from '@/lib/validations/certificate';
 import { buildResultsUrl } from '@/features/search/discoveryQuery';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 const FIELD_TO_CAMEL = {
   no_alcohol: 'noAlcohol',
@@ -165,7 +165,7 @@ function getDerivedTier(data: HalalData): { labelKey: string; color: string } | 
 export default function EditHalalPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const queryClient = useQueryClient();
   const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);

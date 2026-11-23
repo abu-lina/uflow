@@ -4,8 +4,8 @@ import { use, useCallback, useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
 
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 import type { Location } from '@/types/location';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 interface LocationFormData {
   location_id: string;
@@ -35,7 +35,7 @@ function createDefaultLocation(): LocationFormData {
 
 export default function EditLocationsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const STORAGE_KEY = `admin_edit_locations_${id}`;
 
   const [locations, setLocations] = useState<LocationFormData[]>([]);

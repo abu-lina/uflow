@@ -7,7 +7,7 @@ import type { Category } from '@/types/supabase';
 import { supabase } from '@/lib/supabase/client';
 import { getSecondaryCategoryOptions } from '@/services/categories';
 import { useLanguage } from '@/providers/LanguageProvider';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 const MAX_SECONDARY_CATEGORIES = 4;
 
@@ -42,7 +42,7 @@ export default function EditAdditionalCategoriesPage({
   );
   const lastScrollY = useRef(0);
   const scrollContainerRef = useRef<Element | null>(null);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   useEffect(() => {

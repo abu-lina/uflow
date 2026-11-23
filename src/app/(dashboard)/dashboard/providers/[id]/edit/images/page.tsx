@@ -9,14 +9,14 @@ import { supabase } from '@/lib/supabase/client';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { ImageCandidatesPanel } from '@/features/admin/components/ImageCandidatesPanel';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 export default function EditImagesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: providerId } = use(params);
   const [images, setImages] = useState<File[]>([]);
   const [existingImageUrls, setExistingImageUrls] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const { t } = useLanguage();
 
   useEffect(() => {

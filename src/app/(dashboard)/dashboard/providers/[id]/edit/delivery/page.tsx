@@ -4,8 +4,8 @@ import { use, useCallback, useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
 
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 import type { AdminProviderDeliveryLink } from '@/types/adminProvider';
-import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 const PLATFORMS = ['wolt', 'lieferando', 'ubereats', 'website'] as const;
 
@@ -32,7 +32,7 @@ const DEFAULT_LINK: AdminProviderDeliveryLink = {
 
 export default function EditDeliveryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const goBack = useBackOrFallback('/');
+  const goBack = useBackOrParent();
   const STORAGE_KEY = `admin_edit_delivery_${id}`;
 
   const [links, setLinks] = useState<AdminProviderDeliveryLink[]>([]);
