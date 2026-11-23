@@ -86,12 +86,12 @@ describe('PATCH /api/admin/edit-provider — halal attestation gate', () => {
     mockReview.mockResolvedValue({
       provider_id: validId,
       provider_name: 'Test Provider',
-      review_status: 'rejected',
+      review_status: 'needs_revision',
       review_feedback: null,
     });
   });
 
-  it('auto-rejects when attestation changes from complete to incomplete', async () => {
+  it('flags for revision when attestation changes from complete to incomplete', async () => {
     // Before: all attested. After: not attested.
     mockHalalCheck
       .mockResolvedValueOnce(allAttested) // before
@@ -103,17 +103,17 @@ describe('PATCH /api/admin/edit-provider — halal attestation gate', () => {
     expect(mockHalalCheck).toHaveBeenCalledTimes(2);
     expect(mockReview).toHaveBeenCalledWith(
       validId,
-      'rejected',
+      'needs_revision',
       expect.stringContaining('Kein Alkohol'),
       '2025-01-01T00:00:00Z',
       'admin-id',
     );
 
     const json = await res.json();
-    expect(json.data.review_status).toBe('rejected');
+    expect(json.data.review_status).toBe('needs_revision');
   });
 
-  it('auto-reject stamps the acting admin as reviewer (AC 7: reviewed_by non-null)', async () => {
+  it('halal flip stamps the acting admin as reviewer (AC 7: reviewed_by non-null)', async () => {
     mockHalalCheck.mockResolvedValueOnce(allAttested).mockResolvedValueOnce(notAttested);
 
     await PATCH(makeRequest({ providerId: validId, noAlcohol: false }));
@@ -162,10 +162,10 @@ describe('PATCH /api/admin/edit-provider — halal attestation gate', () => {
     expect(mockReview).not.toHaveBeenCalled();
   });
 
-  it('round-trips NULL attestations without coercing to false and without auto-reject (#415)', async () => {
+  it('round-trips NULL attestations without coercing to false and without flagging (#415)', async () => {
     // Before and after: both not attested. Saving an edit form that carried
     // NULL ("not sure") attestations must write NULL back, not false, and
-    // must not flip the gate (false -> false means no auto-reject).
+    // must not flip the gate (false -> false means no flip).
     mockHalalCheck.mockResolvedValue(notAttested);
 
     const res = await PATCH(
@@ -182,7 +182,7 @@ describe('PATCH /api/admin/edit-provider — halal attestation gate', () => {
     expect(mockReview).not.toHaveBeenCalled();
   });
 
-  it('logs audit entry with provider_review_rejected on auto-reject', async () => {
+  it('logs audit entry with provider_review_needs_revision on halal gate flip', async () => {
     mockHalalCheck.mockResolvedValueOnce(allAttested).mockResolvedValueOnce(notAttested);
 
     await PATCH(makeRequest({ providerId: validId, noAlcohol: false }));
@@ -190,7 +190,7 @@ describe('PATCH /api/admin/edit-provider — halal attestation gate', () => {
     // Should have two audit calls: one for the review change, one for the edit
     const auditCalls = mockAudit.mock.calls;
     const reviewAudit = auditCalls.find(
-      (call: unknown[]) => call[1] === 'provider_review_rejected',
+      (call: unknown[]) => call[1] === 'provider_review_needs_revision',
     );
     expect(reviewAudit).toBeDefined();
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- test assertion: reviewAudit is guaranteed by the expect above
@@ -198,7 +198,7 @@ describe('PATCH /api/admin/edit-provider — halal attestation gate', () => {
     expect(call[3]).toBe(validId);
     expect(call[4]).toEqual(
       expect.objectContaining({
-        reviewStatus: 'rejected',
+        reviewStatus: 'needs_revision',
         trigger: 'halal_gate_auto',
       }),
     );
@@ -211,14 +211,14 @@ describe('PATCH /api/admin/edit-provider — halal attestation gate', () => {
 
     expect(mockReview).toHaveBeenCalledWith(
       validId,
-      'rejected',
+      'needs_revision',
       expect.any(String),
       '2025-01-01T00:00:00Z', // expectedUpdatedAt from updatedProvider
       'admin-id',
     );
   });
 
-  it('uses human-readable labels in rejection feedback', async () => {
+  it('uses human-readable labels in revision feedback', async () => {
     const allMissing = {
       allAttested: false,
       missing: ['no_alcohol', 'no_pork', 'no_gambling'],
@@ -232,7 +232,7 @@ describe('PATCH /api/admin/edit-provider — halal attestation gate', () => {
 
     expect(mockReview).toHaveBeenCalledWith(
       validId,
-      'rejected',
+      'needs_revision',
       'Halal-Attestierung unvollständig: Kein Alkohol, Kein verbotenes Fleisch, Kein Glücksspiel',
       expect.any(String),
       'admin-id',
