@@ -384,11 +384,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                     className="max-w-full break-words text-left text-gray-600 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-gray-600 disabled:hover:no-underline"
                     disabled={!navAddress}
                     title={t('providerDetail.container.addressTapToNavigate')}
-                    onClick={() => {
-                      if (navAddress) {
-                        openNavigation(navAddress);
-                      }
-                    }}
+                    onClick={() => openNavigation(navAddress)}
                   >
                     {headerAddress}
                   </button>

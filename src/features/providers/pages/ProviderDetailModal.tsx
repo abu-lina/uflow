@@ -406,11 +406,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
                     className="max-w-full justify-start break-words text-left font-inter text-base font-normal text-uFlowText2 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-uFlowText2 disabled:hover:no-underline"
                     disabled={!navAddress}
                     title={t('providerDetail.container.addressTapToNavigate')}
-                    onClick={() => {
-                      if (navAddress) {
-                        openNavigation(navAddress);
-                      }
-                    }}
+                    onClick={() => openNavigation(navAddress)}
                   >
                     {headerAddress}
                   </button>

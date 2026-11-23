@@ -78,17 +78,20 @@ const resolveDisplayAddress = (
   location: (AddressFields & { is_primary?: boolean | null }) | null | undefined,
   provider: AddressFields,
 ): { street: string; zip: string; city: string } => {
+  // Imported rows differ in spacing and case; that must not hide the street.
+  const sameCity = (a?: string | null, b?: string | null) =>
+    (a ?? '').trim().toLocaleLowerCase('de') === (b ?? '').trim().toLocaleLowerCase('de');
   const useProvider =
     !location ||
     (!location.address_street && !location.address_city) ||
     (!location.address_street &&
       !!location.is_primary &&
-      location.address_city === provider.address_city);
+      sameCity(location.address_city, provider.address_city));
   const source = useProvider ? provider : location;
   return {
-    street: source.address_street || '',
-    zip: source.address_zip || '',
-    city: location?.address_city || (useProvider ? provider.address_city : '') || '',
+    street: (source.address_street ?? '').trim(),
+    zip: (source.address_zip ?? '').trim(),
+    city: (location?.address_city || (useProvider ? provider.address_city : '') || '').trim(),
   };
 };
 
