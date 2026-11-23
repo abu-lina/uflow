@@ -1420,7 +1420,8 @@ export const ur = {
     certificateTitle: 'حلال سرٹیفکیٹ',
     certificateDesc: 'درست حلال سرٹیفکیٹ اپ لوڈ کریں (اختیاری)',
     certificateUpload: 'سرٹیفکیٹ اپ لوڈ کریں',
-    certificateInvalidType: 'فائل کی قسم درست نہیں۔ براہ کرم تصویر یا PDF فائل اپ لوڈ کریں۔',
+    certificateInvalidType:
+      'فائل کی قسم درست نہیں۔ براہ کرم JPG، PNG، WebP یا PDF فائل اپ لوڈ کریں۔',
     certificateTooLarge: 'فائل بہت بڑی ہے۔ سرٹیفکیٹ زیادہ سے زیادہ 5 MB ہو سکتا ہے۔',
   },
   // #766: automated screening panel on the pending provider review page
@@ -1502,6 +1503,8 @@ export const ur = {
   adminHalalEdit: {
     title: 'حلال جانچ',
     uploading: 'اپ لوڈ ہو رہا ہے…',
+    certificateUploadFailed:
+      'سرٹیفکیٹ اپ لوڈ نہیں ہو سکا۔ کچھ محفوظ نہیں ہوا۔ براہ کرم دوبارہ کوشش کریں۔',
     findingsBanner: {
       text: 'پائپ لائن کے نتائج کا جائزہ درکار ہے۔',
       link: 'نتائج کا جائزہ لیں',

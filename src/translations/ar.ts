@@ -1401,7 +1401,7 @@ export const ar = {
     certificateTitle: 'شهادة حلال',
     certificateDesc: 'حمّل شهادة حلال صالحة (اختياري)',
     certificateUpload: 'تحميل الشهادة',
-    certificateInvalidType: 'نوع الملف غير صالح. يرجى تحميل صورة أو ملف PDF.',
+    certificateInvalidType: 'نوع الملف غير صالح. يرجى تحميل ملف JPG أو PNG أو WebP أو PDF.',
     certificateTooLarge: 'الملف كبير جدًا. يجب ألا يتجاوز حجم الشهادة 5 ميغابايت.',
   },
   // #766: automated screening panel on the pending provider review page
@@ -1483,6 +1483,7 @@ export const ar = {
   adminHalalEdit: {
     title: 'فحص الحلال',
     uploading: 'جارٍ التحميل…',
+    certificateUploadFailed: 'تعذّر تحميل الشهادة. لم يتم حفظ أي شيء. يرجى المحاولة مرة أخرى.',
     findingsBanner: {
       text: 'نتائج المعالجة الآلية تحتاج إلى مراجعة.',
       link: 'مراجعة النتائج',

@@ -1417,7 +1417,8 @@ export const ps = {
     certificateTitle: 'د حلال سند',
     certificateDesc: 'د حلال باوري سند پورته کړئ (اختیاري)',
     certificateUpload: 'سند پورته کړئ',
-    certificateInvalidType: 'د فایل بڼه سم نه ده. مهرباني وکړئ انځور یا PDF فایل پورته کړئ.',
+    certificateInvalidType:
+      'د فایل بڼه سم نه ده. مهرباني وکړئ JPG، PNG، WebP یا PDF فایل پورته کړئ.',
     certificateTooLarge: 'فایل ډېر لوی دی. سند باید له 5 MB نه زیات نه وي.',
   },
   // #766: automated screening panel on the pending provider review page
@@ -1499,6 +1500,7 @@ export const ps = {
   adminHalalEdit: {
     title: 'د حلال کتنه',
     uploading: 'پورته کېږي…',
+    certificateUploadFailed: 'سند پورته نه شو. هېڅ شی خوندي نه شو. مهرباني وکړئ بیا هڅه وکړئ.',
     findingsBanner: {
       text: 'د پایپ لاین موندنې بیاکتنې ته اړتیا لري.',
       link: 'موندنې وګورئ',

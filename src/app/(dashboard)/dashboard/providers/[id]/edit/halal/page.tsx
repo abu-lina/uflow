@@ -22,7 +22,7 @@ import {
   mdiFileDocumentOutline,
   materialSymbolsSaveOutline,
 } from '@/lib/icons';
-import { validateCertificateFile } from '@/lib/validations/certificate';
+import { CERTIFICATE_TYPES, validateCertificateFile } from '@/lib/validations/certificate';
 import { buildResultsUrl } from '@/features/search/discoveryQuery';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
@@ -326,10 +326,10 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
   const derivedTier = getDerivedTier(data);
   const allAttested = data.noAlcohol && data.noPork && data.noGambling;
 
-  // Upload a staged certificate file, returning the URL to persist. Shared
-  // by Save (draft) and the review actions (#548) so neither path drops a
-  // staged upload.
-  const uploadCertificate = useCallback(async (): Promise<string | null> => {
+  // Upload a staged certificate file, returning the URL to persist, or undefined after a
+  // refused upload (the error is shown; callers stop). Shared by Save (draft) and the review
+  // actions (#548) so neither path drops a staged upload.
+  const uploadCertificate = useCallback(async (): Promise<string | null | undefined> => {
     if (!data.certificateFile) return data.certificateUrl;
     setIsUploading(true);
     try {
@@ -340,18 +340,18 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
       const response = await fetch('/api/admin/upload-certificate', { method: 'POST', body });
       const result = (await response.json().catch(() => ({}))) as { url?: string };
       if (response.ok && result.url) return result.url;
-      console.error('Certificate upload error:', response.status);
-      return data.certificateUrl;
-    } catch (e) {
-      console.error('Certificate upload failed:', e);
-      return data.certificateUrl;
+    } catch {
+      // Network failure: same visible error as a refused upload.
     } finally {
       setIsUploading(false);
     }
-  }, [data.certificateFile, data.certificateUrl, id]);
+    toast.error(t('adminHalalEdit.certificateUploadFailed'));
+    return undefined;
+  }, [data.certificateFile, data.certificateUrl, id, t]);
 
   const handleSave = useCallback(async () => {
     const certUrl = await uploadCertificate();
+    if (certUrl === undefined) return;
     const saveData: HalalData = { ...data, certificateUrl: certUrl, certificateFile: null };
     // Mark as reviewed: set verification_method to 'online' so the edit form
     // can distinguish "never reviewed" (null) from "reviewed, not halal" (online + no attestation).
@@ -372,6 +372,7 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
       setGateError(null);
       try {
         const certUrl = await uploadCertificate();
+        if (certUrl === undefined) return;
         const res = await fetch('/api/admin/review-provider', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -789,7 +790,7 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
                     <div className="relative">
                       <input
                         ref={fileInputRef}
-                        accept="image/*,.pdf"
+                        accept={CERTIFICATE_TYPES.join(',')}
                         className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                         type="file"
                         onChange={handleCertificateUpload}

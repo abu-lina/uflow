@@ -1420,7 +1420,7 @@ export const tr = {
     certificateTitle: 'Helal sertifikası',
     certificateDesc: 'Geçerli bir helal sertifikası yükle (isteğe bağlı)',
     certificateUpload: 'Sertifika yükle',
-    certificateInvalidType: 'Geçersiz dosya türü. Lütfen bir görsel veya PDF dosyası yükle.',
+    certificateInvalidType: 'Geçersiz dosya türü. Lütfen JPG, PNG, WebP veya PDF dosyası yükle.',
     certificateTooLarge: 'Dosya çok büyük. Sertifika en fazla 5 MB olabilir.',
   },
   // #766: automated screening panel on the pending provider review page
@@ -1502,6 +1502,7 @@ export const tr = {
   adminHalalEdit: {
     title: 'Helal kontrolü',
     uploading: 'Yükleniyor…',
+    certificateUploadFailed: 'Sertifika yüklenemedi. Hiçbir şey kaydedilmedi. Lütfen tekrar dene.',
     findingsBanner: {
       text: 'İşlem hattı bulguları incelenmeli.',
       link: 'Bulguları incele',

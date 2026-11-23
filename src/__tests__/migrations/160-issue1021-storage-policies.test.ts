@@ -164,6 +164,7 @@ describe('migration 160: Storage policies for the four upload buckets (#1021)', 
     const fresh = await freshDb(`CREATE POLICY "mixed read" ON storage.objects
       FOR SELECT TO public USING (bucket_id IN ('avatars', 'provider-images'))`);
     await expect(fresh.exec(MIGRATION)).rejects.toThrow(/mixed read/);
+    await fresh.exec('ROLLBACK'); // the migration's BEGIN is left aborted
     const kept = await fresh.query(`SELECT 1 FROM pg_policies WHERE policyname = 'mixed read'`);
     expect(kept.rows).toHaveLength(1);
     await fresh.close();

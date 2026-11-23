@@ -1409,7 +1409,7 @@ export const en = {
     certificateTitle: 'Halal certificate',
     certificateDesc: 'Upload a valid halal certificate (optional)',
     certificateUpload: 'Upload certificate',
-    certificateInvalidType: 'Invalid file type. Please upload an image or a PDF file.',
+    certificateInvalidType: 'Invalid file type. Please upload a JPG, PNG, WebP or PDF file.',
     certificateTooLarge: 'File too large. The certificate may be at most 5 MB.',
   },
   // #766: automated screening panel on the pending provider review page
@@ -1490,6 +1490,8 @@ export const en = {
   adminHalalEdit: {
     title: 'Halal Check',
     uploading: 'Uploading...',
+    certificateUploadFailed:
+      'The certificate could not be uploaded. Nothing was saved. Please try again.',
     findingsBanner: {
       text: 'Pipeline findings need review.',
       link: 'Review findings',
