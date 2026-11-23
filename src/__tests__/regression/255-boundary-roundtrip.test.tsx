@@ -631,6 +631,8 @@ describe('UAT-263: a submission lands every write with one id or cleans the orph
   });
 
   it('provider, relations, location and extension row all write with one id', async () => {
+    // Store, not food: food providers write no offers or needs (#1038).
+    mockCategorySingle.mockResolvedValue({ data: { applicable_section: 'store' }, error: null });
     await createProviderOrServiceServer({
       formData: ownerFormData({
         creationMode: 'recommendation',
@@ -665,7 +667,7 @@ describe('UAT-263: a submission lands every write with one id or cleans the orph
     expect(locationRow.is_primary).toBe(true);
 
     // Extension row carries the attestation (including the NULL "not sure").
-    const ext = mockFoodExtUpsert.mock.calls[0][0];
+    const ext = mockStoreExtUpsert.mock.calls[0][0];
     expect(ext.provider_id).toBe(providerId);
     expect(ext.no_alcohol).toBe(true);
     expect(ext.no_pork).toBeNull();
@@ -673,6 +675,7 @@ describe('UAT-263: a submission lands every write with one id or cleans the orph
   });
 
   it('a relation-insert failure after the provider insert deletes the orphan', async () => {
+    mockCategorySingle.mockResolvedValue({ data: { applicable_section: 'store' }, error: null });
     mockRelationInsert.mockResolvedValue({ error: { message: 'relation write failed' } });
 
     await expect(
