@@ -96,7 +96,7 @@ function removablePaths(
     }
   }
   return Object.fromEntries(
-    Object.entries(byBucket).map(([bucket, paths]) => [bucket, [...paths]]),
+    Object.entries(byBucket).map(([bucket, paths]) => [bucket, Array.from(paths)]),
   );
 }
 
