@@ -29,8 +29,8 @@ import type { Provider } from '@/services/providers';
 import { useCommunityServicesForProvider } from '@/hooks/useCommunityServices';
 import {
   openNavigation,
-  formatAddress,
-  isAddressNavigable,
+  formatHeaderAddress,
+  formatNavigationAddress,
   normalizeInstagramUrl,
   normalizeWebsiteUrl,
 } from '@/utils/navigationUtils';
@@ -81,21 +81,8 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
     router.replace(`${pathname}?${params.toString()}`);
   };
 
-  const getAddressForLocation = (loc: Location | null): string => {
-    if (!loc) return '';
-    const parts = [
-      loc.address_street,
-      loc.address_zip && loc.address_city
-        ? `${loc.address_zip} ${loc.address_city}`
-        : loc.address_city,
-    ].filter(Boolean);
-    return parts.join(', ');
-  };
-
-  const isAddressNavigableForLocation = (loc: Location | null): boolean => {
-    if (!loc) return false;
-    return !!(loc.address_street || loc.address_city);
-  };
+  const headerAddress = formatHeaderAddress(selectedLocation, provider);
+  const navAddress = formatNavigationAddress(selectedLocation, provider);
 
   // Helper function to get category name based on language
   const getCategoryName = (category: { name_de?: string; name_en?: string } | undefined) => {
@@ -391,36 +378,15 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                 {provider.provider_name}
               </h2>
               <OpenStatusLine locationId={selectedLocationId ?? undefined} provider={provider} />
-              {selectedLocation?.address_city || provider.address_city ? (
+              {headerAddress ? (
                 <div className="mt-1">
                   <button
-                    className="text-left text-gray-600 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-gray-600 disabled:hover:no-underline"
-                    disabled={
-                      !isAddressNavigableForLocation(selectedLocation) &&
-                      !isAddressNavigable(
-                        provider.address_street ?? undefined,
-                        provider.address_zip ?? undefined,
-                        provider.address_city ?? undefined,
-                      )
-                    }
+                    className="max-w-full break-words text-left text-gray-600 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-gray-600 disabled:hover:no-underline"
+                    disabled={!navAddress}
                     title={t('providerDetail.container.addressTapToNavigate')}
-                    onClick={() => {
-                      const address =
-                        getAddressForLocation(selectedLocation) ||
-                        formatAddress(
-                          provider.address_street ?? undefined,
-                          provider.address_zip ?? undefined,
-                          provider.address_city ?? undefined,
-                        );
-                      if (address) {
-                        openNavigation(address);
-                      }
-                    }}
+                    onClick={() => openNavigation(navAddress)}
                   >
-                    {getAddressForLocation(selectedLocation) ||
-                      (provider.address_street && provider.address_zip
-                        ? `${provider.address_street}, ${provider.address_zip} ${provider.address_city}`
-                        : provider.address_city)}
+                    {headerAddress}
                   </button>
                 </div>
               ) : (

@@ -21,8 +21,8 @@ import {
 } from '@/services/communityServices';
 import {
   openNavigation,
-  formatAddress,
-  isAddressNavigable,
+  formatHeaderAddress,
+  formatNavigationAddress,
   normalizeWebsiteUrl,
   normalizeInstagramUrl,
 } from '@/utils/navigationUtils';
@@ -358,6 +358,9 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
   // Check if any content is still loading
   const isLoading = isLoadingCommunityServices || !mainImagesLoaded[selectedImageIdx];
 
+  const headerAddress = formatHeaderAddress(selectedLocation, provider);
+  const navAddress = formatNavigationAddress(selectedLocation, provider);
+
   return (
     <>
       <Modal
@@ -397,51 +400,15 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
                 </div>
               </div>
               <OpenStatusLine locationId={selectedLocationId ?? undefined} provider={provider} />
-              {selectedLocation?.address_city || provider.address_city ? (
+              {headerAddress ? (
                 <div className="self-stretch">
                   <button
-                    className="justify-start text-left font-inter text-base font-normal text-uFlowText2 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-uFlowText2 disabled:hover:no-underline"
-                    disabled={
-                      !(selectedLocation?.address_street || selectedLocation?.address_city) &&
-                      !isAddressNavigable(
-                        provider.address_street ?? undefined,
-                        provider.address_zip ?? undefined,
-                        provider.address_city ?? undefined,
-                      )
-                    }
+                    className="max-w-full justify-start break-words text-left font-inter text-base font-normal text-uFlowText2 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-uFlowText2 disabled:hover:no-underline"
+                    disabled={!navAddress}
                     title={t('providerDetail.container.addressTapToNavigate')}
-                    onClick={() => {
-                      const address = selectedLocation
-                        ? [
-                            selectedLocation.address_street,
-                            selectedLocation.address_zip,
-                            selectedLocation.address_city,
-                          ]
-                            .filter(Boolean)
-                            .join(', ')
-                        : formatAddress(
-                            provider.address_street ?? undefined,
-                            provider.address_zip ?? undefined,
-                            provider.address_city ?? undefined,
-                          );
-                      if (address) {
-                        openNavigation(address);
-                      }
-                    }}
+                    onClick={() => openNavigation(navAddress)}
                   >
-                    {selectedLocation
-                      ? [
-                          selectedLocation.address_street,
-                          selectedLocation.address_zip,
-                          selectedLocation.address_city,
-                        ]
-                          .filter(Boolean)
-                          .join(', ')
-                      : formatAddress(
-                          provider.address_street ?? undefined,
-                          provider.address_zip ?? undefined,
-                          provider.address_city ?? undefined,
-                        )}
+                    {headerAddress}
                   </button>
                 </div>
               ) : (

@@ -62,6 +62,57 @@ export const formatAddress = (street?: string, zip?: string, city?: string): str
   return parts.join(', ');
 };
 
+type AddressFields = {
+  address_street?: string | null;
+  address_zip?: string | null;
+  address_city?: string | null;
+};
+
+/**
+ * Resolves the address to show for a provider's selected location (#1019).
+ * A primary location without a street borrows the provider address, as long as
+ * the cities don't conflict; other locations show only their own fields. A
+ * location with neither street nor city shows the provider address.
+ */
+const resolveDisplayAddress = (
+  location: (AddressFields & { is_primary?: boolean | null }) | null | undefined,
+  provider: AddressFields,
+): { street: string; zip: string; city: string } => {
+  // Imported rows differ in spacing and case; that must not hide the street.
+  const sameCity = (a?: string | null, b?: string | null) =>
+    (a ?? '').trim().toLocaleLowerCase('de') === (b ?? '').trim().toLocaleLowerCase('de');
+  const useProvider =
+    !location ||
+    (!location.address_street && !location.address_city) ||
+    (!location.address_street &&
+      !!location.is_primary &&
+      sameCity(location.address_city, provider.address_city));
+  const source = useProvider ? provider : location;
+  return {
+    street: (source.address_street ?? '').trim(),
+    zip: (source.address_zip ?? '').trim(),
+    city: (location?.address_city || (useProvider ? provider.address_city : '') || '').trim(),
+  };
+};
+
+/** Header subtitle: `street, city`. The ZIP stays in the details section. */
+export const formatHeaderAddress = (
+  location: Parameters<typeof resolveDisplayAddress>[0],
+  provider: AddressFields,
+): string => {
+  const { street, city } = resolveDisplayAddress(location, provider);
+  return [street, city].filter(Boolean).join(', ');
+};
+
+/** Navigation target: the same resolved address, with the ZIP for better geocoding. */
+export const formatNavigationAddress = (
+  location: Parameters<typeof resolveDisplayAddress>[0],
+  provider: AddressFields,
+): string => {
+  const { street, zip, city } = resolveDisplayAddress(location, provider);
+  return formatAddress(street, zip, city);
+};
+
 /**
  * Checks if an address is complete enough for navigation
  * @param street - Street address
