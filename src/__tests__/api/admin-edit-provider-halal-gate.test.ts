@@ -113,7 +113,7 @@ describe('PATCH /api/admin/edit-provider — halal attestation gate', () => {
     expect(json.data.review_status).toBe('needs_revision');
   });
 
-  it('auto-reject stamps the acting admin as reviewer (AC 7: reviewed_by non-null)', async () => {
+  it('halal flip stamps the acting admin as reviewer (AC 7: reviewed_by non-null)', async () => {
     mockHalalCheck.mockResolvedValueOnce(allAttested).mockResolvedValueOnce(notAttested);
 
     await PATCH(makeRequest({ providerId: validId, noAlcohol: false }));
@@ -165,7 +165,7 @@ describe('PATCH /api/admin/edit-provider — halal attestation gate', () => {
   it('round-trips NULL attestations without coercing to false and without flagging (#415)', async () => {
     // Before and after: both not attested. Saving an edit form that carried
     // NULL ("not sure") attestations must write NULL back, not false, and
-    // must not flip the gate (false -> false means no auto-reject).
+    // must not flip the gate (false -> false means no flip).
     mockHalalCheck.mockResolvedValue(notAttested);
 
     const res = await PATCH(

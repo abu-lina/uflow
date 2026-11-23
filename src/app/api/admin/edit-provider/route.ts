@@ -101,9 +101,12 @@ export async function PATCH(request: Request) {
       // Only act when the attestation state actually changed
       if (attestationBefore && attestationBefore.allAttested !== attestationAfter.allAttested) {
         if (!attestationAfter.allAttested) {
-          // Attestation broke: needs_revision, same status as the DB guard trigger and the confirm path. The acting admin is the
-          // reviewer here too (AC 7) — a NULL reviewed_by on a decided row
-          // loses who made the call.
+          // Attestation broke: needs_revision, same status as the DB guard trigger and the confirm path.
+          // For an approved food provider the guard trigger (migration 162) already flipped it inside
+          // admin_update_provider; this second write stays for the reviewer stamp and the audit entry only.
+          // updated_at still matches: the trigger and the RPC both use now() (transaction time).
+          // The acting admin is the reviewer here too (AC 7) — the trigger clears reviewed_by, and a NULL
+          // reviewed_by on a decided row loses who made the call.
           const feedback = `Halal-Attestierung unvollständig: ${attestationAfter.missingLabels.join(', ')}`;
           await updateProviderReview(
             providerId,
@@ -162,12 +165,12 @@ export async function PATCH(request: Request) {
       },
     });
   } catch (error) {
-    // Deploy-ordering guard (#548): the auto-reject above calls
+    // Deploy-ordering guard (#548): the halal flip above calls
     // admin_review_provider, which migration 138 creates. Fail loudly with a
     // logged diagnosis and a safe client message if the code ships first.
     if (error instanceof Error && error.message.startsWith('MISCONFIGURED:')) {
       logger.error(
-        'edit-provider auto-reject unavailable: admin_review_provider RPC missing, migration 138 not applied',
+        'edit-provider halal flip unavailable: admin_review_provider RPC missing, migration 138 not applied',
         error,
         {},
         getRequestMetadata(request),
