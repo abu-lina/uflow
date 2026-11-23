@@ -67,17 +67,6 @@ vi.mock('@/components/layout/HeaderSpacer', () => ({
   HeaderSpacer: () => <div />,
 }));
 
-vi.mock('@/lib/supabase/client', () => ({
-  supabase: {
-    storage: {
-      from: () => ({
-        upload: mockUpload,
-        getPublicUrl: () => ({ data: { publicUrl: 'https://cdn.test/cert.pdf' } }),
-      }),
-    },
-  },
-}));
-
 const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
@@ -111,6 +100,8 @@ function providerRow(overrides: ProviderOverrides = {}) {
 
 function mockRequests(providerOverrides: ProviderOverrides = {}, patchResponse?: Response) {
   mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+    // #1021: certificates upload through the server route, not the browser Storage client.
+    if (url === '/api/admin/upload-certificate') return mockUpload(init);
     if (init?.method === 'PATCH') {
       return Promise.resolve(
         patchResponse ??
@@ -124,6 +115,10 @@ function mockRequests(providerOverrides: ProviderOverrides = {}, patchResponse?:
       new Response(JSON.stringify({ data: providerRow(providerOverrides) }), { status: 200 }),
     );
   });
+}
+
+async function certificateUploaded() {
+  return new Response(JSON.stringify({ url: 'https://cdn.test/cert.pdf' }), { status: 200 });
 }
 
 function patchCalls() {
@@ -159,7 +154,7 @@ describe('EditHalalPage — admin review footer (#548)', () => {
     capturedIcons.length = 0;
     localStorage.clear();
     mockRequests();
-    mockUpload.mockResolvedValue({ error: null });
+    mockUpload.mockImplementation(certificateUploaded);
   });
 
   it('renders approve and reject actions for a pending provider', async () => {
@@ -439,7 +434,7 @@ describe('EditHalalPage — admin review footer (#548)', () => {
     // Design fix: Reject used to gate only on `reviewing`, so it stayed live
     // during a certificate upload triggered by Save. The upload must block
     // both review actions.
-    let resolveUpload: ((v: { error: null }) => void) | undefined;
+    let resolveUpload: ((v: Response) => void) | undefined;
     mockUpload.mockReturnValue(
       new Promise((resolve) => {
         resolveUpload = resolve;
@@ -472,7 +467,7 @@ describe('EditHalalPage — admin review footer (#548)', () => {
     expect(screen.getByRole('button', { name: 'adminHalalEdit.review.reject' })).toBeDisabled();
 
     await act(async () => {
-      resolveUpload?.({ error: null });
+      resolveUpload?.(await certificateUploaded());
     });
     // No in-app history in this render, so leaving falls back to the parent edit route (#995).
     await waitFor(() => {
