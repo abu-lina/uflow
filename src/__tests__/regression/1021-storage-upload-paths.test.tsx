@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * #1021: browser upload paths match the Storage policies in migration 159.
+ * #1021: browser upload paths match the Storage policies in migration 160.
  * Image names carry the uploader's id; provider-certificates takes no browser writes.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';

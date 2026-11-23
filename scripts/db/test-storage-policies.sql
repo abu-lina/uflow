@@ -1,4 +1,4 @@
--- #1021: Storage policies from migration 159 against the real storage schema. LOCAL DB ONLY, always rolls back.
+-- #1021: Storage policies from migration 160 against the real storage schema. LOCAL DB ONLY, always rolls back.
 --   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-storage-policies.sql
 BEGIN;
 
@@ -59,7 +59,7 @@ BEGIN
       AND policyname NOT LIKE '1021 %'
       AND concat_ws(' ', qual, with_check) ~ '''(provider-images|community-service-images|zakat-images|provider-certificates)'''
   ) THEN
-    RAISE EXCEPTION 'a policy outside migration 159 covers one of the four buckets';
+    RAISE EXCEPTION 'a policy outside migration 160 covers one of the four buckets';
   END IF;
 
   IF pg_temp.try_as('anon', '', format(ins, 'provider-images', 'providers/anon-x.jpg', NULL)) <> -1 THEN

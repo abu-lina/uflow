@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const MIGRATION = readFileSync(
-  join(__dirname, '../../../supabase/migrations/159_issue1021_storage_policies.sql'),
+  join(__dirname, '../../../supabase/migrations/160_issue1021_storage_policies.sql'),
   'utf-8',
 );
 
@@ -58,7 +58,7 @@ const IMAGE_BUCKETS = [
   ['community-service-images', 'community-services'],
 ] as const;
 
-describe('migration 159: Storage policies for the four upload buckets (#1021)', () => {
+describe('migration 160: Storage policies for the four upload buckets (#1021)', () => {
   let db: PGlite;
 
   beforeAll(async () => {
