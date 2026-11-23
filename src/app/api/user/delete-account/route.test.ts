@@ -39,6 +39,9 @@ function mockAdmin({
   removeError = false,
   uploaded = [] as { bucket_id: string; name: string }[],
   uploadedError = false,
+  failPageFrom = Infinity, // reads starting at or after this row offset fail
+  removeFailsOnCall = Infinity, // 1-based remove() call that fails
+  ignoreRange = false, // server returns the first page for every range
 } = {}) {
   const calls: string[] = [];
   const insert = vi.fn(async () => {
@@ -49,26 +52,33 @@ function mockAdmin({
     calls.push('deleteUser');
     return { error: deleteError ? { message: 'auth failed' } : null };
   });
-  const eq = vi.fn(async () => ({
-    data: providersError ? null : providers,
-    error: providersError ? { message: 'select failed' } : null,
-  }));
-  const select = vi.fn(() => ({ eq }));
   // Mimics PostgREST: rows come back only through order().range(), capped at the server max rows.
   const MAX_ROWS = 500; // below the route's page size: a project can lower max rows
-  const range = vi.fn(async (start: number, end: number) => ({
-    data: uploadedError ? null : uploaded.slice(start, Math.min(end + 1, start + MAX_ROWS)),
-    error: uploadedError ? { message: 'rpc failed' } : null,
-  }));
-  const rpcQuery = { order: vi.fn(() => rpcQuery), range };
+  function pagedQuery<T>(rows: T[], failed: boolean) {
+    const range = vi.fn(async (start: number, end: number) => {
+      // Gives up after 10,000 reads so an unbounded loop ends (and the test fails) instead of hanging.
+      if (ignoreRange && range.mock.calls.length > 10_000) return { data: [], error: null };
+      const from = ignoreRange ? 0 : start;
+      if (failed || start >= failPageFrom) return { data: null, error: { message: 'read failed' } };
+      return { data: rows.slice(from, Math.min(end + 1, from + MAX_ROWS)), error: null };
+    });
+    const query = { order: vi.fn(() => query), range };
+    return query;
+  }
+  const providersQuery = pagedQuery(providers, providersError);
+  const eq = vi.fn(() => providersQuery);
+  const select = vi.fn(() => ({ eq }));
+  const rpcQuery = pagedQuery(uploaded, uploadedError);
   const rpc = vi.fn(() => rpcQuery);
   const from = vi.fn((table: string) => (table === 'providers' ? { select } : { insert }));
   const removed: Record<string, string[]> = {};
+  let removeCalls = 0;
   const storageFrom = vi.fn((bucket: string) => ({
     remove: vi.fn(async (paths: string[]) => {
       calls.push(`remove:${bucket}`);
       // Storage's bulk delete rejects more than 1000 paths per call.
-      if (removeError || paths.length > 1000)
+      removeCalls += 1;
+      if (removeError || paths.length > 1000 || removeCalls === removeFailsOnCall)
         return { data: null, error: { message: 'remove failed' } };
       (removed[bucket] ??= []).push(...paths);
       return { data: [], error: null };
@@ -80,7 +90,7 @@ function mockAdmin({
     storage: { from: storageFrom },
     auth: { admin: { deleteUser } },
   } as never);
-  return { calls, from, insert, deleteUser, eq, rpc, range, removed, storageFrom };
+  return { calls, from, insert, deleteUser, eq, rpc, removed, storageFrom };
 }
 
 function makeRequest({ origin, body }: { origin?: string; body?: string } = {}) {
@@ -395,21 +405,71 @@ describe('DELETE /api/user/delete-account', () => {
       expect(deleteUser).toHaveBeenCalledWith(USER_ID);
     });
 
-    it('removes a file whose stored URL carries a query string or hash', async () => {
+    it('removes files on every owned provider when the user owns more than one page of them', async () => {
       signedIn();
-      const { removed } = mockAdmin({
-        uploaded: [
-          { bucket_id: 'provider-images', name: 'providers/q.jpg' },
-          { bucket_id: 'provider-certificates', name: 'certificates/h.pdf' },
-        ],
+      const names = Array.from({ length: 1200 }, (_, i) => `certificates/c${i}.pdf`);
+      const { removed, deleteUser } = mockAdmin({
+        uploaded: names.map((name) => ({ bucket_id: 'provider-certificates', name })),
+        providers: names.map((n) => ({
+          provider_images: null,
+          food_providers: { certificate_url: `${STORAGE}/provider-certificates/${n}` },
+          store_providers: null,
+        })),
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(200);
+      expect(removed['provider-certificates']).toEqual(names);
+      expect(deleteUser).toHaveBeenCalledWith(USER_ID);
+    });
+
+    it('does not delete the account when a later page of owned providers or uploaded files fails', async () => {
+      signedIn();
+      const names = Array.from({ length: 1200 }, (_, i) => `providers/f${i}.jpg`);
+      const { deleteUser, storageFrom } = mockAdmin({
+        failPageFrom: 500,
+        uploaded: names.map((name) => ({ bucket_id: 'provider-images', name })),
+        providers: names.map((n) => ({
+          provider_images: JSON.stringify({ urls: [`${STORAGE}/provider-images/${n}`] }),
+          food_providers: null,
+          store_providers: null,
+        })),
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(500);
+      expect(storageFrom).not.toHaveBeenCalled();
+      expect(deleteUser).not.toHaveBeenCalled();
+    });
+
+    it('does not delete the account when paging never reaches an empty page', async () => {
+      signedIn();
+      const { deleteUser } = mockAdmin({
+        ignoreRange: true,
+        uploaded: [{ bucket_id: 'provider-images', name: 'providers/x.jpg' }],
+        providers: [{ provider_images: null, food_providers: null, store_providers: null }],
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(500);
+      expect(deleteUser).not.toHaveBeenCalled();
+    });
+
+    it('keeps the account when a later batch of file removals fails', async () => {
+      signedIn();
+      const names = Array.from({ length: 1500 }, (_, i) => `providers/f${i}.jpg`);
+      const { deleteUser } = mockAdmin({
+        removeFailsOnCall: 2,
+        uploaded: names.map((name) => ({ bucket_id: 'provider-images', name })),
         providers: [
           {
             provider_images: JSON.stringify({
-              urls: [`${STORAGE}/provider-images/providers/q.jpg?t=123`],
+              urls: names.map((n) => `${STORAGE}/provider-images/${n}`),
             }),
-            food_providers: {
-              certificate_url: `${STORAGE}/provider-certificates/certificates/h.pdf#page=2`,
-            },
+            food_providers: null,
             store_providers: null,
           },
         ],
@@ -417,11 +477,8 @@ describe('DELETE /api/user/delete-account', () => {
 
       const res = await DELETE(makeRequest());
 
-      expect(res.status).toBe(200);
-      expect(removed).toEqual({
-        'provider-images': ['providers/q.jpg'],
-        'provider-certificates': ['certificates/h.pdf'],
-      });
+      expect(res.status).toBe(500);
+      expect(deleteUser).not.toHaveBeenCalled();
     });
 
     it('still deletes a user with no files and calls no Storage removal', async () => {

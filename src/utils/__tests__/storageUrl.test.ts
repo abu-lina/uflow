@@ -19,4 +19,19 @@ describe('parseStoragePublicUrl', () => {
       path: 'c/x.pdf',
     });
   });
+
+  it('returns null instead of throwing when the Storage URL setting is missing or malformed', () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'not a url');
+    expect(
+      parseStoragePublicUrl('not a url/storage/v1/object/public/provider-images/x.jpg'),
+    ).toBeNull();
+  });
+
+  it('rejects a path with .. segments, raw or percent-encoded', () => {
+    expect(parseStoragePublicUrl(`${STORAGE}/provider-images/../other-bucket/x.jpg`)).toBeNull();
+    expect(
+      parseStoragePublicUrl(`${STORAGE}/provider-images/%2e%2e/other-bucket/x.jpg`),
+    ).toBeNull();
+    expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/%2E%2E/x.jpg`)).toBeNull();
+  });
 });
