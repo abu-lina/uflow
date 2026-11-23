@@ -11,8 +11,10 @@ export function parseStoragePublicUrl(url: string): { bucket: string; path: stri
   const prefix = storagePublicUrlPrefix();
   if (!url.startsWith(prefix)) return null;
   try {
-    // URL resolves dot segments, which could move the bucket, so reject them in the raw text first.
+    // URL resolves dot segments, reads `\` as `/` and drops tab/CR/LF, any of which could move
+    // the bucket, so reject them in the raw text first.
     const raw = decodeURIComponent(url.slice(prefix.length).split(/[?#]/)[0]);
+    if (/[\\\t\r\n]/.test(raw)) return null;
     if (raw.split('/').some((segment) => segment === '.' || segment === '..')) return null;
     // pathname drops any ?query or #hash.
     const objectPath = new URL(url).pathname.slice(new URL(prefix).pathname.length);

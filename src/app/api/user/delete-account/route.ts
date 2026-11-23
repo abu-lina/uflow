@@ -34,13 +34,16 @@ const STORAGE_REMOVE_BATCH = 1000;
 /**
  * Reads every row of a query in pages. The API caps rows per response (possibly below
  * PAGE_SIZE), so it advances by the rows received until a page comes back empty.
- * Returns null on a read error or when MAX_PAGES is reached, so the caller fails closed.
+ * Returns null on a read error, when a page repeats the previous page's first row (the server
+ * ignored the range), or when MAX_PAGES is reached, so the caller fails closed.
  */
 async function readAllRows<T>(
   label: string,
+  rowKey: (row: T) => string,
   readPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
 ): Promise<T[] | null> {
   const rows: T[] = [];
+  let previousFirstKey: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
     const { data, error } = await readPage(rows.length, rows.length + PAGE_SIZE - 1);
     if (error) {
@@ -48,6 +51,12 @@ async function readAllRows<T>(
       return null;
     }
     if (!data?.length) return rows;
+    const firstKey = rowKey(data[0]);
+    if (firstKey === previousFirstKey) {
+      console.error(`[DELETE ACCOUNT] Reading ${label} returned the same page twice`);
+      return null;
+    }
+    previousFirstKey = firstKey;
     rows.push(...data);
   }
   console.error(`[DELETE ACCOUNT] Reading ${label} did not finish within ${MAX_PAGES} pages`);
@@ -114,24 +123,30 @@ export async function DELETE(request: Request) {
 
     // Storage objects don't cascade with the rows, so remove the files the user uploaded first.
     // A failure keeps the account so the user can retry; remove() skips already-missing paths.
-    const providers = await readAllRows('owned providers', (from, to) =>
-      admin
-        .from('providers')
-        .select(
-          'provider_images, food_providers(certificate_url), store_providers(certificate_url)',
-        )
-        .eq('provider_owner_id', user.id)
-        .order('id')
-        .range(from, to),
+    const providers = await readAllRows<OwnedProvider & { id: string }>(
+      'owned providers',
+      (p) => p.id,
+      (from, to) =>
+        admin
+          .from('providers')
+          .select(
+            'id, provider_images, food_providers(certificate_url), store_providers(certificate_url)',
+          )
+          .eq('provider_owner_id', user.id)
+          .order('id')
+          .range(from, to),
     );
     const uploaded =
       providers &&
-      (await readAllRows<UploadedFile>('uploaded files', (from, to) =>
-        admin
-          .rpc('user_uploaded_provider_files', { p_user_id: user.id })
-          .order('bucket_id')
-          .order('name')
-          .range(from, to),
+      (await readAllRows<UploadedFile>(
+        'uploaded files',
+        (f) => `${f.bucket_id}/${f.name}`,
+        (from, to) =>
+          admin
+            .rpc('user_uploaded_provider_files', { p_user_id: user.id })
+            .order('bucket_id')
+            .order('name')
+            .range(from, to),
       ));
     if (!providers || !uploaded) {
       return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
