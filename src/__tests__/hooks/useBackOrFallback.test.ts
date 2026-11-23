@@ -97,7 +97,16 @@ describe('useBackOrFallback (#986)', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it.each(['//evil.example', 'https://evil.example', 'javascript:alert(1)', ''])(
+  it.each([
+    '//evil.example',
+    '/\\evil.example',
+    '/\t/evil.example',
+    '/\r/evil.example',
+    '/\n/evil.example',
+    'https://evil.example',
+    'javascript:alert(1)',
+    '',
+  ])(
     'a fallback that is not a same-origin path (%s) goes to / instead (#995)',
     async (fallback) => {
       const { useBackOrFallback, useTrackInAppNavigation } = await load();
@@ -127,6 +136,28 @@ describe('useBackOrParent (#995)', () => {
 
     expect(replace).toHaveBeenCalledWith('/dashboard/providers/p1/edit');
     expect(back).not.toHaveBeenCalled();
+  });
+
+  it('a trailing slash still falls back to the parent, not the current page', async () => {
+    pathname = '/a/b/';
+    const { useBackOrParent, useTrackInAppNavigation } = await load();
+    renderHook(() => useTrackInAppNavigation());
+    const { result } = renderHook(() => useBackOrParent());
+
+    result.current();
+
+    expect(replace).toHaveBeenCalledWith('/a');
+  });
+
+  it('a top-level page falls back to /', async () => {
+    pathname = '/terms';
+    const { useBackOrParent, useTrackInAppNavigation } = await load();
+    renderHook(() => useTrackInAppNavigation());
+    const { result } = renderHook(() => useBackOrParent());
+
+    result.current();
+
+    expect(replace).toHaveBeenCalledWith('/');
   });
 
   it('in-app entry on an edit sub-page goes back', async () => {
