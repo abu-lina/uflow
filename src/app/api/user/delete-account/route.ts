@@ -123,17 +123,17 @@ export async function DELETE(request: Request) {
 
     // Storage objects don't cascade with the rows, so remove the files the user uploaded first.
     // A failure keeps the account so the user can retry; remove() skips already-missing paths.
-    const providers = await readAllRows<OwnedProvider & { id: string }>(
+    const providers = await readAllRows<OwnedProvider & { provider_id: string }>(
       'owned providers',
-      (p) => p.id,
+      (p) => p.provider_id,
       (from, to) =>
         admin
           .from('providers')
           .select(
-            'id, provider_images, food_providers(certificate_url), store_providers(certificate_url)',
+            'provider_id, provider_images, food_providers(certificate_url), store_providers(certificate_url)',
           )
           .eq('provider_owner_id', user.id)
-          .order('id')
+          .order('provider_id')
           .range(from, to),
     );
     const uploaded =
