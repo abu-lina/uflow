@@ -185,6 +185,10 @@ describe('migration 160: Storage policies for the four upload buckets (#1021)', 
     ['not equal', "bucket_id <> 'avatars'"],
     ['not in', "bucket_id NOT IN ('avatars')"],
     ['not', "NOT (bucket_id = 'avatars')"],
+    ['not like', "bucket_id NOT LIKE 'avatars%'"],
+    ['regex no match', "bucket_id !~ '^avatars'"],
+    ['not around a conjunction', "NOT (auth.uid() IS NULL AND bucket_id = 'avatars')"],
+    ['cast', "(bucket_id)::varchar <> 'avatars'"],
   ])(
     'refuses to run while a policy negates bucket_id (%s), which also covers the four buckets',
     async (_label, expr) => {
@@ -195,6 +199,16 @@ describe('migration 160: Storage policies for the four upload buckets (#1021)', 
     },
     60_000,
   );
+
+  it('still runs when other buckets use the plain positive forms', async () => {
+    const fresh = await freshDb(`
+      CREATE POLICY "avatars in" ON storage.objects FOR SELECT TO public
+        USING (bucket_id IN ('avatars', 'avatars-2') AND owner IS NOT NULL)`);
+    await fresh.exec(MIGRATION);
+    const kept = await fresh.query(`SELECT 1 FROM pg_policies WHERE policyname = 'avatars in'`);
+    expect(kept.rows).toHaveLength(1);
+    await fresh.close();
+  }, 60_000);
 
   it('runs twice without error', async () => {
     await expect(db.exec(MIGRATION)).resolves.toBeDefined();

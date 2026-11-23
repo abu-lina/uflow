@@ -128,6 +128,8 @@ describe('#1021 image pickers match the image buckets (jpeg, png, webp, 5 MB)', 
     const src = readFileSync(resolve(__dirname, '../..', page), 'utf-8');
     expect(src).toContain("accept={IMAGE_TYPES.join(',')}");
     expect(src).toContain('pickAllowedImages(');
+    // Re-picking the same file name must fire onChange again.
+    expect(src).toContain("event.target.value = '';");
     expect(src).not.toContain('accept="image/*"');
   });
 });
