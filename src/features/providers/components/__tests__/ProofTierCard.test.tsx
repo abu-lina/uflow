@@ -612,3 +612,34 @@ describe('ProofTierCard', () => {
     expect(screen.queryByText('providerDetail.proofTier.nextAudit')).not.toBeInTheDocument();
   });
 });
+
+describe('ProofTierCard certificate link (#1031)', () => {
+  const PROVIDER_ID = '11111111-2222-4333-8444-555555555555';
+
+  it('when I open a provider with a certificate, I can open it', () => {
+    render(
+      <ProofTierCard
+        certificateUrl="https://cdn.example.com/cert.pdf"
+        hasCertificate={true}
+        providerId={PROVIDER_ID}
+        reviewStatus="approved"
+        verificationMethod="online"
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'providerDetail.proofTier.viewCertificate' });
+    expect(link).toHaveAttribute('href', `/api/providers/${PROVIDER_ID}/certificate`);
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('shows no certificate link below gold', () => {
+    render(
+      <ProofTierCard
+        hasCertificate={false}
+        providerId={PROVIDER_ID}
+        reviewStatus="approved"
+        verificationMethod="onsite"
+      />,
+    );
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+});

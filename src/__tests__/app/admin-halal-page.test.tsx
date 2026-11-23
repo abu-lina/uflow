@@ -742,3 +742,53 @@ describe('EditHalalPage — admin review footer (#548)', () => {
     expect(source).not.toContain('reviewStatus in localStorage');
   });
 });
+
+describe('EditHalalPage — View certificate (#1031)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it('when I am an admin on the halal edit page and click View certificate, the certificate opens', async () => {
+    mockRequests({
+      food_providers: {
+        no_alcohol: true,
+        no_pork: true,
+        no_gambling: true,
+        verification_method: 'online',
+        has_certificate: true,
+        certificate_url: `https://proj.supabase.co/storage/v1/object/public/provider-certificates/${VALID_ID}/c.pdf`,
+      },
+    });
+    renderPage();
+
+    const link = await screen.findByRole('link', { name: 'adminHalalEdit.viewCertificate' });
+    // The bucket is private; the public-form stored URL 404s, so the link goes through the signing route.
+    expect(link).toHaveAttribute('href', `/api/providers/${VALID_ID}/certificate`);
+  });
+
+  it('does not link a draft certificate that is not saved yet, since the route would open the old one', async () => {
+    mockRequests({
+      food_providers: {
+        verification_method: 'online',
+        has_certificate: true,
+        certificate_url: `https://proj.supabase.co/storage/v1/object/public/provider-certificates/${VALID_ID}/old.pdf`,
+      },
+    });
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        noAlcohol: true,
+        noPork: true,
+        noGambling: true,
+        verificationMethod: 'online',
+        hasCertificate: true,
+        certificateUrl: `https://proj.supabase.co/storage/v1/object/public/provider-certificates/${VALID_ID}/new.pdf`,
+      }),
+    );
+    renderPage();
+
+    expect(await screen.findByText('adminHalalEdit.certificateNotSubmitted')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'adminHalalEdit.viewCertificate' })).toBeNull();
+  });
+});

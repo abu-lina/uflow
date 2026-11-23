@@ -182,6 +182,8 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
   });
 
   const [isUploading, setIsUploading] = useState(false);
+  // #1031: View certificate opens the stored certificate, so it only links when the draft matches it.
+  const [savedCertificateUrl, setSavedCertificateUrl] = useState<string | null>(null);
   // #548: provider row meta drives the review footer (status-gated actions)
   // and supplies expectedUpdatedAt for optimistic concurrency.
   const [providerMeta, setProviderMeta] = useState<ProviderMeta | null>(null);
@@ -234,6 +236,7 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
       }
       if (cancelled) return;
 
+      setSavedCertificateUrl((p.food_providers ?? p.store_providers)?.certificate_url ?? null);
       setProviderMeta({
         providerName: p.provider_name ?? '',
         reviewStatus: p.review_status ?? null,
@@ -738,14 +741,20 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
                           <span className="text-sm font-medium text-[#272727]">
                             {t('adminHalalEdit.existingCertificate')}
                           </span>
-                          <a
-                            className="text-xs text-primary underline"
-                            href={data.certificateUrl}
-                            rel="noopener noreferrer"
-                            target="_blank"
-                          >
-                            {t('adminHalalEdit.viewCertificate')}
-                          </a>
+                          {data.certificateUrl === savedCertificateUrl ? (
+                            <a
+                              className="text-xs text-primary underline"
+                              href={`/api/providers/${id}/certificate`}
+                              rel="noopener noreferrer"
+                              target="_blank"
+                            >
+                              {t('adminHalalEdit.viewCertificate')}
+                            </a>
+                          ) : (
+                            <span className="text-xs text-[#7A7A7A]">
+                              {t('adminHalalEdit.certificateNotSubmitted')}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <button

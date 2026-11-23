@@ -1236,6 +1236,7 @@ export const ps = {
       checkSellsProcessNoPork: 'د خنزیر غوښه نه پلوري او نه پروسس کوي',
       checkMeatIsHalal: 'غوښه حلال ده',
       checkCertificateOnFile: 'د حلال سند په دوسیه کې شته',
+      viewCertificate: 'سند وګورئ',
       checkOnsiteVisit: 'په ځای لیدنه ترسره شوه',
       checkOwnerConfirmed: 'مالک د حلال کړنې تایید کړې',
       whatsMissing: 'د {{nextTier}} لپاره څه نشته؟',
@@ -1509,6 +1510,7 @@ export const ps = {
     },
     attestationWarning: 'د انډول د تصویب نه مخکې ټولې درې تصدیقي پوښتنې باید تایید شوې وي.',
     existingCertificate: 'موجود سند',
+    certificateNotSubmitted: 'نوی سند، د سپارلو وروسته لیدل کیدای شي',
     viewCertificate: 'سند وګورئ',
     derivedTierInfo:
       'د حلال کچه د تایید له طریقې څخه په اوتومات ډول اخیستل کېږي: آنلاین = برنزي، په ځای کې = سپین زري، له سند سره = زرین.',

@@ -1230,6 +1230,7 @@ export const en = {
       checkSellsProcessNoPork: 'Sells and process no pork',
       checkMeatIsHalal: 'Meat is halal-certified',
       checkCertificateOnFile: 'Halal certificate on file',
+      viewCertificate: 'View certificate',
       checkOnsiteVisit: 'On-site visit completed',
       checkOwnerConfirmed: 'Owner confirmed halal practices',
       whatsMissing: "What's missing for {{nextTier}}?",
@@ -1500,6 +1501,7 @@ export const en = {
     attestationWarning:
       'All three attestation questions must be confirmed before the entry can be approved.',
     existingCertificate: 'Existing certificate',
+    certificateNotSubmitted: 'New certificate, viewable after you submit',
     viewCertificate: 'View certificate',
     derivedTierInfo:
       'The halal level is derived automatically from the verification method: Online = Bronze, On-site = Silver, With certificate = Gold.',

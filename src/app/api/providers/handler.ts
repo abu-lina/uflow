@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getUserFromCookie } from '@/lib/supabase/getUserFromCookie';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
-import { storagePublicUrlPrefix } from '@/utils/storageUrl';
+import { parseStoragePublicUrl, storagePublicUrlPrefix } from '@/utils/storageUrl';
 import {
   createProviderOrServiceServer,
   ProviderSubmitError,
@@ -138,8 +138,13 @@ export async function handleProviderSubmit(request: NextRequest, submissionSourc
     const storagePrefix = storagePublicUrlPrefix();
     const isStorageUrl = (url: string) => url.startsWith(storagePrefix);
     const hasBadImage = (formData.imageUrls ?? []).some((url) => !isStorageUrl(url));
+    // #1031: the certificate route signs whatever the row points at, so only accept the
+    // submitter's own upload (upload-certificate stores it as certificates/<uid>-*).
+    const certificate = parseStoragePublicUrl(formData.certificate_url);
     const hasBadCertificate =
-      formData.certificate_url.length > 0 && !isStorageUrl(formData.certificate_url);
+      formData.certificate_url.length > 0 &&
+      (certificate?.bucket !== 'provider-certificates' ||
+        !certificate.path.startsWith(`certificates/${userId}-`));
     if (hasBadImage || hasBadCertificate) {
       return NextResponse.json(
         { code: 'INVALID_MEDIA_URL', error: 'Invalid media URL' },

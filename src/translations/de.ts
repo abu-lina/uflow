@@ -1253,6 +1253,7 @@ export const de = {
       checkSellsProcessNoPork: 'Verkauft und verarbeitet kein Schweinefleisch',
       checkMeatIsHalal: 'Fleisch ist halal',
       checkCertificateOnFile: 'Halal-Zertifikat liegt vor',
+      viewCertificate: 'Zertifikat anzeigen',
       checkOnsiteVisit: 'Vor-Ort-Besuch durchgeführt',
       checkOwnerConfirmed: 'Inhaber hat Halal-Praxis bestätigt',
       whatsMissing: 'Was fehlt noch für {{nextTier}}?',
@@ -1526,6 +1527,7 @@ export const de = {
     attestationWarning:
       'Alle drei Bezeugungsfragen müssen bestätigt sein, bevor der Eintrag freigegeben werden kann.',
     existingCertificate: 'Vorhandenes Zertifikat',
+    certificateNotSubmitted: 'Neues Zertifikat, nach dem Absenden ansehbar',
     viewCertificate: 'Zertifikat anzeigen',
     derivedTierInfo:
       'Das Halal-Level wird automatisch aus der Verifizierungsmethode abgeleitet: Online = Bronze, Vor Ort = Silber, Mit Zertifikat = Gold.',

@@ -1239,6 +1239,7 @@ export const ur = {
       checkSellsProcessNoPork: 'سور کا گوشت نہیں بیچتا یا پروسیس نہیں کرتا',
       checkMeatIsHalal: 'گوشت حلال ہے',
       checkCertificateOnFile: 'حلال سرٹیفیکیٹ دستیاب ہے',
+      viewCertificate: 'سرٹیفکیٹ دیکھیں',
       checkOnsiteVisit: 'موقع پر دورہ مکمل کیا گیا',
       checkOwnerConfirmed: 'مالک نے حلال طریقوں کی تصدیق کی',
       whatsMissing: '{{nextTier}} کے لیے کیا کمی ہے؟',
@@ -1513,6 +1514,7 @@ export const ur = {
     },
     attestationWarning: 'اندراج کی منظوری سے پہلے تینوں تصدیقی سوالات کی تصدیق ضروری ہے۔',
     existingCertificate: 'موجودہ سرٹیفکیٹ',
+    certificateNotSubmitted: 'نیا سرٹیفکیٹ، جمع کرانے کے بعد دیکھا جا سکتا ہے',
     viewCertificate: 'سرٹیفکیٹ دیکھیں',
     derivedTierInfo:
       'حلال درجہ تصدیق کے طریقے سے خودکار طور پر اخذ ہوتا ہے: آن لائن = کانسی، مقام پر = چاندی، سرٹیفکیٹ کے ساتھ = سنہری۔',
