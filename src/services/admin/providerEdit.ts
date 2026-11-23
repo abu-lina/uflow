@@ -11,7 +11,6 @@
  */
 
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { syncPrimaryLocationAddress } from '@/services/providers/locations';
 
 export interface LocationEditData {
   location_id?: string;
@@ -266,16 +265,6 @@ export async function updateProviderFields(
 
   if (!data) {
     throw new Error('Provider not found');
-  }
-
-  // #1019: a save with its own locations list already wrote them in the RPC.
-  if (editData.locations === undefined) {
-    await syncPrimaryLocationAddress(supabase, providerId, {
-      address_street: editData.addressStreet,
-      address_zip: editData.addressZip,
-      address_city: editData.addressCity,
-      address_country: editData.addressCountry,
-    });
   }
 
   return data as Record<string, unknown>;

@@ -10,7 +10,6 @@ import { useLanguage } from '@/providers/LanguageProvider';
 import { supabase } from '@/lib/supabase/client';
 import type { Category } from '@/types/supabase';
 import type { Provider } from '@/services/providers';
-import { syncPrimaryLocationAddress } from '@/services/providers/locations';
 // M-5a: createProviderCommunityServiceRelationship removed (community_services table dropped)
 import { FooterAction } from '@/components/ui/FooterAction';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
@@ -595,13 +594,6 @@ export function ProviderEditForm({
         .eq('provider_id', provider.provider_id);
 
       if (error) throw error;
-
-      await syncPrimaryLocationAddress(supabase, provider.provider_id, {
-        address_street: submitData.street || null,
-        address_zip: submitData.zipCode || null,
-        address_city: submitData.city || null,
-        address_country: submitData.country || null,
-      });
 
       // #254 Secondary Categories: the providers UPDATE above already fired
       // the sync trigger, which reset the junction to the new Primary.
