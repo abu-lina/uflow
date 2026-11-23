@@ -1,8 +1,15 @@
--- #1015: token-gated functions callable without signing in.
--- Waitlist writes go through update_waitlist_entry_with_token or service-role routes.
+-- #1015: hardening
 
 DROP POLICY IF EXISTS "Users can update their own waitlist entry with token" ON public.waitlist;
-REVOKE UPDATE, DELETE, TRUNCATE ON public.waitlist FROM anon, authenticated;
+REVOKE UPDATE, DELETE, TRUNCATE, TRIGGER, REFERENCES ON public.waitlist FROM anon, authenticated;
 
--- The body casts to the unqualified type token_action_scope, so public stays on the path.
-ALTER FUNCTION public.validate_outreach_token(text) SET search_path = public, pg_temp;
+-- Skip, don't abort, where a function is missing or has another signature (see #1018).
+DO $$
+BEGIN
+  IF to_regprocedure('public.validate_outreach_token(text)') IS NOT NULL THEN
+    ALTER FUNCTION public.validate_outreach_token(text) SET search_path = public, pg_temp;
+  END IF;
+  IF to_regprocedure('public.update_waitlist_entry_with_token(text,text,text,boolean,boolean)') IS NOT NULL THEN
+    ALTER FUNCTION public.update_waitlist_entry_with_token(text, text, text, boolean, boolean) SET search_path = public, pg_temp;
+  END IF;
+END $$;
