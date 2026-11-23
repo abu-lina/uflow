@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
 import SearchPage from './page';
 
 let mockSection: 'food' | 'ummah' | 'business' = 'food';
 let mockExtraParams = '';
+let mockPathname = '/search';
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
 const mockBack = vi.fn();
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/',
+  usePathname: () => mockPathname,
   useRouter: () => ({
     push: mockPush,
     back: mockBack,
@@ -295,13 +296,30 @@ describe('Search page Wo defaults and selection behavior', () => {
   describe('back button (#995)', () => {
     let historyLength: ReturnType<typeof vi.spyOn> | undefined;
 
-    afterEach(() => {
-      historyLength?.mockRestore();
+    // A normal tab counts the new-tab page, so history.length is 2 even on a direct link.
+    beforeEach(() => {
+      historyLength = vi.spyOn(window.history, 'length', 'get').mockReturnValue(2);
     });
 
-    it('opened directly with no history, back lands on / without keeping search in history', () => {
-      historyLength = vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
-      render(<SearchPage />);
+    afterEach(() => {
+      historyLength?.mockRestore();
+      mockPathname = '/search';
+    });
+
+    // The hook tracks the entry page in module state; load a fresh hook and page per test.
+    async function renderEnteredFrom(entry: string) {
+      vi.resetModules();
+      const { useTrackInAppNavigation } = await import('@/hooks/useBackOrFallback');
+      mockPathname = entry;
+      const tracker = renderHook(() => useTrackInAppNavigation());
+      mockPathname = '/search';
+      tracker.rerender();
+      const { default: Page } = await import('./page');
+      render(<Page />);
+    }
+
+    it('opened by direct link, back or close lands on /', async () => {
+      await renderEnteredFrom('/search');
 
       fireEvent.click(screen.getByRole('button', { name: 'page back' }));
 
@@ -309,14 +327,28 @@ describe('Search page Wo defaults and selection behavior', () => {
       expect(mockBack).not.toHaveBeenCalled();
     });
 
-    it('with earlier history in the tab, back goes back instead of jumping to /', () => {
-      historyLength = vi.spyOn(window.history, 'length', 'get').mockReturnValue(3);
-      render(<SearchPage />);
+    it('reached from inside the app, back or close returns to the previous page', async () => {
+      await renderEnteredFrom('/food');
 
       fireEvent.click(screen.getByRole('button', { name: 'page back' }));
 
       expect(mockBack).toHaveBeenCalled();
       expect(mockReplace).not.toHaveBeenCalledWith('/');
+    });
+
+    it('changing a filter does not add a history entry', async () => {
+      mockExtraParams = '&city=Berlin&open=wo';
+      render(<SearchPage />);
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: 'Wo: Berlin' })).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Auswahl entfernen' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Values & Amenities' }));
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Inhaber ist Muslim/i }));
+
+      expect(mockReplace).toHaveBeenCalledWith(expect.stringMatching(/^\/search\?/));
+      expect(mockPush).not.toHaveBeenCalled();
     });
   });
 

@@ -169,13 +169,9 @@ describe('back and close at the remaining router.back() sites (#995)', () => {
     });
   });
 
-  it('every router.back() call site in src/ goes through useBackOrFallback or is listed here', () => {
+  it('every router.back() call site in src/ goes through useBackOrFallback', () => {
     const src = join(process.cwd(), 'src');
-    const allowed = new Set([
-      'hooks/useBackOrFallback.ts',
-      // Owner decision on #995: search keeps its window.history.length guard.
-      'app/(public)/search/page.tsx',
-    ]);
+    const allowed = new Set(['hooks/useBackOrFallback.ts']);
     const offenders: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir)) {
