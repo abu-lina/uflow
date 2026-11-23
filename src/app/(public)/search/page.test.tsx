@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SearchPage from './page';
 
@@ -180,7 +180,12 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 vi.mock('@/components/layout/PageHeader', () => ({
-  PageHeader: ({ title }: { title: string }) => <div>{title}</div>,
+  PageHeader: ({ title, onBack }: { title: string; onBack?: () => void }) => (
+    <div>
+      {title}
+      <button aria-label="page back" onClick={onBack} />
+    </div>
+  ),
 }));
 
 vi.mock('@/components/layout/ScrollablePageLayout', () => ({
@@ -284,6 +289,34 @@ describe('Search page Wo defaults and selection behavior', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Wer: For me' })).toBeInTheDocument();
+    });
+  });
+
+  describe('back button (#995)', () => {
+    let historyLength: ReturnType<typeof vi.spyOn> | undefined;
+
+    afterEach(() => {
+      historyLength?.mockRestore();
+    });
+
+    it('opened directly with no history, back lands on / without keeping search in history', () => {
+      historyLength = vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
+      render(<SearchPage />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'page back' }));
+
+      expect(mockReplace).toHaveBeenCalledWith('/');
+      expect(mockBack).not.toHaveBeenCalled();
+    });
+
+    it('with earlier history in the tab, back goes back instead of jumping to /', () => {
+      historyLength = vi.spyOn(window.history, 'length', 'get').mockReturnValue(3);
+      render(<SearchPage />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'page back' }));
+
+      expect(mockBack).toHaveBeenCalled();
+      expect(mockReplace).not.toHaveBeenCalledWith('/');
     });
   });
 

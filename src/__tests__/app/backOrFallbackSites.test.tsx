@@ -2,9 +2,9 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-import { fireEvent, render, renderHook, screen } from '@testing-library/react';
-import type { ComponentType } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { Suspense, type ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { back, push, replace, nav } = vi.hoisted(() => ({
   back: vi.fn(),
@@ -13,6 +13,11 @@ const { back, push, replace, nav } = vi.hoisted(() => ({
   nav: { pathname: '/' },
 }));
 
+// React 18 in tests has no `use`; the edit sub-pages unwrap params with it.
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
+  use: <T,>(x: T): T => x,
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ back, push, replace }),
   usePathname: () => nav.pathname,
@@ -24,46 +29,93 @@ vi.mock('@/components/layout/PageHeader', () => ({
     </button>
   ),
 }));
+vi.mock('@/components/layout/EditSubPageLayout', () => ({
+  EditSubPageLayout: ({
+    primaryButton,
+  }: {
+    primaryButton: { label: string; onClick: () => void };
+  }) => <button onClick={primaryButton.onClick}>{primaryButton.label}</button>,
+}));
 vi.mock('@/providers/LanguageProvider', () => ({
   useLanguage: () => ({ language: 'en', t: (key: string) => key }),
 }));
-vi.mock('@/providers/auth-provider', () => ({ useAuth: () => ({ user: null }) }));
+vi.mock('@/providers/auth-provider', () => ({ useAuth: () => ({ user: null, isLoading: false }) }));
+vi.mock('@/features/auth/services/authService', () => ({ authService: {} }));
 vi.mock('@/config/feature-flags', () => ({ getFeatureFlag: () => true }));
 vi.mock('@/features/chat/components/ChatWidget', () => ({ ChatWidget: () => null }));
 
 type Site = {
   name: string;
   path: string;
-  label: string;
-  load: () => Promise<ComponentType>;
+  button: string;
+  fallback: string;
+  load: () => Promise<ReactElement>;
 };
+
+const user = { id: 'u1', email: 'a@b.de', user_metadata: { full_name: 'Amina K' } };
 
 const sites: Site[] = [
   {
     name: 'terms',
     path: '/terms',
-    label: 'back',
-    load: async () =>
-      (await import('@/app/(public)/terms/TermsOfServiceContent')).TermsOfServiceContent,
+    button: 'back',
+    fallback: '/',
+    load: async () => {
+      const { TermsOfServiceContent } = await import('@/app/(public)/terms/TermsOfServiceContent');
+      return <TermsOfServiceContent />;
+    },
   },
   {
     name: 'privacy',
     path: '/privacy-policy',
-    label: 'back',
-    load: async () =>
-      (await import('@/app/(public)/privacy-policy/PrivacyPolicyContent')).PrivacyPolicyContent,
+    button: 'back',
+    fallback: '/',
+    load: async () => {
+      const { PrivacyPolicyContent } =
+        await import('@/app/(public)/privacy-policy/PrivacyPolicyContent');
+      return <PrivacyPolicyContent />;
+    },
   },
   {
     name: 'impressum',
     path: '/impressum',
-    label: 'back',
-    load: async () => (await import('@/app/(public)/impressum/ImpressumContent')).ImpressumContent,
+    button: 'back',
+    fallback: '/',
+    load: async () => {
+      const { ImpressumContent } = await import('@/app/(public)/impressum/ImpressumContent');
+      return <ImpressumContent />;
+    },
   },
   {
     name: 'chat',
     path: '/chat',
-    label: 'common.close',
-    load: async () => (await import('@/app/(public)/chat/page')).default,
+    button: 'common.close',
+    fallback: '/',
+    load: async () => {
+      const { default: ChatPage } = await import('@/app/(public)/chat/page');
+      return <ChatPage />;
+    },
+  },
+  {
+    name: 'profile edit',
+    path: '/profile/edit',
+    button: 'back',
+    fallback: '/',
+    load: async () => {
+      const { ProfileEditContent } = await import('@/app/(public)/profile/edit/ProfileEditContent');
+      return <ProfileEditContent user={user as never} />;
+    },
+  },
+  {
+    name: 'edit sub-page Save (hours)',
+    path: '/dashboard/providers/p1/edit/hours',
+    button: 'Save',
+    fallback: '/dashboard/providers/p1/edit',
+    load: async () => {
+      const { default: EditHoursPage } =
+        await import('@/app/(dashboard)/dashboard/providers/[id]/edit/hours/page');
+      return <EditHoursPage params={{ id: 'p1' } as unknown as Promise<{ id: string }>} />;
+    },
   },
 ];
 
@@ -75,39 +127,55 @@ async function setup(site: Site, enteredFrom: string) {
   const tracker = renderHook(() => useTrackInAppNavigation());
   nav.pathname = site.path;
   tracker.rerender();
-  const Page = await site.load();
-  render(<Page />);
+  const page = await site.load();
+  await act(async () => {
+    render(<Suspense>{page}</Suspense>);
+  });
 }
 
 describe('back and close at the remaining router.back() sites (#995)', () => {
   beforeEach(() => {
     back.mockClear();
     push.mockClear();
+    replace.mockClear();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ json: () => Promise.resolve({}) })),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   describe.each(sites)('$name', (site) => {
-    it('opened by direct link, back or close lands on /', async () => {
+    it(`opened by direct link, lands on ${site.fallback} without keeping the page in history`, async () => {
       await setup(site, site.path);
 
-      fireEvent.click(screen.getByRole('button', { name: site.label }));
+      fireEvent.click(await screen.findByRole('button', { name: site.button }));
 
-      expect(push).toHaveBeenCalledWith('/');
+      expect(replace).toHaveBeenCalledWith(site.fallback);
+      expect(push).not.toHaveBeenCalled();
       expect(back).not.toHaveBeenCalled();
     });
 
-    it('reached from inside the app, back or close returns to the previous page', async () => {
+    it('reached from inside the app, returns to the previous page', async () => {
       await setup(site, '/food');
 
-      fireEvent.click(screen.getByRole('button', { name: site.label }));
+      fireEvent.click(await screen.findByRole('button', { name: site.button }));
 
       expect(back).toHaveBeenCalled();
-      expect(push).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
     });
   });
 
-  it('every router.back() call site in src/ goes through useBackOrFallback', () => {
+  it('every router.back() call site in src/ goes through useBackOrFallback or is listed here', () => {
     const src = join(process.cwd(), 'src');
-    const allowed = new Set(['hooks/useBackOrFallback.ts']);
+    const allowed = new Set([
+      'hooks/useBackOrFallback.ts',
+      // Owner decision on #995: search keeps its window.history.length guard.
+      'app/(public)/search/page.tsx',
+    ]);
     const offenders: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir)) {
@@ -116,33 +184,6 @@ describe('back and close at the remaining router.back() sites (#995)', () => {
           if (entry !== '__tests__' && entry !== '__mocks__') walk(full);
         } else if (/\.tsx?$/.test(entry) && !allowed.has(relative(src, full))) {
           if (/router\.back\(\)/.test(readFileSync(full, 'utf8')))
-            offenders.push(relative(src, full));
-        }
-      }
-    };
-    walk(src);
-
-    expect(offenders).toEqual([]);
-  });
-
-  it('every useBackOrFallback call outside the #986 detail pages falls back to /', () => {
-    const src = join(process.cwd(), 'src');
-    // Provider and community-service detail keep the /food default from #986.
-    const detailPages = new Set([
-      'app/(public)/community-services/[community_service_id]/CommunityServiceDetailPageClient.tsx',
-      'app/(public)/p/[id]/ProviderDetailPageClient.tsx',
-      'features/providers/components/MobileProviderDetail.tsx',
-      'features/providers/pages/ProviderDetailPage.tsx',
-    ]);
-    const offenders: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir)) {
-        const full = join(dir, entry);
-        if (statSync(full).isDirectory()) {
-          if (entry !== '__tests__' && entry !== '__mocks__' && entry !== 'hooks') walk(full);
-        } else if (/\.tsx?$/.test(entry) && !detailPages.has(relative(src, full))) {
-          const calls = readFileSync(full, 'utf8').match(/useBackOrFallback\([^)]*\)/g) ?? [];
-          if (calls.some((call) => call !== "useBackOrFallback('/')"))
             offenders.push(relative(src, full));
         }
       }
