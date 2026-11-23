@@ -1,5 +1,7 @@
 -- #1001: keep approved food providers above the halal bar when a halal answer is written.
--- Scope: writes to the three answers on food_providers only (RPCs, import, scripts, direct SQL).
+-- Scope: writes to the three answers on food_providers, for providers with listing_type = 'food' only
+-- (RPCs, import, scripts, direct SQL). Stale food_providers rows on stores are ignored: store answers live in
+-- store_providers and stores are out of scope (#998); prod has approved stores with all-false stale rows.
 -- NOT covered (follow-up issue): store_providers (#998), direct providers.review_status = 'approved' writes,
 -- and listing_type changing to food without an extension row.
 -- Fires only when an answer actually changes to a value other than true, so unrelated saves
@@ -26,6 +28,7 @@ BEGIN
          reviewed_at = now(),
          reviewed_by = NULL
    WHERE provider_id = NEW.provider_id
+     AND listing_type = 'food'
      AND review_status = 'approved';
   RETURN NULL;
 END;

@@ -2,7 +2,7 @@
 --   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-halal-guard-trigger.sql
 -- Covers: 3x3x3 grid on an approved row; unrelated saves never flip (even below the bar); non-approved rows untouched;
 -- upsert with unchanged vs changed answers; multi-row UPDATE; admin_update_provider (flip, no flip, updated_at matches
--- the returned row); existing review_feedback and reviewed_* handling; single-column writes; INSERT path per column; no EXECUTE for API roles.
+-- the returned row); existing review_feedback and reviewed_* handling; single-column writes; INSERT path per column; approved stores with stale rows are ignored; no EXECUTE for API roles.
 BEGIN;
 
 -- Known state: answers, status, feedback, reviewer. Writes answers first (status is set after, so the guard stays quiet).
@@ -31,6 +31,7 @@ DECLARE
   v_res jsonb;
   v_row public.providers;
   v_col text;
+  v_store uuid;
   v_bad boolean;
 BEGIN
   SELECT user_id INTO v_admin FROM public.users WHERE role = 'admin' ORDER BY user_id LIMIT 1;
@@ -147,6 +148,23 @@ BEGIN
       END IF;
     END LOOP;
   END LOOP;
+
+  -- 8b. Approved STORE with a stale food_providers row: never flipped (stores are out of scope, #998).
+  SELECT provider_id INTO v_store FROM public.providers
+    WHERE listing_type = 'food' AND provider_id <> v_pid ORDER BY provider_id LIMIT 1;
+  IF v_store IS NULL THEN RAISE EXCEPTION 'seed needs a second provider to act as the store'; END IF;
+  PERFORM pg_temp.reset_row(v_store, true, true, true, 'pending', NULL, NULL);
+  UPDATE public.providers SET listing_type = 'store' WHERE provider_id = v_store;
+  DELETE FROM public.food_providers WHERE provider_id = v_store;
+  UPDATE public.providers SET review_status = 'approved' WHERE provider_id = v_store;
+  INSERT INTO public.food_providers (provider_id, no_alcohol, no_pork, no_gambling) VALUES (v_store, false, false, false);
+  IF pg_temp.status_of(v_store) <> 'approved' THEN RAISE EXCEPTION 'insert flipped an approved store'; END IF;
+  UPDATE public.food_providers SET no_alcohol = true, no_pork = NULL, no_gambling = true WHERE provider_id = v_store;
+  UPDATE public.food_providers SET no_alcohol = false WHERE provider_id = v_store;
+  IF pg_temp.status_of(v_store) <> 'approved' THEN RAISE EXCEPTION 'true -> false flipped an approved store'; END IF;
+  UPDATE public.food_providers SET no_pork = false WHERE provider_id = v_store;
+  IF pg_temp.status_of(v_store) <> 'approved' THEN RAISE EXCEPTION 'NULL -> false flipped an approved store'; END IF;
+  -- The food case still flips (section 8 runs the same writes on a food listing).
 
   -- 9. The trigger function is not an API endpoint.
   IF has_function_privilege('anon', 'public.guard_food_provider_halal()', 'EXECUTE')
