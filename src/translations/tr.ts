@@ -1512,6 +1512,7 @@ export const tr = {
     },
     attestationWarning: 'Kayıt onaylanmadan önce üç onay sorusunun da doğrulanması gerekir.',
     existingCertificate: 'Mevcut sertifika',
+    certificateNotSubmitted: 'Yeni sertifika, gönderdikten sonra görüntülenebilir',
     viewCertificate: 'Sertifikayı görüntüle',
     derivedTierInfo:
       'Helal seviyesi, doğrulama yönteminden otomatik olarak türetilir: Çevrimiçi = Bronz, Yerinde = Gümüş, Sertifikalı = Altın.',

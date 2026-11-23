@@ -1493,6 +1493,7 @@ export const ar = {
     },
     attestationWarning: 'يجب تأكيد أسئلة التوثيق الثلاثة كلها قبل الموافقة على الإدخال.',
     existingCertificate: 'الشهادة الموجودة',
+    certificateNotSubmitted: 'شهادة جديدة، يمكن عرضها بعد الإرسال',
     viewCertificate: 'عرض الشهادة',
     derivedTierInfo:
       'يُشتق مستوى الحلال تلقائيًا من طريقة التحقق: عبر الإنترنت = برونزي، في الموقع = فضي، مع شهادة = ذهبي.',

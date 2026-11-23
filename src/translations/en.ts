@@ -1501,6 +1501,7 @@ export const en = {
     attestationWarning:
       'All three attestation questions must be confirmed before the entry can be approved.',
     existingCertificate: 'Existing certificate',
+    certificateNotSubmitted: 'New certificate, viewable after you submit',
     viewCertificate: 'View certificate',
     derivedTierInfo:
       'The halal level is derived automatically from the verification method: Online = Bronze, On-site = Silver, With certificate = Gold.',

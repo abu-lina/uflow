@@ -25,13 +25,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!UUID_REGEX.test(id)) return notFound();
 
   const supabase = await createSupabaseCallerClient();
-  const { data } = await supabase
+  const { data, error: readError } = await supabase
     .from('food_providers')
-    .select('certificate_url')
+    .select('has_certificate, certificate_url')
     .eq('provider_id', id)
     .maybeSingle();
+  if (readError) {
+    return NextResponse.json({ error: 'Failed to load certificate' }, { status: 500 });
+  }
 
-  const object = data?.certificate_url ? parseStoragePublicUrl(data.certificate_url) : null;
+  // Same rule as gold (computeSealTier): the flag and a stored file.
+  const object =
+    data?.has_certificate && data.certificate_url
+      ? parseStoragePublicUrl(data.certificate_url)
+      : null;
   if (object?.bucket !== BUCKET) return notFound();
 
   const { data: signed, error } = await getSupabaseAdmin()

@@ -1527,6 +1527,7 @@ export const de = {
     attestationWarning:
       'Alle drei Bezeugungsfragen müssen bestätigt sein, bevor der Eintrag freigegeben werden kann.',
     existingCertificate: 'Vorhandenes Zertifikat',
+    certificateNotSubmitted: 'Neues Zertifikat, nach dem Absenden ansehbar',
     viewCertificate: 'Zertifikat anzeigen',
     derivedTierInfo:
       'Das Halal-Level wird automatisch aus der Verifizierungsmethode abgeleitet: Online = Bronze, Vor Ort = Silber, Mit Zertifikat = Gold.',

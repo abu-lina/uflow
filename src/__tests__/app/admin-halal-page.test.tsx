@@ -766,4 +766,29 @@ describe('EditHalalPage — View certificate (#1031)', () => {
     // The bucket is private; the public-form stored URL 404s, so the link goes through the signing route.
     expect(link).toHaveAttribute('href', `/api/providers/${VALID_ID}/certificate`);
   });
+
+  it('does not link a draft certificate that is not saved yet, since the route would open the old one', async () => {
+    mockRequests({
+      food_providers: {
+        verification_method: 'online',
+        has_certificate: true,
+        certificate_url: `https://proj.supabase.co/storage/v1/object/public/provider-certificates/${VALID_ID}/old.pdf`,
+      },
+    });
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        noAlcohol: true,
+        noPork: true,
+        noGambling: true,
+        verificationMethod: 'online',
+        hasCertificate: true,
+        certificateUrl: `https://proj.supabase.co/storage/v1/object/public/provider-certificates/${VALID_ID}/new.pdf`,
+      }),
+    );
+    renderPage();
+
+    expect(await screen.findByText('adminHalalEdit.certificateNotSubmitted')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'adminHalalEdit.viewCertificate' })).toBeNull();
+  });
 });

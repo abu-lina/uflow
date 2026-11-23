@@ -37,7 +37,10 @@ describe('GET /api/providers/[id]/certificate (#1031)', () => {
     vi.clearAllMocks();
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', SUPABASE_URL);
     mockCheckRateLimit.mockReturnValue(true);
-    mockRow.mockResolvedValue({ data: { certificate_url: STORED }, error: null });
+    mockRow.mockResolvedValue({
+      data: { has_certificate: true, certificate_url: STORED },
+      error: null,
+    });
     mockCreateSignedUrl.mockResolvedValue({ data: { signedUrl: SIGNED }, error: null });
   });
 
@@ -61,12 +64,31 @@ describe('GET /api/providers/[id]/certificate (#1031)', () => {
 
   it('never signs an object outside provider-certificates', async () => {
     mockRow.mockResolvedValue({
-      data: { certificate_url: `${SUPABASE_URL}/storage/v1/object/public/zakat-images/x.png` },
+      data: {
+        has_certificate: true,
+        certificate_url: `${SUPABASE_URL}/storage/v1/object/public/zakat-images/x.png`,
+      },
       error: null,
     });
 
     expect((await get()).status).toBe(404);
     expect(mockCreateSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a leftover URL when the certificate flag is off', async () => {
+    mockRow.mockResolvedValue({
+      data: { has_certificate: false, certificate_url: STORED },
+      error: null,
+    });
+
+    expect((await get()).status).toBe(404);
+    expect(mockCreateSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it('answers 500 when the row cannot be read', async () => {
+    mockRow.mockResolvedValue({ data: null, error: { message: 'down' } });
+
+    expect((await get()).status).toBe(500);
   });
 
   it('answers 404 for an id that is not a uuid without querying', async () => {
