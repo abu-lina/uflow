@@ -39,7 +39,7 @@ function mockAdmin({
   removeError = false,
   uploaded = [] as { bucket_id: string; name: string }[],
   uploadedError = false,
-  failPageFrom = Infinity, // reads starting at or after this row offset fail
+  providersFailPageFrom = Infinity, // owned-providers reads starting at or after this offset fail
   removeFailsOnCall = Infinity, // 1-based remove() call that fails
   ignoreRange = false, // server returns the first page for every range
 } = {}) {
@@ -54,10 +54,8 @@ function mockAdmin({
   });
   // Mimics PostgREST: rows come back only through order().range(), capped at the server max rows.
   const MAX_ROWS = 500; // below the route's page size: a project can lower max rows
-  function pagedQuery<T>(rows: T[], failed: boolean) {
+  function pagedQuery<T>(rows: T[], failed: boolean, failPageFrom = Infinity) {
     const range = vi.fn(async (start: number, end: number) => {
-      // Gives up after 10,000 reads so an unbounded loop ends (and the test fails) instead of hanging.
-      if (ignoreRange && range.mock.calls.length > 10_000) return { data: [], error: null };
       const from = ignoreRange ? 0 : start;
       if (failed || start >= failPageFrom) return { data: null, error: { message: 'read failed' } };
       return { data: rows.slice(from, Math.min(end + 1, from + MAX_ROWS)), error: null };
@@ -65,7 +63,11 @@ function mockAdmin({
     const query = { order: vi.fn(() => query), range };
     return query;
   }
-  const providersQuery = pagedQuery(providers, providersError);
+  const providersQuery = pagedQuery(
+    providers.map((p, i) => ({ id: `provider-${i}`, ...(p as object) })),
+    providersError,
+    providersFailPageFrom,
+  );
   const eq = vi.fn(() => providersQuery);
   const select = vi.fn(() => ({ eq }));
   const rpcQuery = pagedQuery(uploaded, uploadedError);
@@ -90,7 +92,18 @@ function mockAdmin({
     storage: { from: storageFrom },
     auth: { admin: { deleteUser } },
   } as never);
-  return { calls, from, insert, deleteUser, eq, rpc, removed, storageFrom };
+  return {
+    calls,
+    from,
+    insert,
+    deleteUser,
+    eq,
+    rpc,
+    removed,
+    storageFrom,
+    providersQuery,
+    rpcQuery,
+  };
 }
 
 function makeRequest({ origin, body }: { origin?: string; body?: string } = {}) {
@@ -424,11 +437,11 @@ describe('DELETE /api/user/delete-account', () => {
       expect(deleteUser).toHaveBeenCalledWith(USER_ID);
     });
 
-    it('does not delete the account when a later page of owned providers or uploaded files fails', async () => {
+    it('does not delete the account when a later page of owned providers fails', async () => {
       signedIn();
       const names = Array.from({ length: 1200 }, (_, i) => `providers/f${i}.jpg`);
       const { deleteUser, storageFrom } = mockAdmin({
-        failPageFrom: 500,
+        providersFailPageFrom: 500,
         uploaded: names.map((name) => ({ bucket_id: 'provider-images', name })),
         providers: names.map((n) => ({
           provider_images: JSON.stringify({ urls: [`${STORAGE}/provider-images/${n}`] }),
@@ -446,7 +459,7 @@ describe('DELETE /api/user/delete-account', () => {
 
     it('does not delete the account when paging never reaches an empty page', async () => {
       signedIn();
-      const { deleteUser } = mockAdmin({
+      const { deleteUser, providersQuery } = mockAdmin({
         ignoreRange: true,
         uploaded: [{ bucket_id: 'provider-images', name: 'providers/x.jpg' }],
         providers: [{ provider_images: null, food_providers: null, store_providers: null }],
@@ -456,12 +469,14 @@ describe('DELETE /api/user/delete-account', () => {
 
       expect(res.status).toBe(500);
       expect(deleteUser).not.toHaveBeenCalled();
+      // Stops as soon as a page repeats the previous one, instead of piling up rows.
+      expect(providersQuery.range).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps the account when a later batch of file removals fails', async () => {
+    it('keeps the account, with earlier batches already removed, when a later batch of file removals fails', async () => {
       signedIn();
       const names = Array.from({ length: 1500 }, (_, i) => `providers/f${i}.jpg`);
-      const { deleteUser } = mockAdmin({
+      const { deleteUser, removed } = mockAdmin({
         removeFailsOnCall: 2,
         uploaded: names.map((name) => ({ bucket_id: 'provider-images', name })),
         providers: [
@@ -478,6 +493,7 @@ describe('DELETE /api/user/delete-account', () => {
       const res = await DELETE(makeRequest());
 
       expect(res.status).toBe(500);
+      expect(removed['provider-images']).toEqual(names.slice(0, 1000));
       expect(deleteUser).not.toHaveBeenCalled();
     });
 

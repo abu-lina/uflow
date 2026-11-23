@@ -34,4 +34,18 @@ describe('parseStoragePublicUrl', () => {
     ).toBeNull();
     expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/%2E%2E/x.jpg`)).toBeNull();
   });
+
+  it('rejects a path with backslashes, raw or percent-encoded, that URL parsing would turn into dot segments', () => {
+    expect(parseStoragePublicUrl(`${STORAGE}/provider-images\\..\\other/x.jpg`)).toBeNull();
+    expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/..\\x.jpg`)).toBeNull();
+    expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/..%5cx.jpg`)).toBeNull();
+    expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/..%5Cx.jpg`)).toBeNull();
+  });
+
+  it('rejects a path with a tab, CR or LF that URL parsing would drop', () => {
+    expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/.\t./x.jpg`)).toBeNull();
+    expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/.\r./x.jpg`)).toBeNull();
+    expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/.\n./x.jpg`)).toBeNull();
+    expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/.%0a./x.jpg`)).toBeNull();
+  });
 });
