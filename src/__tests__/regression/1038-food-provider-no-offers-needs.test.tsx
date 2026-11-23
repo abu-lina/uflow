@@ -278,9 +278,10 @@ describe('desktop create form (UnifiedProviderCreateForm)', () => {
 
   it('when I submit a business provider without offers, I am told offers are required', async () => {
     formData = baseFormData({ category: 'cat-store' });
-    const { container } = render(<UnifiedProviderCreateForm />);
+    render(<UnifiedProviderCreateForm />);
     await screen.findByText('create.basics.whatIOffer');
-    fireEvent.submit(container.querySelector('form')!);
+    // The button is disabled, so dispatch the form submit (e.g. Enter in a field).
+    fireEvent.submit(registerButton());
     expect(toast.error).toHaveBeenCalledWith('submissionValidation.fieldRequired');
     expect(mockCreateProviderOrService).not.toHaveBeenCalled();
   });
