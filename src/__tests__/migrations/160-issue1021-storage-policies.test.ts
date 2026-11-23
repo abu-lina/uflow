@@ -170,6 +170,32 @@ describe('migration 160: Storage policies for the four upload buckets (#1021)', 
     await fresh.close();
   }, 60_000);
 
+  it('leaves a policy for a bucket whose name only starts like one of the four', async () => {
+    const fresh = await freshDb(`CREATE POLICY "old images read" ON storage.objects
+      FOR SELECT TO public USING (bucket_id = 'provider-images-old')`);
+    await fresh.exec(MIGRATION);
+    const kept = await fresh.query(
+      `SELECT 1 FROM pg_policies WHERE policyname = 'old images read'`,
+    );
+    expect(kept.rows).toHaveLength(1);
+    await fresh.close();
+  }, 60_000);
+
+  it.each([
+    ['not equal', "bucket_id <> 'avatars'"],
+    ['not in', "bucket_id NOT IN ('avatars')"],
+    ['not', "NOT (bucket_id = 'avatars')"],
+  ])(
+    'refuses to run while a policy negates bucket_id (%s), which also covers the four buckets',
+    async (_label, expr) => {
+      const fresh = await freshDb(`CREATE POLICY "negated" ON storage.objects
+        FOR INSERT TO authenticated WITH CHECK (${expr})`);
+      await expect(fresh.exec(MIGRATION)).rejects.toThrow(/negated/);
+      await fresh.close();
+    },
+    60_000,
+  );
+
   it('runs twice without error', async () => {
     await expect(db.exec(MIGRATION)).resolves.toBeDefined();
   });

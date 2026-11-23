@@ -51,6 +51,8 @@ vi.mock('@/components/ui/FooterAction', () => ({
 }));
 
 import { validateCertificateFile } from '@/lib/validations/certificate';
+import { IMAGE_MAX_BYTES, IMAGE_TYPES, pickAllowedImages } from '@/lib/validations/image';
+import { toast } from 'sonner';
 import EditImagesPage from '@/app/(public)/profile/providers/[provider_id]/edit/images/page';
 
 describe('#1021 profile edit images page', () => {
@@ -72,6 +74,61 @@ describe('#1021 profile edit images page', () => {
 
     await waitFor(() => expect(mockUpload).toHaveBeenCalledTimes(1));
     expect(mockUpload.mock.calls[0][0]).toMatch(new RegExp(`^providers/${USER_ID}-`));
+  });
+
+  it('drops an image type the bucket refuses, shows an error and uploads only the rest', async () => {
+    const params = { provider_id: 'p-1' } as unknown as Promise<{ provider_id: string }>;
+    const { container } = render(<EditImagesPage params={params} />);
+    const save = await screen.findByLabelText('editProvider.editImages.saveAria');
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input.accept).toBe('image/jpeg,image/png,image/webp');
+    fireEvent.change(input, {
+      target: {
+        files: [
+          new File(['x'], 'anim.gif', { type: 'image/gif' }),
+          new File(['x'], 'photo.webp', { type: 'image/webp' }),
+        ],
+      },
+    });
+
+    expect(toast.error).toHaveBeenCalledWith('common.imageTooLargeOrType');
+    fireEvent.click(save);
+    await waitFor(() => expect(mockUpload).toHaveBeenCalledTimes(1));
+    expect(mockUpload.mock.calls[0][0]).toMatch(/\.webp$/);
+  });
+});
+
+describe('#1021 image pickers match the image buckets (jpeg, png, webp, 5 MB)', () => {
+  const file = (type: string, size = 1) => new File([new Uint8Array(size)], 'f', { type });
+
+  it('keeps allowed images and reports the refused ones', () => {
+    const onRejected = vi.fn();
+    const ok = IMAGE_TYPES.map((type) => file(type));
+    const picked = pickAllowedImages(
+      [...ok, file('image/gif'), file('image/heic'), file('image/png', IMAGE_MAX_BYTES + 1)],
+      onRejected,
+    );
+    expect(picked).toEqual(ok);
+    expect(onRejected).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not report anything when every image is allowed', () => {
+    const onRejected = vi.fn();
+    expect(pickAllowedImages([file('image/jpeg', IMAGE_MAX_BYTES)], onRejected)).toHaveLength(1);
+    expect(pickAllowedImages(null, onRejected)).toEqual([]);
+    expect(onRejected).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'app/(public)/create/media/images/page.tsx',
+    'app/(public)/profile/providers/[provider_id]/edit/images/page.tsx',
+    'app/(dashboard)/dashboard/providers/[id]/edit/images/page.tsx',
+    'app/(dashboard)/dashboard/community-services/[id]/edit/images/page.tsx',
+  ])('%s filters picked files through the shared image check', (page) => {
+    const src = readFileSync(resolve(__dirname, '../..', page), 'utf-8');
+    expect(src).toContain("accept={IMAGE_TYPES.join(',')}");
+    expect(src).toContain('pickAllowedImages(');
+    expect(src).not.toContain('accept="image/*"');
   });
 });
 
