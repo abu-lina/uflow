@@ -22,6 +22,8 @@ import {
 } from '@/lib/validations/submissionSchemas';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
+import { supabase } from '@/lib/supabase/client';
+import { hasOffersAndNeeds } from '@/features/providers/utils/listingType';
 
 export default function MediaUploadPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -96,6 +98,24 @@ export default function MediaUploadPage() {
         t('submissionValidation.fieldRequired', { field: labelKey ? t(labelKey) : issueField }),
       );
       return;
+    }
+
+    // #1038: store/ummah providers need an offer; food has none. If the lookup
+    // fails, the server's OFFERS_REQUIRED check still applies.
+    if (formData.offers_ids.length === 0) {
+      const { data: category } = await supabase
+        .from('categories')
+        .select('applicable_section, slug, name_en, name_de')
+        .eq('category_id', formData.category)
+        .maybeSingle();
+      if (hasOffersAndNeeds(category ?? undefined)) {
+        toast.error(
+          t('submissionValidation.fieldRequired', {
+            field: t(submissionFieldLabelKeys.offers_ids),
+          }),
+        );
+        return;
+      }
     }
 
     try {

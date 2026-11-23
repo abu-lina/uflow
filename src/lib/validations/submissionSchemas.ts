@@ -38,18 +38,21 @@ export const importSubmissionSchema = z.object({
 });
 
 /**
- * Owner flow required set: the existing basics set (title, category, at least
- * one offer) plus a full address (street, zip, city, country), at least
- * one image, and all three halal answers. Online businesses are exempt from
- * the address requirement. The halal step is part of the wizard for every
- * owner submission, so the answers are required uniformly; the service-layer
- * guard in mutations.ts scopes its enforcement to food/store.
+ * Owner flow required set: the basics set (title, category) plus a full
+ * address (street, zip, city, country), at least one image, and all three
+ * halal answers. Online businesses are exempt from the address requirement.
+ * The halal step is part of the wizard for every owner submission, so the
+ * answers are required uniformly; the service-layer guard in mutations.ts
+ * scopes its enforcement to food/store.
+ * Offers are not required here: food providers have none (#1038). Store and
+ * ummah providers need one; the forms, /create/media and the server check it
+ * because this schema cannot see the category's listing type.
  */
 export const ownerSubmissionSchema = z
   .object({
     title: z.string().trim().min(1),
     category: z.string().trim().min(1),
-    offers_ids: z.array(z.string()).min(1),
+    offers_ids: z.array(z.string()),
     images: z.array(z.unknown()).min(1),
     isOnlineBusiness: z.boolean(),
     street: z.string().optional(),

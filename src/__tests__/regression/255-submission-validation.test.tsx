@@ -153,11 +153,11 @@ describe('ownerSubmissionSchema', () => {
     }
   });
 
-  it('rejects missing offers and missing images, naming the field', () => {
-    const noOffers = ownerSubmissionSchema.safeParse({ ...validOwner, offers_ids: [] });
-    expect(noOffers.success).toBe(false);
-    if (!noOffers.success) expect(firstIssueField(noOffers.error)).toBe('offers_ids');
+  it('accepts missing offers (#1038: food has none; basics step gates store/ummah)', () => {
+    expect(ownerSubmissionSchema.safeParse({ ...validOwner, offers_ids: [] }).success).toBe(true);
+  });
 
+  it('rejects missing images, naming the field', () => {
     const noImages = ownerSubmissionSchema.safeParse({ ...validOwner, images: [] });
     expect(noImages.success).toBe(false);
     if (!noImages.success) expect(firstIssueField(noImages.error)).toBe('images');

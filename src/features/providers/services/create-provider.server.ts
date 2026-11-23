@@ -7,6 +7,7 @@ import { makeProviderKey } from '@/lib/import/joinhalal';
 import { CITY_ALIASES } from '@/lib/enrichment/delivery-platform/city-coords';
 import { lookupCanonicalCity } from './city-geocode.server';
 import type { CreateProviderResult } from './mutations';
+import { listingTypeForCategory, type ListingType } from '@/features/providers/utils/listingType';
 
 /** ProviderFormData minus File fields, plus already-uploaded public image URLs. */
 export type CreateProviderPayload = Omit<ProviderFormData, 'images' | 'certificate_file'> & {
@@ -20,7 +21,11 @@ export type CreateProviderPayload = Omit<ProviderFormData, 'images' | 'certifica
 /** Error codes the /api/providers route maps to statuses and the client maps
  * to localised copy. Opaque by contract (#577/#582): never leak internals. */
 export type ProviderSubmitErrorCode =
-  'CATEGORY_UNKNOWN' | 'CITY_NOT_SUPPORTED' | 'HALAL_ATTESTATION_REQUIRED' | 'PROVIDER_DUPLICATE';
+  | 'CATEGORY_UNKNOWN'
+  | 'CITY_NOT_SUPPORTED'
+  | 'HALAL_ATTESTATION_REQUIRED'
+  | 'OFFERS_REQUIRED'
+  | 'PROVIDER_DUPLICATE';
 
 export interface DuplicateProviderMatch {
   /** Only ever set for approved matches. A pending row is RLS-invisible to
@@ -122,47 +127,6 @@ async function syncEntityRelations(
   }
 }
 
-type ListingType = 'food' | 'store' | 'ummah';
-
-/**
- * Fallback for categories whose live `applicable_section` cannot be mapped to
- * a listing type ('all', the schema default, lands here). Keyed off the
- * category `slug` — the one stable identifier across environments, since
- * category ids diverge between prod, dev and local. Values measured from 569
- * existing prod providers on these categories (#606 gate decision).
- * German-slug aliases cover environments where `slug` was never backfilled.
- */
-const UNMAPPED_SECTION_CATEGORY_LISTING: Record<string, ListingType> = {
-  'food-drink': 'food',
-  'essen-trinken': 'food',
-  'crafts-repair': 'store',
-  'handwerk-reparatur': 'store',
-  education: 'store',
-  'bildung-lernen': 'store',
-  other: 'food',
-  sonstiges: 'food',
-  services: 'store',
-  dienstleistungen: 'store',
-  'community-support': 'ummah',
-  'gemeinschaft-spenden': 'ummah',
-};
-
-/** Same slug recipe as migration 125: lowercase, umlauts expanded, runs of
- * non-alphanumerics collapsed to '-'. */
-function slugifyCategoryName(name: string): string {
-  return name
-    .replace(/ä/g, 'ae')
-    .replace(/ö/g, 'oe')
-    .replace(/ü/g, 'ue')
-    .replace(/ß/g, 'ss')
-    .replace(/Ä/g, 'ae')
-    .replace(/Ö/g, 'oe')
-    .replace(/Ü/g, 'ue')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 /**
  * Resolves providers.listing_type (NOT NULL, no default) for a category.
  * Chain (#606): live applicable_section → slug-keyed fallback map → 'food'
@@ -191,17 +155,8 @@ async function resolveListingType(
     return 'category_not_found';
   }
 
-  if (['food', 'store', 'ummah'].includes(data.applicable_section)) {
-    return data.applicable_section as ListingType;
-  }
-
-  const slugCandidates = [data.slug, data.name_en, data.name_de]
-    .filter((v): v is string => typeof v === 'string' && v.length > 0)
-    .map((v) => slugifyCategoryName(v));
-  for (const candidate of slugCandidates) {
-    const mapped = UNMAPPED_SECTION_CATEGORY_LISTING[candidate];
-    if (mapped) return mapped;
-  }
+  const listingType = listingTypeForCategory(data);
+  if (listingType) return listingType;
 
   console.warn({
     event: 'listing_type_defaulted',
@@ -548,6 +503,19 @@ export async function createProviderOrServiceServer(
     );
   }
 
+  // #1038: owners of store/ummah providers must pick at least one offer; food
+  // providers have none. Recommend and import flows never ask for offers.
+  if (
+    actor.isOwner &&
+    (resolvedListingType === 'store' || resolvedListingType === 'ummah') &&
+    (formData.offers_ids ?? []).length === 0
+  ) {
+    throw new ProviderSubmitError(
+      'OFFERS_REQUIRED',
+      'Provider submission rejected: store and community providers need at least one offer.',
+    );
+  }
+
   // Defence in depth (#415): food/store submissions must carry a deliberate
   // answer on all three halal attestations — true (yes), false (no), or
   // explicit null ("not sure"); undefined means the question was never
@@ -622,6 +590,21 @@ export async function createProviderOrServiceServer(
     throw providerError;
   }
 
+  // Food providers have no offers or needs (#1038); drop any picks left over
+  // from a category switch, and log it so unmapped categories show up.
+  const isFood = resolvedListingType === 'food';
+  const droppedOffers = isFood ? (formData.offers_ids ?? []).length : 0;
+  const droppedNeeds = isFood ? (formData.needs_ids ?? []).length : 0;
+  if (droppedOffers > 0 || droppedNeeds > 0) {
+    console.warn({
+      event: 'offers_needs_dropped_for_food',
+      provider_id: generatedProviderId,
+      category_id: formData.category,
+      offers: droppedOffers,
+      needs: droppedNeeds,
+    });
+  }
+
   try {
     await Promise.all([
       syncEntityRelations(
@@ -630,7 +613,7 @@ export async function createProviderOrServiceServer(
         'provider_id',
         'offer_id',
         generatedProviderId,
-        formData.offers_ids || [],
+        isFood ? [] : formData.offers_ids || [],
       ),
       syncEntityRelations(
         admin,
@@ -638,7 +621,7 @@ export async function createProviderOrServiceServer(
         'provider_id',
         'need_id',
         generatedProviderId,
-        formData.needs_ids || [],
+        isFood ? [] : formData.needs_ids || [],
       ),
       createPrimaryLocation(admin, generatedProviderId, formData),
     ]);

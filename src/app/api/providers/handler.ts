@@ -78,6 +78,11 @@ const SUBMIT_ERROR_MAP: Record<
     error: 'Please answer all attestation questions.',
     field: 'attestation',
   },
+  OFFERS_REQUIRED: {
+    status: 400,
+    error: 'Please select at least one offer.',
+    field: 'offers_ids',
+  },
   PROVIDER_DUPLICATE: { status: 409, error: 'This provider already exists.' },
 };
 

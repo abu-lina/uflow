@@ -16,6 +16,7 @@ import type { Offer, Need } from '@/types/offer';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
+import { hasOffersAndNeeds } from '@/features/providers/utils/listingType';
 
 interface ProviderCreateFormProps {
   onNextStep?: () => void;
@@ -44,6 +45,10 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
   const emailInputRef = useRef<HTMLInputElement>(null);
 
   const { formData, updateFormData } = useFormData();
+  // null until the selected category is loaded; Next stays disabled meanwhile.
+  const showOffersAndNeeds = hasOffersAndNeeds(
+    categories.find((cat) => cat.category_id === formData.category),
+  );
 
   // Determine if in recommendation mode
   const isRecommendationMode = formData.creationMode === 'recommendation';
@@ -171,7 +176,7 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
           toast.error(
             language === 'de' ? 'Bitte wählen Sie eine Kategorie aus' : 'Please select a category',
           );
-        } else if (!formData.offers_ids || formData.offers_ids.length === 0) {
+        } else if (showOffersAndNeeds && formData.offers_ids.length === 0) {
           toast.error(
             language === 'de'
               ? 'Bitte wählen Sie mindestens ein Angebot aus'
@@ -191,12 +196,17 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
     } else {
       nextStep();
     }
-  }, [currentStep, formData, onNextStep, language, nextStep]);
+  }, [currentStep, formData, onNextStep, language, nextStep, showOffersAndNeeds]);
 
   function isStepValid(step: number, data: ProviderFormData) {
     switch (step) {
       case 0:
-        return !!data.title && !!data.category && data.offers_ids.length > 0;
+        return (
+          !!data.title &&
+          !!data.category &&
+          showOffersAndNeeds !== null &&
+          (!showOffersAndNeeds || data.offers_ids.length > 0)
+        );
       case 1:
         // If it's an online business, no location is required
         if (data.isOnlineBusiness) {
@@ -309,69 +319,73 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
                     />
                   </button>
 
-                  {/* What I Offer Field */}
-                  <button
-                    className="flex min-h-[54px] w-full rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm"
-                    type="button"
-                    onClick={() => router.push('/create/basics/offers')}
-                  >
-                    <div className="flex flex-1 flex-col items-start gap-1">
-                      <span className="text-xs font-normal leading-[15px] text-[#999999]">
-                        {t('create.basics.whatIOffer')}
-                      </span>
-                      <div className="break-words text-left text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727]">
-                        {formData.offers_ids.length > 0
-                          ? formData.offers_ids
-                              .map((id) => {
-                                const offer = offers.find((offer) => offer.offer_id === id);
-                                return language === 'en'
-                                  ? offer?.name_en || offer?.name_de
-                                  : offer?.name_de || offer?.name_en;
-                              })
-                              .filter(Boolean)
-                              .join(', ')
-                          : t('create.basics.selectOffers')}
-                      </div>
-                    </div>
-                    <div className="ml-2 flex flex-shrink-0 items-center justify-center self-center">
-                      <Icon
-                        className="h-6 w-6 text-[#232323]"
-                        icon="material-symbols:chevron-right"
-                      />
-                    </div>
-                  </button>
+                  {showOffersAndNeeds && (
+                    <>
+                      {/* What I Offer Field */}
+                      <button
+                        className="flex min-h-[54px] w-full rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm"
+                        type="button"
+                        onClick={() => router.push('/create/basics/offers')}
+                      >
+                        <div className="flex flex-1 flex-col items-start gap-1">
+                          <span className="text-xs font-normal leading-[15px] text-[#999999]">
+                            {t('create.basics.whatIOffer')}
+                          </span>
+                          <div className="break-words text-left text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727]">
+                            {formData.offers_ids.length > 0
+                              ? formData.offers_ids
+                                  .map((id) => {
+                                    const offer = offers.find((offer) => offer.offer_id === id);
+                                    return language === 'en'
+                                      ? offer?.name_en || offer?.name_de
+                                      : offer?.name_de || offer?.name_en;
+                                  })
+                                  .filter(Boolean)
+                                  .join(', ')
+                              : t('create.basics.selectOffers')}
+                          </div>
+                        </div>
+                        <div className="ml-2 flex flex-shrink-0 items-center justify-center self-center">
+                          <Icon
+                            className="h-6 w-6 text-[#232323]"
+                            icon="material-symbols:chevron-right"
+                          />
+                        </div>
+                      </button>
 
-                  {/* What I'm Looking For Field */}
-                  <button
-                    className="flex min-h-[54px] w-full rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm"
-                    type="button"
-                    onClick={() => router.push('/create/basics/needs')}
-                  >
-                    <div className="flex flex-1 flex-col items-start gap-1">
-                      <span className="text-xs font-normal leading-[15px] text-[#999999]">
-                        {t('create.basics.whatILookingFor')}
-                      </span>
-                      <div className="break-words text-left text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727]">
-                        {formData.needs_ids.length > 0
-                          ? formData.needs_ids
-                              .map((id) => {
-                                const need = needs.find((need) => need.need_id === id);
-                                return language === 'en'
-                                  ? need?.name_en || need?.name_de
-                                  : need?.name_de || need?.name_en;
-                              })
-                              .filter(Boolean)
-                              .join(', ')
-                          : t('create.basics.selectNeeds')}
-                      </div>
-                    </div>
-                    <div className="ml-2 flex flex-shrink-0 items-center justify-center self-center">
-                      <Icon
-                        className="h-6 w-6 text-[#232323]"
-                        icon="material-symbols:chevron-right"
-                      />
-                    </div>
-                  </button>
+                      {/* What I'm Looking For Field */}
+                      <button
+                        className="flex min-h-[54px] w-full rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm"
+                        type="button"
+                        onClick={() => router.push('/create/basics/needs')}
+                      >
+                        <div className="flex flex-1 flex-col items-start gap-1">
+                          <span className="text-xs font-normal leading-[15px] text-[#999999]">
+                            {t('create.basics.whatILookingFor')}
+                          </span>
+                          <div className="break-words text-left text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727]">
+                            {formData.needs_ids.length > 0
+                              ? formData.needs_ids
+                                  .map((id) => {
+                                    const need = needs.find((need) => need.need_id === id);
+                                    return language === 'en'
+                                      ? need?.name_en || need?.name_de
+                                      : need?.name_de || need?.name_en;
+                                  })
+                                  .filter(Boolean)
+                                  .join(', ')
+                              : t('create.basics.selectNeeds')}
+                          </div>
+                        </div>
+                        <div className="ml-2 flex flex-shrink-0 items-center justify-center self-center">
+                          <Icon
+                            className="h-6 w-6 text-[#232323]"
+                            icon="material-symbols:chevron-right"
+                          />
+                        </div>
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             )}
