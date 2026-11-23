@@ -95,8 +95,8 @@ describe('H-1: Upload-image file extension allowlist', () => {
     expect(isExtensionAllowed('photo.webp')).toBe(true);
   });
 
-  it('should accept valid GIF files', () => {
-    expect(isExtensionAllowed('animation.gif')).toBe(true);
+  it('should reject GIF files (the image buckets refuse them, #1021)', () => {
+    expect(isExtensionAllowed('animation.gif')).toBe(false);
   });
 
   it('should be case-insensitive (uppercase extensions)', () => {

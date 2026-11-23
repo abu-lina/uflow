@@ -9,8 +9,10 @@ import { toast } from 'sonner';
 
 import { supabase } from '@/lib/supabase/client';
 import { FooterAction } from '@/components/ui/FooterAction';
+import { IMAGE_TYPES, pickAllowedImages } from '@/lib/validations/image';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
+import { useAuth } from '@/providers/auth-provider';
 
 export default function EditImagesPage({ params }: { params: Promise<{ provider_id: string }> }) {
   const resolvedParams = use(params);
@@ -19,6 +21,7 @@ export default function EditImagesPage({ params }: { params: Promise<{ provider_
   const [isUploading, setIsUploading] = useState(false);
   const goBack = useBackOrParent();
   const { t } = useLanguage();
+  const { user } = useAuth();
 
   // Load existing images from provider
   useEffect(() => {
@@ -59,11 +62,12 @@ export default function EditImagesPage({ params }: { params: Promise<{ provider_
 
   // Handle new image upload
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (files) {
-      const newImages = Array.from(files);
-      setImages((prev) => [...prev, ...newImages]);
-    }
+    const newImages = pickAllowedImages(event.target.files, () =>
+      toast.error(t('common.imageTooLargeOrType')),
+    );
+    if (newImages.length) setImages((prev) => [...prev, ...newImages]);
+    // Lets the same file name be picked again.
+    event.target.value = '';
   };
 
   // Remove image from selection
@@ -83,8 +87,10 @@ export default function EditImagesPage({ params }: { params: Promise<{ provider_
       const uploadedUrls: string[] = [];
 
       for (const imageFile of images) {
+        if (!user) throw new Error('Sign in to upload images');
         const fileExt = imageFile.name.split('.').pop();
-        const fileName = `providers/${Date.now()}-${Math.random()}.${fileExt}`;
+        // #1021: Storage only accepts image names that start with the uploader's id.
+        const fileName = `providers/${user.id}-${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
 
         const { error: uploadError } = await supabase.storage
           .from('provider-images')
@@ -159,7 +165,7 @@ export default function EditImagesPage({ params }: { params: Promise<{ provider_
             <div className="relative">
               <input
                 multiple
-                accept="image/*"
+                accept={IMAGE_TYPES.join(',')}
                 className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                 type="file"
                 onChange={handleImageUpload}

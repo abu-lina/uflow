@@ -250,16 +250,23 @@ function resetMocks() {
 describe('A1: certificate upload and the gold-tier guard', () => {
   beforeEach(resetMocks);
 
-  it('uploads certificate_file client-side and sends its public URL to /api/providers', async () => {
+  it('uploads certificate_file through the certificate route and sends its URL to /api/providers', async () => {
     const cert = new File(['cert'], 'halal-cert.pdf', { type: 'application/pdf' });
+    mockFetch.mockImplementation(async (url: string) =>
+      url === '/api/admin/upload-certificate'
+        ? new Response(JSON.stringify({ url: 'https://cdn.example.com/certificates/cert.pdf' }))
+        : new Response(JSON.stringify({ provider_id: 'p-1' })),
+    );
 
     await createProviderOrService(
       ownerFormData({ certificate_file: cert, has_certificate: true }),
       user,
     );
 
-    expect(mockCertUpload).toHaveBeenCalledTimes(1);
-    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    // #1021: provider-certificates takes no browser writes.
+    expect(mockCertUpload).not.toHaveBeenCalled();
+    expect(mockFetch.mock.calls[0][0]).toBe('/api/admin/upload-certificate');
+    const body = JSON.parse(mockFetch.mock.calls[1][1].body as string);
     expect(body.certificate_url).toBe('https://cdn.example.com/certificates/cert.pdf');
     expect(body.has_certificate).toBe(true);
   });

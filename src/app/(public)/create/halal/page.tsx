@@ -14,7 +14,7 @@ import { HalalAttestationFields } from '@/components/shared/HalalAttestationFiel
 import { useAuth } from '@/providers/auth-provider';
 import { useFormData } from '@/providers/form-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
-import { validateCertificateFile } from '@/lib/validations/certificate';
+import { CERTIFICATE_TYPES, validateCertificateFile } from '@/lib/validations/certificate';
 import { cn } from '@/lib/utils';
 
 export default function HalalPage() {
@@ -203,7 +203,7 @@ export default function HalalPage() {
                   <div className="relative">
                     <input
                       ref={fileInputRef}
-                      accept="image/*,.pdf"
+                      accept={CERTIFICATE_TYPES.join(',')}
                       className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                       type="file"
                       onChange={handleCertUpload}

@@ -152,6 +152,22 @@ describe('approveCandidate: copy Google Maps images to storage (#797)', () => {
     expect(candidateUpdate.update).not.toHaveBeenCalled();
   });
 
+  it.each(['image/gif', 'image/avif'])(
+    'never uploads %s, which provider-images refuses, and says why (#1021)',
+    async (type) => {
+      const { providerUpdate, candidateUpdate } = setup();
+      fetchMock.mockResolvedValue(imageResponse({ type }));
+
+      const result = await approveCandidate(CANDIDATE_ID, 'admin-1');
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain(`Unsupported image content type: ${type}`);
+      expect(mockUpload).not.toHaveBeenCalled();
+      expect(providerUpdate.update).not.toHaveBeenCalled();
+      expect(candidateUpdate.update).not.toHaveBeenCalled();
+    },
+  );
+
   it('rejects images over 5 MB', async () => {
     const { providerUpdate } = setup();
     fetchMock.mockResolvedValue(imageResponse({ size: 5 * 1024 * 1024 + 1 }));

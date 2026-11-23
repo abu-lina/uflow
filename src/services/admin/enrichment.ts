@@ -6,6 +6,7 @@
  */
 
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { IMAGE_MAX_BYTES, IMAGE_TYPES } from '@/lib/validations/image';
 import { FOOD_PROVIDER_FIELDS, isAdminField } from '@/lib/enrichment/enrichment-fields';
 import { applyDeliveryLinksCandidate } from '@/services/admin/enrichment-delivery-links';
 import { flagApprovedProviderForRevision } from '@/services/admin/flagForRevision';
@@ -58,9 +59,10 @@ export interface PendingCandidatesResult {
 
 const IMAGE_BUCKET = 'provider-images';
 const COPY_ALLOWED_HOSTS = ['lh3.googleusercontent.com', 'gz0.googleusercontent.com'];
-const COPY_MAX_BYTES = 5 * 1024 * 1024;
+const COPY_MAX_BYTES = IMAGE_MAX_BYTES;
 const COPY_TIMEOUT_MS = 10_000;
-const COPY_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+// Only types provider-images accepts (#1021); others fail the approval with a clear error.
+const COPY_ALLOWED_TYPES = IMAGE_TYPES;
 
 function isOnSupabaseHost(url: string): boolean {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;

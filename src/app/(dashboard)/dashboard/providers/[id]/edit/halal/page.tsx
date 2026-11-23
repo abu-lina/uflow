@@ -22,7 +22,7 @@ import {
   mdiFileDocumentOutline,
   materialSymbolsSaveOutline,
 } from '@/lib/icons';
-import { validateCertificateFile } from '@/lib/validations/certificate';
+import { CERTIFICATE_TYPES, validateCertificateFile } from '@/lib/validations/certificate';
 import { buildResultsUrl } from '@/features/search/discoveryQuery';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
@@ -326,37 +326,37 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
   const derivedTier = getDerivedTier(data);
   const allAttested = data.noAlcohol && data.noPork && data.noGambling;
 
-  // Upload a staged certificate file, returning the URL to persist. Shared
-  // by Save (draft) and the review actions (#548) so neither path drops a
-  // staged upload.
-  const uploadCertificate = useCallback(async (): Promise<string | null> => {
+  // Upload a staged certificate file, returning the URL to persist, or undefined after a
+  // refused upload (the error is shown; callers stop). Shared by Save (draft) and the review
+  // actions (#548) so neither path drops a staged upload.
+  const uploadCertificate = useCallback(async (): Promise<string | null | undefined> => {
     if (!data.certificateFile) return data.certificateUrl;
     setIsUploading(true);
+    let routeError: string | undefined;
     try {
-      const fileExt = data.certificateFile.name.split('.').pop();
-      const filePath = `certificates/${id}-${Date.now()}.${fileExt}`;
-      const supabase = (await import('@/lib/supabase/client')).supabase;
-      const { error: uploadError } = await supabase.storage
-        .from('provider-certificates')
-        .upload(filePath, data.certificateFile);
-      if (!uploadError) {
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from('provider-certificates').getPublicUrl(filePath);
-        return publicUrl;
-      }
-      console.error('Certificate upload error:', uploadError);
-      return data.certificateUrl;
+      // #1021: provider-certificates takes no browser writes; the server route uploads.
+      const body = new FormData();
+      body.set('providerId', id);
+      body.set('file', data.certificateFile);
+      const response = await fetch('/api/admin/upload-certificate', { method: 'POST', body });
+      const result = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (response.ok && result.url) return result.url;
+      routeError = result.error;
+      console.error('Certificate upload refused:', response.status, result.error);
     } catch (e) {
       console.error('Certificate upload failed:', e);
-      return data.certificateUrl;
     } finally {
       setIsUploading(false);
     }
-  }, [data.certificateFile, data.certificateUrl, id]);
+    const message = t('adminHalalEdit.certificateUploadFailed');
+    if (routeError) toast.error(message, { description: routeError });
+    else toast.error(message);
+    return undefined;
+  }, [data.certificateFile, data.certificateUrl, id, t]);
 
   const handleSave = useCallback(async () => {
     const certUrl = await uploadCertificate();
+    if (certUrl === undefined) return;
     const saveData: HalalData = { ...data, certificateUrl: certUrl, certificateFile: null };
     // Mark as reviewed: set verification_method to 'online' so the edit form
     // can distinguish "never reviewed" (null) from "reviewed, not halal" (online + no attestation).
@@ -377,6 +377,7 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
       setGateError(null);
       try {
         const certUrl = await uploadCertificate();
+        if (certUrl === undefined) return;
         const res = await fetch('/api/admin/review-provider', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -794,7 +795,7 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
                     <div className="relative">
                       <input
                         ref={fileInputRef}
-                        accept="image/*,.pdf"
+                        accept={CERTIFICATE_TYPES.join(',')}
                         className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                         type="file"
                         onChange={handleCertificateUpload}

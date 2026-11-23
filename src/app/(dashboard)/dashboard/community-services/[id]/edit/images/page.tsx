@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 
 import { supabase } from '@/lib/supabase/client';
 import { FooterAction } from '@/components/ui/FooterAction';
+import { IMAGE_TYPES, pickAllowedImages } from '@/lib/validations/image';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
@@ -66,11 +67,12 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
   }, [images]);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (files) {
-      const newImages = Array.from(files);
-      setImages((prev) => [...prev, ...newImages]);
-    }
+    const newImages = pickAllowedImages(event.target.files, () =>
+      toast.error(t('common.imageTooLargeOrType')),
+    );
+    if (newImages.length) setImages((prev) => [...prev, ...newImages]);
+    // Lets the same file name be picked again.
+    event.target.value = '';
   };
 
   const removeImage = (index: number, isExisting: boolean) => {
@@ -161,7 +163,7 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
             <div className="relative">
               <input
                 multiple
-                accept="image/*"
+                accept={IMAGE_TYPES.join(',')}
                 className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                 type="file"
                 onChange={handleImageUpload}

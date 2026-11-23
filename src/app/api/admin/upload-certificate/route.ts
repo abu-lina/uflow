@@ -3,7 +3,14 @@ import { isAdminOrModerator } from '@/lib/auth/roles';
 import { logger, getRequestMetadata } from '@/lib/logging/structuredLogger';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+// Extension per allowed type; object names never take the client's file name.
+const EXTENSION_BY_MIME: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+};
+const ALLOWED_MIME_TYPES = Object.keys(EXTENSION_BY_MIME);
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,28 +24,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const hasAccess = await isAdminOrModerator(user.id);
-    if (!hasAccess) {
-      logger.warn('Forbidden access attempt to upload-certificate API', {
-        userId: user.id,
-        ...getRequestMetadata(request),
-      });
-      return NextResponse.json(
-        { error: 'Forbidden - Admin or Moderator access required' },
-        { status: 403 },
-      );
-    }
-
     const formData = await request.formData();
     const providerId = formData.get('providerId') as string | null;
     const file = formData.get('file') as File | null;
 
-    if (!providerId) {
-      return NextResponse.json({ error: 'providerId is required' }, { status: 400 });
-    }
+    // #1021: provider-certificates takes no browser writes. With a providerId an admin or
+    // moderator files a certificate for an existing provider; without one, a signed-in
+    // submitter uploads under their own id before the provider exists.
+    if (providerId !== null) {
+      const hasAccess = await isAdminOrModerator(user.id);
+      if (!hasAccess) {
+        logger.warn('Forbidden access attempt to upload-certificate API', {
+          userId: user.id,
+          ...getRequestMetadata(request),
+        });
+        return NextResponse.json(
+          { error: 'Forbidden - Admin or Moderator access required' },
+          { status: 403 },
+        );
+      }
 
-    if (!UUID_REGEX.test(providerId)) {
-      return NextResponse.json({ error: 'Invalid provider ID format' }, { status: 400 });
+      if (!UUID_REGEX.test(providerId)) {
+        return NextResponse.json({ error: 'Invalid provider ID format' }, { status: 400 });
+      }
     }
 
     if (!file || file.size === 0) {
@@ -57,8 +65,10 @@ export async function POST(request: Request) {
     }
 
     const supabase = getSupabaseAdmin();
-    const fileName = `${crypto.randomUUID()}-${file.name}`;
-    const filePath = `${providerId}/${fileName}`;
+    const fileName = `${crypto.randomUUID()}.${EXTENSION_BY_MIME[file.type]}`;
+    const filePath = providerId
+      ? `${providerId}/${fileName}`
+      : `certificates/${user.id}-${fileName}`;
 
     const buffer = Buffer.from(await file.arrayBuffer());
 

@@ -3,6 +3,7 @@ import { isAdminOrModerator } from '@/lib/auth/roles';
 import { logger, getRequestMetadata } from '@/lib/logging/structuredLogger';
 import { rateLimiters, getClientIdentifier } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { IMAGE_MAX_BYTES, IMAGE_TYPES } from '@/lib/validations/image';
 import { ALLOWED_IMAGE_EXTENSIONS } from './constants';
 
 /**
@@ -56,16 +57,17 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validate MIME type
-    if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+    // Validate MIME type: only what the provider-images bucket takes (#1021), so a refusal is a
+    // clear 400 instead of a Storage 500. Excludes SVG (XSS vector).
+    if (!IMAGE_TYPES.includes(file.type)) {
       return NextResponse.json(
-        { error: 'File must be a raster image (SVG not allowed)' },
+        { error: `File type not allowed. Accepted types: ${IMAGE_TYPES.join(', ')}` },
         { status: 400 },
       );
     }
 
     // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > IMAGE_MAX_BYTES) {
       return NextResponse.json({ error: 'File too large (max 5MB)' }, { status: 400 });
     }
 

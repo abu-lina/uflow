@@ -65,27 +65,39 @@ async function readAllRows<T>(
 }
 
 /**
- * Object paths per bucket for files on the user's providers that the user uploaded.
- * Stored URLs give the paths (upload code uses several layouts); the uploader check stops a
- * provider row that points at someone else's file from getting that file removed.
+ * Object paths per bucket to remove: files on the user's providers that the user uploaded, plus
+ * certificates the route stored under the user's own name prefix (linked or not). Stored URLs give
+ * the provider paths (upload code uses several layouts); the uploader check stops a provider row
+ * that points at someone else's file from getting that file removed.
  */
 function removablePaths(
+  userId: string,
   providers: OwnedProvider[],
   uploaded: UploadedFile[],
 ): Record<string, string[]> {
   const mine = new Set(uploaded.map((f) => `${f.bucket_id}/${f.name}`));
+  // #1021: the certificate route stores files without an owner as certificates/<uid>-*, and a
+  // submission may never link one to a provider; remove those by the user's own name prefix.
+  const certificatePrefix = `certificates/${userId}-`;
+  const unlinkedCertificates = uploaded
+    .filter((f) => f.bucket_id === 'provider-certificates' && f.name.startsWith(certificatePrefix))
+    .map((f) => f.name);
   const urls = providers.flatMap((p) => [
     ...getAllTrustedImageUrls(p.provider_images),
     ...[p.food_providers, p.store_providers].flat().map((c) => c?.certificate_url),
   ]);
-  const byBucket: Record<string, string[]> = {};
+  const byBucket: Record<string, Set<string>> = {};
+  if (unlinkedCertificates.length)
+    byBucket['provider-certificates'] = new Set(unlinkedCertificates);
   for (const url of urls) {
     const file = url ? parseStoragePublicUrl(url) : null;
     if (file && mine.has(`${file.bucket}/${file.path}`)) {
-      (byBucket[file.bucket] ??= []).push(file.path);
+      (byBucket[file.bucket] ??= new Set()).add(file.path);
     }
   }
-  return byBucket;
+  return Object.fromEntries(
+    Object.entries(byBucket).map(([bucket, paths]) => [bucket, Array.from(paths)]),
+  );
 }
 
 /**
@@ -156,7 +168,7 @@ export async function DELETE(request: Request) {
     // Buckets (and batches) are removed one after another, not atomically: if a later one fails, files
     // already removed stay gone, the account stays and its listings show broken images until
     // the user retries. Accepted for now (#1020).
-    for (const [bucket, paths] of Object.entries(removablePaths(providers, uploaded))) {
+    for (const [bucket, paths] of Object.entries(removablePaths(user.id, providers, uploaded))) {
       // Storage's bulk delete takes at most 1000 paths per call.
       for (let i = 0; i < paths.length; i += STORAGE_REMOVE_BATCH) {
         const batch = paths.slice(i, i + STORAGE_REMOVE_BATCH);

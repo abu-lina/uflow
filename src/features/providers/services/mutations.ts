@@ -77,31 +77,25 @@ async function uploadEntityImages(
 }
 
 /**
- * Uploads a halal certificate to the provider-certificates bucket (AC6.8).
- * Same bucket/path conventions as the admin halal edit page. Type and size
- * are re-validated at the service boundary; an upload failure throws so a
- * submission never stores has_certificate without a file behind it.
+ * Uploads a halal certificate through /api/admin/upload-certificate (AC6.8, #1021: the
+ * provider-certificates bucket takes no browser writes). Type and size are re-validated at
+ * the service boundary; an upload failure throws so a submission never stores
+ * has_certificate without a file behind it.
  */
-async function uploadCertificate(file: File, userId: string | undefined): Promise<string> {
+async function uploadCertificate(file: File): Promise<string> {
   const validation = validateCertificateFile(file);
   if (validation !== 'ok') {
     throw new Error(`Certificate file rejected: ${validation}`);
   }
 
-  const fileExt = file.name.split('.').pop();
-  const fileName = `${userId ?? 'unknown'}-${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-  const filePath = `certificates/${fileName}`;
-
-  const { error } = await supabase.storage.from('provider-certificates').upload(filePath, file);
-  if (error) {
-    console.error('Error uploading certificate:', error);
-    throw error;
+  const body = new FormData();
+  body.set('file', file);
+  const response = await fetch('/api/admin/upload-certificate', { method: 'POST', body });
+  const data = (await response.json().catch(() => ({}))) as { url?: string };
+  if (!response.ok || !data.url) {
+    throw new Error(`Certificate upload failed (${response.status})`);
   }
-
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from('provider-certificates').getPublicUrl(filePath);
-  return publicUrl;
+  return data.url;
 }
 
 /**
@@ -162,7 +156,7 @@ async function doCreateProviderOrService(
   // AC6.8: upload the certificate (if any) before submitting so
   // certificate_url always points at a stored file.
   const certificateUrl = formData.certificate_file
-    ? await uploadCertificate(formData.certificate_file, user.id)
+    ? await uploadCertificate(formData.certificate_file)
     : formData.certificate_url || '';
 
   const payload: Record<string, unknown> = {

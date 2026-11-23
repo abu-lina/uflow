@@ -340,6 +340,28 @@ describe('DELETE /api/user/delete-account', () => {
       expect(deleteUser).toHaveBeenCalledWith(USER_ID);
     });
 
+    it("removes my uploaded certificates that no provider links to, never another user's (#1021)", async () => {
+      const OTHER_ID = '22222222-2222-4222-8222-222222222222';
+      signedIn();
+      const { removed, deleteUser } = mockAdmin({
+        // The server route stores certificates without an owner, named certificates/<uid>-*.
+        uploaded: [
+          { bucket_id: 'provider-certificates', name: `certificates/${USER_ID}-never-linked.pdf` },
+          { bucket_id: 'provider-certificates', name: `certificates/${OTHER_ID}-theirs.pdf` },
+          { bucket_id: 'provider-certificates', name: `${USER_ID}/not-my-prefix.pdf` },
+        ],
+        providers: [],
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(200);
+      expect(removed).toEqual({
+        'provider-certificates': [`certificates/${USER_ID}-never-linked.pdf`],
+      });
+      expect(deleteUser).toHaveBeenCalledWith(USER_ID);
+    });
+
     it('does not delete the account when the uploaded files cannot be looked up', async () => {
       signedIn();
       const { deleteUser, storageFrom } = mockAdmin({

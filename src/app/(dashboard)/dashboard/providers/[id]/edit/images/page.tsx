@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 
 import { supabase } from '@/lib/supabase/client';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
+import { IMAGE_TYPES, pickAllowedImages } from '@/lib/validations/image';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { ImageCandidatesPanel } from '@/features/admin/components/ImageCandidatesPanel';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
@@ -56,11 +57,12 @@ export default function EditImagesPage({ params }: { params: Promise<{ id: strin
   }, [images]);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (files) {
-      const newImages = Array.from(files);
-      setImages((prev) => [...prev, ...newImages]);
-    }
+    const newImages = pickAllowedImages(event.target.files, () =>
+      toast.error(t('common.imageTooLargeOrType')),
+    );
+    if (newImages.length) setImages((prev) => [...prev, ...newImages]);
+    // Lets the same file name be picked again.
+    event.target.value = '';
   };
 
   const removeImage = (index: number, isExisting: boolean) => {
@@ -174,7 +176,7 @@ export default function EditImagesPage({ params }: { params: Promise<{ id: strin
         <div className="relative">
           <input
             multiple
-            accept="image/*"
+            accept={IMAGE_TYPES.join(',')}
             className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
             type="file"
             onChange={handleImageUpload}

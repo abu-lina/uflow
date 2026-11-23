@@ -67,17 +67,6 @@ vi.mock('@/components/layout/HeaderSpacer', () => ({
   HeaderSpacer: () => <div />,
 }));
 
-vi.mock('@/lib/supabase/client', () => ({
-  supabase: {
-    storage: {
-      from: () => ({
-        upload: mockUpload,
-        getPublicUrl: () => ({ data: { publicUrl: 'https://cdn.test/cert.pdf' } }),
-      }),
-    },
-  },
-}));
-
 const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
@@ -111,6 +100,8 @@ function providerRow(overrides: ProviderOverrides = {}) {
 
 function mockRequests(providerOverrides: ProviderOverrides = {}, patchResponse?: Response) {
   mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+    // #1021: certificates upload through the server route, not the browser Storage client.
+    if (url === '/api/admin/upload-certificate') return mockUpload(init);
     if (init?.method === 'PATCH') {
       return Promise.resolve(
         patchResponse ??
@@ -124,6 +115,10 @@ function mockRequests(providerOverrides: ProviderOverrides = {}, patchResponse?:
       new Response(JSON.stringify({ data: providerRow(providerOverrides) }), { status: 200 }),
     );
   });
+}
+
+async function certificateUploaded() {
+  return new Response(JSON.stringify({ url: 'https://cdn.test/cert.pdf' }), { status: 200 });
 }
 
 function patchCalls() {
@@ -159,7 +154,7 @@ describe('EditHalalPage — admin review footer (#548)', () => {
     capturedIcons.length = 0;
     localStorage.clear();
     mockRequests();
-    mockUpload.mockResolvedValue({ error: null });
+    mockUpload.mockImplementation(certificateUploaded);
   });
 
   it('renders approve and reject actions for a pending provider', async () => {
@@ -439,7 +434,7 @@ describe('EditHalalPage — admin review footer (#548)', () => {
     // Design fix: Reject used to gate only on `reviewing`, so it stayed live
     // during a certificate upload triggered by Save. The upload must block
     // both review actions.
-    let resolveUpload: ((v: { error: null }) => void) | undefined;
+    let resolveUpload: ((v: Response) => void) | undefined;
     mockUpload.mockReturnValue(
       new Promise((resolve) => {
         resolveUpload = resolve;
@@ -472,12 +467,86 @@ describe('EditHalalPage — admin review footer (#548)', () => {
     expect(screen.getByRole('button', { name: 'adminHalalEdit.review.reject' })).toBeDisabled();
 
     await act(async () => {
-      resolveUpload?.({ error: null });
+      resolveUpload?.(await certificateUploaded());
     });
     // No in-app history in this render, so leaving falls back to the parent edit route (#995).
     await waitFor(() => {
       expect(mockReplace).toHaveBeenCalledWith(`/dashboard/providers/${VALID_ID}/edit`);
     });
+  });
+
+  // #1021: a refused certificate upload must not save or review with the old URL.
+  async function stageCertificate() {
+    const { container } = renderPage();
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'adminHalalEdit.review.approve' }),
+      ).toBeInTheDocument();
+    });
+    fireEvent.click(container.querySelector('button.w-11') as Element);
+    fireEvent.change(document.querySelector('input[type="file"]') as Element, {
+      target: { files: [new File(['x'], 'cert.pdf', { type: 'application/pdf' })] },
+    });
+  }
+
+  it('shows an error and does not save when the certificate upload is refused (#1021)', async () => {
+    mockUpload.mockResolvedValue(new Response('{}', { status: 400 }));
+    await stageCertificate();
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+
+    await waitFor(() => {
+      expect(mockToast.error).toHaveBeenCalledWith('adminHalalEdit.certificateUploadFailed');
+    });
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('shows an error and sends no review when the certificate upload is refused (#1021)', async () => {
+    mockUpload.mockResolvedValue(new Response('{}', { status: 500 }));
+    await stageCertificate();
+
+    fireEvent.click(screen.getByRole('button', { name: 'adminHalalEdit.review.approve' }));
+    await confirmApprove();
+
+    await waitFor(() => {
+      expect(mockToast.error).toHaveBeenCalledWith('adminHalalEdit.certificateUploadFailed');
+    });
+    expect(patchCalls()).toHaveLength(0);
+    // The review actions come back once the failed upload settles.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'adminHalalEdit.review.approve' })).toBeEnabled();
+    });
+  });
+
+  it("shows the route's error message with the upload failure (#1021)", async () => {
+    mockUpload.mockResolvedValue(
+      new Response(JSON.stringify({ error: 'File size exceeds 5MB limit' }), { status: 400 }),
+    );
+    await stageCertificate();
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+
+    await waitFor(() => {
+      expect(mockToast.error).toHaveBeenCalledWith('adminHalalEdit.certificateUploadFailed', {
+        description: 'File size exceeds 5MB limit',
+      });
+    });
+  });
+
+  it('refuses a certificate type the upload route does not take (#1021)', async () => {
+    const { container } = renderPage();
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'adminHalalEdit.review.approve' }),
+      ).toBeInTheDocument();
+    });
+    fireEvent.click(container.querySelector('button.w-11') as Element);
+    fireEvent.change(document.querySelector('input[type="file"]') as Element, {
+      target: { files: [new File(['x'], 'cert.gif', { type: 'image/gif' })] },
+    });
+
+    expect(mockToast.error).toHaveBeenCalledWith('createHalal.certificateInvalidType');
   });
 
   it('derives the review-row spacer from the measured footer height, not a hardcoded 140px (#562)', async () => {

@@ -1,5 +1,7 @@
 export const de = {
   common: {
+    imageTooLargeOrType:
+      'Einige Bilder wurden nicht hinzugefügt. Verwende JPG-, PNG- oder WebP-Dateien bis 5 MB.',
     greeting: 'As-Salamu-Aleikum',
     supportYourUmmah: 'Unterstütze Deine Ummah.',
     supportYourUmmahInCity: 'in {{city}}.',
@@ -1433,7 +1435,8 @@ export const de = {
     certificateTitle: 'Halal-Zertifikat',
     certificateDesc: 'Lade ein gültiges Halal-Zertifikat hoch (optional)',
     certificateUpload: 'Zertifikat hochladen',
-    certificateInvalidType: 'Ungültiger Dateityp. Bitte lade ein Bild oder eine PDF-Datei hoch.',
+    certificateInvalidType:
+      'Ungültiger Dateityp. Bitte lade eine JPG-, PNG-, WebP- oder PDF-Datei hoch.',
     certificateTooLarge: 'Datei zu groß. Das Zertifikat darf maximal 5 MB groß sein.',
   },
   // #766: automated screening panel on the pending provider review page
@@ -1514,6 +1517,8 @@ export const de = {
   adminHalalEdit: {
     title: 'Halal Check',
     uploading: 'Wird hochgeladen...',
+    certificateUploadFailed:
+      'Das Zertifikat konnte nicht hochgeladen werden. Es wurde nichts gespeichert. Bitte versuche es erneut.',
     findingsBanner: {
       text: 'Pipeline-Ergebnisse müssen geprüft werden.',
       link: 'Ergebnisse prüfen',
