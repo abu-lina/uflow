@@ -29,13 +29,20 @@ export function useBackOrFallback(fallback = '/food') {
 
   return useCallback(() => {
     if (entryPathname !== null && pathname !== entryPathname) router.back();
-    // Same-origin paths only: '//host', '/\host' and schemes would navigate off uFlow.
-    else router.replace(/^\/(?![/\\])/.test(fallback) ? fallback : '/');
+    else router.replace(isSameOriginPath(fallback) ? fallback : '/');
   }, [router, pathname, fallback]);
 }
 
 /** Edit sub-pages: go back inside uFlow, otherwise up one segment to the parent edit route. */
 export function useBackOrParent() {
-  const pathname = usePathname();
-  return useBackOrFallback(pathname.slice(0, pathname.lastIndexOf('/')) || '/');
+  const path = usePathname().replace(/\/+$/, '');
+  return useBackOrFallback(path.slice(0, path.lastIndexOf('/')) || '/');
+}
+
+// Let the URL parser decide: it strips tab/CR/LF and reads '//host' or '/\host' as another origin.
+function isSameOriginPath(fallback: string) {
+  return (
+    fallback.startsWith('/') &&
+    new URL(fallback, window.location.origin).origin === window.location.origin
+  );
 }
