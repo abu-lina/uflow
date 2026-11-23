@@ -5,16 +5,19 @@ BEGIN;
 INSERT INTO public.waitlist (email, waitlist_token)
 VALUES ('token-gated-1015@example.com', repeat('a', 64));
 
--- A signed-out caller without the token cannot change a waitlist entry directly.
-SET LOCAL ROLE anon;
-UPDATE public.waitlist SET selected_city = 'changed-without-token';
-RESET ROLE;
-
 DO $$
 DECLARE
   v_result json;
   v_config text[];
 BEGIN
+  -- A signed-out caller without the token cannot change a waitlist entry directly.
+  PERFORM set_config('role', 'anon', true);
+  BEGIN
+    UPDATE public.waitlist SET selected_city = 'changed-without-token';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  PERFORM set_config('role', 'postgres', true);
   IF EXISTS (SELECT 1 FROM public.waitlist WHERE selected_city = 'changed-without-token') THEN
     RAISE EXCEPTION 'anon changed a waitlist entry without the token';
   END IF;
