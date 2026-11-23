@@ -40,7 +40,7 @@ BEGIN
     UPDATE public.users SET role = 'admin' WHERE user_id = v_uid;
     RAISE EXCEPTION 'users guard check failed: role update was allowed';
   EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
+    IF SQLERRM <> 'not allowed' THEN RAISE; END IF;
   END;
   -- Edits that leave role alone still work.
   UPDATE public.users SET email = 'guard-1035b@example.com' WHERE user_id = v_uid;
@@ -61,9 +61,14 @@ BEGIN
     INSERT INTO public.users (user_id, email, role) VALUES (v_uid, 'guard-1035@example.com', 'admin');
     RAISE EXCEPTION 'users guard check failed: elevated insert was allowed';
   EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
+    IF SQLERRM <> 'not allowed' THEN RAISE; END IF;
   END;
+  -- A plain signed-in insert of a 'user' row still works.
+  INSERT INTO public.users (user_id, email, role) VALUES (v_uid, 'guard-1035@example.com', 'user');
   PERFORM set_config('role', 'postgres', true);
+  IF NOT EXISTS (SELECT 1 FROM public.users WHERE user_id = v_uid AND role = 'user') THEN
+    RAISE EXCEPTION 'users guard check failed: plain user insert';
+  END IF;
 
   RAISE NOTICE 'users guard checks: all passed';
 END $$;

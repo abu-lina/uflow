@@ -22,8 +22,8 @@ $$;
 
 REVOKE ALL ON FUNCTION public.guard_users_role() FROM PUBLIC, anon, authenticated;
 
-DROP TRIGGER IF EXISTS guard_users_role ON public.users;
-CREATE TRIGGER guard_users_role
+-- One statement, so there is no window without the guard when applied by hand.
+CREATE OR REPLACE TRIGGER guard_users_role
   BEFORE INSERT OR UPDATE OF role ON public.users
   FOR EACH ROW EXECUTE FUNCTION public.guard_users_role();
 

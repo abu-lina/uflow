@@ -89,6 +89,15 @@ async function expectGuarded(db: PGlite) {
   ).rejects.toMatchObject({ code: '42501', message: 'not allowed' });
   expect(await myRole(db)).toBeUndefined();
 
+  // A plain signed-in insert of a 'user' row still works.
+  await as(
+    db,
+    'authenticated',
+    `INSERT INTO public.users (user_id, email, role) VALUES ('${ME}', 'me@example.com', 'user')`,
+  );
+  expect(await myRole(db)).toBe('user');
+  await db.exec(`DELETE FROM public.users WHERE user_id = '${ME}'`);
+
   // Signup path (SECURITY DEFINER) still creates a 'user' row.
   await as(db, 'authenticated', `SELECT public.signup_stub('${ME}')`);
   expect(await myRole(db)).toBe('user');
