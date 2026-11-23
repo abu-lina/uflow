@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const PROVIDER_ID = '11111111-2222-4333-8444-555555555555';
+const PROVIDER_ID = 'aaaaaaaa-2222-4333-8444-55555555beef';
 const CREATOR_ID = '99999999-8888-4777-8666-555555555555';
 const OTHER_ID = '22222222-3333-4444-8555-666666666666';
 const SUPABASE_URL = 'https://proj.supabase.co';
@@ -90,11 +90,26 @@ describe('GET /api/providers/[id]/certificate (#1031)', () => {
     ["another provider's admin upload", `${OTHER_ID}/cert.pdf`],
     ["another user's submitter upload", `certificates/${OTHER_ID}-abc.pdf`],
     ['an anonymous legacy upload', 'certificates/unknown-1700000000000.pdf'],
+    ['the creator id without the dash delimiter', `certificates/${CREATOR_ID}x.pdf`],
+    ['the provider id without the slash delimiter', `${PROVIDER_ID}x/cert.pdf`],
   ])('answers 404 for a certificate path that is not this provider’s: %s', async (_label, path) => {
     mockRow.mockResolvedValue(rowWith(path));
 
     expect((await get()).status).toBe(404);
     expect(mockCreateSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a submitter-shaped path when the provider has no creator', async () => {
+    const row = rowWith('certificates/-abc.pdf');
+    mockRow.mockResolvedValue({ ...row, data: { ...row.data, user_created_id: null } });
+
+    expect((await get()).status).toBe(404);
+    expect(mockCreateSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it('opens the certificate when the provider id arrives in upper case', async () => {
+    expect((await get(PROVIDER_ID.toUpperCase())).status).toBe(302);
+    expect(mockCreateSignedUrl).toHaveBeenCalledWith(`${PROVIDER_ID}/cert.pdf`, 60);
   });
 
   it('opens the certificate of a store provider', async () => {

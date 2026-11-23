@@ -31,7 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return json('Too many requests', 429);
   }
 
-  const { id } = await params;
+  const id = (await params).id.toLowerCase();
   if (!UUID_REGEX.test(id)) return json('Certificate not found', 404);
 
   const caller = await createSupabaseCallerClient();
