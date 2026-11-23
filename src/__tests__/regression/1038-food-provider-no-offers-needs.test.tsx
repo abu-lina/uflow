@@ -90,7 +90,10 @@ vi.mock('@/components/ui/AddressAutocomplete', () => ({ AddressAutocomplete: () 
 import { ProviderCreateForm } from '@/features/providers/ProviderCreateForm';
 import { UnifiedProviderCreateForm } from '@/features/providers/UnifiedProviderCreateForm';
 import { ownerSubmissionSchema } from '@/lib/validations/submissionSchemas';
-import { createProviderOrServiceServer } from '@/features/providers/services/create-provider.server';
+import {
+  createProviderOrServiceServer,
+  type CreateProviderPayload,
+} from '@/features/providers/services/create-provider.server';
 import { listingTypeForCategory } from '@/features/providers/utils/listingType';
 
 function baseFormData(over: Partial<ProviderFormData> = {}): ProviderFormData {
@@ -129,6 +132,16 @@ function baseFormData(over: Partial<ProviderFormData> = {}): ProviderFormData {
     certificate_url: '',
     ...over,
   };
+}
+
+/** A food or store owner submission carrying one offer and one need. */
+function serverPayload(): CreateProviderPayload {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { images, certificate_file, ...payload } = baseFormData({
+    offers_ids: ['o-1'],
+    needs_ids: ['n-1'],
+  });
+  return payload;
 }
 
 beforeEach(() => {
@@ -208,7 +221,7 @@ describe('final submit (/create/media and desktop)', () => {
 
   it('when a food provider is saved, no offers or needs are written for it', async () => {
     await createProviderOrServiceServer({
-      formData: { ...baseFormData({ offers_ids: ['o-1'], needs_ids: ['n-1'] }), images: [] },
+      formData: serverPayload(),
       actor: { userId: 'user-1', isOwner: true },
     });
     expect(mockProviderOffersInsert).not.toHaveBeenCalled();
@@ -217,7 +230,7 @@ describe('final submit (/create/media and desktop)', () => {
   it('when a business provider is saved, its offers and needs are still written', async () => {
     categorySection = 'store';
     await createProviderOrServiceServer({
-      formData: { ...baseFormData({ offers_ids: ['o-1'], needs_ids: ['n-1'] }), images: [] },
+      formData: serverPayload(),
       actor: { userId: 'user-1', isOwner: true },
     });
     expect(mockProviderOffersInsert).toHaveBeenCalledWith('provider_offers', expect.anything());
