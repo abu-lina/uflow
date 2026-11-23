@@ -2,7 +2,7 @@
 --   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-halal-guard-trigger.sql
 -- Covers: 3x3x3 grid on an approved row; unrelated saves never flip (even below the bar); non-approved rows untouched;
 -- upsert with unchanged vs changed answers; multi-row UPDATE; admin_update_provider (flip, no flip, updated_at matches
--- the returned row); existing review_feedback and reviewed_* handling; INSERT path; no EXECUTE for API roles.
+-- the returned row); existing review_feedback and reviewed_* handling; single-column writes; INSERT path per column; no EXECUTE for API roles.
 BEGIN;
 
 -- Known state: answers, status, feedback, reviewer. Writes answers first (status is set after, so the guard stays quiet).
@@ -30,6 +30,8 @@ DECLARE
   v_s public.review_status;
   v_res jsonb;
   v_row public.providers;
+  v_col text;
+  v_bad boolean;
 BEGIN
   SELECT user_id INTO v_admin FROM public.users WHERE role = 'admin' ORDER BY user_id LIMIT 1;
   SELECT p.provider_id INTO v_pid FROM public.providers p
@@ -50,6 +52,17 @@ BEGIN
       IF coalesce(v_row.review_feedback, '') = '' THEN RAISE EXCEPTION 'grid (%,%,%): no reason recorded', a, b, c; END IF;
     END IF;
   END LOOP; END LOOP; END LOOP;
+
+  -- 1b. Single-column writes: each answer alone, on its own, must flip (the grid writes all three at once).
+  FOREACH v_col IN ARRAY ARRAY['no_alcohol', 'no_pork', 'no_gambling'] LOOP
+    FOREACH v_bad IN ARRAY ARRAY[false, NULL]::boolean[] LOOP
+      PERFORM pg_temp.reset_row(v_pid, true, true, true, 'approved', NULL, v_admin);
+      EXECUTE format('UPDATE public.food_providers SET %I = $1 WHERE provider_id = $2', v_col) USING v_bad, v_pid;
+      IF pg_temp.status_of(v_pid) <> 'needs_revision' THEN
+        RAISE EXCEPTION 'single-column write % = % did not flip', v_col, v_bad;
+      END IF;
+    END LOOP;
+  END LOOP;
 
   -- 2. Unrelated column update never flips: all-true row, and an approved row that is already below the bar.
   PERFORM pg_temp.reset_row(v_pid, true, true, true, 'approved', NULL, v_admin);
@@ -120,11 +133,20 @@ BEGIN
   END IF;
 
   -- 8. INSERT path: a new food_providers row below the bar under an approved provider.
-  PERFORM pg_temp.reset_row(v_pid, true, true, true, 'pending', NULL, NULL);
-  DELETE FROM public.food_providers WHERE provider_id = v_pid;
-  UPDATE public.providers SET review_status = 'approved' WHERE provider_id = v_pid;
-  INSERT INTO public.food_providers (provider_id, no_alcohol, no_pork, no_gambling) VALUES (v_pid, true, NULL, true);
-  IF pg_temp.status_of(v_pid) <> 'needs_revision' THEN RAISE EXCEPTION 'insert with a NULL answer did not flag the approved provider'; END IF;
+  FOREACH v_col IN ARRAY ARRAY['no_alcohol', 'no_pork', 'no_gambling'] LOOP
+    FOREACH v_bad IN ARRAY ARRAY[false, NULL]::boolean[] LOOP
+      PERFORM pg_temp.reset_row(v_pid, true, true, true, 'pending', NULL, NULL);
+      DELETE FROM public.food_providers WHERE provider_id = v_pid;
+      UPDATE public.providers SET review_status = 'approved' WHERE provider_id = v_pid;
+      EXECUTE format('INSERT INTO public.food_providers (provider_id, no_alcohol, no_pork, no_gambling) VALUES ($1, %s, %s, %s)',
+        CASE WHEN v_col = 'no_alcohol' THEN coalesce(v_bad::text, 'NULL') ELSE 'true' END,
+        CASE WHEN v_col = 'no_pork' THEN coalesce(v_bad::text, 'NULL') ELSE 'true' END,
+        CASE WHEN v_col = 'no_gambling' THEN coalesce(v_bad::text, 'NULL') ELSE 'true' END) USING v_pid;
+      IF pg_temp.status_of(v_pid) <> 'needs_revision' THEN
+        RAISE EXCEPTION 'insert with % = % did not flag the approved provider', v_col, v_bad;
+      END IF;
+    END LOOP;
+  END LOOP;
 
   -- 9. The trigger function is not an API endpoint.
   IF has_function_privilege('anon', 'public.guard_food_provider_halal()', 'EXECUTE')
