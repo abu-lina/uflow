@@ -1,5 +1,7 @@
 export const tr = {
   common: {
+    imageTooLargeOrType:
+      'Bazı görseller eklenmedi. En fazla 5 MB boyutunda JPG, PNG veya WebP dosyaları kullan.',
     greeting: 'Selamün Aleyküm',
     supportYourUmmah: 'Ümmetini destekle.',
     supportYourUmmahInCity: '{{city}} şehrinde.',

@@ -1,5 +1,7 @@
 export const ps = {
   common: {
+    imageTooLargeOrType:
+      'ځینې انځورونه ور زیات نه شول. د ۵ MB پورې JPG، PNG یا WebP فایلونه وکاروئ.',
     greeting: 'السلام علیکم',
     supportYourUmmah: 'ستاسو امت ملاتړ وکړئ.',
     supportYourUmmahInCity: 'په {{city}} کې',

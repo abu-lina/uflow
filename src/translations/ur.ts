@@ -1,5 +1,7 @@
 export const ur = {
   common: {
+    imageTooLargeOrType:
+      'کچھ تصاویر شامل نہیں ہوئیں۔ زیادہ سے زیادہ 5 MB کی JPG، PNG یا WebP فائلیں استعمال کریں۔',
     greeting: 'السلام علیکم',
     supportYourUmmah: 'اپنی امت کی مدد کریں۔',
     supportYourUmmahInCity: '{{city}} میں',

@@ -1,5 +1,6 @@
 export const en = {
   common: {
+    imageTooLargeOrType: 'Some images were not added. Use JPG, PNG or WebP files of up to 5 MB.',
     greeting: 'As-Salamu-Aleikum',
     supportYourUmmah: 'Support your Ummah.',
     supportYourUmmahInCity: 'in {{city}}.',

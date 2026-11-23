@@ -1,5 +1,7 @@
 export const de = {
   common: {
+    imageTooLargeOrType:
+      'Einige Bilder wurden nicht hinzugefügt. Verwende JPG-, PNG- oder WebP-Dateien bis 5 MB.',
     greeting: 'As-Salamu-Aleikum',
     supportYourUmmah: 'Unterstütze Deine Ummah.',
     supportYourUmmahInCity: 'in {{city}}.',

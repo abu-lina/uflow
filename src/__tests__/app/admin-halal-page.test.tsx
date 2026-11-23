@@ -513,6 +513,25 @@ describe('EditHalalPage — admin review footer (#548)', () => {
       expect(mockToast.error).toHaveBeenCalledWith('adminHalalEdit.certificateUploadFailed');
     });
     expect(patchCalls()).toHaveLength(0);
+    // The review actions come back once the failed upload settles.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'adminHalalEdit.review.approve' })).toBeEnabled();
+    });
+  });
+
+  it("shows the route's error message with the upload failure (#1021)", async () => {
+    mockUpload.mockResolvedValue(
+      new Response(JSON.stringify({ error: 'File size exceeds 5MB limit' }), { status: 400 }),
+    );
+    await stageCertificate();
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+
+    await waitFor(() => {
+      expect(mockToast.error).toHaveBeenCalledWith('adminHalalEdit.certificateUploadFailed', {
+        description: 'File size exceeds 5MB limit',
+      });
+    });
   });
 
   it('refuses a certificate type the upload route does not take (#1021)', async () => {

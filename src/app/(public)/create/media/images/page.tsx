@@ -12,6 +12,8 @@ import { FooterAction } from '@/components/ui/FooterAction';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { useFormData } from '@/providers/form-provider';
+import { toast } from 'sonner';
+import { IMAGE_TYPES, pickAllowedImages } from '@/lib/validations/image';
 import { useLanguage } from '@/providers/LanguageProvider';
 
 export default function ImageUploadPage() {
@@ -32,11 +34,10 @@ export default function ImageUploadPage() {
 
   // Handle image upload
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (files) {
-      const newImages = Array.from(files);
-      updateFormData({ images: [...formData.images, ...newImages] });
-    }
+    const newImages = pickAllowedImages(event.target.files, () =>
+      toast.error(t('common.imageTooLargeOrType')),
+    );
+    if (newImages.length) updateFormData({ images: [...formData.images, ...newImages] });
   };
 
   // Remove image
@@ -73,7 +74,7 @@ export default function ImageUploadPage() {
           <div className="relative">
             <input
               multiple
-              accept="image/*"
+              accept={IMAGE_TYPES.join(',')}
               className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
               type="file"
               onChange={handleImageUpload}

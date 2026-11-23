@@ -15,25 +15,13 @@
 
 BEGIN;
 
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types) VALUES
-  ('provider-images', 'provider-images', true, 5242880,
-    ARRAY['image/jpeg', 'image/png', 'image/webp']),
-  ('community-service-images', 'community-service-images', true, 5242880,
-    ARRAY['image/jpeg', 'image/png', 'image/webp']),
-  ('zakat-images', 'zakat-images', true, 5242880,
-    ARRAY['image/jpeg', 'image/png', 'image/webp']),
-  ('provider-certificates', 'provider-certificates', false, 5242880,
-    ARRAY['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
-ON CONFLICT (id) DO UPDATE SET
-  public = EXCLUDED.public,
-  file_size_limit = EXCLUDED.file_size_limit,
-  allowed_mime_types = EXCLUDED.allowed_mime_types;
-
 -- Stop instead of guessing when a hand-made policy can't simply be dropped:
 -- * one that never tests bucket_id also covers these buckets, and permissive policies are OR'd,
 --   so it would bypass the rules below;
+-- * one that negates bucket_id (<>, !=, NOT, NOT IN) also covers these buckets;
 -- * one that names one of these buckets and another bucket would take the other bucket's rule
 --   with it.
+-- Runs before any change.
 DO $$
 DECLARE
   names text;
@@ -43,6 +31,14 @@ BEGIN
     AND concat_ws(' ', qual, with_check) !~ 'bucket_id';
   IF names IS NOT NULL THEN
     RAISE EXCEPTION 'storage.objects policies without a bucket filter: %; drop or scope them first', names;
+  END IF;
+
+  SELECT string_agg(policyname, ', ') INTO names FROM pg_policies
+  WHERE schemaname = 'storage' AND tablename = 'objects'
+    AND concat_ws(' ', qual, with_check)
+      ~* '(bucket_id\s*(<>|!=)|bucket_id\s+not\s+in|\mnot\s*\(+\s*bucket_id)';
+  IF names IS NOT NULL THEN
+    RAISE EXCEPTION 'storage.objects policies that negate bucket_id: %; rewrite them first', names;
   END IF;
 
   SELECT string_agg(DISTINCT p.policyname, ', ') INTO names
@@ -57,6 +53,20 @@ BEGIN
     RAISE EXCEPTION 'storage.objects policies that also cover other buckets: %; split them first', names;
   END IF;
 END $$;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types) VALUES
+  ('provider-images', 'provider-images', true, 5242880,
+    ARRAY['image/jpeg', 'image/png', 'image/webp']),
+  ('community-service-images', 'community-service-images', true, 5242880,
+    ARRAY['image/jpeg', 'image/png', 'image/webp']),
+  ('zakat-images', 'zakat-images', true, 5242880,
+    ARRAY['image/jpeg', 'image/png', 'image/webp']),
+  ('provider-certificates', 'provider-certificates', false, 5242880,
+    ARRAY['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+ON CONFLICT (id) DO UPDATE SET
+  public = EXCLUDED.public,
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 -- Hand-made policies have different names on UAT and prod, so drop every policy that names one
 -- of these buckets. Policies for other buckets stay.

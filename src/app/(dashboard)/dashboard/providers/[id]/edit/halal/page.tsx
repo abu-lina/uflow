@@ -332,20 +332,25 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
   const uploadCertificate = useCallback(async (): Promise<string | null | undefined> => {
     if (!data.certificateFile) return data.certificateUrl;
     setIsUploading(true);
+    let routeError: string | undefined;
     try {
       // #1021: provider-certificates takes no browser writes; the server route uploads.
       const body = new FormData();
       body.set('providerId', id);
       body.set('file', data.certificateFile);
       const response = await fetch('/api/admin/upload-certificate', { method: 'POST', body });
-      const result = (await response.json().catch(() => ({}))) as { url?: string };
+      const result = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
       if (response.ok && result.url) return result.url;
-    } catch {
-      // Network failure: same visible error as a refused upload.
+      routeError = result.error;
+      console.error('Certificate upload refused:', response.status, result.error);
+    } catch (e) {
+      console.error('Certificate upload failed:', e);
     } finally {
       setIsUploading(false);
     }
-    toast.error(t('adminHalalEdit.certificateUploadFailed'));
+    const message = t('adminHalalEdit.certificateUploadFailed');
+    if (routeError) toast.error(message, { description: routeError });
+    else toast.error(message);
     return undefined;
   }, [data.certificateFile, data.certificateUrl, id, t]);
 

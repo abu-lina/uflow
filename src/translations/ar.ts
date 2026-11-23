@@ -1,5 +1,7 @@
 export const ar = {
   common: {
+    imageTooLargeOrType:
+      'لم تتم إضافة بعض الصور. استخدم ملفات JPG أو PNG أو WebP بحجم أقصاه 5 ميغابايت.',
     greeting: 'السلام عليكم',
     supportYourUmmah: 'ادعم أمتك.',
     supportYourUmmahInCity: 'في {{city}}.',
