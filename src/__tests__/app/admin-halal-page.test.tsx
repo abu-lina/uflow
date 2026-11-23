@@ -742,3 +742,28 @@ describe('EditHalalPage — admin review footer (#548)', () => {
     expect(source).not.toContain('reviewStatus in localStorage');
   });
 });
+
+describe('EditHalalPage — View certificate (#1031)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it('when I am an admin on the halal edit page and click View certificate, the certificate opens', async () => {
+    mockRequests({
+      food_providers: {
+        no_alcohol: true,
+        no_pork: true,
+        no_gambling: true,
+        verification_method: 'online',
+        has_certificate: true,
+        certificate_url: `https://proj.supabase.co/storage/v1/object/public/provider-certificates/${VALID_ID}/c.pdf`,
+      },
+    });
+    renderPage();
+
+    const link = await screen.findByRole('link', { name: 'adminHalalEdit.viewCertificate' });
+    // The bucket is private; the public-form stored URL 404s, so the link goes through the signing route.
+    expect(link).toHaveAttribute('href', `/api/providers/${VALID_ID}/certificate`);
+  });
+});
