@@ -26,8 +26,33 @@ type OwnedProvider = {
 };
 type UploadedFile = { bucket_id: string; name: string };
 
-const UPLOADED_PAGE_SIZE = 1000;
+const PAGE_SIZE = 1000;
+// shortcut: 1000 pages is far past any real owner; a server ignoring range() hits it and fails closed.
+const MAX_PAGES = 1000;
 const STORAGE_REMOVE_BATCH = 1000;
+
+/**
+ * Reads every row of a query in pages. The API caps rows per response (possibly below
+ * PAGE_SIZE), so it advances by the rows received until a page comes back empty.
+ * Returns null on a read error or when MAX_PAGES is reached, so the caller fails closed.
+ */
+async function readAllRows<T>(
+  label: string,
+  readPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[] | null> {
+  const rows: T[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { data, error } = await readPage(rows.length, rows.length + PAGE_SIZE - 1);
+    if (error) {
+      console.error(`[DELETE ACCOUNT] Failed to read ${label}:`, error);
+      return null;
+    }
+    if (!data?.length) return rows;
+    rows.push(...data);
+  }
+  console.error(`[DELETE ACCOUNT] Reading ${label} did not finish within ${MAX_PAGES} pages`);
+  return null;
+}
 
 /**
  * Object paths per bucket for files on the user's providers that the user uploaded.
@@ -89,37 +114,33 @@ export async function DELETE(request: Request) {
 
     // Storage objects don't cascade with the rows, so remove the files the user uploaded first.
     // A failure keeps the account so the user can retry; remove() skips already-missing paths.
-    const { data: providers, error: providersError } = await admin
-      .from('providers')
-      .select('provider_images, food_providers(certificate_url), store_providers(certificate_url)')
-      .eq('provider_owner_id', user.id);
-    if (providersError) {
-      console.error('[DELETE ACCOUNT] Failed to read owned providers:', providersError);
+    const providers = await readAllRows('owned providers', (from, to) =>
+      admin
+        .from('providers')
+        .select(
+          'provider_images, food_providers(certificate_url), store_providers(certificate_url)',
+        )
+        .eq('provider_owner_id', user.id)
+        .order('id')
+        .range(from, to),
+    );
+    const uploaded =
+      providers &&
+      (await readAllRows<UploadedFile>('uploaded files', (from, to) =>
+        admin
+          .rpc('user_uploaded_provider_files', { p_user_id: user.id })
+          .order('bucket_id')
+          .order('name')
+          .range(from, to),
+      ));
+    if (!providers || !uploaded) {
       return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
-    }
-
-    // The API caps rows per response (possibly below our page size), so page in a stable order,
-    // advancing by the rows received, until a page comes back empty.
-    const uploaded: UploadedFile[] = [];
-    for (;;) {
-      const from = uploaded.length;
-      const { data: page, error: uploadedError } = await admin
-        .rpc('user_uploaded_provider_files', { p_user_id: user.id })
-        .order('bucket_id')
-        .order('name')
-        .range(from, from + UPLOADED_PAGE_SIZE - 1);
-      if (uploadedError) {
-        console.error('[DELETE ACCOUNT] Failed to list uploaded files:', uploadedError);
-        return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
-      }
-      if (!page?.length) break;
-      uploaded.push(...page);
     }
 
     // Buckets (and batches) are removed one after another, not atomically: if a later one fails, files
     // already removed stay gone, the account stays and its listings show broken images until
     // the user retries. Accepted for now (#1020).
-    for (const [bucket, paths] of Object.entries(removablePaths(providers ?? [], uploaded))) {
+    for (const [bucket, paths] of Object.entries(removablePaths(providers, uploaded))) {
       // Storage's bulk delete takes at most 1000 paths per call.
       for (let i = 0; i < paths.length; i += STORAGE_REMOVE_BATCH) {
         const batch = paths.slice(i, i + STORAGE_REMOVE_BATCH);

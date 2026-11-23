@@ -5,16 +5,19 @@ export function storagePublicUrlPrefix(): string {
 
 /**
  * Splits one of our public Storage URLs into bucket and object path.
- * Returns null for foreign URLs and for paths that fail to decode.
+ * Returns null for foreign URLs, dot segments (`..`, `%2e%2e`) and anything that fails to parse.
  */
 export function parseStoragePublicUrl(url: string): { bucket: string; path: string } | null {
   const prefix = storagePublicUrlPrefix();
   if (!url.startsWith(prefix)) return null;
-  // Prefix already matched, so this parses; pathname drops any ?query or #hash.
-  const objectPath = new URL(url).pathname.slice(new URL(prefix).pathname.length);
-  const [bucket, ...rest] = objectPath.split('/');
-  if (!bucket || rest.length === 0) return null;
   try {
+    // URL resolves dot segments, which could move the bucket, so reject them in the raw text first.
+    const raw = decodeURIComponent(url.slice(prefix.length).split(/[?#]/)[0]);
+    if (raw.split('/').some((segment) => segment === '.' || segment === '..')) return null;
+    // pathname drops any ?query or #hash.
+    const objectPath = new URL(url).pathname.slice(new URL(prefix).pathname.length);
+    const [bucket, ...rest] = objectPath.split('/');
+    if (!bucket || rest.length === 0) return null;
     return { bucket, path: decodeURIComponent(rest.join('/')) };
   } catch {
     return null;
