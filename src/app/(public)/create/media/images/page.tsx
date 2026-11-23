@@ -38,6 +38,8 @@ export default function ImageUploadPage() {
       toast.error(t('common.imageTooLargeOrType')),
     );
     if (newImages.length) updateFormData({ images: [...formData.images, ...newImages] });
+    // Lets the same file name be picked again.
+    event.target.value = '';
   };
 
   // Remove image

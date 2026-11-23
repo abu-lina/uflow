@@ -71,6 +71,8 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
       toast.error(t('common.imageTooLargeOrType')),
     );
     if (newImages.length) setImages((prev) => [...prev, ...newImages]);
+    // Lets the same file name be picked again.
+    event.target.value = '';
   };
 
   const removeImage = (index: number, isExisting: boolean) => {

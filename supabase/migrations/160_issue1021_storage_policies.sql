@@ -18,10 +18,13 @@ BEGIN;
 -- Stop instead of guessing when a hand-made policy can't simply be dropped:
 -- * one that never tests bucket_id also covers these buckets, and permissive policies are OR'd,
 --   so it would bypass the rules below;
--- * one that negates bucket_id (<>, !=, NOT, NOT IN) also covers these buckets;
+-- * one that tests bucket_id in any form other than the plain bucket_id = '...' / IN (...)
+--   (e.g. <>, NOT IN, NOT LIKE, !~, casts, or any NOT) may also cover these buckets;
 -- * one that names one of these buckets and another bucket would take the other bucket's rule
 --   with it.
--- Runs before any change.
+-- Runs before any change. These are text checks on pg_policies, not a parser: they catch common
+-- shapes (a policy like bucket_id = 'other' OR true still passes), so review the preflight
+-- listing of every storage.objects policy before applying.
 DO $$
 DECLARE
   names text;
@@ -33,12 +36,16 @@ BEGIN
     RAISE EXCEPTION 'storage.objects policies without a bucket filter: %; drop or scope them first', names;
   END IF;
 
+  -- Strip the plain positive forms as pg_policies prints them; any bucket_id left over, or any NOT
+  -- other than IS NOT, is a shape this migration won't reason about.
   SELECT string_agg(policyname, ', ') INTO names FROM pg_policies
   WHERE schemaname = 'storage' AND tablename = 'objects'
-    AND concat_ws(' ', qual, with_check)
-      ~* '(bucket_id\s*(<>|!=)|bucket_id\s+not\s+in|\mnot\s*\(+\s*bucket_id)';
+    AND concat_ws(' ', qual, with_check) ~ 'bucket_id'
+    AND (regexp_replace(concat_ws(' ', qual, with_check),
+           $re$bucket_id = ('[^']*'::text|ANY \(ARRAY\[[^\]]*\]\))$re$, '', 'g') ~ 'bucket_id'
+      OR regexp_replace(concat_ws(' ', qual, with_check), '\mIS NOT\M', '', 'gi') ~* '\mNOT\M');
   IF names IS NOT NULL THEN
-    RAISE EXCEPTION 'storage.objects policies that negate bucket_id: %; rewrite them first', names;
+    RAISE EXCEPTION 'storage.objects policies that test bucket_id other than bucket_id = ''...'' / IN (...): %; rewrite them first', names;
   END IF;
 
   SELECT string_agg(DISTINCT p.policyname, ', ') INTO names

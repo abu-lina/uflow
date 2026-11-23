@@ -61,6 +61,8 @@ export default function EditImagesPage({ params }: { params: Promise<{ id: strin
       toast.error(t('common.imageTooLargeOrType')),
     );
     if (newImages.length) setImages((prev) => [...prev, ...newImages]);
+    // Lets the same file name be picked again.
+    event.target.value = '';
   };
 
   const removeImage = (index: number, isExisting: boolean) => {
