@@ -42,6 +42,7 @@ function mockAdmin({
   providersFailPageFrom = Infinity, // owned-providers reads starting at or after this offset fail
   removeFailsOnCall = Infinity, // 1-based remove() call that fails
   ignoreRange = false, // server returns the first page for every range
+  nullDataFrom = Infinity, // reads at or after this offset return data: null with no error
 } = {}) {
   const calls: string[] = [];
   const insert = vi.fn(async () => {
@@ -58,6 +59,7 @@ function mockAdmin({
     const range = vi.fn(async (start: number, end: number) => {
       const from = ignoreRange ? 0 : start;
       if (failed || start >= failPageFrom) return { data: null, error: { message: 'read failed' } };
+      if (start >= nullDataFrom) return { data: null, error: null };
       return { data: rows.slice(from, Math.min(end + 1, from + MAX_ROWS)), error: null };
     });
     const query = { order: vi.fn(() => query), range };
@@ -450,6 +452,30 @@ describe('DELETE /api/user/delete-account', () => {
           food_providers: null,
           store_providers: null,
         })),
+      });
+
+      const res = await DELETE(makeRequest());
+
+      expect(res.status).toBe(500);
+      expect(storageFrom).not.toHaveBeenCalled();
+      expect(deleteUser).not.toHaveBeenCalled();
+    });
+
+    it('does not delete the account when a page comes back with no data and no error', async () => {
+      signedIn();
+      const names = Array.from({ length: 1200 }, (_, i) => `providers/f${i}.jpg`);
+      const { deleteUser, storageFrom } = mockAdmin({
+        nullDataFrom: 500,
+        uploaded: names.map((name) => ({ bucket_id: 'provider-images', name })),
+        providers: [
+          {
+            provider_images: JSON.stringify({
+              urls: names.map((n) => `${STORAGE}/provider-images/${n}`),
+            }),
+            food_providers: null,
+            store_providers: null,
+          },
+        ],
       });
 
       const res = await DELETE(makeRequest());
