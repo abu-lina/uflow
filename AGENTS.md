@@ -126,6 +126,7 @@ psql "$SUPABASE_DB_URL" -c "SELECT column_name, data_type FROM information_schem
 ```
 
 - Don't add Redis, queues or search services. Measure with `EXPLAIN ANALYZE` first; scale Postgres before adding anything.
+- Since migration 157, functions that `postgres` creates in `public` (that's how migrations run) get no EXECUTE for PUBLIC, anon or authenticated; service_role keeps its default grant. Any function that clients or RLS policies call needs an explicit `GRANT EXECUTE ... TO <role>` in its migration, again after every DROP + CREATE. Grant to the narrowest role: `authenticated` rather than `anon` unless the function is meant to be public, and nothing extra for admin RPCs that only service_role calls. SECURITY DEFINER functions that anon or authenticated can execute must also be added to the allow-list in `scripts/db/check-definer-grants.sql`, per role and with the reason. Functions granted only to service_role and trigger functions need no entry.
 
 ### Where code goes
 
