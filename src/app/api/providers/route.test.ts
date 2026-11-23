@@ -299,6 +299,50 @@ describe('/api/providers POST', () => {
     expect(response.status).toBe(400);
   });
 
+  it("rejects a certificate_url that points at another user's certificate (#1031)", async () => {
+    const { getUserFromCookie } = await import('@/lib/supabase/getUserFromCookie');
+    vi.mocked(getUserFromCookie).mockResolvedValue(mockSession('user-1') as never);
+
+    const response = await POST(
+      makeRequest(
+        validBody({
+          has_certificate: true,
+          certificate_url: `${STORAGE_ORIGIN}/storage/v1/object/public/provider-certificates/certificates/victim-x.pdf`,
+        }),
+      ),
+    );
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects a certificate_url outside provider-certificates (#1031)', async () => {
+    const { getUserFromCookie } = await import('@/lib/supabase/getUserFromCookie');
+    vi.mocked(getUserFromCookie).mockResolvedValue(mockSession('user-1') as never);
+
+    const response = await POST(
+      makeRequest(
+        validBody({
+          certificate_url: `${STORAGE_ORIGIN}/storage/v1/object/public/provider-images/certificates/user-1-x.pdf`,
+        }),
+      ),
+    );
+    expect(response.status).toBe(400);
+  });
+
+  it('accepts my own uploaded certificate (#1031)', async () => {
+    const { getUserFromCookie } = await import('@/lib/supabase/getUserFromCookie');
+    vi.mocked(getUserFromCookie).mockResolvedValue(mockSession('user-1') as never);
+
+    const response = await POST(
+      makeRequest(
+        validBody({
+          has_certificate: true,
+          certificate_url: `${STORAGE_ORIGIN}/storage/v1/object/public/provider-certificates/certificates/user-1-x.pdf`,
+        }),
+      ),
+    );
+    expect(response.status).not.toBe(400);
+  });
+
   it('returns 400 for a missing title', async () => {
     const { getUserFromCookie } = await import('@/lib/supabase/getUserFromCookie');
     vi.mocked(getUserFromCookie).mockResolvedValue(mockSession('user-1') as never);
