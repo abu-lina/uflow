@@ -126,6 +126,7 @@ psql "$SUPABASE_DB_URL" -c "SELECT column_name, data_type FROM information_schem
 ```
 
 - Don't add Redis, queues or search services. Measure with `EXPLAIN ANALYZE` first; scale Postgres before adding anything.
+- Since migration 157, new functions in `public` get no EXECUTE for PUBLIC, anon or authenticated. Any function that clients or RLS policies call needs an explicit `GRANT EXECUTE ... TO <role>` in its migration. SECURITY DEFINER functions must also be added to the allow-list in `scripts/db/check-definer-grants.sql`.
 
 ### Where code goes
 
