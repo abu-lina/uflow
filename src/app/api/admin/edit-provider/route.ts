@@ -94,34 +94,34 @@ export async function PATCH(request: Request) {
 
     const updatedProvider = await updateProviderFields(providerId, editFields, user.id);
 
-    // Halal attestation gate: auto-reject when attestation becomes incomplete
+    // Halal attestation gate: flag for revision when attestation becomes incomplete
     if (halalFieldsEdited) {
       const attestationAfter = await checkHalalAttestation(providerId);
 
       // Only act when the attestation state actually changed
       if (attestationBefore && attestationBefore.allAttested !== attestationAfter.allAttested) {
         if (!attestationAfter.allAttested) {
-          // Attestation broke: auto-reject. The acting admin is the
+          // Attestation broke: needs_revision, same status as the DB guard trigger and the confirm path. The acting admin is the
           // reviewer here too (AC 7) — a NULL reviewed_by on a decided row
           // loses who made the call.
           const feedback = `Halal-Attestierung unvollständig: ${attestationAfter.missingLabels.join(', ')}`;
           await updateProviderReview(
             providerId,
-            'rejected',
+            'needs_revision',
             feedback,
             updatedProvider.updated_at as string | undefined,
             user.id,
           );
-          updatedProvider.review_status = 'rejected';
+          updatedProvider.review_status = 'needs_revision';
 
           // Audit the forced status change
           await logAdminAction(
             user.id,
-            'provider_review_rejected',
+            'provider_review_needs_revision',
             'provider',
             providerId,
             {
-              reviewStatus: 'rejected',
+              reviewStatus: 'needs_revision',
               reviewFeedback: feedback,
               providerName: updatedProvider.provider_name,
               trigger: 'halal_gate_auto',
@@ -133,7 +133,7 @@ export async function PATCH(request: Request) {
           );
         }
         // Attestation completed: don't auto-approve. Admin must approve
-        // explicitly via review-provider to avoid resurrecting rejected providers.
+        // explicitly via review-provider to avoid resurrecting providers flagged for revision.
       }
     }
 
