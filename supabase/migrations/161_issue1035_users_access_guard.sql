@@ -1,6 +1,6 @@
 -- #1035: guard on protected columns of public.users (role, email); applies to API roles. Safe to re-run.
 
--- SECURITY INVOKER on purpose: current_user is the API caller (anon/authenticated).
+-- SECURITY INVOKER
 CREATE OR REPLACE FUNCTION public.guard_users_role()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -10,6 +10,7 @@ BEGIN
   IF current_user IN ('anon', 'authenticated') THEN
     IF TG_OP = 'INSERT' AND (
          NEW.role::text <> 'user'
+         OR NEW.email <> lower(NEW.email)
          OR lower(NEW.email) IS DISTINCT FROM lower(auth.jwt() ->> 'email')
        ) THEN
       RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
