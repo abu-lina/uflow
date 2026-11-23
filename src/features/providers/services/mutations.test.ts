@@ -128,20 +128,36 @@ describe('createProviderOrService client contract', () => {
     ]);
   });
 
-  it('uploads a certificate file and sends its URL as certificate_url', async () => {
-    mockStorageGetPublicUrl.mockReturnValue({
-      data: {
-        publicUrl: 'https://test.supabase.co/storage/v1/object/public/certificates/cert.pdf',
-      },
-    });
+  it('uploads a certificate through /api/admin/upload-certificate, never the browser Storage client (#1021)', async () => {
+    const certUrl = `https://test.supabase.co/storage/v1/object/public/provider-certificates/certificates/${user.id}-c.pdf`;
+    mockFetch.mockImplementation(async (url: string) =>
+      url === '/api/admin/upload-certificate'
+        ? { ok: true, json: async () => ({ url: certUrl }) }
+        : { ok: true, json: async () => ({ provider_id: 'new-provider-id' }) },
+    );
     const cert = new File(['cert'], 'halal.pdf', { type: 'application/pdf' });
 
     await createProviderOrService(baseFormData({ certificate_file: cert }), user);
 
-    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(body.certificate_url).toBe(
-      'https://test.supabase.co/storage/v1/object/public/certificates/cert.pdf',
-    );
+    expect(mockStorageUpload).not.toHaveBeenCalled();
+    const [uploadUrl, uploadInit] = mockFetch.mock.calls[0];
+    expect(uploadUrl).toBe('/api/admin/upload-certificate');
+    expect(uploadInit.method).toBe('POST');
+    expect((uploadInit.body as FormData).get('file')).toBe(cert);
+    expect((uploadInit.body as FormData).has('providerId')).toBe(false);
+    const body = JSON.parse(mockFetch.mock.calls[1][1].body as string);
+    expect(body.certificate_url).toBe(certUrl);
+  });
+
+  it('fails the submission when the certificate route refuses the upload (#1021)', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({}) });
+    const cert = new File(['cert'], 'halal.pdf', { type: 'application/pdf' });
+
+    await expect(
+      createProviderOrService(baseFormData({ certificate_file: cert }), user),
+    ).rejects.toThrow();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.mock.calls[0][0]).toBe('/api/admin/upload-certificate');
   });
 
   it('surfaces the server error message on a non-2xx response', async () => {
