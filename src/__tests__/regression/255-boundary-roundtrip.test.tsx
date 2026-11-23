@@ -291,6 +291,11 @@ describe('C1: desktop owner submit creates a provider (UnifiedProviderCreateForm
   });
 
   it('answering the rendered halal questions makes a food submit succeed', async () => {
+    // #1038: Register waits until the selected category has loaded.
+    mockCategoryOrder.mockResolvedValue({
+      data: [{ category_id: FOOD_CATEGORY, name_de: 'Essen', applicable_section: 'food' }],
+      error: null,
+    });
     const onSuccess = vi.fn();
     render(
       <FormHarness

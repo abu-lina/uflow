@@ -21,7 +21,11 @@ export type CreateProviderPayload = Omit<ProviderFormData, 'images' | 'certifica
 /** Error codes the /api/providers route maps to statuses and the client maps
  * to localised copy. Opaque by contract (#577/#582): never leak internals. */
 export type ProviderSubmitErrorCode =
-  'CATEGORY_UNKNOWN' | 'CITY_NOT_SUPPORTED' | 'HALAL_ATTESTATION_REQUIRED' | 'PROVIDER_DUPLICATE';
+  | 'CATEGORY_UNKNOWN'
+  | 'CITY_NOT_SUPPORTED'
+  | 'HALAL_ATTESTATION_REQUIRED'
+  | 'OFFERS_REQUIRED'
+  | 'PROVIDER_DUPLICATE';
 
 export interface DuplicateProviderMatch {
   /** Only ever set for approved matches. A pending row is RLS-invisible to
@@ -499,6 +503,19 @@ export async function createProviderOrServiceServer(
     );
   }
 
+  // #1038: owners of store/ummah providers must pick at least one offer; food
+  // providers have none. Recommend and import flows never ask for offers.
+  if (
+    actor.isOwner &&
+    (resolvedListingType === 'store' || resolvedListingType === 'ummah') &&
+    (formData.offers_ids ?? []).length === 0
+  ) {
+    throw new ProviderSubmitError(
+      'OFFERS_REQUIRED',
+      'Provider submission rejected: store and community providers need at least one offer.',
+    );
+  }
+
   // Defence in depth (#415): food/store submissions must carry a deliberate
   // answer on all three halal attestations — true (yes), false (no), or
   // explicit null ("not sure"); undefined means the question was never
@@ -574,8 +591,19 @@ export async function createProviderOrServiceServer(
   }
 
   // Food providers have no offers or needs (#1038); drop any picks left over
-  // from a category switch.
+  // from a category switch, and log it so unmapped categories show up.
   const isFood = resolvedListingType === 'food';
+  const droppedOffers = isFood ? (formData.offers_ids ?? []).length : 0;
+  const droppedNeeds = isFood ? (formData.needs_ids ?? []).length : 0;
+  if (droppedOffers > 0 || droppedNeeds > 0) {
+    console.warn({
+      event: 'offers_needs_dropped_for_food',
+      provider_id: generatedProviderId,
+      category_id: formData.category,
+      offers: droppedOffers,
+      needs: droppedNeeds,
+    });
+  }
 
   try {
     await Promise.all([

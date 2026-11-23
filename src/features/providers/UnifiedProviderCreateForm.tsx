@@ -46,9 +46,11 @@ export function UnifiedProviderCreateForm({ onSuccess }: UnifiedProviderCreateFo
   const { t, language } = useLanguage();
   const { formData, updateFormData, clearFormData } = useFormData();
 
+  // null until the selected category is loaded; Register stays disabled meanwhile.
   const showOffersAndNeeds = hasOffersAndNeeds(
     categories.find((cat) => cat.category_id === formData.category),
   );
+  const categoryUnresolved = showOffersAndNeeds === null;
   // Store and ummah providers still need at least one offer; food has none (#1038).
   const missingOffers = showOffersAndNeeds && formData.offers_ids.length === 0;
 
@@ -151,7 +153,9 @@ export function UnifiedProviderCreateForm({ onSuccess }: UnifiedProviderCreateFo
   const isFormValid = () => {
     // The full required set applies (#415 AC5.2):
     // basics + full address (unless online) + at least one image.
-    return !missingOffers && ownerSubmissionSchema.safeParse(formData).success;
+    return (
+      !categoryUnresolved && !missingOffers && ownerSubmissionSchema.safeParse(formData).success
+    );
   };
 
   const handleSubmit = async () => {
@@ -161,9 +165,10 @@ export function UnifiedProviderCreateForm({ onSuccess }: UnifiedProviderCreateFo
       return;
     }
 
-    if (missingOffers) {
+    if (categoryUnresolved || missingOffers) {
+      const field = categoryUnresolved ? 'category' : 'offers_ids';
       toast.error(
-        t('submissionValidation.fieldRequired', { field: t(submissionFieldLabelKeys.offers_ids) }),
+        t('submissionValidation.fieldRequired', { field: t(submissionFieldLabelKeys[field]) }),
       );
       return;
     }

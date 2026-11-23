@@ -45,6 +45,7 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
   const emailInputRef = useRef<HTMLInputElement>(null);
 
   const { formData, updateFormData } = useFormData();
+  // null until the selected category is loaded; Next stays disabled meanwhile.
   const showOffersAndNeeds = hasOffersAndNeeds(
     categories.find((cat) => cat.category_id === formData.category),
   );
@@ -201,7 +202,10 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
     switch (step) {
       case 0:
         return (
-          !!data.title && !!data.category && (!showOffersAndNeeds || data.offers_ids.length > 0)
+          !!data.title &&
+          !!data.category &&
+          showOffersAndNeeds !== null &&
+          (!showOffersAndNeeds || data.offers_ids.length > 0)
         );
       case 1:
         // If it's an online business, no location is required

@@ -66,10 +66,11 @@ export function listingTypeForCategory(category: CategoryListingFields): Listing
 }
 
 /** Offers and needs belong to store and ummah providers; food providers have
- * neither (#1038). An unresolved category counts as food, matching the server
- * default. */
-export function hasOffersAndNeeds(category: CategoryListingFields | undefined): boolean {
-  if (!category) return false;
+ * neither (#1038). Returns null while the category is unknown (not loaded, or
+ * the fetch failed) so callers can block instead of failing open. A found
+ * category with no mappable type counts as food, matching the server default. */
+export function hasOffersAndNeeds(category: CategoryListingFields | undefined): boolean | null {
+  if (!category) return null;
   const listingType = listingTypeForCategory(category);
   return listingType === 'store' || listingType === 'ummah';
 }

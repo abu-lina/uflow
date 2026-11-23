@@ -8,9 +8,11 @@ import type { Need } from '@/types/offer';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
+import { useRedirectFoodProvider } from '@/features/providers/hooks/useRedirectFoodProvider';
 
 export default function EditNeedsPage({ params }: { params: Promise<{ provider_id: string }> }) {
   const resolvedParams = use(params);
+  useRedirectFoodProvider(resolvedParams.provider_id);
   const [needs, setNeeds] = useState<Need[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);

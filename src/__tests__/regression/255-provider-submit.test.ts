@@ -197,7 +197,11 @@ describe('C1: provider create/recommend submission', () => {
       error: null,
     });
 
-    await createProviderOrServiceServer({ formData: ownerFormData, actor: ownerActor });
+    // #1038: store owners must pick an offer.
+    await createProviderOrServiceServer({
+      formData: { ...ownerFormData, offers_ids: ['offer-1'] },
+      actor: ownerActor,
+    });
 
     const payload = mockProviderInsert.mock.calls[0][0][0];
     expect(payload.listing_type).toBe('store');
