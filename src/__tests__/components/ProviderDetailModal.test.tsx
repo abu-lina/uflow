@@ -941,4 +941,77 @@ describe('ProviderDetailModal Component', () => {
       expect(screen.queryByTestId('review-banner')).not.toBeInTheDocument();
     });
   });
+
+  const renderModal = (provider: Provider) =>
+    render(
+      <ProviderDetailModal
+        provider={provider}
+        onBookmarkChange={mockOnBookmarkChange}
+        onClose={mockOnClose}
+      />,
+    );
+
+  describe('#1019 header address', () => {
+    const aliBabaLocation = {
+      location_id: 'loc-ali',
+      provider_id: 'p-ali',
+      location_name: null,
+      address_street: null,
+      address_zip: null,
+      address_city: 'Schwäbisch Gmünd',
+      address_country: null,
+      location_latitude: null,
+      location_longitude: null,
+      opening_hours: null,
+      show_address: false,
+      contact_phone: null,
+      is_primary: true,
+      created_at: null,
+      updated_at: null,
+    };
+    const withAddress = (over: Partial<Provider>): Provider =>
+      ({ ...mockProvider, locations: [], ...over }) as Provider;
+    const addressButton = () => screen.queryByTitle('Adresse antippen zum Navigieren');
+
+    it('city-only primary location: header reads "Ledergasse 11, Schwäbisch Gmünd"', () => {
+      renderModal(
+        withAddress({
+          address_street: 'Ledergasse 11',
+          address_zip: '73525',
+          address_city: 'Schwäbisch Gmünd',
+          locations: [aliBabaLocation],
+        } as Partial<Provider>),
+      );
+      expect(addressButton()).toHaveTextContent('Ledergasse 11, Schwäbisch Gmünd');
+    });
+
+    it('missing city: "street, zip undefined" never appears', () => {
+      renderModal(
+        withAddress({ address_street: 'Ledergasse 11', address_zip: '73525', address_city: null }),
+      );
+      expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
+    });
+
+    it('street only: shows the street', () => {
+      renderModal(
+        withAddress({ address_street: 'Ledergasse 11', address_zip: null, address_city: null }),
+      );
+      expect(addressButton()).toHaveTextContent(/^Ledergasse 11$/);
+    });
+
+    it('street and city both missing: no empty address button', () => {
+      renderModal(withAddress({ address_street: null, address_zip: null, address_city: null }));
+      expect(addressButton()).not.toBeInTheDocument();
+    });
+
+    it('long street and city wrap instead of overflowing at 320px', () => {
+      renderModal(
+        withAddress({
+          address_street: 'Sehr-lange-Straßenbezeichnung-ohne-Leerzeichen 1234',
+          address_city: 'Schwäbisch Gmünd',
+        }),
+      );
+      expect(addressButton()).toHaveClass('break-words', 'max-w-full');
+    });
+  });
 });
