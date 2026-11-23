@@ -34,7 +34,7 @@ const STORAGE_REMOVE_BATCH = 1000;
 /**
  * Reads every row of a query in pages. The API caps rows per response (possibly below
  * PAGE_SIZE), so it advances by the rows received until a page comes back empty.
- * Returns null on a read error, when a page repeats the previous page's first row (the server
+ * Returns null on a read error or a page with no data, when a page repeats the previous page's first row (the server
  * ignored the range), or when MAX_PAGES is reached, so the caller fails closed.
  */
 async function readAllRows<T>(
@@ -46,11 +46,12 @@ async function readAllRows<T>(
   let previousFirstKey: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
     const { data, error } = await readPage(rows.length, rows.length + PAGE_SIZE - 1);
-    if (error) {
-      console.error(`[DELETE ACCOUNT] Failed to read ${label}:`, error);
+    // null data without an error is not "no more rows"; stopping there could leave files behind.
+    if (error || !data) {
+      console.error(`[DELETE ACCOUNT] Failed to read ${label}:`, error ?? 'no data returned');
       return null;
     }
-    if (!data?.length) return rows;
+    if (!data.length) return rows;
     const firstKey = rowKey(data[0]);
     if (firstKey === previousFirstKey) {
       console.error(`[DELETE ACCOUNT] Reading ${label} returned the same page twice`);
