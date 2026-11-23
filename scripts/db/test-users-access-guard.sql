@@ -19,16 +19,14 @@ DECLARE
   v_role text;
   v_priv text;
   v_sql text;
+  v_rows int;
 BEGIN
+  -- Least-privilege table grants per API role.
   FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
-    FOREACH v_priv IN ARRAY ARRAY['DELETE', 'TRUNCATE', 'TRIGGER', 'REFERENCES'] LOOP
-      IF has_table_privilege(v_role, 'public.users', v_priv) THEN
-        RAISE EXCEPTION 'users guard check failed: % holds %', v_role, v_priv;
-      END IF;
-    END LOOP;
-    FOREACH v_priv IN ARRAY ARRAY['SELECT', 'INSERT', 'UPDATE'] LOOP
-      IF NOT has_table_privilege(v_role, 'public.users', v_priv) THEN
-        RAISE EXCEPTION 'users guard check failed: % lost %', v_role, v_priv;
+    FOREACH v_priv IN ARRAY ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'TRIGGER', 'REFERENCES'] LOOP
+      IF has_table_privilege(v_role, 'public.users', v_priv)
+         <> (v_priv = 'SELECT' OR (v_role = 'authenticated' AND v_priv IN ('INSERT', 'UPDATE'))) THEN
+        RAISE EXCEPTION 'users guard check failed: unexpected % for %', v_priv, v_role;
       END IF;
     END LOOP;
   END LOOP;
@@ -38,14 +36,18 @@ BEGIN
     RAISE EXCEPTION 'users guard check failed: expected exactly one guard trigger';
   END IF;
 
-  -- Protected column unchanged for API role: single-row, multi-row and upsert updates.
-  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_uid, 'role', 'authenticated')::text, true);
+  -- Protected columns unchanged for API role: single-row, multi-row and upsert updates.
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_uid, 'role', 'authenticated', 'email', 'guard-1035@example.com')::text, true);
   PERFORM set_config('role', 'authenticated', true);
   FOREACH v_sql IN ARRAY ARRAY[
     format('UPDATE public.users SET role = %L WHERE user_id = %L', 'owner', v_uid),
     format('UPDATE public.users SET role = %L', 'owner'),
     format('INSERT INTO public.users (user_id, email) VALUES (%L, %L) ON CONFLICT (user_id) DO UPDATE SET role = %L',
-           v_uid, 'guard-1035@example.com', 'owner')
+           v_uid, 'guard-1035@example.com', 'owner'),
+    format('UPDATE public.users SET email = %L WHERE user_id = %L', 'changed-1035@example.com', v_uid),
+    format('INSERT INTO public.users (user_id, email) VALUES (%L, %L) ON CONFLICT (user_id) DO UPDATE SET email = %L',
+           v_uid, 'guard-1035@example.com', 'changed-1035@example.com')
   ] LOOP
     BEGIN
       EXECUTE v_sql;
@@ -54,23 +56,27 @@ BEGIN
       IF SQLERRM <> 'not allowed' THEN RAISE; END IF;
     END;
   END LOOP;
-  -- Updates that leave the protected column alone allowed for API role.
-  UPDATE public.users SET email = 'guard-1035b@example.com' WHERE user_id = v_uid;
+  -- Updates that leave the protected columns alone allowed for API role.
+  UPDATE public.users SET updated_at = '2000-01-01Z' WHERE user_id = v_uid;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN RAISE EXCEPTION 'users guard check failed: unprotected-column update'; END IF;
 
-  -- Allowed for service role: single-row and multi-row update.
+  -- Allowed for service role: single-row and multi-row update, both protected columns.
   PERFORM set_config('role', 'service_role', true);
   UPDATE public.users SET role = 'owner' WHERE user_id = v_uid;
   UPDATE public.users SET role = 'owner' WHERE user_id IN (v_uid, v_other);
+  UPDATE public.users SET email = 'guard-1035b@example.com' WHERE user_id = v_uid;
   PERFORM set_config('role', 'postgres', true);
   IF (SELECT count(*) FROM public.users WHERE user_id IN (v_uid, v_other) AND role = 'owner') <> 2
      OR (SELECT email FROM public.users WHERE user_id = v_uid) <> 'guard-1035b@example.com' THEN
-    RAISE EXCEPTION 'users guard check failed: service role or unprotected-column update';
+    RAISE EXCEPTION 'users guard check failed: service role update';
   END IF;
 
-  -- Non-default value on insert rejected for API role, plain and as an upsert.
+  -- Non-default value or another address on insert rejected for API role.
   DELETE FROM public.users WHERE user_id = v_uid;
   PERFORM set_config('role', 'authenticated', true);
   FOREACH v_sql IN ARRAY ARRAY[
+    format('INSERT INTO public.users (user_id, email) VALUES (%L, %L)', v_uid, 'someone-else-1035@example.com'),
     format('INSERT INTO public.users (user_id, email, role) VALUES (%L, %L, %L)', v_uid, 'guard-1035@example.com', 'owner'),
     format('INSERT INTO public.users (user_id, email, role) VALUES (%L, %L, %L) ON CONFLICT (user_id) DO UPDATE SET email = EXCLUDED.email',
            v_uid, 'guard-1035@example.com', 'owner')
@@ -82,8 +88,8 @@ BEGIN
       IF SQLERRM <> 'not allowed' THEN RAISE; END IF;
     END;
   END LOOP;
-  -- Insert with the default value allowed for API role.
-  INSERT INTO public.users (user_id, email, role) VALUES (v_uid, 'guard-1035@example.com', 'user');
+  -- Insert with the default value and the caller's own address allowed (case-insensitive).
+  INSERT INTO public.users (user_id, email, role) VALUES (v_uid, 'Guard-1035@Example.com', 'user');
   PERFORM set_config('role', 'postgres', true);
   IF NOT EXISTS (SELECT 1 FROM public.users WHERE user_id = v_uid AND role = 'user') THEN
     RAISE EXCEPTION 'users guard check failed: default-value insert';

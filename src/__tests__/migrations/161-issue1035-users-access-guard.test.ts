@@ -12,9 +12,12 @@ const MIGRATION = readFileSync(
 );
 const ME = '00000000-0000-0000-0000-000000000001';
 const OTHER = '00000000-0000-0000-0000-000000000002';
-const REVOKED = ['DELETE', 'TRUNCATE', 'TRIGGER', 'REFERENCES'];
-const KEPT = ['SELECT', 'INSERT', 'UPDATE'];
-const API_ROLES = ['anon', 'authenticated'];
+const ALL_PRIVS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'TRIGGER', 'REFERENCES'];
+const KEPT: Record<string, string[]> = {
+  anon: ['SELECT'],
+  authenticated: ['SELECT', 'INSERT', 'UPDATE'],
+};
+const API_ROLES = Object.keys(KEPT);
 
 const SCHEMA = `
   CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
@@ -22,11 +25,14 @@ const SCHEMA = `
   GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
   CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
     AS $f$ SELECT nullif(current_setting('request.uid', true), '')::uuid $f$;
+  CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE
+    AS $f$ SELECT nullif(current_setting('request.jwt.claims', true), '')::jsonb $f$;
   CREATE TYPE public.user_role AS ENUM ('user', 'owner', 'admin', 'moderator');
   CREATE TABLE public.users (
     user_id uuid PRIMARY KEY,
     email text NOT NULL UNIQUE,
-    role public.user_role DEFAULT 'user' NOT NULL
+    role public.user_role DEFAULT 'user' NOT NULL,
+    updated_at timestamptz DEFAULT now() NOT NULL
   );
   ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
   GRANT ALL ON public.users TO anon, authenticated, service_role;
@@ -60,34 +66,46 @@ const one = async <T>(db: PGlite, sql: string, params: unknown[] = []) =>
   (await db.query<{ v: T }>(sql, params)).rows[0]?.v;
 
 async function as(db: PGlite, role: string, sql: string) {
-  await db.exec(`SET ROLE ${role}; SELECT set_config('request.uid', '${ME}', false);`);
+  // Signed email claim as the API would send it.
+  const claims = JSON.stringify({ sub: ME, email: 'me@example.com' });
+  await db.exec(
+    `SELECT set_config('request.uid', '${ME}', false), set_config('request.jwt.claims', '${claims}', false); SET ROLE ${role};`,
+  );
   try {
     await db.exec(sql);
   } finally {
-    await db.exec(`RESET ROLE; SELECT set_config('request.uid', '', false);`);
+    await db.exec(
+      `RESET ROLE; SELECT set_config('request.uid', '', false), set_config('request.jwt.claims', '', false);`,
+    );
   }
 }
 
 const roleOf = (db: PGlite, id = ME) =>
   one<string>(db, `SELECT role::text AS v FROM public.users WHERE user_id = $1`, [id]);
+const emailOf = (db: PGlite, id = ME) =>
+  one<string>(db, `SELECT email AS v FROM public.users WHERE user_id = $1`, [id]);
 
 const rejected = { code: '42501', message: 'not allowed' };
 
 async function expectGuarded(db: PGlite) {
-  // Protected column unchanged for API roles: single-row, multi-row and upsert updates.
+  // Protected columns unchanged for API roles: single-row, multi-row and upsert updates.
   for (const sql of [
     `UPDATE public.users SET role = 'owner' WHERE user_id = '${ME}'`,
     `UPDATE public.users SET role = 'owner'`,
     `INSERT INTO public.users (user_id, email) VALUES ('${ME}', 'me@example.com')
        ON CONFLICT (user_id) DO UPDATE SET role = 'owner'`,
+    `UPDATE public.users SET email = 'changed@example.com' WHERE user_id = '${ME}'`,
+    `INSERT INTO public.users (user_id, email) VALUES ('${ME}', 'me@example.com')
+       ON CONFLICT (user_id) DO UPDATE SET email = 'changed@example.com'`,
   ]) {
     await expect(as(db, 'authenticated', sql), sql).rejects.toMatchObject(rejected);
   }
-  expect(await roleOf(db)).toBe('user');
+  expect([await roleOf(db), await emailOf(db)]).toEqual(['user', 'me@example.com']);
 
-  // Non-default value on insert rejected for API role, plain and as an upsert.
+  // Non-default value or another address on insert rejected for API role.
   await db.exec(`DELETE FROM public.users WHERE user_id = '${ME}'`);
   for (const sql of [
+    `INSERT INTO public.users (user_id, email) VALUES ('${ME}', 'someone-else@example.com')`,
     `INSERT INTO public.users (user_id, email, role) VALUES ('${ME}', 'me@example.com', 'owner')`,
     `INSERT INTO public.users (user_id, email, role) VALUES ('${ME}', 'me@example.com', 'owner')
        ON CONFLICT (user_id) DO UPDATE SET email = EXCLUDED.email`,
@@ -96,11 +114,11 @@ async function expectGuarded(db: PGlite) {
   }
   expect(await roleOf(db)).toBeUndefined();
 
-  // Insert with the default value allowed for API role.
+  // Insert with the default value and the caller's own address allowed (case-insensitive).
   await as(
     db,
     'authenticated',
-    `INSERT INTO public.users (user_id, email, role) VALUES ('${ME}', 'me@example.com', 'user')`,
+    `INSERT INTO public.users (user_id, email, role) VALUES ('${ME}', 'Me@Example.com', 'user')`,
   );
   expect(await roleOf(db)).toBe('user');
   await db.exec(`DELETE FROM public.users WHERE user_id = '${ME}'`);
@@ -109,15 +127,15 @@ async function expectGuarded(db: PGlite) {
   await as(db, 'authenticated', `SELECT public.signup_stub('${ME}')`);
   expect(await roleOf(db)).toBe('user');
 
-  // Updates that leave the protected column alone allowed for API role.
+  // Updates that leave the protected columns alone allowed for API role.
   await as(
     db,
     'authenticated',
-    `UPDATE public.users SET email = 'me2@example.com' WHERE user_id = '${ME}'`,
+    `UPDATE public.users SET updated_at = '2000-01-01Z' WHERE user_id = '${ME}'`,
   );
-  expect(await one(db, `SELECT email AS v FROM public.users WHERE user_id = $1`, [ME])).toBe(
-    'me2@example.com',
-  );
+  expect(
+    await one(db, `SELECT updated_at::date::text AS v FROM public.users WHERE user_id = $1`, [ME]),
+  ).toBe('2000-01-01');
 
   // Allowed for service role: insert, single-row and multi-row update.
   await as(
@@ -130,20 +148,20 @@ async function expectGuarded(db: PGlite) {
   expect(await roleOf(db)).toBe('owner');
   await as(db, 'service_role', `UPDATE public.users SET role = 'user'`);
   expect([await roleOf(db), await roleOf(db, OTHER)]).toEqual(['user', 'user']);
+  await as(
+    db,
+    'service_role',
+    `UPDATE public.users SET email = 'me3@example.com' WHERE user_id = '${ME}'`,
+  );
+  expect(await emailOf(db)).toBe('me3@example.com');
 
-  // Delete and truncate refused at the privilege level for API roles.
+  // Least-privilege table grants per API role; delete and truncate refused for both.
   for (const role of API_ROLES) {
-    for (const priv of REVOKED) {
+    for (const priv of ALL_PRIVS) {
       expect(
         await one(db, `SELECT has_table_privilege($1, 'public.users', $2) AS v`, [role, priv]),
         `${role} ${priv}`,
-      ).toBe(false);
-    }
-    for (const priv of KEPT) {
-      expect(
-        await one(db, `SELECT has_table_privilege($1, 'public.users', $2) AS v`, [role, priv]),
-        `${role} ${priv}`,
-      ).toBe(true);
+      ).toBe(KEPT[role].includes(priv));
     }
     await expect(as(db, role, `DELETE FROM public.users`)).rejects.toMatchObject({ code: '42501' });
     await expect(as(db, role, `TRUNCATE public.users`)).rejects.toMatchObject({ code: '42501' });
