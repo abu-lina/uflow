@@ -20,6 +20,20 @@ INSERT INTO storage.buckets (id, name, public) VALUES
   ('provider-certificates', 'provider-certificates', false)
 ON CONFLICT (id) DO NOTHING;
 
+-- A policy that never tests bucket_id also covers these buckets, and permissive policies are
+-- OR'd, so it would bypass the rules below. Stop instead of guessing whether it can go.
+DO $$
+DECLARE
+  names text;
+BEGIN
+  SELECT string_agg(policyname, ', ') INTO names FROM pg_policies
+  WHERE schemaname = 'storage' AND tablename = 'objects'
+    AND concat_ws(' ', qual, with_check) !~ 'bucket_id';
+  IF names IS NOT NULL THEN
+    RAISE EXCEPTION 'storage.objects policies without a bucket filter: %; drop or scope them first', names;
+  END IF;
+END $$;
+
 -- Hand-made policies have different names on UAT and prod, so drop every policy that names one
 -- of these buckets. Policies for other buckets stay.
 DO $$

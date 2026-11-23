@@ -3,7 +3,7 @@ import { isAdminOrModerator } from '@/lib/auth/roles';
 import { logger, getRequestMetadata } from '@/lib/logging/structuredLogger';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
-// Extension per allowed type; the submitter path never takes the client's file name.
+// Extension per allowed type; object names never take the client's file name.
 const EXTENSION_BY_MIME: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -65,9 +65,10 @@ export async function POST(request: Request) {
     }
 
     const supabase = getSupabaseAdmin();
+    const fileName = `${crypto.randomUUID()}.${EXTENSION_BY_MIME[file.type]}`;
     const filePath = providerId
-      ? `${providerId}/${crypto.randomUUID()}-${file.name}`
-      : `certificates/${user.id}-${crypto.randomUUID()}.${EXTENSION_BY_MIME[file.type]}`;
+      ? `${providerId}/${fileName}`
+      : `certificates/${user.id}-${fileName}`;
 
     const buffer = Buffer.from(await file.arrayBuffer());
 

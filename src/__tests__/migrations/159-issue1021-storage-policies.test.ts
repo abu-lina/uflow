@@ -111,6 +111,15 @@ describe('migration 159: Storage policies for the four upload buckets (#1021)', 
     ]);
   });
 
+  it('refuses to run while a policy without a bucket filter could bypass the new rules', async () => {
+    const fresh = new PGlite();
+    await fresh.exec(SCHEMA);
+    await fresh.exec(`CREATE POLICY "any signed in" ON storage.objects FOR INSERT TO authenticated
+      WITH CHECK (true)`);
+    await expect(fresh.exec(MIGRATION)).rejects.toThrow(/any signed in/);
+    await fresh.close();
+  }, 60_000);
+
   it('runs twice without error', async () => {
     await expect(db.exec(MIGRATION)).resolves.toBeDefined();
   });
