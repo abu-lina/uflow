@@ -39,25 +39,42 @@ const SCHEMA = `
   CREATE POLICY "insert own" ON public.users FOR INSERT WITH CHECK ((SELECT auth.uid()) = user_id);
   CREATE POLICY "update own" ON public.users FOR UPDATE USING ((SELECT auth.uid()) = user_id);
   CREATE POLICY "view own" ON public.users FOR SELECT USING ((SELECT auth.uid()) = user_id);
-  -- Signup path: SECURITY DEFINER, owned by postgres, inserts the default value.
+  -- Stand-in for the signup function.
   CREATE FUNCTION public.signup_stub(p uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
-    AS $f$ BEGIN INSERT INTO public.users (user_id, email, role) VALUES (p, 'new@example.com', 'user'); END $f$;
+    AS $f$ BEGIN INSERT INTO public.users (user_id, email, role) VALUES (p, 'New@Example.com', 'user'); END $f$;
   GRANT EXECUTE ON FUNCTION public.signup_stub(uuid) TO authenticated;
   INSERT INTO public.users (user_id, email) VALUES ('${ME}', 'me@example.com');
 `;
 
-// A pre-existing trigger of the same name.
-const PRE_EXISTING = `
-  CREATE FUNCTION public.guard_users_role() RETURNS trigger LANGUAGE plpgsql
-    AS $f$ BEGIN RETURN NEW; END $f$;
-  CREATE TRIGGER guard_users_role BEFORE INSERT OR UPDATE OF role ON public.users
+// Previous version of the guard.
+const PREVIOUS_GUARD = `
+  CREATE OR REPLACE FUNCTION public.guard_users_role()
+  RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = public, pg_temp
+  AS $$
+  BEGIN
+    IF current_user IN ('anon', 'authenticated') THEN
+      IF TG_OP = 'INSERT' AND NEW.role::text <> 'user' THEN
+        RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+      ELSIF TG_OP = 'UPDATE' AND NEW.role IS DISTINCT FROM OLD.role THEN
+        RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+      END IF;
+    END IF;
+    RETURN NEW;
+  END;
+  $$;
+  REVOKE ALL ON FUNCTION public.guard_users_role() FROM PUBLIC, anon, authenticated;
+  DROP TRIGGER IF EXISTS guard_users_role ON public.users;
+  CREATE TRIGGER guard_users_role
+    BEFORE INSERT OR UPDATE OF role ON public.users
     FOR EACH ROW EXECUTE FUNCTION public.guard_users_role();
 `;
 
-async function migrated({ preExisting = false, runs = 1 } = {}) {
+async function migrated({ previous = false, runs = 1 } = {}) {
   const db = new PGlite();
   await db.exec(SCHEMA);
-  if (preExisting) await db.exec(PRE_EXISTING);
+  if (previous) await db.exec(PREVIOUS_GUARD);
   for (let i = 0; i < runs; i++) await db.exec(MIGRATION);
   return db;
 }
@@ -88,7 +105,7 @@ const emailOf = (db: PGlite, id = ME) =>
 const rejected = { code: '42501', message: 'not allowed' };
 
 async function expectGuarded(db: PGlite) {
-  // Protected columns unchanged for API roles: single-row, multi-row and upsert updates.
+  // Protected columns: update rejected (single-row, multi-row, upsert).
   for (const sql of [
     `UPDATE public.users SET role = 'owner' WHERE user_id = '${ME}'`,
     `UPDATE public.users SET role = 'owner'`,
@@ -102,10 +119,11 @@ async function expectGuarded(db: PGlite) {
   }
   expect([await roleOf(db), await emailOf(db)]).toEqual(['user', 'me@example.com']);
 
-  // Non-default value or another address on insert rejected for API role.
+  // Protected columns: insert with a non-default value, another address or mixed case rejected.
   await db.exec(`DELETE FROM public.users WHERE user_id = '${ME}'`);
   for (const sql of [
     `INSERT INTO public.users (user_id, email) VALUES ('${ME}', 'someone-else@example.com')`,
+    `INSERT INTO public.users (user_id, email) VALUES ('${ME}', 'Me@Example.com')`,
     `INSERT INTO public.users (user_id, email, role) VALUES ('${ME}', 'me@example.com', 'owner')`,
     `INSERT INTO public.users (user_id, email, role) VALUES ('${ME}', 'me@example.com', 'owner')
        ON CONFLICT (user_id) DO UPDATE SET email = EXCLUDED.email`,
@@ -114,20 +132,20 @@ async function expectGuarded(db: PGlite) {
   }
   expect(await roleOf(db)).toBeUndefined();
 
-  // Insert with the default value and the caller's own address allowed (case-insensitive).
+  // Own address in lowercase with the default value: insert succeeds.
   await as(
     db,
     'authenticated',
-    `INSERT INTO public.users (user_id, email, role) VALUES ('${ME}', 'Me@Example.com', 'user')`,
+    `INSERT INTO public.users (user_id, email, role) VALUES ('${ME}', 'me@example.com', 'user')`,
   );
   expect(await roleOf(db)).toBe('user');
   await db.exec(`DELETE FROM public.users WHERE user_id = '${ME}'`);
 
-  // SECURITY DEFINER signup path allowed.
+  // Signup function: insert succeeds.
   await as(db, 'authenticated', `SELECT public.signup_stub('${ME}')`);
-  expect(await roleOf(db)).toBe('user');
+  expect([await roleOf(db), await emailOf(db)]).toEqual(['user', 'New@Example.com']);
 
-  // Updates that leave the protected columns alone allowed for API role.
+  // Other columns: update succeeds.
   await as(
     db,
     'authenticated',
@@ -137,11 +155,11 @@ async function expectGuarded(db: PGlite) {
     await one(db, `SELECT updated_at::date::text AS v FROM public.users WHERE user_id = $1`, [ME]),
   ).toBe('2000-01-01');
 
-  // Allowed for service role: insert, single-row and multi-row update.
+  // Service role: update and insert succeed.
   await as(
     db,
     'service_role',
-    `INSERT INTO public.users (user_id, email, role) VALUES ('${OTHER}', 'o@example.com', 'owner')`,
+    `INSERT INTO public.users (user_id, email, role) VALUES ('${OTHER}', 'O@Example.com', 'owner')`,
   );
   expect(await roleOf(db, OTHER)).toBe('owner');
   await as(db, 'service_role', `UPDATE public.users SET role = 'owner' WHERE user_id = '${ME}'`);
@@ -155,7 +173,7 @@ async function expectGuarded(db: PGlite) {
   );
   expect(await emailOf(db)).toBe('me3@example.com');
 
-  // Least-privilege table grants per API role; delete and truncate refused for both.
+  // Table grants per role; refused writes fail at the privilege level.
   for (const role of API_ROLES) {
     for (const priv of ALL_PRIVS) {
       expect(
@@ -166,12 +184,22 @@ async function expectGuarded(db: PGlite) {
     await expect(as(db, role, `DELETE FROM public.users`)).rejects.toMatchObject({ code: '42501' });
     await expect(as(db, role, `TRUNCATE public.users`)).rejects.toMatchObject({ code: '42501' });
   }
+  for (const sql of [
+    `INSERT INTO public.users (user_id, email) VALUES ('${OTHER}', 'anon@example.com')`,
+    `UPDATE public.users SET updated_at = now()`,
+  ]) {
+    await expect(as(db, 'anon', sql), sql).rejects.toMatchObject({
+      code: '42501',
+      message: expect.stringContaining('permission denied'),
+    });
+  }
 
-  // Exactly one copy of the guard, not callable by API roles.
+  // Exactly one trigger uses the guard, not callable by API roles.
   expect(
     await one(
       db,
-      `SELECT count(*)::int AS v FROM pg_trigger WHERE tgrelid = 'public.users'::regclass AND tgname = 'guard_users_role'`,
+      `SELECT count(*)::int AS v FROM pg_trigger
+         WHERE tgrelid = 'public.users'::regclass AND tgfoid = 'public.guard_users_role()'::regprocedure`,
     ),
   ).toBe(1);
   for (const role of API_ROLES) {
@@ -191,7 +219,7 @@ describe('migration 161: users access guard (#1035)', () => {
     await expectGuarded(await migrated());
   }, 60_000);
 
-  it('replaces a pre-existing trigger of the same name, applied twice, leaving one copy', async () => {
-    await expectGuarded(await migrated({ preExisting: true, runs: 2 }));
+  it('is idempotent over the previous version of the guard', async () => {
+    await expectGuarded(await migrated({ previous: true, runs: 2 }));
   }, 60_000);
 });

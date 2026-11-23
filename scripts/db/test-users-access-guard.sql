@@ -11,6 +11,11 @@ INSERT INTO public.users (user_id, email)
 VALUES ('00000000-0000-0000-0000-000000001035', 'guard-1035@example.com'),
        ('00000000-0000-0000-0000-000000002035', 'guard-2035@example.com')
 ON CONFLICT (user_id) DO NOTHING;
+-- Stand-in for the signup function (rolled back with the rest).
+CREATE FUNCTION public.signup_stub_1035(p uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = public, pg_temp
+  AS $f$ BEGIN INSERT INTO public.users (user_id, email, role) VALUES (p, 'Guard-1035@Example.com', 'user'); END $f$;
+GRANT EXECUTE ON FUNCTION public.signup_stub_1035(uuid) TO authenticated;
 
 DO $$
 DECLARE
@@ -32,11 +37,11 @@ BEGIN
   END LOOP;
 
   IF (SELECT count(*) FROM pg_trigger
-      WHERE tgrelid = 'public.users'::regclass AND tgname = 'guard_users_role') <> 1 THEN
-    RAISE EXCEPTION 'users guard check failed: expected exactly one guard trigger';
+      WHERE tgrelid = 'public.users'::regclass AND tgfoid = 'public.guard_users_role()'::regprocedure) <> 1 THEN
+    RAISE EXCEPTION 'users guard check failed: expected exactly one trigger using the guard';
   END IF;
 
-  -- Protected columns unchanged for API role: single-row, multi-row and upsert updates.
+  -- Protected columns: update rejected (single-row, multi-row, upsert).
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_uid, 'role', 'authenticated', 'email', 'guard-1035@example.com')::text, true);
   PERFORM set_config('role', 'authenticated', true);
@@ -56,12 +61,12 @@ BEGIN
       IF SQLERRM <> 'not allowed' THEN RAISE; END IF;
     END;
   END LOOP;
-  -- Updates that leave the protected columns alone allowed for API role.
+  -- Other columns: update succeeds.
   UPDATE public.users SET updated_at = '2000-01-01Z' WHERE user_id = v_uid;
   GET DIAGNOSTICS v_rows = ROW_COUNT;
   IF v_rows <> 1 THEN RAISE EXCEPTION 'users guard check failed: unprotected-column update'; END IF;
 
-  -- Allowed for service role: single-row and multi-row update, both protected columns.
+  -- Service role: update succeeds.
   PERFORM set_config('role', 'service_role', true);
   UPDATE public.users SET role = 'owner' WHERE user_id = v_uid;
   UPDATE public.users SET role = 'owner' WHERE user_id IN (v_uid, v_other);
@@ -72,11 +77,12 @@ BEGIN
     RAISE EXCEPTION 'users guard check failed: service role update';
   END IF;
 
-  -- Non-default value or another address on insert rejected for API role.
+  -- Protected columns: insert with a non-default value, another address or mixed case rejected.
   DELETE FROM public.users WHERE user_id = v_uid;
   PERFORM set_config('role', 'authenticated', true);
   FOREACH v_sql IN ARRAY ARRAY[
     format('INSERT INTO public.users (user_id, email) VALUES (%L, %L)', v_uid, 'someone-else-1035@example.com'),
+    format('INSERT INTO public.users (user_id, email) VALUES (%L, %L)', v_uid, 'Guard-1035@Example.com'),
     format('INSERT INTO public.users (user_id, email, role) VALUES (%L, %L, %L)', v_uid, 'guard-1035@example.com', 'owner'),
     format('INSERT INTO public.users (user_id, email, role) VALUES (%L, %L, %L) ON CONFLICT (user_id) DO UPDATE SET email = EXCLUDED.email',
            v_uid, 'guard-1035@example.com', 'owner')
@@ -88,12 +94,36 @@ BEGIN
       IF SQLERRM <> 'not allowed' THEN RAISE; END IF;
     END;
   END LOOP;
-  -- Insert with the default value and the caller's own address allowed (case-insensitive).
-  INSERT INTO public.users (user_id, email, role) VALUES (v_uid, 'Guard-1035@Example.com', 'user');
+  -- Own address in lowercase with the default value: insert succeeds.
+  INSERT INTO public.users (user_id, email, role) VALUES (v_uid, 'guard-1035@example.com', 'user');
   PERFORM set_config('role', 'postgres', true);
   IF NOT EXISTS (SELECT 1 FROM public.users WHERE user_id = v_uid AND role = 'user') THEN
     RAISE EXCEPTION 'users guard check failed: default-value insert';
   END IF;
+
+  -- Signup function: insert succeeds.
+  DELETE FROM public.users WHERE user_id = v_uid;
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM public.signup_stub_1035(v_uid);
+  PERFORM set_config('role', 'postgres', true);
+  IF NOT EXISTS (SELECT 1 FROM public.users WHERE user_id = v_uid AND email = 'Guard-1035@Example.com') THEN
+    RAISE EXCEPTION 'users guard check failed: signup function insert';
+  END IF;
+
+  -- anon: insert and update refused at the privilege level.
+  PERFORM set_config('role', 'anon', true);
+  FOREACH v_sql IN ARRAY ARRAY[
+    format('INSERT INTO public.users (user_id, email) VALUES (%L, %L)', v_uid, 'anon-1035@example.com'),
+    'UPDATE public.users SET updated_at = now()'
+  ] LOOP
+    BEGIN
+      EXECUTE v_sql;
+      RAISE EXCEPTION 'users guard check failed: not refused for anon: %', v_sql;
+    EXCEPTION WHEN insufficient_privilege THEN
+      IF SQLERRM NOT LIKE 'permission denied%' THEN RAISE; END IF;
+    END;
+  END LOOP;
+  PERFORM set_config('role', 'postgres', true);
 
   RAISE NOTICE 'users guard checks: all passed';
 END $$;
