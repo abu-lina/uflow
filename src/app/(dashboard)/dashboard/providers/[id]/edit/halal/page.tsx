@@ -333,19 +333,14 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
     if (!data.certificateFile) return data.certificateUrl;
     setIsUploading(true);
     try {
-      const fileExt = data.certificateFile.name.split('.').pop();
-      const filePath = `certificates/${id}-${Date.now()}.${fileExt}`;
-      const supabase = (await import('@/lib/supabase/client')).supabase;
-      const { error: uploadError } = await supabase.storage
-        .from('provider-certificates')
-        .upload(filePath, data.certificateFile);
-      if (!uploadError) {
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from('provider-certificates').getPublicUrl(filePath);
-        return publicUrl;
-      }
-      console.error('Certificate upload error:', uploadError);
+      // #1021: provider-certificates takes no browser writes; the server route uploads.
+      const body = new FormData();
+      body.set('providerId', id);
+      body.set('file', data.certificateFile);
+      const response = await fetch('/api/admin/upload-certificate', { method: 'POST', body });
+      const result = (await response.json().catch(() => ({}))) as { url?: string };
+      if (response.ok && result.url) return result.url;
+      console.error('Certificate upload error:', response.status);
       return data.certificateUrl;
     } catch (e) {
       console.error('Certificate upload failed:', e);
