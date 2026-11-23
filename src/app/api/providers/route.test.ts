@@ -82,7 +82,12 @@ interface AdminMocks {
 }
 
 function makeAdminClient(
-  over: { failLocations?: boolean; failDelete?: boolean; failEngagements?: boolean } = {},
+  over: {
+    failLocations?: boolean;
+    failDelete?: boolean;
+    failEngagements?: boolean;
+    section?: 'food' | 'store' | 'ummah';
+  } = {},
 ): {
   client: unknown;
   mocks: AdminMocks;
@@ -126,7 +131,10 @@ function makeAdminClient(
         return {
           select: () => ({
             eq: () => ({
-              single: async () => ({ data: { applicable_section: 'food' }, error: null }),
+              single: async () => ({
+                data: { applicable_section: over.section ?? 'food' },
+                error: null,
+              }),
             }),
           }),
         };
@@ -209,6 +217,21 @@ describe('/api/providers POST', () => {
     const payload = mocks.providerInsert.mock.calls[0][0][0];
     expect(payload.user_created_id).toBe('user-1');
     expect(payload.provider_owner_id).toBe('user-1');
+  });
+
+  it('#1038: an owner POST for a store category without offers is rejected with OFFERS_REQUIRED', async () => {
+    const { getUserFromCookie } = await import('@/lib/supabase/getUserFromCookie');
+    const { getSupabaseAdmin } = await import('@/lib/supabase/admin');
+
+    vi.mocked(getUserFromCookie).mockResolvedValue(mockSession('user-1') as never);
+    const { client, mocks } = makeAdminClient({ section: 'store' });
+    vi.mocked(getSupabaseAdmin).mockReturnValue(client as never);
+
+    const response = await POST(makeRequest(validBody({ creationMode: 'owner', offers_ids: [] })));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'OFFERS_REQUIRED', field: 'offers_ids' });
+    expect(mocks.providerInsert).not.toHaveBeenCalled();
   });
 
   it('authenticated recommendation sets user_created_id but null provider_owner_id', async () => {

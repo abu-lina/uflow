@@ -674,6 +674,29 @@ describe('UAT-263: a submission lands every write with one id or cleans the orph
     expect(ext.no_gambling).toBe(false);
   });
 
+  it('#1038: a food submission writes no relations but still writes the food extension row', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await createProviderOrServiceServer({
+      formData: ownerFormData({
+        creationMode: 'recommendation',
+        no_alcohol: null,
+        no_pork: null,
+        no_gambling: null,
+        offers_ids: ['offer-1'],
+        needs_ids: ['need-1'],
+      }) as CreateProviderPayload,
+      actor: recommendActor,
+    });
+
+    const providerRow = (mockProviderInsert.mock.calls[0][0] as Array<Record<string, unknown>>)[0];
+    expect(mockRelationInsert).not.toHaveBeenCalled();
+    const ext = mockFoodExtUpsert.mock.calls[0][0];
+    expect(ext.provider_id).toBe(providerRow.provider_id);
+    expect(ext.no_alcohol).toBeNull();
+    expect(ext.no_pork).toBeNull();
+    expect(ext.no_gambling).toBeNull();
+  });
+
   it('a relation-insert failure after the provider insert deletes the orphan', async () => {
     mockCategorySingle.mockResolvedValue({ data: { applicable_section: 'store' }, error: null });
     mockRelationInsert.mockResolvedValue({ error: { message: 'relation write failed' } });

@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ProviderFormData } from '@/providers/form-provider';
 
 const categories = [
@@ -15,18 +15,37 @@ const categories = [
   { category_id: 'cat-store', name_de: 'Kleidung', applicable_section: 'store' },
 ];
 
+type CategoriesResult = { data: typeof categories | null; error: { message: string } | null };
+const loadedCategories = async (): Promise<CategoriesResult> => ({ data: categories, error: null });
+
 let formData: ProviderFormData;
 const mockProviderOffersInsert = vi.fn();
+const mockCreateProviderOrService = vi.fn();
 let categorySection = 'food';
+let fetchCategories: () => Promise<CategoriesResult> = loadedCategories;
+let providerListingType = 'food';
+const mockReplace = vi.fn();
 
 vi.mock('@/lib/supabase/client', () => ({
   supabase: {
     from: (table: string) => ({
       select: () => ({
-        order: async () => ({ data: table === 'categories' ? categories : [], error: null }),
+        order: () =>
+          table === 'categories' ? fetchCategories() : Promise.resolve({ data: [], error: null }),
+        eq: (_column: string, id: string) => ({
+          maybeSingle: async () => ({
+            data: categories.find((c) => c.category_id === id) ?? null,
+            error: null,
+          }),
+          single: async () => ({ data: { listing_type: providerListingType }, error: null }),
+        }),
       }),
     }),
   },
+}));
+
+vi.mock('@/features/providers/services/mutations', () => ({
+  createProviderOrService: (...args: unknown[]) => mockCreateProviderOrService(...args),
 }));
 
 vi.mock('@/lib/supabase/admin', () => ({
@@ -79,7 +98,8 @@ vi.mock('@/providers/auth-provider', () => ({ useAuth: () => ({ user: { id: 'use
 vi.mock('@/providers/LanguageProvider', () => ({
   useLanguage: () => ({ t: (key: string) => key, language: 'de' }),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const router = { push: vi.fn(), replace: (...args: unknown[]) => mockReplace(...args) };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@iconify/react', () => ({ Icon: () => null }));
 vi.mock('@tanstack/react-query', () => ({
@@ -87,14 +107,17 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 vi.mock('@/components/ui/AddressAutocomplete', () => ({ AddressAutocomplete: () => null }));
 
+import { toast } from 'sonner';
 import { ProviderCreateForm } from '@/features/providers/ProviderCreateForm';
+import MediaUploadPage from '@/app/(public)/create/media/page';
 import { UnifiedProviderCreateForm } from '@/features/providers/UnifiedProviderCreateForm';
 import { ownerSubmissionSchema } from '@/lib/validations/submissionSchemas';
 import {
   createProviderOrServiceServer,
   type CreateProviderPayload,
 } from '@/features/providers/services/create-provider.server';
-import { listingTypeForCategory } from '@/features/providers/utils/listingType';
+import { hasOffersAndNeeds, listingTypeForCategory } from '@/features/providers/utils/listingType';
+import { useRedirectFoodProvider } from '@/features/providers/hooks/useRedirectFoodProvider';
 
 function baseFormData(over: Partial<ProviderFormData> = {}): ProviderFormData {
   return {
@@ -148,6 +171,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   formData = baseFormData();
   categorySection = 'food';
+  fetchCategories = loadedCategories;
+});
+
+const neverResolves = () => new Promise<CategoriesResult>(() => {});
+const failedFetch = async (): Promise<CategoriesResult> => ({
+  data: null,
+  error: { message: 'network down' },
 });
 
 describe('listing type of a category', () => {
@@ -166,7 +196,45 @@ describe('listing type of a category', () => {
   });
 });
 
+describe('offers and needs for a category', () => {
+  it('is unknown while the category is not loaded or not found', () => {
+    expect(hasOffersAndNeeds(undefined)).toBeNull();
+  });
+
+  it('food and unmapped "all" categories have none', () => {
+    expect(hasOffersAndNeeds({ applicable_section: 'food' })).toBe(false);
+    expect(hasOffersAndNeeds({ applicable_section: 'all', name_de: 'Unbekannt' })).toBe(false);
+  });
+
+  it('store and ummah categories have them', () => {
+    expect(hasOffersAndNeeds({ applicable_section: 'store' })).toBe(true);
+    expect(hasOffersAndNeeds({ applicable_section: 'ummah' })).toBe(true);
+  });
+});
+
 describe('mobile create form (ProviderCreateForm)', () => {
+  it('while categories load, the rows are hidden and Next stays disabled', async () => {
+    fetchCategories = neverResolves;
+    render(<ProviderCreateForm />);
+    expect(screen.queryByText('create.basics.whatIOffer')).toBeNull();
+    expect(screen.getByRole('button', { name: /common.next/ })).toBeDisabled();
+  });
+
+  it('when the categories fetch fails, Next stays disabled', async () => {
+    fetchCategories = failedFetch;
+    formData = baseFormData({ category: 'cat-store' });
+    render(<ProviderCreateForm />);
+    await waitFor(() => expect(screen.getByRole('button', { name: /common.next/ })).toBeDisabled());
+    expect(screen.queryByText('create.basics.whatIOffer')).toBeNull();
+  });
+
+  it('when I switch back to a business category, leftover offers still count', async () => {
+    formData = baseFormData({ category: 'cat-store', offers_ids: ['o-1'] });
+    render(<ProviderCreateForm />);
+    expect(await screen.findByText('create.basics.whatIOffer')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /common.next/ })).toBeEnabled();
+  });
+
   it('when I create a food provider, I am not asked for offers or needs', async () => {
     render(<ProviderCreateForm />);
     await screen.findByText('Türkisch');
@@ -190,6 +258,33 @@ describe('mobile create form (ProviderCreateForm)', () => {
 });
 
 describe('desktop create form (UnifiedProviderCreateForm)', () => {
+  const registerButton = () =>
+    screen.getByRole('button', { name: 'create.media.registerProvider' });
+
+  it('while categories load, the rows are hidden and Register stays disabled', async () => {
+    fetchCategories = neverResolves;
+    render(<UnifiedProviderCreateForm />);
+    expect(screen.queryByText('create.basics.whatIOffer')).toBeNull();
+    expect(registerButton()).toBeDisabled();
+  });
+
+  it('when the categories fetch fails, Register stays disabled', async () => {
+    fetchCategories = failedFetch;
+    formData = baseFormData({ category: 'cat-store' });
+    render(<UnifiedProviderCreateForm />);
+    await waitFor(() => expect(registerButton()).toBeDisabled());
+    expect(screen.queryByText('create.basics.whatIOffer')).toBeNull();
+  });
+
+  it('when I submit a business provider without offers, I am told offers are required', async () => {
+    formData = baseFormData({ category: 'cat-store' });
+    const { container } = render(<UnifiedProviderCreateForm />);
+    await screen.findByText('create.basics.whatIOffer');
+    fireEvent.submit(container.querySelector('form')!);
+    expect(toast.error).toHaveBeenCalledWith('submissionValidation.fieldRequired');
+    expect(mockCreateProviderOrService).not.toHaveBeenCalled();
+  });
+
   it('when I create a food provider, I am not asked for offers or needs', async () => {
     render(<UnifiedProviderCreateForm />);
     await screen.findByText('Türkisch');
@@ -220,11 +315,53 @@ describe('final submit (/create/media and desktop)', () => {
   });
 
   it('when a food provider is saved, no offers or needs are written for it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await createProviderOrServiceServer({
       formData: serverPayload(),
       actor: { userId: 'user-1', isOwner: true },
     });
     expect(mockProviderOffersInsert).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'offers_needs_dropped_for_food', offers: 1, needs: 1 }),
+    );
+    warn.mockRestore();
+  });
+
+  it('an owner cannot save a business provider without offers', async () => {
+    categorySection = 'store';
+    await expect(
+      createProviderOrServiceServer({
+        formData: { ...serverPayload(), offers_ids: [] },
+        actor: { userId: 'user-1', isOwner: true },
+      }),
+    ).rejects.toMatchObject({ code: 'OFFERS_REQUIRED' });
+  });
+
+  it('a recommendation of a business provider without offers is still saved', async () => {
+    categorySection = 'store';
+    await expect(
+      createProviderOrServiceServer({
+        formData: { ...serverPayload(), creationMode: 'recommendation', offers_ids: [] },
+        actor: { userId: 'user-1', isOwner: false },
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it('the last wizard step blocks a business provider without offers', async () => {
+    formData = baseFormData({ category: 'cat-store' });
+    render(<MediaUploadPage />);
+    fireEvent.click(screen.getByRole('button', { name: /create.media.registerProvider/ }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('submissionValidation.fieldRequired'),
+    );
+    expect(mockCreateProviderOrService).not.toHaveBeenCalled();
+  });
+
+  it('the last wizard step submits a food provider without offers', async () => {
+    mockCreateProviderOrService.mockResolvedValue({ provider_id: 'p-1' });
+    render(<MediaUploadPage />);
+    fireEvent.click(screen.getByRole('button', { name: /create.media.registerProvider/ }));
+    await waitFor(() => expect(mockCreateProviderOrService).toHaveBeenCalled());
   });
 
   it('when a business provider is saved, its offers and needs are still written', async () => {
@@ -235,5 +372,20 @@ describe('final submit (/create/media and desktop)', () => {
     });
     expect(mockProviderOffersInsert).toHaveBeenCalledWith('provider_offers', expect.anything());
     expect(mockProviderOffersInsert).toHaveBeenCalledWith('provider_needs', expect.anything());
+  });
+});
+
+describe('profile offers and needs edit pages', () => {
+  it('a food provider is sent back to its edit page', async () => {
+    providerListingType = 'food';
+    renderHook(() => useRedirectFoodProvider('p-1'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/profile/providers/p-1/edit'));
+  });
+
+  it('a business provider stays on the page', async () => {
+    providerListingType = 'store';
+    renderHook(() => useRedirectFoodProvider('p-1'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });
