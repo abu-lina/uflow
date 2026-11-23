@@ -68,6 +68,17 @@ describe('#1019 empty selected location', () => {
   });
 });
 
+describe('#1019 city comparison', () => {
+  it('city-only row whose city differs only by spaces and case still borrows the provider street', () => {
+    expect(
+      formatHeaderAddress(loc({ address_city: ' Schwäbisch Gmünd ' }), {
+        ...provider,
+        address_city: 'schwäbisch gmünd',
+      }),
+    ).toBe('Ledergasse 11, Schwäbisch Gmünd');
+  });
+});
+
 describe('#1019 formatNavigationAddress', () => {
   it('keeps the provider ZIP for navigation when the city-only row falls back', () => {
     expect(formatNavigationAddress(loc({ address_city: 'Schwäbisch Gmünd' }), provider)).toBe(
