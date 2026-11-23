@@ -1253,6 +1253,7 @@ export const de = {
       checkSellsProcessNoPork: 'Verkauft und verarbeitet kein Schweinefleisch',
       checkMeatIsHalal: 'Fleisch ist halal',
       checkCertificateOnFile: 'Halal-Zertifikat liegt vor',
+      viewCertificate: 'Zertifikat anzeigen',
       checkOnsiteVisit: 'Vor-Ort-Besuch durchgeführt',
       checkOwnerConfirmed: 'Inhaber hat Halal-Praxis bestätigt',
       whatsMissing: 'Was fehlt noch für {{nextTier}}?',

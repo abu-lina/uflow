@@ -1236,6 +1236,7 @@ export const ps = {
       checkSellsProcessNoPork: 'د خنزیر غوښه نه پلوري او نه پروسس کوي',
       checkMeatIsHalal: 'غوښه حلال ده',
       checkCertificateOnFile: 'د حلال سند په دوسیه کې شته',
+      viewCertificate: 'سند وګورئ',
       checkOnsiteVisit: 'په ځای لیدنه ترسره شوه',
       checkOwnerConfirmed: 'مالک د حلال کړنې تایید کړې',
       whatsMissing: 'د {{nextTier}} لپاره څه نشته؟',

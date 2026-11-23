@@ -46,6 +46,8 @@ interface ProofTierCardProps {
   // Renders the seal for a pending submission (success screen), labelled
   // provisional since review can still change or reject it.
   provisional?: boolean;
+  // Renders a link to the signed certificate on gold (#1031).
+  providerId?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -352,6 +354,7 @@ export function ProofTierCard({
   lastVerifiedAt,
   nextAuditDue,
   provisional = false,
+  providerId,
 }: ProofTierCardProps) {
   const { t, language } = useLanguage();
   const [isVerifiedExpanded, setIsVerifiedExpanded] = useState(false);
@@ -424,6 +427,17 @@ export function ProofTierCard({
       />
 
       <SummaryText text={t(summaryKey)} />
+
+      {tier === 'gold' && providerId ? (
+        <a
+          className="mt-1 inline-block text-sm font-medium text-primary underline"
+          href={`/api/providers/${providerId}/certificate`}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          {t('providerDetail.proofTier.viewCertificate')}
+        </a>
+      ) : null}
 
       {lastVerifiedAt || nextAuditDue ? (
         <div className="text-content-secondary mt-1 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">

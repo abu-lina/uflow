@@ -1230,6 +1230,7 @@ export const en = {
       checkSellsProcessNoPork: 'Sells and process no pork',
       checkMeatIsHalal: 'Meat is halal-certified',
       checkCertificateOnFile: 'Halal certificate on file',
+      viewCertificate: 'View certificate',
       checkOnsiteVisit: 'On-site visit completed',
       checkOwnerConfirmed: 'Owner confirmed halal practices',
       whatsMissing: "What's missing for {{nextTier}}?",

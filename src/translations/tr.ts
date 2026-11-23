@@ -1239,6 +1239,7 @@ export const tr = {
       checkSellsProcessNoPork: 'Domuz eti satmıyor ve işlemiyor',
       checkMeatIsHalal: 'Et helaldir',
       checkCertificateOnFile: 'Helal sertifikası dosyada',
+      viewCertificate: 'Sertifikayı görüntüle',
       checkOnsiteVisit: 'Yerinde ziyaret tamamlandı',
       checkOwnerConfirmed: 'İşletme sahibi helal uygulamaları doğruladı',
       whatsMissing: '{{nextTier}} için eksik olan ne?',

@@ -1239,6 +1239,7 @@ export const ur = {
       checkSellsProcessNoPork: 'سور کا گوشت نہیں بیچتا یا پروسیس نہیں کرتا',
       checkMeatIsHalal: 'گوشت حلال ہے',
       checkCertificateOnFile: 'حلال سرٹیفیکیٹ دستیاب ہے',
+      viewCertificate: 'سرٹیفکیٹ دیکھیں',
       checkOnsiteVisit: 'موقع پر دورہ مکمل کیا گیا',
       checkOwnerConfirmed: 'مالک نے حلال طریقوں کی تصدیق کی',
       whatsMissing: '{{nextTier}} کے لیے کیا کمی ہے؟',

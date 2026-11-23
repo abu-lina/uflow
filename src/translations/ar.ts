@@ -1220,6 +1220,7 @@ export const ar = {
       checkSellsProcessNoPork: 'لا يبيع أو يعالج لحم الخنزير',
       checkMeatIsHalal: 'اللحوم حلال',
       checkCertificateOnFile: 'شهادة حلال محفوظة',
+      viewCertificate: 'عرض الشهادة',
       checkOnsiteVisit: 'تمت زيارة الموقع',
       checkOwnerConfirmed: 'المالك أكد ممارسات الحلال',
       whatsMissing: 'ما الذي ينقص للوصول إلى {{nextTier}}؟',

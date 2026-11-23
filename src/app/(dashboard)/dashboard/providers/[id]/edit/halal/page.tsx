@@ -740,7 +740,7 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
                           </span>
                           <a
                             className="text-xs text-primary underline"
-                            href={data.certificateUrl}
+                            href={`/api/providers/${id}/certificate`}
                             rel="noopener noreferrer"
                             target="_blank"
                           >
