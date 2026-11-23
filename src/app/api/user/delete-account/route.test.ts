@@ -64,7 +64,7 @@ function mockAdmin({
     return query;
   }
   const providersQuery = pagedQuery(
-    providers.map((p, i) => ({ id: `provider-${i}`, ...(p as object) })),
+    providers.map((p, i) => ({ provider_id: `provider-${i}`, ...(p as object) })),
     providersError,
     providersFailPageFrom,
   );
@@ -421,7 +421,7 @@ describe('DELETE /api/user/delete-account', () => {
     it('removes files on every owned provider when the user owns more than one page of them', async () => {
       signedIn();
       const names = Array.from({ length: 1200 }, (_, i) => `certificates/c${i}.pdf`);
-      const { removed, deleteUser } = mockAdmin({
+      const { removed, deleteUser, providersQuery } = mockAdmin({
         uploaded: names.map((name) => ({ bucket_id: 'provider-certificates', name })),
         providers: names.map((n) => ({
           provider_images: null,
@@ -435,6 +435,8 @@ describe('DELETE /api/user/delete-account', () => {
       expect(res.status).toBe(200);
       expect(removed['provider-certificates']).toEqual(names);
       expect(deleteUser).toHaveBeenCalledWith(USER_ID);
+      // providers has no id column since migration 010; provider_id is the primary key.
+      expect(providersQuery.order).toHaveBeenCalledWith('provider_id');
     });
 
     it('does not delete the account when a later page of owned providers fails', async () => {
