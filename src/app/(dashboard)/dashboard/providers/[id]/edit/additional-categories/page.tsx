@@ -1,7 +1,6 @@
 'use client';
 
 import { use, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import type { Category } from '@/types/supabase';
@@ -9,6 +8,7 @@ import { supabase } from '@/lib/supabase/client';
 import { getSecondaryCategoryOptions } from '@/services/categories';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 const MAX_SECONDARY_CATEGORIES = 4;
 
@@ -36,7 +36,7 @@ export default function AdminEditAdditionalCategoriesPage({
   const [primaryState, setPrimaryState] = useState<'loading' | 'ok' | 'no-primary' | 'all-section'>(
     'loading',
   );
-  const router = useRouter();
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   useEffect(() => {
@@ -136,7 +136,7 @@ export default function AdminEditAdditionalCategoriesPage({
       JSON.stringify(selectedIds),
     );
     localStorage.setItem(`admin_edit_additional_categories_for_${providerId}`, draftPrimaryId);
-    router.back();
+    goBack();
   };
 
   return (

@@ -1,7 +1,6 @@
 'use client';
 
 import { use, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import { SelectableCard } from '@/components/shared/SelectableCard';
@@ -10,6 +9,7 @@ import { getFirstImageUrl } from '@/utils/imageUtils';
 import { supabase } from '@/lib/supabase/client';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 export default function EditSocialPage({ params }: { params: Promise<{ provider_id: string }> }) {
   const resolvedParams = use(params);
@@ -17,7 +17,7 @@ export default function EditSocialPage({ params }: { params: Promise<{ provider_
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  const router = useRouter();
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   // Load community services from database
@@ -85,7 +85,7 @@ export default function EditSocialPage({ params }: { params: Promise<{ provider_
   };
 
   const handleSave = () => {
-    router.back();
+    goBack();
   };
 
   return (
@@ -96,7 +96,7 @@ export default function EditSocialPage({ params }: { params: Promise<{ provider_
           <button
             aria-label={t('editProvider.back')}
             className="-ml-1 flex h-8 w-8 items-center justify-center"
-            onClick={() => router.back()}
+            onClick={goBack}
           >
             <Icon className="h-8 w-8 text-[#272727]" icon="material-symbols:chevron-left" />
           </button>

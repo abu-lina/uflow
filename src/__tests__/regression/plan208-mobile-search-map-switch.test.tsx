@@ -29,6 +29,7 @@ const { capturedPins, mockSupabaseFrom } = vi.hoisted(() => {
 });
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({
     push: vi.fn(),
     back: vi.fn(),

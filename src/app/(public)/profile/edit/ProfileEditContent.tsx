@@ -17,6 +17,7 @@ import { BrokenHeartIcon } from '@/components/ui/BrokenHeartIcon';
 import { BottomActionNavbar } from '@/components/ui/BottomActionNavbar';
 import { FormInput } from '@/components/ui/FormInput';
 import { SectionHeading } from '@/components/ui/SectionHeading';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 import type { SupabaseUser } from '@/types/supabase-user';
 
 interface ProfileEditContentProps {
@@ -34,6 +35,7 @@ export function ProfileEditContent({ user }: ProfileEditContentProps) {
   const { user: clientUser, isLoading: loading } = useAuth();
   const { t } = useLanguage();
   const router = useRouter();
+  const goBack = useBackOrFallback('/');
 
   // Use client-side user if server-side user is null
   const effectiveUser: SupabaseUser | null = user || (clientUser as SupabaseUser | null);
@@ -188,11 +190,7 @@ export function ProfileEditContent({ user }: ProfileEditContentProps) {
 
   return (
     <PageLayout hasBackground={false} maxWidth="full">
-      <PageHeader
-        title={t('profile.editProfile')}
-        variant="back-and-title"
-        onBack={() => router.back()}
-      />
+      <PageHeader title={t('profile.editProfile')} variant="back-and-title" onBack={goBack} />
 
       <HeaderSpacer />
 

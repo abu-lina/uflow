@@ -63,6 +63,7 @@ const mockTranslate = (key: string, variables?: Record<string, string | number>)
 };
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({
     back: vi.fn(),
     push: mockRouterPush,

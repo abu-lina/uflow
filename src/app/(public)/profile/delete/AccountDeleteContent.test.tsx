@@ -10,6 +10,7 @@ const push = vi.fn();
 const replace = vi.fn();
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ push, replace, back: vi.fn() }),
 }));
 vi.mock('@/providers/auth-provider', () => ({

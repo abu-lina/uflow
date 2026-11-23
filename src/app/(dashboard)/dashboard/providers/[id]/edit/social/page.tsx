@@ -1,7 +1,6 @@
 'use client';
 
 import { use, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import { SelectableCard } from '@/components/shared/SelectableCard';
@@ -10,6 +9,7 @@ import { getFirstImageUrl } from '@/utils/imageUtils';
 import { supabase } from '@/lib/supabase/client';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 export default function EditSocialPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: providerId } = use(params);
@@ -17,7 +17,7 @@ export default function EditSocialPage({ params }: { params: Promise<{ id: strin
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  const router = useRouter();
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   useEffect(() => {
@@ -81,7 +81,7 @@ export default function EditSocialPage({ params }: { params: Promise<{ id: strin
   };
 
   const handleSave = () => {
-    router.back();
+    goBack();
   };
 
   return (

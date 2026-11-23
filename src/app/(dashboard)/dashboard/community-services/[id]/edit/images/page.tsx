@@ -2,7 +2,6 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { use, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { HeaderSpacer } from '@/components/layout/HeaderSpacer';
@@ -11,6 +10,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase/client';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 /**
  * Images sub-page for community service edit.
@@ -27,7 +27,7 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
   const [images, setImages] = useState<File[]>([]);
   const [existingImageUrls, setExistingImageUrls] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  const router = useRouter();
+  const goBack = useBackOrParent();
   const { t } = useLanguage();
 
   useEffect(() => {
@@ -132,7 +132,7 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
       }
 
       toast.success(t('editProvider.editImages.success'));
-      router.back();
+      goBack();
     } catch (error) {
       console.error('Error saving images:', error);
       toast.error(t('editProvider.editImages.error'));
@@ -151,7 +151,7 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
       <PageHeader
         title={t('editProvider.editImages.title')}
         variant="back-and-title"
-        onBack={() => router.back()}
+        onBack={goBack}
       />
       <HeaderSpacer />
 

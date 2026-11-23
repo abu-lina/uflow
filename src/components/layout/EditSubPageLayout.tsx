@@ -1,7 +1,6 @@
 'use client';
 
 import { ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -10,6 +9,7 @@ import { BottomSpacer } from '@/components/layout/BottomSpacer';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { materialSymbolsClose } from '@/lib/icons';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 interface EditSubPageLayoutProps {
   /** Page title shown in the mobile PageHeader */
@@ -57,7 +57,7 @@ export function EditSubPageLayout({
   secondaryButton,
   reviewFooter,
 }: EditSubPageLayoutProps) {
-  const router = useRouter();
+  const goBack = useBackOrParent();
   const { t } = useLanguage();
 
   const secondary = secondaryButton ?? {
@@ -70,7 +70,7 @@ export function EditSubPageLayout({
         icon={materialSymbolsClose}
       />
     ),
-    onClick: () => router.back(),
+    onClick: goBack,
     // #548: localized — the default was hardcoded 'Close' on every locale.
     'aria-label': t('common.close'),
   };
@@ -88,7 +88,7 @@ export function EditSubPageLayout({
   return (
     <div className="h-screen-fix flex flex-col">
       <div className="md:hidden">
-        <PageHeader title={title} variant="back-and-title" onBack={() => router.back()} />
+        <PageHeader title={title} variant="back-and-title" onBack={goBack} />
         <HeaderSpacer />
       </div>
       <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height,153px)+16px)]">

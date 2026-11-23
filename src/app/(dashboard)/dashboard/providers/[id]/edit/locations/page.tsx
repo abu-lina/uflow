@@ -1,10 +1,10 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 import type { Location } from '@/types/location';
 
 interface LocationFormData {
@@ -35,7 +35,7 @@ function createDefaultLocation(): LocationFormData {
 
 export default function EditLocationsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const router = useRouter();
+  const goBack = useBackOrParent();
   const STORAGE_KEY = `admin_edit_locations_${id}`;
 
   const [locations, setLocations] = useState<LocationFormData[]>([]);
@@ -83,8 +83,8 @@ export default function EditLocationsPage({ params }: { params: Promise<{ id: st
 
   const handleSave = useCallback(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(locations));
-    router.back();
-  }, [locations, STORAGE_KEY, router]);
+    goBack();
+  }, [locations, STORAGE_KEY, goBack]);
 
   const updateLocation = (index: number, field: string, value: unknown) => {
     setLocations((prev) => {

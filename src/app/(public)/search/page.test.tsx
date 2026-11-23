@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
 import SearchPage from './page';
 
 let mockSection: 'food' | 'ummah' | 'business' = 'food';
 let mockExtraParams = '';
+let mockPathname = '/search';
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
 const mockBack = vi.fn();
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => mockPathname,
   useRouter: () => ({
     push: mockPush,
     back: mockBack,
@@ -179,7 +181,12 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 vi.mock('@/components/layout/PageHeader', () => ({
-  PageHeader: ({ title }: { title: string }) => <div>{title}</div>,
+  PageHeader: ({ title, onBack }: { title: string; onBack?: () => void }) => (
+    <div>
+      {title}
+      <button aria-label="page back" onClick={onBack} />
+    </div>
+  ),
 }));
 
 vi.mock('@/components/layout/ScrollablePageLayout', () => ({
@@ -283,6 +290,65 @@ describe('Search page Wo defaults and selection behavior', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Wer: For me' })).toBeInTheDocument();
+    });
+  });
+
+  describe('back button (#995)', () => {
+    let historyLength: ReturnType<typeof vi.spyOn> | undefined;
+
+    // A normal tab counts the new-tab page, so history.length is 2 even on a direct link.
+    beforeEach(() => {
+      historyLength = vi.spyOn(window.history, 'length', 'get').mockReturnValue(2);
+    });
+
+    afterEach(() => {
+      historyLength?.mockRestore();
+      mockPathname = '/search';
+    });
+
+    // The hook tracks the entry page in module state; load a fresh hook and page per test.
+    async function renderEnteredFrom(entry: string) {
+      vi.resetModules();
+      const { useTrackInAppNavigation } = await import('@/hooks/useBackOrFallback');
+      mockPathname = entry;
+      const tracker = renderHook(() => useTrackInAppNavigation());
+      mockPathname = '/search';
+      tracker.rerender();
+      const { default: Page } = await import('./page');
+      render(<Page />);
+    }
+
+    it('opened by direct link, back or close lands on /', async () => {
+      await renderEnteredFrom('/search');
+
+      fireEvent.click(screen.getByRole('button', { name: 'page back' }));
+
+      expect(mockReplace).toHaveBeenCalledWith('/');
+      expect(mockBack).not.toHaveBeenCalled();
+    });
+
+    it('reached from inside the app, back or close returns to the previous page', async () => {
+      await renderEnteredFrom('/food');
+
+      fireEvent.click(screen.getByRole('button', { name: 'page back' }));
+
+      expect(mockBack).toHaveBeenCalled();
+      expect(mockReplace).not.toHaveBeenCalledWith('/');
+    });
+
+    it('changing a filter does not add a history entry', async () => {
+      mockExtraParams = '&city=Berlin&open=wo';
+      render(<SearchPage />);
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: 'Wo: Berlin' })).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Auswahl entfernen' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Values & Amenities' }));
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Inhaber ist Muslim/i }));
+
+      expect(mockReplace).toHaveBeenCalledWith(expect.stringMatching(/^\/search\?/));
+      expect(mockPush).not.toHaveBeenCalled();
     });
   });
 

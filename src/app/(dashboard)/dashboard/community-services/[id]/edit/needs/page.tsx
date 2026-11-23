@@ -1,7 +1,6 @@
 'use client';
 
 import { use, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { toast } from 'sonner';
 
@@ -10,6 +9,7 @@ import type { Need } from '@/types/offer';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { validateAndSanitizeName } from '@/utils/sanitizeInput';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 /**
  * Needs selection sub-page for community service edit.
@@ -28,7 +28,7 @@ export default function CsEditNeedsPage({ params }: { params: Promise<{ id: stri
   const [csCategoryId, setCsCategoryId] = useState<string | null>(null);
   const [newNeed, setNewNeed] = useState('');
   const [isCreating, setIsCreating] = useState(false);
-  const router = useRouter();
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   useEffect(() => {
@@ -161,7 +161,7 @@ export default function CsEditNeedsPage({ params }: { params: Promise<{ id: stri
   };
 
   const handleSave = () => {
-    router.back();
+    goBack();
   };
 
   return (
@@ -171,7 +171,7 @@ export default function CsEditNeedsPage({ params }: { params: Promise<{ id: stri
           <button
             aria-label={t('editProvider.back')}
             className="-ml-1 flex h-8 w-8 items-center justify-center"
-            onClick={() => router.back()}
+            onClick={goBack}
           >
             <Icon className="h-8 w-8 text-[#272727]" icon="material-symbols:chevron-left" />
           </button>

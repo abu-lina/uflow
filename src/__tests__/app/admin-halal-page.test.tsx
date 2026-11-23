@@ -6,6 +6,7 @@ import path from 'node:path';
 
 const {
   mockPush,
+  mockReplace,
   mockBack,
   mockToast,
   mockInvalidateQueries,
@@ -14,6 +15,7 @@ const {
   VALID_ID,
 } = vi.hoisted(() => ({
   mockPush: vi.fn(),
+  mockReplace: vi.fn(),
   mockBack: vi.fn(),
   mockToast: { success: vi.fn(), error: vi.fn() },
   mockInvalidateQueries: vi.fn(),
@@ -31,7 +33,8 @@ vi.mock('react', async (importOriginal) => {
 });
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush, back: mockBack, prefetch: vi.fn() }),
+  usePathname: () => `/dashboard/providers/${VALID_ID}/edit/halal`,
+  useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack, prefetch: vi.fn() }),
 }));
 
 vi.mock('@iconify/react', () => ({
@@ -471,8 +474,9 @@ describe('EditHalalPage — admin review footer (#548)', () => {
     await act(async () => {
       resolveUpload?.({ error: null });
     });
+    // No in-app history in this render, so leaving falls back to the parent edit route (#995).
     await waitFor(() => {
-      expect(mockBack).toHaveBeenCalled();
+      expect(mockReplace).toHaveBeenCalledWith(`/dashboard/providers/${VALID_ID}/edit`);
     });
   });
 

@@ -18,6 +18,7 @@ const { mockBack, mockPush, mockGetOptions, mockFrom } = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ push: mockPush, back: mockBack }),
 }));
 

@@ -24,6 +24,7 @@ import {
 } from '@/lib/icons';
 import { validateCertificateFile } from '@/lib/validations/certificate';
 import { buildResultsUrl } from '@/features/search/discoveryQuery';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 const FIELD_TO_CAMEL = {
   no_alcohol: 'noAlcohol',
@@ -164,6 +165,7 @@ function getDerivedTier(data: HalalData): { labelKey: string; color: string } | 
 export default function EditHalalPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
+  const goBack = useBackOrParent();
   const queryClient = useQueryClient();
   const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -362,8 +364,8 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
       saveData.verificationMethod = 'online';
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
-    router.back();
-  }, [data, STORAGE_KEY, router, uploadCertificate]);
+    goBack();
+  }, [data, STORAGE_KEY, goBack, uploadCertificate]);
 
   // #548: approve/reject straight from this page. Both actions submit the
   // page's full halal payload (three answers + verification method +

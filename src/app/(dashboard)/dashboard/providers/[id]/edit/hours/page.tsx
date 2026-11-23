@@ -1,10 +1,10 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 import type { OpeningHours, OpeningHoursDay } from '@/types/openingHours';
 
 const DAYS = [
@@ -29,7 +29,7 @@ const DAY_LABELS: Record<string, string> = {
 
 export default function EditHoursPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const router = useRouter();
+  const goBack = useBackOrParent();
   const STORAGE_KEY = `admin_edit_hours_${id}`;
 
   const [hours, setHours] = useState<OpeningHours>({});
@@ -57,8 +57,8 @@ export default function EditHoursPage({ params }: { params: Promise<{ id: string
 
   const handleSave = useCallback(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(hours));
-    router.back();
-  }, [hours, STORAGE_KEY, router]);
+    goBack();
+  }, [hours, STORAGE_KEY, goBack]);
 
   const setDayHours = (day: string, value: OpeningHoursDay) => {
     setHours((prev) => ({ ...prev, [day]: value }));

@@ -1,21 +1,21 @@
 'use client';
 
 import { use } from 'react';
-import { useRouter } from 'next/navigation';
 
 import { EnrichmentReviewPanel } from '@/features/admin/components/EnrichmentReviewPanel';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 export default function EditEnrichmentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const router = useRouter();
+  const goBack = useBackOrParent();
 
   return (
     <EditSubPageLayout
       primaryButton={{
         label: 'Back to Edit',
         icon: 'material-symbols:arrow-back',
-        onClick: () => router.back(),
+        onClick: goBack,
       }}
       title="Enrichment Review"
     >

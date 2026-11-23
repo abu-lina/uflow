@@ -47,6 +47,7 @@ import {
   checkCityExists,
   fetchAvailableFilters,
 } from '@/services/providers';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 // Leaflet accesses browser globals on import — load only on client side
 const SearchMap = dynamic(
@@ -70,6 +71,7 @@ const SearchMap = dynamic(
 
 function SearchPageContent() {
   const router = useRouter();
+  const handleBack = useBackOrFallback('/');
   const searchParams = useSearchParams();
   const { t } = useLanguage();
   const isMobile = useIsMobile();
@@ -546,14 +548,6 @@ function SearchPageContent() {
     const params = new URLSearchParams(searchParams.toString());
     params.set('section', section);
     router.replace(`/search?${params.toString()}`);
-  };
-
-  const handleBack = () => {
-    if (window.history.length > 1) {
-      router.back();
-    } else {
-      router.push('/');
-    }
   };
 
   const handleWasSelect = (selection: WasSelection) => {

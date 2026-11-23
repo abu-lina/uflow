@@ -1,7 +1,6 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
@@ -9,6 +8,7 @@ import {
   HalalAttestationFields,
   type HalalAttestationField,
 } from '@/components/shared/HalalAttestationFields';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 interface ValuesData {
   muslimOwned: boolean;
@@ -81,7 +81,7 @@ function ToggleSwitch({
 
 export default function EditValuesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const router = useRouter();
+  const goBack = useBackOrParent();
   const STORAGE_KEY = `admin_edit_values_${id}`;
 
   const [values, setValues] = useState<ValuesData>(DEFAULT_VALUES);
@@ -127,8 +127,8 @@ export default function EditValuesPage({ params }: { params: Promise<{ id: strin
 
   const handleSave = useCallback(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
-    router.back();
-  }, [values, STORAGE_KEY, router]);
+    goBack();
+  }, [values, STORAGE_KEY, goBack]);
 
   const toggle = (key: BooleanValuesKey) => {
     setValues((prev) => ({ ...prev, [key]: !prev[key] }));

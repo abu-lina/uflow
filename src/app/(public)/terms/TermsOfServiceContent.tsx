@@ -1,21 +1,16 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ScrollablePageLayout } from '@/components/layout/ScrollablePageLayout';
 import { PageContent } from '@/components/layout/PageContent';
 import { ContentSection } from '@/components/layout/ContentSection';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 export function TermsOfServiceContent() {
-  const router = useRouter();
+  const goBack = useBackOrFallback('/');
   const { language } = useLanguage();
-
-  const handleBack = () => {
-    router.back();
-  };
 
   // Helper function to render bullet-point lists as semantic HTML
   const renderList = (listText: string) => {
@@ -267,7 +262,7 @@ export function TermsOfServiceContent() {
         className={cn('md:top-20 md:z-[100] [&>div]:md:max-w-full [&>div]:md:px-0')}
         title={langContent.title}
         variant="back-and-title"
-        onBack={handleBack}
+        onBack={goBack}
       />
 
       <PageContent

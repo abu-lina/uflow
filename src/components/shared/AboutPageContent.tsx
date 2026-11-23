@@ -13,6 +13,7 @@ import { AboutCard } from '@/components/shared/AboutCard';
 import { Button } from '@/components/ui/Button';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 interface AboutPageContentProps {
   onComplete?: () => void;
@@ -21,6 +22,7 @@ interface AboutPageContentProps {
 
 export function AboutPageContent({ onComplete, showSplashHeader = false }: AboutPageContentProps) {
   const router = useRouter();
+  const goBack = useBackOrFallback('/');
   const { t } = useLanguage();
 
   // Get translated quotes
@@ -125,7 +127,7 @@ export function AboutPageContent({ onComplete, showSplashHeader = false }: About
               }
               title={t('about.title')}
               variant="back-title-icon"
-              onBack={() => router.back()}
+              onBack={goBack}
             />
             <HeaderSpacer />
           </div>

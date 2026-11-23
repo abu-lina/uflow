@@ -1,13 +1,13 @@
 'use client';
 
 import { use, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import type { Category } from '@/types/supabase';
 import { supabase } from '@/lib/supabase/client';
 import { getProviderCategories, PROVIDER_CATEGORY_SECTION_SCOPES } from '@/services/categories';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 
 export default function EditCategoryPage({ params }: { params: Promise<{ provider_id: string }> }) {
   const resolvedParams = use(params);
@@ -20,7 +20,7 @@ export default function EditCategoryPage({ params }: { params: Promise<{ provide
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const lastScrollY = useRef(0);
   const scrollContainerRef = useRef<Element | null>(null);
-  const router = useRouter();
+  const goBack = useBackOrParent();
   const { t, language } = useLanguage();
 
   useEffect(() => {
@@ -117,7 +117,7 @@ export default function EditCategoryPage({ params }: { params: Promise<{ provide
   const handleCategorySelect = (categoryId: string) => {
     setSelectedCategoryId(categoryId);
     localStorage.setItem(`edit_category_${resolvedParams.provider_id}`, categoryId);
-    router.back();
+    goBack();
   };
 
   if (!checked) return null;
@@ -147,7 +147,7 @@ export default function EditCategoryPage({ params }: { params: Promise<{ provide
           <button
             aria-label={t('editProvider.back')}
             className="-ml-1 flex h-8 w-8 items-center justify-center"
-            onClick={() => router.back()}
+            onClick={goBack}
           >
             <Icon className="h-8 w-8 text-[#272727]" icon="material-symbols:chevron-left" />
           </button>

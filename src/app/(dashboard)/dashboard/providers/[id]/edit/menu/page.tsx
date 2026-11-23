@@ -1,10 +1,10 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
+import { useBackOrParent } from '@/hooks/useBackOrFallback';
 import type { AdminProviderMenu } from '@/types/adminProvider';
 
 const DEFAULT_ITEM: AdminProviderMenu = {
@@ -18,7 +18,7 @@ const CATEGORIES = ['Hauptgerichte', 'Getränke', 'Vorspeisen', 'Desserts'];
 
 export default function EditMenuPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const router = useRouter();
+  const goBack = useBackOrParent();
   const STORAGE_KEY = `admin_edit_menu_${id}`;
 
   const [items, setItems] = useState<AdminProviderMenu[]>([]);
@@ -57,8 +57,8 @@ export default function EditMenuPage({ params }: { params: Promise<{ id: string 
 
   const handleSave = useCallback(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    router.back();
-  }, [items, STORAGE_KEY, router]);
+    goBack();
+  }, [items, STORAGE_KEY, goBack]);
 
   const updateItem = (index: number, field: string, value: unknown) => {
     setItems((prev) => {

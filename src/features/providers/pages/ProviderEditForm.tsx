@@ -13,6 +13,7 @@ import type { Provider } from '@/services/providers';
 // M-5a: createProviderCommunityServiceRelationship removed (community_services table dropped)
 import { FooterAction } from '@/components/ui/FooterAction';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
+import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 interface ProviderEditFormProps {
   provider: Provider;
@@ -145,6 +146,7 @@ export function ProviderEditForm({
   const { user } = useAuth();
   const { t, language } = useLanguage();
   const router = useRouter();
+  const goBack = useBackOrFallback('/');
   // #254: set inside the sync's setState updater when a primary change wipes
   // hydrated secondaries; toasted once at the end of the sync pass.
   const secondaryClearedRef = useRef(false);
@@ -1339,7 +1341,7 @@ export function ProviderEditForm({
           }}
           secondaryButton={{
             icon: 'material-symbols:close',
-            onClick: () => router.back(),
+            onClick: goBack,
             'aria-label': 'Cancel editing and go back',
           }}
         />
@@ -1363,7 +1365,7 @@ export function ProviderEditForm({
             icon: 'material-symbols:close',
             onClick: () => {
               // Discard changes and go back
-              router.back();
+              goBack();
             },
             'aria-label': t('editProvider.discardChanges'),
           }}

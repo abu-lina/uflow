@@ -21,7 +21,10 @@ vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
   use: <T,>(x: T): T => x,
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ back: vi.fn() }),
+  usePathname: () => '/',
+}));
 vi.mock('@/components/layout/EditSubPageLayout', () => ({
   EditSubPageLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
