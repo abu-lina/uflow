@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 
-import { formatHeaderAddress, resolveDisplayAddress } from '@/utils/navigationUtils';
+import { formatHeaderAddress, formatNavigationAddress } from '@/utils/navigationUtils';
 
 const provider = {
   address_street: 'Ledergasse 11',
@@ -68,12 +68,10 @@ describe('#1019 empty selected location', () => {
   });
 });
 
-describe('#1019 resolveDisplayAddress', () => {
+describe('#1019 formatNavigationAddress', () => {
   it('keeps the provider ZIP for navigation when the city-only row falls back', () => {
-    expect(resolveDisplayAddress(loc({ address_city: 'Schwäbisch Gmünd' }), provider)).toEqual({
-      street: 'Ledergasse 11',
-      zip: '73525',
-      city: 'Schwäbisch Gmünd',
-    });
+    expect(formatNavigationAddress(loc({ address_city: 'Schwäbisch Gmünd' }), provider)).toBe(
+      'Ledergasse 11, 73525 Schwäbisch Gmünd',
+    );
   });
 });

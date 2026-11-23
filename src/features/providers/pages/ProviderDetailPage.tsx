@@ -29,9 +29,8 @@ import type { Provider } from '@/services/providers';
 import { useCommunityServicesForProvider } from '@/hooks/useCommunityServices';
 import {
   openNavigation,
-  formatAddress,
   formatHeaderAddress,
-  resolveDisplayAddress,
+  formatNavigationAddress,
   normalizeInstagramUrl,
   normalizeWebsiteUrl,
 } from '@/utils/navigationUtils';
@@ -83,12 +82,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
   };
 
   const headerAddress = formatHeaderAddress(selectedLocation, provider);
-  const navAddressParts = resolveDisplayAddress(selectedLocation, provider);
-  const navAddress = formatAddress(
-    navAddressParts.street,
-    navAddressParts.zip,
-    navAddressParts.city,
-  );
+  const navAddress = formatNavigationAddress(selectedLocation, provider);
 
   // Helper function to get category name based on language
   const getCategoryName = (category: { name_de?: string; name_en?: string } | undefined) => {
@@ -384,10 +378,10 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                 {provider.provider_name}
               </h2>
               <OpenStatusLine locationId={selectedLocationId ?? undefined} provider={provider} />
-              {selectedLocation?.address_city || provider.address_city ? (
+              {headerAddress ? (
                 <div className="mt-1">
                   <button
-                    className="text-left text-gray-600 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-gray-600 disabled:hover:no-underline"
+                    className="max-w-full break-words text-left text-gray-600 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-gray-600 disabled:hover:no-underline"
                     disabled={!navAddress}
                     title={t('providerDetail.container.addressTapToNavigate')}
                     onClick={() => {

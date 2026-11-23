@@ -74,7 +74,7 @@ type AddressFields = {
  * the cities don't conflict; other locations show only their own fields. A
  * location with neither street nor city shows the provider address.
  */
-export const resolveDisplayAddress = (
+const resolveDisplayAddress = (
   location: (AddressFields & { is_primary?: boolean | null }) | null | undefined,
   provider: AddressFields,
 ): { street: string; zip: string; city: string } => {
@@ -99,6 +99,15 @@ export const formatHeaderAddress = (
 ): string => {
   const { street, city } = resolveDisplayAddress(location, provider);
   return [street, city].filter(Boolean).join(', ');
+};
+
+/** Navigation target: the same resolved address, with the ZIP for better geocoding. */
+export const formatNavigationAddress = (
+  location: Parameters<typeof resolveDisplayAddress>[0],
+  provider: AddressFields,
+): string => {
+  const { street, zip, city } = resolveDisplayAddress(location, provider);
+  return formatAddress(street, zip, city);
 };
 
 /**
