@@ -475,6 +475,61 @@ describe('EditHalalPage — admin review footer (#548)', () => {
     });
   });
 
+  // #1021: a refused certificate upload must not save or review with the old URL.
+  async function stageCertificate() {
+    const { container } = renderPage();
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'adminHalalEdit.review.approve' }),
+      ).toBeInTheDocument();
+    });
+    fireEvent.click(container.querySelector('button.w-11') as Element);
+    fireEvent.change(document.querySelector('input[type="file"]') as Element, {
+      target: { files: [new File(['x'], 'cert.pdf', { type: 'application/pdf' })] },
+    });
+  }
+
+  it('shows an error and does not save when the certificate upload is refused (#1021)', async () => {
+    mockUpload.mockResolvedValue(new Response('{}', { status: 400 }));
+    await stageCertificate();
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+
+    await waitFor(() => {
+      expect(mockToast.error).toHaveBeenCalledWith('adminHalalEdit.certificateUploadFailed');
+    });
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('shows an error and sends no review when the certificate upload is refused (#1021)', async () => {
+    mockUpload.mockResolvedValue(new Response('{}', { status: 500 }));
+    await stageCertificate();
+
+    fireEvent.click(screen.getByRole('button', { name: 'adminHalalEdit.review.approve' }));
+    await confirmApprove();
+
+    await waitFor(() => {
+      expect(mockToast.error).toHaveBeenCalledWith('adminHalalEdit.certificateUploadFailed');
+    });
+    expect(patchCalls()).toHaveLength(0);
+  });
+
+  it('refuses a certificate type the upload route does not take (#1021)', async () => {
+    const { container } = renderPage();
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'adminHalalEdit.review.approve' }),
+      ).toBeInTheDocument();
+    });
+    fireEvent.click(container.querySelector('button.w-11') as Element);
+    fireEvent.change(document.querySelector('input[type="file"]') as Element, {
+      target: { files: [new File(['x'], 'cert.gif', { type: 'image/gif' })] },
+    });
+
+    expect(mockToast.error).toHaveBeenCalledWith('createHalal.certificateInvalidType');
+  });
+
   it('derives the review-row spacer from the measured footer height, not a hardcoded 140px (#562)', async () => {
     // Code Review 2: subpage-review hardcoded 140px for variable content —
     // the slot's notice paragraphs (loadFailed, decidedNotice) wrap past

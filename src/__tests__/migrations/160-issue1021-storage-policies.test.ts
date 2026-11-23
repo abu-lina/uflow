@@ -11,17 +11,26 @@ const MIGRATION = readFileSync(
 const USER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 const ADMIN = '33333333-3333-4333-8333-333333333333';
+const FIVE_MB = 5 * 1024 * 1024;
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-// Minimal stand-in for Supabase's storage schema and auth.uid(). Storage sets owner_id from the
-// uploader's JWT, so the tests pass it explicitly. The hand-made policies mimic UAT and prod,
-// whose names differ; "avatars read" belongs to another bucket and must survive.
+// This stub covers policy logic only: a minimal stand-in for Supabase's storage schema and
+// auth.uid(). scripts/db/test-storage-policies.sql runs the same rules against the real
+// storage schema on the local DB (triggers, real columns, Storage's own grants).
+// Storage sets owner_id from the uploader's JWT, so the tests pass it explicitly. The
+// hand-made policies mimic UAT and prod, whose names differ; "avatars read" belongs to
+// another bucket and must survive. provider-images is seeded private to prove the migration
+// corrects bucket settings.
 const SCHEMA = `
   CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
   CREATE SCHEMA auth;
   CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
     AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   CREATE SCHEMA storage;
-  CREATE TABLE storage.buckets (id text PRIMARY KEY, name text NOT NULL, public boolean DEFAULT false);
+  CREATE TABLE storage.buckets (
+    id text PRIMARY KEY, name text NOT NULL, public boolean DEFAULT false,
+    file_size_limit bigint, allowed_mime_types text[]
+  );
   CREATE TABLE storage.objects (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     bucket_id text, name text, owner uuid, owner_id text
@@ -36,11 +45,15 @@ const SCHEMA = `
   GRANT ALL ON storage.objects, storage.buckets TO anon, authenticated;
   GRANT SELECT ON public.users TO anon, authenticated;
 
-  INSERT INTO storage.buckets VALUES ('provider-certificates', 'provider-certificates', false);
+  INSERT INTO storage.buckets (id, name, public) VALUES
+    ('provider-certificates', 'provider-certificates', false),
+    ('provider-images', 'provider-images', false),
+    ('avatars', 'avatars', true);
   INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES
     ('provider-images', 'providers/${USER}-mine.jpg', '${USER}'),
     ('community-service-images', 'community-services/${USER}-mine.jpg', '${USER}'),
     ('provider-certificates', 'certificates/${USER}-cert.pdf', NULL),
+    ('provider-certificates', 'certificates/${OTHER}-cert.pdf', NULL),
     ('avatars', 'a.png', '${USER}');
 
   CREATE POLICY "Allow uploads anon- prefix" ON storage.objects FOR INSERT TO public
@@ -53,10 +66,13 @@ const SCHEMA = `
     USING (bucket_id = 'avatars');
 `;
 
-const IMAGE_BUCKETS = [
-  ['provider-images', 'providers'],
-  ['community-service-images', 'community-services'],
-] as const;
+/** A fresh database with SCHEMA plus extra setup, for migration runs expected to abort. */
+async function freshDb(extra: string) {
+  const fresh = new PGlite();
+  await fresh.exec(SCHEMA);
+  await fresh.exec(extra);
+  return fresh;
+}
 
 describe('migration 160: Storage policies for the four upload buckets (#1021)', () => {
   let db: PGlite;
@@ -99,24 +115,57 @@ describe('migration 160: Storage policies for the four upload buckets (#1021)', 
     for (const name of fromMigration) expect(MIGRATION).toContain(`"${name}"`);
   });
 
-  it('creates the four buckets: image and zakat buckets public, certificates private', async () => {
-    const res = await db.query<{ id: string; public: boolean }>(
-      `SELECT id, public FROM storage.buckets ORDER BY id`,
+  it('sets public, a 5 MB limit and the allowed types on all four buckets, correcting a wrong public flag', async () => {
+    const res = await db.query<{
+      id: string;
+      public: boolean;
+      file_size_limit: number;
+      allowed_mime_types: string[];
+    }>(
+      `SELECT id, public, file_size_limit::int, allowed_mime_types FROM storage.buckets
+       WHERE id <> 'avatars' ORDER BY id`,
     );
     expect(res.rows).toEqual([
-      { id: 'community-service-images', public: true },
-      { id: 'provider-certificates', public: false },
-      { id: 'provider-images', public: true },
-      { id: 'zakat-images', public: true },
+      {
+        id: 'community-service-images',
+        public: true,
+        file_size_limit: FIVE_MB,
+        allowed_mime_types: IMAGE_TYPES,
+      },
+      {
+        id: 'provider-certificates',
+        public: false,
+        file_size_limit: FIVE_MB,
+        allowed_mime_types: [...IMAGE_TYPES, 'application/pdf'],
+      },
+      {
+        id: 'provider-images',
+        public: true,
+        file_size_limit: FIVE_MB,
+        allowed_mime_types: IMAGE_TYPES,
+      },
+      {
+        id: 'zakat-images',
+        public: true,
+        file_size_limit: FIVE_MB,
+        allowed_mime_types: IMAGE_TYPES,
+      },
     ]);
   });
 
   it('refuses to run while a policy without a bucket filter could bypass the new rules', async () => {
-    const fresh = new PGlite();
-    await fresh.exec(SCHEMA);
-    await fresh.exec(`CREATE POLICY "any signed in" ON storage.objects FOR INSERT TO authenticated
-      WITH CHECK (true)`);
+    const fresh = await freshDb(`CREATE POLICY "any signed in" ON storage.objects
+      FOR INSERT TO authenticated WITH CHECK (true)`);
     await expect(fresh.exec(MIGRATION)).rejects.toThrow(/any signed in/);
+    await fresh.close();
+  }, 60_000);
+
+  it('refuses to run while a policy covers one of the four buckets and another bucket', async () => {
+    const fresh = await freshDb(`CREATE POLICY "mixed read" ON storage.objects
+      FOR SELECT TO public USING (bucket_id IN ('avatars', 'provider-images'))`);
+    await expect(fresh.exec(MIGRATION)).rejects.toThrow(/mixed read/);
+    const kept = await fresh.query(`SELECT 1 FROM pg_policies WHERE policyname = 'mixed read'`);
+    expect(kept.rows).toHaveLength(1);
     await fresh.close();
   }, 60_000);
 
@@ -124,62 +173,87 @@ describe('migration 160: Storage policies for the four upload buckets (#1021)', 
     await expect(db.exec(MIGRATION)).resolves.toBeDefined();
   });
 
-  for (const [bucket, folder] of IMAGE_BUCKETS) {
-    describe(bucket, () => {
-      it('refuses an upload from a signed-out visitor', async () => {
-        expect(await as('anon', null, insert(bucket, `${folder}/anon-x.jpg`, null))).toEqual({
-          error: '42501',
-        });
-      });
+  describe('provider-images', () => {
+    const own = `providers/${USER}-mine.jpg`;
 
-      it("refuses a signed-in upload under another user's id prefix", async () => {
-        expect(
-          await as('authenticated', USER, insert(bucket, `${folder}/${OTHER}-x.jpg`, USER)),
-        ).toEqual({ error: '42501' });
-      });
-
-      it('refuses a signed-in upload outside the bucket folder', async () => {
-        expect(await as('authenticated', USER, insert(bucket, `${USER}-x.jpg`, USER))).toEqual({
-          error: '42501',
-        });
-      });
-
-      it('accepts a signed-in upload under their own id prefix', async () => {
-        expect(
-          await as('authenticated', USER, insert(bucket, `${folder}/${USER}-x.jpg`, USER)),
-        ).toEqual({ rows: 1, data: [] });
-      });
-
-      it('accepts an admin upload with any name', async () => {
-        expect(await as('authenticated', ADMIN, insert(bucket, `anything/x.jpg`, ADMIN))).toEqual({
-          rows: 1,
-          data: [],
-        });
-      });
-
-      it('lets the owner delete their own image; another user deletes nothing', async () => {
-        const del = `DELETE FROM storage.objects WHERE bucket_id = '${bucket}' AND name = '${folder}/${USER}-mine.jpg'`;
-        expect(await as('authenticated', USER, del)).toEqual({ rows: 1, data: [] });
-        expect(await as('authenticated', OTHER, del)).toEqual({ rows: 0, data: [] });
-      });
-
-      it('lets the owner replace their own image; another user replaces nothing', async () => {
-        const upd = `UPDATE storage.objects SET owner_id = owner_id WHERE bucket_id = '${bucket}' AND name = '${folder}/${USER}-mine.jpg'`;
-        expect(await as('authenticated', USER, upd)).toEqual({ rows: 1, data: [] });
-        expect(await as('authenticated', OTHER, upd)).toEqual({ rows: 0, data: [] });
-      });
-
-      it("refuses an owner moving their image under another user's prefix", async () => {
-        const mv = `UPDATE storage.objects SET name = '${folder}/${OTHER}-mine.jpg' WHERE bucket_id = '${bucket}' AND name = '${folder}/${USER}-mine.jpg'`;
-        expect(await as('authenticated', USER, mv)).toEqual({ error: '42501' });
-      });
-
-      it('lets an admin delete any image', async () => {
-        const del = `DELETE FROM storage.objects WHERE bucket_id = '${bucket}' AND name = '${folder}/${USER}-mine.jpg'`;
-        expect(await as('authenticated', ADMIN, del)).toEqual({ rows: 1, data: [] });
-      });
+    it('refuses an upload from a signed-out visitor', async () => {
+      expect(
+        await as('anon', null, insert('provider-images', 'providers/anon-x.jpg', null)),
+      ).toEqual({ error: '42501' });
     });
-  }
+
+    it("refuses a signed-in upload under another user's id prefix", async () => {
+      expect(
+        await as(
+          'authenticated',
+          USER,
+          insert('provider-images', `providers/${OTHER}-x.jpg`, USER),
+        ),
+      ).toEqual({ error: '42501' });
+    });
+
+    it('refuses a signed-in upload outside the bucket folder', async () => {
+      expect(
+        await as('authenticated', USER, insert('provider-images', `${USER}-x.jpg`, USER)),
+      ).toEqual({ error: '42501' });
+    });
+
+    it('accepts a signed-in upload under their own id prefix', async () => {
+      expect(
+        await as('authenticated', USER, insert('provider-images', `providers/${USER}-x.jpg`, USER)),
+      ).toEqual({ rows: 1, data: [] });
+    });
+
+    it('accepts an admin upload with any name', async () => {
+      expect(
+        await as('authenticated', ADMIN, insert('provider-images', 'anything/x.jpg', ADMIN)),
+      ).toEqual({ rows: 1, data: [] });
+    });
+
+    it('lets the owner delete their own image; another user deletes nothing', async () => {
+      const del = `DELETE FROM storage.objects WHERE bucket_id = 'provider-images' AND name = '${own}'`;
+      expect(await as('authenticated', USER, del)).toEqual({ rows: 1, data: [] });
+      expect(await as('authenticated', OTHER, del)).toEqual({ rows: 0, data: [] });
+    });
+
+    it('lets the owner replace their own image; another user replaces nothing', async () => {
+      const upd = `UPDATE storage.objects SET owner_id = owner_id WHERE bucket_id = 'provider-images' AND name = '${own}'`;
+      expect(await as('authenticated', USER, upd)).toEqual({ rows: 1, data: [] });
+      expect(await as('authenticated', OTHER, upd)).toEqual({ rows: 0, data: [] });
+    });
+
+    it("refuses an owner moving their image under another user's prefix", async () => {
+      const mv = `UPDATE storage.objects SET name = 'providers/${OTHER}-mine.jpg' WHERE bucket_id = 'provider-images' AND name = '${own}'`;
+      expect(await as('authenticated', USER, mv)).toEqual({ error: '42501' });
+    });
+
+    it('lets an admin delete any image', async () => {
+      const del = `DELETE FROM storage.objects WHERE bucket_id = 'provider-images' AND name = '${own}'`;
+      expect(await as('authenticated', ADMIN, del)).toEqual({ rows: 1, data: [] });
+    });
+  });
+
+  describe('community-service-images', () => {
+    it("refuses a signed-in upload under another user's id prefix", async () => {
+      expect(
+        await as(
+          'authenticated',
+          USER,
+          insert('community-service-images', `community-services/${OTHER}-x.jpg`, USER),
+        ),
+      ).toEqual({ error: '42501' });
+    });
+
+    it('accepts a signed-in upload under their own id prefix', async () => {
+      expect(
+        await as(
+          'authenticated',
+          USER,
+          insert('community-service-images', `community-services/${USER}-x.jpg`, USER),
+        ),
+      ).toEqual({ rows: 1, data: [] });
+    });
+  });
 
   it('refuses any signed-in write to zakat-images', async () => {
     expect(await as('authenticated', USER, insert('zakat-images', `${USER}-x.jpg`, USER))).toEqual({
@@ -205,11 +279,43 @@ describe('migration 160: Storage policies for the four upload buckets (#1021)', 
   });
 
   it('lets a signed-in user read a certificate; a signed-out visitor reads none', async () => {
-    const read = `SELECT name FROM storage.objects WHERE bucket_id = 'provider-certificates'`;
+    const read = `SELECT name FROM storage.objects WHERE bucket_id = 'provider-certificates' ORDER BY name`;
     expect(await as('authenticated', OTHER, read)).toEqual({
-      rows: 1,
-      data: [{ name: `certificates/${USER}-cert.pdf` }],
+      rows: 2,
+      data: [{ name: `certificates/${USER}-cert.pdf` }, { name: `certificates/${OTHER}-cert.pdf` }],
     });
     expect(await as('anon', null, read)).toEqual({ rows: 0, data: [] });
+  });
+
+  describe('user_uploaded_provider_files (account deletion lookup)', () => {
+    it("also returns the user's route-uploaded certificates, which have no owner, and keeps the owner match", async () => {
+      await db.exec('SET ROLE service_role');
+      try {
+        const res = await db.query<{ bucket_id: string; name: string }>(
+          `SELECT bucket_id, name FROM public.user_uploaded_provider_files($1) ORDER BY bucket_id, name`,
+          [USER],
+        );
+        expect(res.rows).toEqual([
+          { bucket_id: 'provider-certificates', name: `certificates/${USER}-cert.pdf` },
+          { bucket_id: 'provider-images', name: `providers/${USER}-mine.jpg` },
+        ]);
+      } finally {
+        await db.exec('RESET ROLE');
+      }
+    });
+
+    it('only service_role may call it', async () => {
+      for (const role of ['anon', 'authenticated']) {
+        const res = await db.query<{ ok: boolean }>(
+          `SELECT has_function_privilege($1, 'public.user_uploaded_provider_files(uuid)', 'EXECUTE') AS ok`,
+          [role],
+        );
+        expect(res.rows[0].ok).toBe(false);
+      }
+      const res = await db.query<{ ok: boolean }>(
+        `SELECT has_function_privilege('service_role', 'public.user_uploaded_provider_files(uuid)', 'EXECUTE') AS ok`,
+      );
+      expect(res.rows[0].ok).toBe(true);
+    });
   });
 });

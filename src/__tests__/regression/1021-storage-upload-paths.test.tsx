@@ -50,6 +50,7 @@ vi.mock('@/components/ui/FooterAction', () => ({
   ),
 }));
 
+import { validateCertificateFile } from '@/lib/validations/certificate';
 import EditImagesPage from '@/app/(public)/profile/providers/[provider_id]/edit/images/page';
 
 describe('#1021 profile edit images page', () => {
@@ -71,6 +72,18 @@ describe('#1021 profile edit images page', () => {
 
     await waitFor(() => expect(mockUpload).toHaveBeenCalledTimes(1));
     expect(mockUpload.mock.calls[0][0]).toMatch(new RegExp(`^providers/${USER_ID}-`));
+  });
+});
+
+describe('#1021 client certificate check matches the upload route', () => {
+  it('accepts jpeg, png, webp and pdf; refuses other image types', () => {
+    const file = (type: string) => new File(['x'], 'c', { type });
+    for (const type of ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']) {
+      expect(validateCertificateFile(file(type))).toBe('ok');
+    }
+    for (const type of ['image/gif', 'image/heic', 'image/svg+xml']) {
+      expect(validateCertificateFile(file(type))).toBe('invalidType');
+    }
   });
 });
 
