@@ -252,6 +252,18 @@ describe('PATCH /api/admin/review-provider — submitted halal payload', () => {
     expect(res.status).toBe(409);
   });
 
+  it("returns 400 when the halal certificateUrl points at another user's certificate (#1044)", async () => {
+    mockReview.mockRejectedValue(
+      new Error('INVALID_MEDIA_URL: certificate does not belong to this provider'),
+    );
+
+    const res = await PATCH(
+      makeRequest({ providerId: validId, reviewStatus: 'approved', halal: ALL_TRUE_HALAL }),
+    );
+
+    expect(res.status).toBe(400);
+  });
+
   it('maps an RPC HALAL_GATE error to 422', async () => {
     mockReview.mockRejectedValue(new Error('HALAL_GATE: denied=[no_alcohol], unanswered=[]'));
 

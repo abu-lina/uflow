@@ -47,6 +47,18 @@ describe('updateProviderFields: certificate_url must be a file of this provider 
     expect(mockRpc).toHaveBeenCalledOnce();
   });
 
+  it('reports a missing provider as NOT_FOUND (404), not a 500', async () => {
+    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
+    await expect(
+      updateProviderFields(
+        PROVIDER,
+        { certificateUrl: cert(`${PROVIDER}/x.pdf`), listingType: 'food' },
+        'admin',
+      ),
+    ).rejects.toThrow(/^NOT_FOUND:/);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
   it('accepts clearing the certificate without a lookup', async () => {
     await updateProviderFields(PROVIDER, { certificateUrl: null, listingType: 'food' }, 'admin');
     expect(mockMaybeSingle).not.toHaveBeenCalled();
