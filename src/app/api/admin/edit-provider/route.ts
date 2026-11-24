@@ -184,6 +184,11 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Provider not found' }, { status: 404 });
     }
 
+    // #1044: certificateUrl points at a file that doesn't belong to this provider.
+    if (error instanceof Error && error.message.startsWith('INVALID_MEDIA_URL:')) {
+      return NextResponse.json({ error: 'Invalid media URL' }, { status: 400 });
+    }
+
     // Handle concurrency conflict
     if (error instanceof Error && error.message.startsWith('CONFLICT:')) {
       return NextResponse.json(

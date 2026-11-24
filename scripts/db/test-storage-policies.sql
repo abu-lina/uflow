@@ -1,4 +1,4 @@
--- #1021: Storage policies from migration 160 against the real storage schema. LOCAL DB ONLY, always rolls back.
+-- #1021: Storage policies from migrations 160 and 163 against the real storage schema. LOCAL DB ONLY, always rolls back.
 --   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-storage-policies.sql
 BEGIN;
 
@@ -94,8 +94,12 @@ BEGIN
     'DELETE FROM storage.objects WHERE bucket_id = %L AND name = %L', 'provider-images', 'providers/' || o || '-mine.jpg'));
   IF n <> 1 THEN RAISE EXCEPTION 'owner could not delete their image (%)', n; END IF;
 
-  IF pg_temp.count_as('authenticated', x, 'provider-certificates') <> 1 THEN
-    RAISE EXCEPTION 'signed-in user could not read a certificate';
+  -- #1044 (migration 163): certificates are read only through the server route.
+  IF pg_temp.count_as('authenticated', x, 'provider-certificates') <> 0 THEN
+    RAISE EXCEPTION 'signed-in user read a certificate';
+  END IF;
+  IF pg_temp.count_as('authenticated', o, 'provider-certificates') <> 0 THEN
+    RAISE EXCEPTION 'signed-in uploader read their certificate';
   END IF;
   IF pg_temp.count_as('anon', '', 'provider-certificates') <> 0 THEN
     RAISE EXCEPTION 'signed-out visitor read a certificate';
