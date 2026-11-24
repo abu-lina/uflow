@@ -242,21 +242,34 @@ function buildRpcPayload(
   return payload;
 }
 
+type StoredCertificate = { certificate_url: string | null } | null;
+
 /**
  * #1044: the certificate route signs whatever certificate_url points at, so admin writes only take
- * a file uploaded for this provider (the same rule the route signs by). Throws NOT_FOUND: or
- * INVALID_MEDIA_URL: for the routes to map to 404 / 400.
+ * a new file uploaded for this provider (the same rule the route signs by). The stored URL passes
+ * unchanged: the halal page re-sends it on every save and review, and the route re-checks it before
+ * signing. Throws NOT_FOUND: or INVALID_MEDIA_URL: <admin-facing message> for the routes to map to
+ * 404 / 400.
  */
 export async function assertProviderCertificate(providerId: string, url: string): Promise<void> {
   const { data, error } = await getSupabaseAdmin()
     .from('providers')
-    .select('user_created_id')
+    .select('user_created_id, food_providers(certificate_url), store_providers(certificate_url)')
     .eq('provider_id', providerId)
-    .maybeSingle<{ user_created_id: string | null }>();
+    .maybeSingle<{
+      user_created_id: string | null;
+      food_providers: StoredCertificate | StoredCertificate[];
+      store_providers: StoredCertificate | StoredCertificate[];
+    }>();
   if (error) throw new Error(`Failed to load provider: ${error.message}`);
   if (!data) throw new Error('NOT_FOUND: Provider not found');
+  const stored = [data.food_providers, data.store_providers].flat();
+  if (stored.some((c) => c?.certificate_url === url)) return;
   if (!providerCertificatePath(url, providerId.toLowerCase(), data.user_created_id)) {
-    throw new Error('INVALID_MEDIA_URL: certificate does not belong to this provider');
+    // The routes show the text after the prefix to the admin, so no paths or ids in it.
+    throw new Error(
+      "INVALID_MEDIA_URL: The certificate file doesn't belong to this provider. Upload the certificate again.",
+    );
   }
 }
 

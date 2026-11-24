@@ -95,6 +95,12 @@ BEGIN
   IF n <> 1 THEN RAISE EXCEPTION 'owner could not delete their image (%)', n; END IF;
 
   -- #1044 (migration 163): certificates are read only through the server route.
+  IF EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = '1021 provider-certificates: signed-in read'
+  ) THEN
+    RAISE EXCEPTION 'the signed-in read policy on provider-certificates is still there (migration 163 not applied)';
+  END IF;
   IF pg_temp.count_as('authenticated', x, 'provider-certificates') <> 0 THEN
     RAISE EXCEPTION 'signed-in user read a certificate';
   END IF;

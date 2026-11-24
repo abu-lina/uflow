@@ -42,6 +42,9 @@ export function providerCertificatePath(
   const object = parseStoragePublicUrl(url);
   if (object?.bucket !== CERTIFICATE_BUCKET) return null;
   const { path } = object;
+  // The URL text is decoded twice on the way here, so a % left in the path could decode again
+  // in Storage; ? and # would split the object name. Our uploads never contain any of them.
+  if (/[%?#]/.test(path)) return null;
   const belongs =
     path.startsWith(`${providerId}/`) ||
     path.startsWith(`certificates/${providerId}-`) ||
