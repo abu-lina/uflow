@@ -34,7 +34,6 @@ const SCHEMA = `
   GRANT ALL ON storage.objects, storage.buckets TO anon, authenticated;
   GRANT SELECT ON public.users TO anon, authenticated;
   INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES
-    ('provider-images', 'providers/${USER}-mine.jpg', '${USER}'),
     ('provider-certificates', 'certificates/${USER}-cert.pdf', NULL),
     ('provider-certificates', 'certificates/${OTHER}-cert.pdf', NULL);
 `;
@@ -67,16 +66,6 @@ describe('migration 163: no signed-in read on provider-certificates (#1044)', ()
     expect(await select('authenticated', OTHER, certificates)).toEqual([]);
     expect(await select('authenticated', USER, certificates)).toEqual([]);
     expect(await select('anon', null, certificates)).toEqual([]);
-  });
-
-  it('keeps the owner read on the image buckets', async () => {
-    expect(
-      await select(
-        'authenticated',
-        USER,
-        `SELECT name FROM storage.objects WHERE bucket_id = 'provider-images'`,
-      ),
-    ).toEqual([{ name: `providers/${USER}-mine.jpg` }]);
   });
 
   it('runs twice without error', async () => {

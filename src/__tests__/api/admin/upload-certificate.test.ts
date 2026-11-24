@@ -82,6 +82,19 @@ describe('POST /api/admin/upload-certificate — auth guards', () => {
     expect(response.status).toBe(403);
     expect(mockUpload).not.toHaveBeenCalled();
   });
+
+  it('stores an admin upload under the lower-case provider id when the id arrives in upper case (#1044)', async () => {
+    mockUpload.mockImplementation(async (path: string) => ({ data: { path }, error: null }));
+    const form = new FormData();
+    form.set('providerId', VALID_ID.toUpperCase());
+    form.set('file', new File(['%PDF'], 'halal.pdf', { type: 'application/pdf' }));
+    const response = await POST(
+      new Request('http://localhost/api/admin/upload-certificate', { method: 'POST', body: form }),
+    );
+    expect(response.status).toBe(200);
+    const [path] = mockUpload.mock.calls[0];
+    expect(path).toMatch(new RegExp(`^${VALID_ID}/[0-9a-f-]{36}\\.pdf$`));
+  });
 });
 
 // ─── #1021: provider owners upload through this route ─────────────────────

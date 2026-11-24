@@ -37,6 +37,22 @@ describe('updateProviderReview — admin_review_provider RPC', () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
+  it.each(['rejected', 'needs_revision'] as const)(
+    'lets an admin set %s on a row whose stored certificate URL fails the check (#1044)',
+    async (status) => {
+      const legacy = 'https://example.com/legacy-cert.pdf';
+      mockMaybeSingle.mockResolvedValue({
+        data: { user_created_id: null, store_providers: [{ certificate_url: legacy }] },
+        error: null,
+      });
+      await updateProviderReview(PROVIDER_ID, status, 'no', undefined, REVIEWER_ID, {
+        hasCertificate: true,
+        certificateUrl: legacy,
+      });
+      expect(mockRpc).toHaveBeenCalledOnce();
+    },
+  );
+
   it('calls the RPC with the reviewer id and snake_case halal payload', async () => {
     await updateProviderReview(PROVIDER_ID, 'approved', null, undefined, REVIEWER_ID, {
       noAlcohol: true,

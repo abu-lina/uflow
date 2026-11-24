@@ -254,7 +254,7 @@ describe('PATCH /api/admin/review-provider — submitted halal payload', () => {
 
   it("returns 400 when the halal certificateUrl points at another user's certificate (#1044)", async () => {
     mockReview.mockRejectedValue(
-      new Error('INVALID_MEDIA_URL: certificate does not belong to this provider'),
+      new Error('INVALID_MEDIA_URL: The certificate file does not belong to this provider.'),
     );
 
     const res = await PATCH(
@@ -262,6 +262,9 @@ describe('PATCH /api/admin/review-provider — submitted halal payload', () => {
     );
 
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: 'The certificate file does not belong to this provider.',
+    });
   });
 
   it('maps an RPC HALAL_GATE error to 422', async () => {

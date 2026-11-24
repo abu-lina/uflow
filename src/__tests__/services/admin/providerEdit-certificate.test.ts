@@ -47,6 +47,56 @@ describe('updateProviderFields: certificate_url must be a file of this provider 
     expect(mockRpc).toHaveBeenCalledOnce();
   });
 
+  it('rejects with a message the admin can read, without paths or ids', async () => {
+    const url = cert(`certificates/${OTHER}-x.pdf`);
+    const err = await updateProviderFields(
+      PROVIDER,
+      { certificateUrl: url, listingType: 'food' },
+      'admin',
+    ).catch((e: Error) => e);
+    const message = (err as Error).message.replace(/^INVALID_MEDIA_URL:\s*/, '');
+    expect(message).toMatch(/certificate/i);
+    expect(message).not.toContain(OTHER);
+    expect(message).not.toContain('certificates/');
+  });
+
+  it('accepts the stored URL unchanged even when it would fail the check (no admin lock-out)', async () => {
+    const legacy = 'https://example.com/legacy-cert.pdf';
+    mockMaybeSingle.mockResolvedValue({
+      data: { user_created_id: CREATOR, food_providers: { certificate_url: legacy } },
+      error: null,
+    });
+    await updateProviderFields(PROVIDER, { certificateUrl: legacy, listingType: 'food' }, 'admin');
+    expect(mockRpc).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a changed URL that fails the check on a row with a stored URL', async () => {
+    mockMaybeSingle.mockResolvedValue({
+      data: {
+        user_created_id: CREATOR,
+        food_providers: { certificate_url: cert(`${PROVIDER}/a.pdf`) },
+      },
+      error: null,
+    });
+    await expect(
+      updateProviderFields(
+        PROVIDER,
+        { certificateUrl: cert(`certificates/${OTHER}-x.pdf`), listingType: 'food' },
+        'admin',
+      ),
+    ).rejects.toThrow(/^INVALID_MEDIA_URL:/);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('accepts an admin upload when the provider id arrives in upper case', async () => {
+    await updateProviderFields(
+      PROVIDER.toUpperCase(),
+      { certificateUrl: cert(`${PROVIDER}/x.pdf`), listingType: 'food' },
+      'admin',
+    );
+    expect(mockRpc).toHaveBeenCalledOnce();
+  });
+
   it('reports a missing provider as NOT_FOUND (404), not a 500', async () => {
     mockMaybeSingle.mockResolvedValue({ data: null, error: null });
     await expect(
