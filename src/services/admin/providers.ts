@@ -4,6 +4,7 @@
  */
 
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { assertProviderCertificate } from '@/services/admin/providerEdit';
 import { sanitizeTextInput } from '@/utils/sanitizeInput';
 import { logger } from '@/lib/logging/structuredLogger';
 import type { AdminProviderWithExtensions } from '@/types/adminProvider';
@@ -342,6 +343,8 @@ export async function updateProviderReview(
   halal?: HalalReviewAnswers,
 ): Promise<Provider> {
   const supabase = getSupabaseAdmin();
+
+  if (halal?.certificateUrl) await assertProviderCertificate(providerId, halal.certificateUrl);
 
   // camelCase -> extension-table column names, key-presence preserved so an
   // explicit null is stored as NULL and an absent key does not clobber.

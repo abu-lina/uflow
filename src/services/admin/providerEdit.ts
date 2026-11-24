@@ -11,7 +11,7 @@
  */
 
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { isProviderCertificateUrl } from '@/utils/storageUrl';
+import { providerCertificatePath } from '@/utils/storageUrl';
 
 export interface LocationEditData {
   location_id?: string;
@@ -243,6 +243,24 @@ function buildRpcPayload(
 }
 
 /**
+ * #1044: the certificate route signs whatever certificate_url points at, so admin writes only take
+ * a file uploaded for this provider (the same rule the route signs by). Throws NOT_FOUND: or
+ * INVALID_MEDIA_URL: for the routes to map to 404 / 400.
+ */
+export async function assertProviderCertificate(providerId: string, url: string): Promise<void> {
+  const { data, error } = await getSupabaseAdmin()
+    .from('providers')
+    .select('user_created_id')
+    .eq('provider_id', providerId)
+    .maybeSingle<{ user_created_id: string | null }>();
+  if (error) throw new Error(`Failed to load provider: ${error.message}`);
+  if (!data) throw new Error('NOT_FOUND: Provider not found');
+  if (!providerCertificatePath(url, providerId.toLowerCase(), data.user_created_id)) {
+    throw new Error('INVALID_MEDIA_URL: certificate does not belong to this provider');
+  }
+}
+
+/**
  * Update provider fields as admin/moderator.
  * Uses the admin_update_provider RPC function for atomic multi-table writes.
  */
@@ -253,26 +271,7 @@ export async function updateProviderFields(
 ): Promise<Record<string, unknown>> {
   const supabase = getSupabaseAdmin();
 
-  // #1044: the certificate route signs whatever certificate_url points at, so only accept a file
-  // uploaded for this provider (the same rule the route signs by).
-  if (editData.certificateUrl) {
-    const { data: owner, error: ownerError } = await supabase
-      .from('providers')
-      .select('user_created_id')
-      .eq('provider_id', providerId)
-      .maybeSingle<{ user_created_id: string | null }>();
-    if (ownerError) throw new Error(`Failed to load provider: ${ownerError.message}`);
-    if (!owner) throw new Error('Provider not found');
-    if (
-      !isProviderCertificateUrl(
-        editData.certificateUrl,
-        providerId.toLowerCase(),
-        owner.user_created_id,
-      )
-    ) {
-      throw new Error('INVALID_MEDIA_URL: certificate does not belong to this provider');
-    }
-  }
+  if (editData.certificateUrl) await assertProviderCertificate(providerId, editData.certificateUrl);
 
   const rpcPayload = buildRpcPayload(editData, editData.listingType);
 

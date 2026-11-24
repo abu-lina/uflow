@@ -2,9 +2,8 @@ import { NextResponse } from 'next/server';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { createSupabaseCallerClient } from '@/lib/supabase/server';
-import { isProviderCertificateUrl, parseStoragePublicUrl } from '@/utils/storageUrl';
+import { CERTIFICATE_BUCKET, providerCertificatePath } from '@/utils/storageUrl';
 
-const BUCKET = 'provider-certificates';
 const SIGNED_URL_TTL_SECONDS = 60;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -58,15 +57,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     .flat()
     .find((c) => c?.has_certificate && c.certificate_url);
   // certificate_url is owner-writable, so only sign files uploaded for this provider.
-  const url = certificate?.certificate_url;
-  const object = url ? parseStoragePublicUrl(url) : null;
-  if (!url || !object || !isProviderCertificateUrl(url, id, data?.user_created_id)) {
-    return json('Certificate not found', 404);
-  }
+  const path = certificate?.certificate_url
+    ? providerCertificatePath(certificate.certificate_url, id, data?.user_created_id)
+    : null;
+  if (!path) return json('Certificate not found', 404);
 
   const { data: signed, error: signError } = await admin.storage
-    .from(BUCKET)
-    .createSignedUrl(object.path, SIGNED_URL_TTL_SECONDS);
+    .from(CERTIFICATE_BUCKET)
+    .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
   if (signError || !signed) return json('Certificate not found', 404);
 
   const response = NextResponse.redirect(signed.signedUrl, 302);
