@@ -66,8 +66,9 @@ export async function POST(request: Request) {
 
     const supabase = getSupabaseAdmin();
     const fileName = `${crypto.randomUUID()}.${EXTENSION_BY_MIME[file.type]}`;
+    // Lower-case id: the certificate route and the admin write checks compare against it (#1044).
     const filePath = providerId
-      ? `${providerId}/${fileName}`
+      ? `${providerId.toLowerCase()}/${fileName}`
       : `certificates/${user.id}-${fileName}`;
 
     const buffer = Buffer.from(await file.arrayBuffer());

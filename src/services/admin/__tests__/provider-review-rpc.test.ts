@@ -1,17 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { storagePublicUrlPrefix } from '@/utils/storageUrl';
 import { updateProviderReview } from '../providers';
 
 const mockRpc = vi.fn();
+const mockMaybeSingle = vi.fn();
 
 vi.mock('@/lib/supabase/admin', () => ({
   getSupabaseAdmin: () => ({
     rpc: mockRpc,
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mockMaybeSingle }) }) }),
   }),
 }));
 
 const PROVIDER_ID = '123e4567-e89b-12d3-a456-426614174000';
 const REVIEWER_ID = 'admin-user-id';
+const CERT_URL = `${storagePublicUrlPrefix()}provider-certificates/${PROVIDER_ID}/cert.pdf`;
 
 describe('updateProviderReview — admin_review_provider RPC', () => {
   beforeEach(() => {
@@ -20,7 +24,34 @@ describe('updateProviderReview — admin_review_provider RPC', () => {
       data: { provider_id: PROVIDER_ID, review_status: 'approved' },
       error: null,
     });
+    mockMaybeSingle.mockResolvedValue({ data: { user_created_id: null }, error: null });
   });
+
+  it("rejects a halal certificateUrl that isn't a file of this provider, without writing (#1044)", async () => {
+    const other = `${storagePublicUrlPrefix()}provider-certificates/certificates/22222222-2222-4222-8222-222222222222-x.pdf`;
+    await expect(
+      updateProviderReview(PROVIDER_ID, 'approved', null, undefined, REVIEWER_ID, {
+        certificateUrl: other,
+      }),
+    ).rejects.toThrow(/^INVALID_MEDIA_URL:/);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it.each(['rejected', 'needs_revision'] as const)(
+    'lets an admin set %s on a row whose stored certificate URL fails the check (#1044)',
+    async (status) => {
+      const legacy = 'https://example.com/legacy-cert.pdf';
+      mockMaybeSingle.mockResolvedValue({
+        data: { user_created_id: null, store_providers: [{ certificate_url: legacy }] },
+        error: null,
+      });
+      await updateProviderReview(PROVIDER_ID, status, 'no', undefined, REVIEWER_ID, {
+        hasCertificate: true,
+        certificateUrl: legacy,
+      });
+      expect(mockRpc).toHaveBeenCalledOnce();
+    },
+  );
 
   it('calls the RPC with the reviewer id and snake_case halal payload', async () => {
     await updateProviderReview(PROVIDER_ID, 'approved', null, undefined, REVIEWER_ID, {
@@ -29,7 +60,7 @@ describe('updateProviderReview — admin_review_provider RPC', () => {
       noGambling: true,
       verificationMethod: 'onsite',
       hasCertificate: true,
-      certificateUrl: 'https://example.com/cert.pdf',
+      certificateUrl: CERT_URL,
     });
 
     expect(mockRpc).toHaveBeenCalledTimes(1);
@@ -45,7 +76,7 @@ describe('updateProviderReview — admin_review_provider RPC', () => {
         no_gambling: true,
         verification_method: 'onsite',
         has_certificate: true,
-        certificate_url: 'https://example.com/cert.pdf',
+        certificate_url: CERT_URL,
       },
     });
   });

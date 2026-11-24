@@ -2,9 +2,8 @@ import { NextResponse } from 'next/server';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { createSupabaseCallerClient } from '@/lib/supabase/server';
-import { parseStoragePublicUrl } from '@/utils/storageUrl';
+import { CERTIFICATE_BUCKET, providerCertificatePath } from '@/utils/storageUrl';
 
-const BUCKET = 'provider-certificates';
 const SIGNED_URL_TTL_SECONDS = 60;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -57,35 +56,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const certificate = [data?.food_providers, data?.store_providers]
     .flat()
     .find((c) => c?.has_certificate && c.certificate_url);
-  const object = certificate?.certificate_url
-    ? parseStoragePublicUrl(certificate.certificate_url)
+  // certificate_url is owner-writable, so only sign files uploaded for this provider.
+  const path = certificate?.certificate_url
+    ? providerCertificatePath(certificate.certificate_url, id, data?.user_created_id)
     : null;
-  if (object?.bucket !== BUCKET || !belongsToProvider(object.path, id, data?.user_created_id)) {
-    return json('Certificate not found', 404);
-  }
+  if (!path) return json('Certificate not found', 404);
 
   const { data: signed, error: signError } = await admin.storage
-    .from(BUCKET)
-    .createSignedUrl(object.path, SIGNED_URL_TTL_SECONDS);
+    .from(CERTIFICATE_BUCKET)
+    .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
   if (signError || !signed) return json('Certificate not found', 404);
 
   const response = NextResponse.redirect(signed.signedUrl, 302);
   response.headers.set('Cache-Control', 'no-store');
   response.headers.set('Referrer-Policy', 'no-referrer');
   return response;
-}
-
-/**
- * certificate_url is owner-writable, so only sign files uploaded for this provider: admin uploads
- * (`<providerId>/…`, legacy `certificates/<providerId>-…`) or the submitter's own upload
- * (`certificates/<user_created_id>-…`). Ids are fixed-length UUIDs, so prefixes can't collide.
- */
-function belongsToProvider(path: string, providerId: string, creatorId?: string | null) {
-  return (
-    path.startsWith(`${providerId}/`) ||
-    path.startsWith(`certificates/${providerId}-`) ||
-    (!!creatorId && path.startsWith(`certificates/${creatorId}-`))
-  );
 }
 
 function json(error: string, status: number) {

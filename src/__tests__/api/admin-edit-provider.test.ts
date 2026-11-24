@@ -165,6 +165,19 @@ describe('PATCH /api/admin/edit-provider', () => {
     expect(response.status).toBe(409);
   });
 
+  it("returns 400 when certificateUrl points at another user's certificate (#1044)", async () => {
+    mockUpdateProviderFields.mockRejectedValue(
+      new Error('INVALID_MEDIA_URL: The certificate file does not belong to this provider.'),
+    );
+
+    const response = await PATCH(createRequest(validBody));
+    expect(response.status).toBe(400);
+    // The halal page toasts this text, so it carries the service's message, not a code.
+    expect(await response.json()).toEqual({
+      error: 'The certificate file does not belong to this provider.',
+    });
+  });
+
   it('returns 500 on unexpected error', async () => {
     mockUpdateProviderFields.mockRejectedValue(new Error('Unexpected DB failure'));
 

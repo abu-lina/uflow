@@ -3,7 +3,8 @@
 -- | Bucket                                         | Read          | Insert                                    | Update / delete   |
 -- | provider-images, community-service-images      | public bucket | signed-in, name <folder>/<auth.uid()>-*   | owner or admin    |
 -- | zakat-images                                   | public bucket | none                                      | none              |
--- | provider-certificates                          | signed-in     | none (server route, service role)         | none              |
+-- | provider-certificates                          | signed-in *   | none (server route, service role)         | none              |
+-- * Migration 163 (#1044) drops this read: certificates are read only through the server route.
 --
 -- Public reads go through the public bucket URL and need no policy; the image policy's
 -- owner/admin read only exists because Storage update, delete and upsert read the row first.

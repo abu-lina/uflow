@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { parseStoragePublicUrl } from '@/utils/storageUrl';
+import { parseStoragePublicUrl, providerCertificatePath } from '@/utils/storageUrl';
 
 const STORAGE = 'https://ci-build-test.supabase.co/storage/v1/object/public';
 
@@ -47,5 +47,31 @@ describe('parseStoragePublicUrl', () => {
     expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/.\r./x.jpg`)).toBeNull();
     expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/.\n./x.jpg`)).toBeNull();
     expect(parseStoragePublicUrl(`${STORAGE}/provider-images/a/.%0a./x.jpg`)).toBeNull();
+  });
+});
+
+describe('providerCertificatePath (#1044)', () => {
+  const P = '123e4567-e89b-12d3-a456-426614174000';
+  const OTHER = '22222222-2222-4222-8222-222222222222';
+  const cert = (path: string) => `${STORAGE}/provider-certificates/${path}`;
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://ci-build-test.supabase.co');
+  });
+
+  it('returns the path of a file uploaded for this provider', () => {
+    expect(providerCertificatePath(cert(`${P}/x.pdf`), P)).toBe(`${P}/x.pdf`);
+  });
+
+  it.each([
+    ['..', `${P}/../${OTHER}/x.pdf`],
+    ['%2e%2e', `${P}/%2e%2e/${OTHER}/x.pdf`],
+    ['%252e%252e (decoded twice)', `${P}/%252e%252e/${OTHER}/x.pdf`],
+    ['\\', `${P}/..\\${OTHER}/x.pdf`],
+    ['an encoded %', `${P}/a%2525b.pdf`],
+    ['an encoded ?', `${P}/x.pdf%3F.png`],
+    ['an encoded #', `${P}/x.pdf%23.png`],
+  ])('rejects a path with %s that stays under this provider’s prefix', (_label, path) => {
+    expect(providerCertificatePath(cert(path), P)).toBeNull();
   });
 });

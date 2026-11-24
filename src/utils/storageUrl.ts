@@ -25,3 +25,29 @@ export function parseStoragePublicUrl(url: string): { bucket: string; path: stri
     return null;
   }
 }
+
+export const CERTIFICATE_BUCKET = 'provider-certificates';
+
+/**
+ * Object path of a stored certificate URL if it points at a file uploaded for this provider
+ * (#1031, #1044), else null: an admin upload (`<providerId>/…`, legacy
+ * `certificates/<providerId>-…`) or the submitter's own upload (`certificates/<creatorId>-…`).
+ * Ids are fixed-length UUIDs, so prefixes can't collide.
+ */
+export function providerCertificatePath(
+  url: string,
+  providerId: string,
+  creatorId?: string | null,
+): string | null {
+  const object = parseStoragePublicUrl(url);
+  if (object?.bucket !== CERTIFICATE_BUCKET) return null;
+  const { path } = object;
+  // The URL text is decoded twice on the way here, so a % left in the path could decode again
+  // in Storage; ? and # would split the object name. Our uploads never contain any of them.
+  if (/[%?#]/.test(path)) return null;
+  const belongs =
+    path.startsWith(`${providerId}/`) ||
+    path.startsWith(`certificates/${providerId}-`) ||
+    (!!creatorId && path.startsWith(`certificates/${creatorId}-`));
+  return belongs ? path : null;
+}

@@ -231,6 +231,13 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Provider not found' }, { status: 404 });
     }
 
+    // #1044: the halal certificateUrl points at a file that doesn't belong to this provider. The
+    // halal page toasts `error`, so pass on the service's admin-facing message.
+    if (error instanceof Error && error.message.startsWith('INVALID_MEDIA_URL:')) {
+      const message = error.message.slice('INVALID_MEDIA_URL:'.length).trim();
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+
     // The RPC re-asserts the reviewer role inside the transaction
     // (defence in depth — the function runs as service_role, bypassing
     // RLS). Reaching this means the earlier check was bypassed.
