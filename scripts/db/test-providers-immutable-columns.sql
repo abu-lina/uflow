@@ -1,4 +1,5 @@
 -- #1045: providers protected-column guard checks. LOCAL DB ONLY, always rolls back.
+-- Needs migrations 162 (halal guard) and 164 applied.
 --   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-providers-immutable-columns.sql
 BEGIN;
 
@@ -23,6 +24,15 @@ INSERT INTO public.providers (provider_id, provider_name, listing_type, user_cre
 VALUES ('10000000-0000-0000-0000-000000001045', 'Owned 1045', 'food',
         '00000000-0000-0000-0000-000000001045', '00000000-0000-0000-0000-000000001045'),
        ('10000000-0000-0000-0000-000000002045', 'Unclaimed 1045', 'food', NULL, NULL);
+-- Approved food provider with full halal answers, for the real halal guard (162).
+INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id, provider_owner_id, review_status)
+VALUES ('10000000-0000-0000-0000-000000003045', 'Halal 1045', 'food',
+        '00000000-0000-0000-0000-000000001045', '00000000-0000-0000-0000-000000001045', 'approved');
+INSERT INTO public.food_providers (provider_id, no_alcohol, no_pork, no_gambling)
+VALUES ('10000000-0000-0000-0000-000000003045', true, true, true);
+-- Stand-in for any owner write path to food_providers (local has no owner UPDATE policy), rolled back.
+CREATE POLICY "owner update 1045" ON public.food_providers FOR UPDATE USING (EXISTS (
+  SELECT 1 FROM public.providers p WHERE p.provider_id = food_providers.provider_id AND p.provider_owner_id = auth.uid()));
 
 -- Stand-in for a SECURITY DEFINER writer such as the halal guard (162), rolled back with the rest.
 CREATE FUNCTION public.flag_stub_1045(p uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
@@ -69,6 +79,7 @@ DECLARE
   v_mod constant uuid := '00000000-0000-0000-0000-000000004045';
   v_pid constant uuid := '10000000-0000-0000-0000-000000001045';
   v_unclaimed constant uuid := '10000000-0000-0000-0000-000000002045';
+  v_halal constant uuid := '10000000-0000-0000-0000-000000003045';
   v_sql text;
   r public.providers;
 BEGIN
@@ -108,6 +119,9 @@ BEGIN
 
   -- SECURITY DEFINER writer called by the owner (halal guard, flag for revision) succeeds.
   PERFORM public.flag_stub_1045(v_pid);
+  -- Real halal guard (162): owner's halal answer change flips the approved provider to needs_revision.
+  PERFORM pg_temp.expect_rows(format(
+    'UPDATE public.food_providers SET no_alcohol = false WHERE provider_id = %L', v_halal), 1);
 
   PERFORM set_config('role', 'postgres', true);
   IF (SELECT provider_owner_id FROM public.providers WHERE provider_id = v_unclaimed) IS NOT NULL THEN
@@ -116,6 +130,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.providers WHERE provider_id = v_pid AND provider_name = 'Owned 1045 c'
                  AND user_created_id = v_owner AND provider_owner_id = v_owner AND review_status = 'needs_revision') THEN
     RAISE EXCEPTION 'providers guard check failed: owner edits or definer writer';
+  END IF;
+  IF (SELECT review_status FROM public.providers WHERE provider_id = v_halal) <> 'needs_revision' THEN
+    RAISE EXCEPTION 'providers guard check failed: real halal guard did not flip the provider';
   END IF;
 
   -- Admin and moderator: protected columns can change.
@@ -143,7 +160,23 @@ BEGIN
   PERFORM pg_temp.expect_rejected(format(
     'INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id) VALUES (%L, %L, %L, %L)',
     v_owner, 'Spoof 1045', 'food', v_owner));
-  -- Normal insert succeeds.
+  -- Insert: anything but a plain pending submission is rejected.
+  FOREACH v_sql IN ARRAY ARRAY[
+    format('INSERT INTO public.providers (provider_name, listing_type, user_created_id, review_status) VALUES (%L, %L, %L, %L)',
+           'Approved 1045', 'food', v_owner, 'approved'),
+    format('INSERT INTO public.providers (provider_name, listing_type, user_created_id, reviewed_by) VALUES (%L, %L, %L, %L)',
+           'Reviewed 1045', 'food', v_owner, v_admin),
+    format('INSERT INTO public.providers (provider_name, listing_type, user_created_id, reviewed_at) VALUES (%L, %L, %L, now())',
+           'Reviewed at 1045', 'food', v_owner),
+    format('INSERT INTO public.providers (provider_name, listing_type, user_created_id, provider_owner_id) VALUES (%L, %L, %L, %L)',
+           'Victim owned 1045', 'food', v_owner, v_victim)
+  ] LOOP
+    PERFORM pg_temp.expect_rejected(v_sql);
+  END LOOP;
+  -- Normal pending insert succeeds, as a recommendation and as the owner.
+  PERFORM pg_temp.expect_rows(format(
+    'INSERT INTO public.providers (provider_name, listing_type, user_created_id, provider_owner_id) VALUES (%L, %L, %L, %L)',
+    'Own 1045', 'food', v_owner, v_owner), 1);
   PERFORM pg_temp.expect_rows(format(
     'INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id) VALUES (%L, %L, %L, %L)',
     '30000000-0000-0000-0000-000000001045', 'Normal 1045', 'food', v_owner), 1);
@@ -153,6 +186,9 @@ BEGIN
   PERFORM pg_temp.expect_rejected(format(
     'INSERT INTO public.providers (provider_id, provider_name, listing_type) VALUES (%L, %L, %L)',
     v_victim, 'Spoof anon 1045', 'food'));  -- RLS has no anon insert path today; the guard runs before it.
+  PERFORM pg_temp.expect_rejected(format(
+    'INSERT INTO public.providers (provider_name, listing_type, review_status) VALUES (%L, %L, %L)',
+    'Approved anon 1045', 'food', 'approved'));
 
   -- Admin and service role: insert with a user id as provider_id is not blocked by the guard.
   PERFORM pg_temp.as_user(v_admin);
