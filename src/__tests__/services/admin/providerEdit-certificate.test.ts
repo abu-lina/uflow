@@ -1,0 +1,55 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const mockRpc = vi.fn();
+const mockMaybeSingle = vi.fn();
+
+vi.mock('@/lib/supabase/admin', () => ({
+  getSupabaseAdmin: () => ({
+    rpc: mockRpc,
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mockMaybeSingle }) }) }),
+  }),
+}));
+
+import { updateProviderFields } from '@/services/admin/providerEdit';
+import { storagePublicUrlPrefix } from '@/utils/storageUrl';
+
+const PROVIDER = '123e4567-e89b-12d3-a456-426614174000';
+const CREATOR = '11111111-1111-4111-8111-111111111111';
+const OTHER = '22222222-2222-4222-8222-222222222222';
+const cert = (path: string) => `${storagePublicUrlPrefix()}provider-certificates/${path}`;
+
+// #1044: the certificate route signs whatever certificate_url points at, so the admin edit
+// path takes the same files the route would sign for this provider, nothing else.
+describe('updateProviderFields: certificate_url must be a file of this provider (#1044)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRpc.mockResolvedValue({ data: { provider_id: PROVIDER }, error: null });
+    mockMaybeSingle.mockResolvedValue({ data: { user_created_id: CREATOR }, error: null });
+  });
+
+  it.each([
+    ["another user's submitted certificate", cert(`certificates/${OTHER}-x.pdf`)],
+    ['another provider’s admin upload', cert(`${OTHER}/x.pdf`)],
+    ['a file in another bucket', `${storagePublicUrlPrefix()}provider-images/${PROVIDER}/x.pdf`],
+    ['a foreign URL', 'https://example.com/cert.pdf'],
+  ])('rejects %s as INVALID_MEDIA_URL without writing', async (_label, url) => {
+    await expect(
+      updateProviderFields(PROVIDER, { certificateUrl: url, listingType: 'food' }, 'admin'),
+    ).rejects.toThrow(/^INVALID_MEDIA_URL:/);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an admin upload for this provider', cert(`${PROVIDER}/x.pdf`)],
+    ['the submitter’s own upload', cert(`certificates/${CREATOR}-x.pdf`)],
+  ])('accepts %s', async (_label, url) => {
+    await updateProviderFields(PROVIDER, { certificateUrl: url, listingType: 'food' }, 'admin');
+    expect(mockRpc).toHaveBeenCalledOnce();
+  });
+
+  it('accepts clearing the certificate without a lookup', async () => {
+    await updateProviderFields(PROVIDER, { certificateUrl: null, listingType: 'food' }, 'admin');
+    expect(mockMaybeSingle).not.toHaveBeenCalled();
+    expect(mockRpc).toHaveBeenCalledOnce();
+  });
+});

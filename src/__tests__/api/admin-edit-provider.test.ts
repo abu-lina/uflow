@@ -165,6 +165,15 @@ describe('PATCH /api/admin/edit-provider', () => {
     expect(response.status).toBe(409);
   });
 
+  it("returns 400 when certificateUrl points at another user's certificate (#1044)", async () => {
+    mockUpdateProviderFields.mockRejectedValue(
+      new Error('INVALID_MEDIA_URL: certificate does not belong to this provider'),
+    );
+
+    const response = await PATCH(createRequest(validBody));
+    expect(response.status).toBe(400);
+  });
+
   it('returns 500 on unexpected error', async () => {
     mockUpdateProviderFields.mockRejectedValue(new Error('Unexpected DB failure'));
 
