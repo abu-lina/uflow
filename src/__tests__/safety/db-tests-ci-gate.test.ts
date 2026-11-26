@@ -19,8 +19,8 @@ function runSummary(overrides: Record<string, string>) {
   const summary = ci.jobs['ci-summary'];
   const step = (summary.steps ?? []).find((s) => s.run?.includes('exit 1'));
   if (!step?.run) throw new Error('CI Summary has no pass/fail step');
-  const env: Record<string, string> = {
-    PATH: process.env.PATH ?? '',
+  const env: typeof process.env = {
+    ...process.env,
     GITHUB_STEP_SUMMARY: path.join(mkdtempSync(path.join(tmpdir(), 'ci-summary-')), 'summary.md'),
   };
   for (const [name, expr] of Object.entries(step.env ?? {})) {
@@ -32,7 +32,7 @@ function runSummary(overrides: Record<string, string>) {
 
 function runRunner(dbUrl: string) {
   return spawnSync('bash', [runner], {
-    env: { PATH: process.env.PATH ?? '', DB_URL: dbUrl },
+    env: { ...process.env, DB_URL: dbUrl },
     encoding: 'utf8',
     timeout: 20_000,
   });
