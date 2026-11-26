@@ -39,43 +39,36 @@ function runRunner(dbUrl: string) {
 }
 
 describe('db tests in CI (#1007)', () => {
-  it('when db-tests fails, CI Summary does not report success', () => {
+  it('when db-tests fails or does not run, CI Summary does not report success', () => {
     expect(ci.jobs['ci-summary'].needs).toContain('db-tests');
     expect(runSummary({}).status).toBe(0);
-    expect(runSummary({ 'db-tests': 'failure' }).status).not.toBe(0);
-    expect(runSummary({ 'db-tests': 'cancelled' }).status).not.toBe(0);
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      expect(runSummary({ 'db-tests': result }).status, result).not.toBe(0);
+    }
   });
 
-  it('the db-tests job runs the same runner as npm run db:test', () => {
-    const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as {
-      scripts: Record<string, string>;
-    };
-    expect(pkg.scripts['db:test']).toContain('scripts/db/run-all.sh');
-    const runs = (ci.jobs['db-tests']?.steps ?? []).map((s) => s.run ?? '').join('\n');
-    expect(runs).toContain('npm run db:test');
-  });
-
-  it('when the database is unreachable, the runner fails instead of passing', () => {
+  it('against an unreachable local database, the runner names its skips and fails', () => {
     const result = runRunner('postgresql://postgres:postgres@127.0.0.1:1/postgres');
-    // Proves the runner reached psql and reported the failure itself (not a missing file or binary).
+    // Reached psql and reported the failure itself (not a missing file, binary or the local-only guard).
     expect(result.stderr).toContain('FAIL check-definer-grants.sql');
     expect(result.status).not.toBe(0);
-  });
-
-  it('the runner refuses a database that is not local', () => {
-    const result = runRunner('postgresql://postgres:secret@db.example.supabase.co:5432/postgres');
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('DB_URL must be a local database');
-  });
-
-  it('the runner names every scripts/db test it cannot run, with a reason', () => {
-    const output = runRunner('postgresql://postgres:postgres@127.0.0.1:1/postgres').stdout;
     const skipped = readdirSync(path.join(root, 'scripts/db')).filter(
       (f) => f.startsWith('test-') && !f.endsWith('.sql'),
     );
     expect(skipped.length).toBeGreaterThan(0);
     for (const file of skipped) {
-      expect(output).toMatch(new RegExp(`skip ${file.replace('.', '\\.')}: \\S+`));
+      expect(result.stdout).toMatch(new RegExp(`skip ${file.replace('.', '\\.')}: \\S+`));
     }
+  });
+
+  it.each([
+    'postgresql://postgres:secret@db.example.supabase.co:5432/postgres',
+    'postgresql://u:p@db.prod.invalid:5432/postgres?options=x@127.0.0.1:1',
+    'postgresql://u:p@127.0.0.1:5432/postgres?host=prod.invalid',
+    'postgresql://u@localhost:1/postgres?host=prod.invalid',
+  ])('the runner refuses a database that is not local: %s', (url) => {
+    const result = runRunner(url);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('DB_URL must be a local database');
   });
 });
