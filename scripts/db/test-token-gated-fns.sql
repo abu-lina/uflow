@@ -58,7 +58,4 @@ BEGIN
   RAISE NOTICE 'token-gated checks: all passed';
 END $$;
 
--- THROWAWAY (#1007): failing assertion, reverted next.
-DO $$ BEGIN IF has_table_privilege('anon', 'public.waitlist', 'INSERT') THEN RAISE EXCEPTION 'token-gated check failed: THROWAWAY'; END IF; END $$;
-
 ROLLBACK;
