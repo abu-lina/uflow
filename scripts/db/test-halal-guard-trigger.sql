@@ -13,9 +13,9 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.users (user_id, email) VALUES ('00000000-0000-0000-0000-000000001001', 'admin-1001@example.com')
 ON CONFLICT (user_id) DO NOTHING;
 UPDATE public.users SET role = 'admin' WHERE user_id = '00000000-0000-0000-0000-000000001001';
-INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id) VALUES
-  ('10000000-0000-0000-0000-000000001001', 'Halal guard 1001 A', 'food', '00000000-0000-0000-0000-000000001001'),
-  ('10000000-0000-0000-0000-000000002001', 'Halal guard 1001 B', 'food', '00000000-0000-0000-0000-000000001001');
+INSERT INTO public.providers (provider_id, provider_name, listing_type) VALUES
+  ('10000000-0000-0000-0000-000000001001', 'Halal guard 1001 A', 'food'),
+  ('10000000-0000-0000-0000-000000002001', 'Halal guard 1001 B', 'food');
 INSERT INTO public.food_providers (provider_id, no_alcohol, no_pork, no_gambling) VALUES
   ('10000000-0000-0000-0000-000000001001', true, true, true),
   ('10000000-0000-0000-0000-000000002001', true, true, true);
@@ -113,7 +113,7 @@ BEGIN
   UPDATE public.food_providers SET no_alcohol = true, no_pork = true, no_gambling = true;
   UPDATE public.providers SET review_status = 'approved' WHERE listing_type = 'food' AND provider_id IN (SELECT provider_id FROM public.food_providers);
   IF (SELECT count(*) FROM public.providers WHERE review_status = 'approved' AND listing_type = 'food') < 2 THEN
-    RAISE EXCEPTION 'seed needs at least two food providers for the multi-row case';
+    RAISE EXCEPTION 'multi-row case needs at least two approved food providers';
   END IF;
   UPDATE public.food_providers SET no_pork = false;
   IF EXISTS (SELECT 1 FROM public.providers p JOIN public.food_providers f USING (provider_id)
@@ -164,9 +164,7 @@ BEGIN
   END LOOP;
 
   -- 8b. Approved STORE with a stale food_providers row: never flipped (stores are out of scope, #998).
-  SELECT provider_id INTO v_store FROM public.providers
-    WHERE listing_type = 'food' AND provider_id <> v_pid ORDER BY provider_id LIMIT 1;
-  IF v_store IS NULL THEN RAISE EXCEPTION 'seed needs a second provider to act as the store'; END IF;
+  v_store := '10000000-0000-0000-0000-000000002001';
   PERFORM pg_temp.reset_row(v_store, true, true, true, 'pending', NULL, NULL);
   UPDATE public.providers SET listing_type = 'store' WHERE provider_id = v_store;
   DELETE FROM public.food_providers WHERE provider_id = v_store;

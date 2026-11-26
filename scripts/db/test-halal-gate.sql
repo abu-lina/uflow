@@ -12,8 +12,8 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.users (user_id, email) VALUES ('00000000-0000-0000-0000-000000000987', 'admin-987@example.com')
 ON CONFLICT (user_id) DO NOTHING;
 UPDATE public.users SET role = 'admin' WHERE user_id = '00000000-0000-0000-0000-000000000987';
-INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id)
-VALUES ('10000000-0000-0000-0000-000000000987', 'Halal gate 987', 'food', '00000000-0000-0000-0000-000000000987');
+INSERT INTO public.providers (provider_id, provider_name, listing_type)
+VALUES ('10000000-0000-0000-0000-000000000987', 'Halal gate 987', 'food');
 INSERT INTO public.food_providers (provider_id, no_alcohol, no_pork, no_gambling)
 VALUES ('10000000-0000-0000-0000-000000000987', true, true, true);
 UPDATE public.providers SET review_status = 'approved' WHERE provider_id = '10000000-0000-0000-0000-000000000987';

@@ -57,7 +57,8 @@ describe('db tests in CI (#1007)', () => {
 
   it('when the database is unreachable, the runner fails instead of passing', () => {
     const result = runRunner('postgresql://postgres:postgres@127.0.0.1:1/postgres');
-    expect(result.stderr).not.toMatch(/No such file/);
+    // Proves the runner reached psql and reported the failure itself (not a missing file or binary).
+    expect(result.stderr).toContain('FAIL check-definer-grants.sql');
     expect(result.status).not.toBe(0);
   });
 
