@@ -4,11 +4,14 @@
 # Each SQL test rolls back; the run stops at the first failing file and names it.
 set -euo pipefail
 DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
-# The tests write fixtures (rolled back); never point them at UAT or prod.
-case "$DB_URL" in
-  *@127.0.0.1:* | *@localhost:*) ;;
-  *) echo "FAIL: DB_URL must be a local database (127.0.0.1 or localhost)" >&2; exit 1 ;;
-esac
+# The tests write fixtures (rolled back); never point them at UAT or prod. Anchored on the whole URL:
+# no query string, so libpq's host=/hostaddr=/service= cannot redirect the connection.
+if ! [[ "$DB_URL" =~ ^postgres(ql)?://[^@/?#]*@(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?/[A-Za-z0-9_]+$ ]]; then
+  echo "FAIL: DB_URL must be a local database (127.0.0.1, localhost or [::1], no query string)" >&2
+  exit 1
+fi
+# These env vars can redirect or alter a connection even with a URL.
+unset PGHOST PGHOSTADDR PGSERVICE PGSERVICEFILE PGPASSFILE PGOPTIONS
 cd "$(dirname "$0")"
 
 # Non-SQL tests are never skipped silently: each one needs a reason here.
@@ -36,7 +39,11 @@ run() {
 
 run check-definer-grants.sql
 echo "allow-list checked (SECURITY DEFINER functions anon/authenticated may execute):"
-grep -o "('public\.[^']*', ARRAY\[[^]]*\])" check-definer-grants.sql | sed 's/^/  /'
+if ! allow=$(grep -o "('public\.[^']*', ARRAY\[[^]]*\])" check-definer-grants.sql); then
+  echo "FAIL: no allow-list entries found in check-definer-grants.sql" >&2
+  exit 1
+fi
+echo "  ${allow//$'\n'/$'\n'  }"
 
 for f in test-*.sql; do run "$f"; done
 echo "db tests: all passed"

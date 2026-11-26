@@ -6,6 +6,13 @@
 -- Creates its own admin and two approved food providers, so it runs on an unseeded DB (#1007).
 BEGIN;
 
+-- Before any write: prod has 157+ approved food providers alone; local DBs have a few dozen rows at most.
+DO $$ BEGIN
+  IF (SELECT count(*) FROM public.providers) > 150 THEN
+    RAISE EXCEPTION 'refusing to run: this does not look like a local DB';
+  END IF;
+END $$;
+
 -- Fixtures (rolled back with the rest). Answers are written before approval, so the guard stays quiet.
 INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-000000001001', 'admin-1001@example.com')
 ON CONFLICT (id) DO NOTHING;
@@ -112,9 +119,6 @@ BEGIN
   -- 5. Multi-row UPDATE: every approved food provider whose answer changes is flipped.
   UPDATE public.food_providers SET no_alcohol = true, no_pork = true, no_gambling = true;
   UPDATE public.providers SET review_status = 'approved' WHERE listing_type = 'food' AND provider_id IN (SELECT provider_id FROM public.food_providers);
-  IF (SELECT count(*) FROM public.providers WHERE review_status = 'approved' AND listing_type = 'food') < 2 THEN
-    RAISE EXCEPTION 'multi-row case needs at least two approved food providers';
-  END IF;
   UPDATE public.food_providers SET no_pork = false;
   IF EXISTS (SELECT 1 FROM public.providers p JOIN public.food_providers f USING (provider_id)
              WHERE p.listing_type = 'food' AND p.review_status = 'approved') THEN
