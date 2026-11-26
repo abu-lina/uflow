@@ -4,6 +4,11 @@
 # Each SQL test rolls back; the run stops at the first failing file and names it.
 set -euo pipefail
 DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+# The tests write fixtures (rolled back); never point them at UAT or prod.
+case "$DB_URL" in
+  *@127.0.0.1:* | *@localhost:*) ;;
+  *) echo "FAIL: DB_URL must be a local database (127.0.0.1 or localhost)" >&2; exit 1 ;;
+esac
 cd "$(dirname "$0")"
 
 # Non-SQL tests are never skipped silently: each one needs a reason here.

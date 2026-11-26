@@ -206,6 +206,7 @@ jobs:
         run: supabase start -x realtime,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
       - name: Run DB tests
+        shell: bash
         run: |
           DB_URL=$(supabase status -o json | jq -r .DB_URL)
           export DB_URL

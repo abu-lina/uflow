@@ -5,6 +5,13 @@
 -- Creates its own admin and approved food provider, so it runs on an unseeded DB (#1007).
 BEGIN;
 
+-- Before any write: prod has 157+ approved food providers alone; local DBs have a few dozen rows at most.
+DO $$ BEGIN
+  IF (SELECT count(*) FROM public.providers) > 150 THEN
+    RAISE EXCEPTION 'refusing to run: this does not look like a local DB';
+  END IF;
+END $$;
+
 -- Fixtures (rolled back with the rest). Answers are written before approval, so the halal guard stays quiet.
 INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-000000000987', 'admin-987@example.com')
 ON CONFLICT (id) DO NOTHING;
@@ -29,10 +36,6 @@ DECLARE
   v_row public.food_providers;
   v_cases int := 0;
 BEGIN
-  -- Prod has 157+ approved food providers alone; local DBs have a few dozen rows at most.
-  IF (SELECT count(*) FROM public.providers) > 150 THEN
-    RAISE EXCEPTION 'refusing to run: this does not look like the local seed DB';
-  END IF;
   v_admin := '00000000-0000-0000-0000-000000000987';
   v_pid := '10000000-0000-0000-0000-000000000987';
 

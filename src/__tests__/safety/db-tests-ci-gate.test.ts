@@ -62,6 +62,12 @@ describe('db tests in CI (#1007)', () => {
     expect(result.status).not.toBe(0);
   });
 
+  it('the runner refuses a database that is not local', () => {
+    const result = runRunner('postgresql://postgres:secret@db.example.supabase.co:5432/postgres');
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('DB_URL must be a local database');
+  });
+
   it('the runner names every scripts/db test it cannot run, with a reason', () => {
     const output = runRunner('postgresql://postgres:postgres@127.0.0.1:1/postgres').stdout;
     const skipped = readdirSync(path.join(root, 'scripts/db')).filter(
