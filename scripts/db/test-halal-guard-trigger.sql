@@ -3,7 +3,31 @@
 -- Covers: 3x3x3 grid on an approved row; unrelated saves never flip (even below the bar); non-approved rows untouched;
 -- upsert with unchanged vs changed answers; multi-row UPDATE; admin_update_provider (flip, no flip, updated_at matches
 -- the returned row); existing review_feedback and reviewed_* handling; single-column writes; INSERT path per column; approved stores with stale rows are ignored; no EXECUTE for API roles.
+-- Creates its own admin and two approved food providers, so it runs on an unseeded DB (#1007).
 BEGIN;
+
+-- Before any write: prod has 157+ approved food providers alone; local DBs have a few dozen rows at most.
+DO $$ BEGIN
+  IF (SELECT count(*) FROM public.providers) > 150 THEN
+    RAISE EXCEPTION 'refusing to run: this does not look like a local DB';
+  END IF;
+END $$;
+
+-- Fixtures (rolled back with the rest). Answers are written before approval, so the guard stays quiet.
+INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-000000001001', 'admin-1001@example.com')
+ON CONFLICT (id) DO NOTHING;
+-- Local databases may or may not create the profile row on signup.
+INSERT INTO public.users (user_id, email) VALUES ('00000000-0000-0000-0000-000000001001', 'admin-1001@example.com')
+ON CONFLICT (user_id) DO NOTHING;
+UPDATE public.users SET role = 'admin' WHERE user_id = '00000000-0000-0000-0000-000000001001';
+INSERT INTO public.providers (provider_id, provider_name, listing_type) VALUES
+  ('10000000-0000-0000-0000-000000001001', 'Halal guard 1001 A', 'food'),
+  ('10000000-0000-0000-0000-000000002001', 'Halal guard 1001 B', 'food');
+INSERT INTO public.food_providers (provider_id, no_alcohol, no_pork, no_gambling) VALUES
+  ('10000000-0000-0000-0000-000000001001', true, true, true),
+  ('10000000-0000-0000-0000-000000002001', true, true, true);
+UPDATE public.providers SET review_status = 'approved'
+WHERE provider_id IN ('10000000-0000-0000-0000-000000001001', '10000000-0000-0000-0000-000000002001');
 
 -- Known state: answers, status, feedback, reviewer. Writes answers first (status is set after, so the guard stays quiet).
 CREATE FUNCTION pg_temp.reset_row(p uuid, a boolean, b boolean, c boolean, s public.review_status, fb text, rb uuid)
@@ -34,11 +58,8 @@ DECLARE
   v_store uuid;
   v_bad boolean;
 BEGIN
-  SELECT user_id INTO v_admin FROM public.users WHERE role = 'admin' ORDER BY user_id LIMIT 1;
-  SELECT p.provider_id INTO v_pid FROM public.providers p
-    JOIN public.food_providers fp USING (provider_id)
-    WHERE p.listing_type = 'food' AND p.review_status = 'approved' ORDER BY p.provider_id LIMIT 1;
-  IF v_pid IS NULL OR v_admin IS NULL THEN RAISE EXCEPTION 'seed data missing'; END IF;
+  v_admin := '00000000-0000-0000-0000-000000001001';
+  v_pid := '10000000-0000-0000-0000-000000001001';
 
   -- 1. Grid: from all-true, any answer written as false/NULL flips an approved row; all-true stays approved.
   FOREACH a IN ARRAY v_vals LOOP FOREACH b IN ARRAY v_vals LOOP FOREACH c IN ARRAY v_vals LOOP
@@ -98,9 +119,6 @@ BEGIN
   -- 5. Multi-row UPDATE: every approved food provider whose answer changes is flipped.
   UPDATE public.food_providers SET no_alcohol = true, no_pork = true, no_gambling = true;
   UPDATE public.providers SET review_status = 'approved' WHERE listing_type = 'food' AND provider_id IN (SELECT provider_id FROM public.food_providers);
-  IF (SELECT count(*) FROM public.providers WHERE review_status = 'approved' AND listing_type = 'food') < 2 THEN
-    RAISE EXCEPTION 'seed needs at least two food providers for the multi-row case';
-  END IF;
   UPDATE public.food_providers SET no_pork = false;
   IF EXISTS (SELECT 1 FROM public.providers p JOIN public.food_providers f USING (provider_id)
              WHERE p.listing_type = 'food' AND p.review_status = 'approved') THEN
@@ -150,9 +168,7 @@ BEGIN
   END LOOP;
 
   -- 8b. Approved STORE with a stale food_providers row: never flipped (stores are out of scope, #998).
-  SELECT provider_id INTO v_store FROM public.providers
-    WHERE listing_type = 'food' AND provider_id <> v_pid ORDER BY provider_id LIMIT 1;
-  IF v_store IS NULL THEN RAISE EXCEPTION 'seed needs a second provider to act as the store'; END IF;
+  v_store := '10000000-0000-0000-0000-000000002001';
   PERFORM pg_temp.reset_row(v_store, true, true, true, 'pending', NULL, NULL);
   UPDATE public.providers SET listing_type = 'store' WHERE provider_id = v_store;
   DELETE FROM public.food_providers WHERE provider_id = v_store;
