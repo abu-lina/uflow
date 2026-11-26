@@ -184,11 +184,38 @@ jobs:
         run: npm audit --audit-level=high
         continue-on-error: true
 
+  # scripts/db SQL privilege and guard tests against a DB built from supabase/migrations (#1007)
+  db-tests:
+    name: DB Tests
+    runs-on: ubuntu-latest
+    needs: [supply-chain-ioc-scan]
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.122.0
+
+      # A fresh stack applies every file in supabase/migrations on start. Only Postgres, Auth and
+      # Storage are needed: the tests use the auth and storage schemas.
+      - name: Start local Supabase (DB, Auth, Storage)
+        run: supabase start -x realtime,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Run DB tests
+        run: |
+          DB_URL=$(supabase status -o json | jq -r .DB_URL)
+          export DB_URL
+          npm run db:test
+
   # Summary
   ci-summary:
     name: CI Summary
     runs-on: ubuntu-latest
-    needs: [supply-chain-ioc-scan, lint-and-type-check, test, build, security]
+    needs: [supply-chain-ioc-scan, lint-and-type-check, test, build, security, db-tests]
     if: always()
     timeout-minutes: 2
 
@@ -200,6 +227,7 @@ jobs:
           RESULT_TEST: ${{ needs.test.result }}
           RESULT_BUILD: ${{ needs.build.result }}
           RESULT_SECURITY: ${{ needs.security.result }}
+          RESULT_DB: ${{ needs.db-tests.result }}
         run: |
           echo "## 🚀 CI Pipeline Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -210,12 +238,14 @@ jobs:
           echo "| Tests | $RESULT_TEST |" >> $GITHUB_STEP_SUMMARY
           echo "| Build | $RESULT_BUILD |" >> $GITHUB_STEP_SUMMARY
           echo "| Security | $RESULT_SECURITY |" >> $GITHUB_STEP_SUMMARY
+          echo "| DB Tests | $RESULT_DB |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           if [ "$RESULT_IOC" == "success" ] && \
              [ "$RESULT_LINT" == "success" ] && \
              [ "$RESULT_TEST" == "success" ] && \
-             [ "$RESULT_BUILD" == "success" ]; then
+             [ "$RESULT_BUILD" == "success" ] && \
+             [ "$RESULT_DB" == "success" ]; then
             echo "✅ **All CI checks passed!**" >> $GITHUB_STEP_SUMMARY
             exit 0
           else

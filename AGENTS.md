@@ -157,6 +157,7 @@ npm run dev          # uses .env.local; PORT from .env.lane inside a worktree
 npm run dev:uat      # UAT env
 npm test             # vitest watch; use `npx vitest run <path>` for one file
 npx playwright test  # needs local Supabase; run in CI, not in a lane
+npm run db:test      # scripts/db SQL tests + definer allow-list; local Supabase, or set DB_URL
 ```
 
 Production: https://ummahflow.com. UAT: https://uat.ummahflow.com (auto-deploys on push to `main`). Health: `/api/health`.

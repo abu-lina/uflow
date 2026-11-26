@@ -70,7 +70,8 @@
     "perf:uat:cleanup": "node tests/performance/setup-test-data.mjs --cleanup",
     "perf:check-budgets": "node scripts/perf/check-budgets.js",
     "verify:snyk-pr": "bash scripts/verify-snyk-pr.sh",
-    "prepare": "husky"
+    "prepare": "husky",
+    "db:test": "bash scripts/db/run-all.sh"
   },
   "dependencies": {
     "@iconify/react": "^6.0.4",

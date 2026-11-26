@@ -2,8 +2,21 @@
 --   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-halal-gate.sql
 -- Covers: EXECUTE grants, 3x3x3 grid (stored answers, no payload), the same grid via payload with rollback of the
 -- answers on failure, missing row, audit dates, non-approve statuses, CONFLICT, and a store listing.
--- Expects a seeded local DB with one admin user and one approved food provider with a food_providers row.
+-- Creates its own admin and approved food provider, so it runs on an unseeded DB (#1007).
 BEGIN;
+
+-- Fixtures (rolled back with the rest). Answers are written before approval, so the halal guard stays quiet.
+INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-000000000987', 'admin-987@example.com')
+ON CONFLICT (id) DO NOTHING;
+-- Local databases may or may not create the profile row on signup.
+INSERT INTO public.users (user_id, email) VALUES ('00000000-0000-0000-0000-000000000987', 'admin-987@example.com')
+ON CONFLICT (user_id) DO NOTHING;
+UPDATE public.users SET role = 'admin' WHERE user_id = '00000000-0000-0000-0000-000000000987';
+INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id)
+VALUES ('10000000-0000-0000-0000-000000000987', 'Halal gate 987', 'food', '00000000-0000-0000-0000-000000000987');
+INSERT INTO public.food_providers (provider_id, no_alcohol, no_pork, no_gambling)
+VALUES ('10000000-0000-0000-0000-000000000987', true, true, true);
+UPDATE public.providers SET review_status = 'approved' WHERE provider_id = '10000000-0000-0000-0000-000000000987';
 
 DO $$
 DECLARE
@@ -16,15 +29,12 @@ DECLARE
   v_row public.food_providers;
   v_cases int := 0;
 BEGIN
-  -- Prod has 157+ approved food providers alone; the local seed is a few dozen rows.
+  -- Prod has 157+ approved food providers alone; local DBs have a few dozen rows at most.
   IF (SELECT count(*) FROM public.providers) > 150 THEN
     RAISE EXCEPTION 'refusing to run: this does not look like the local seed DB';
   END IF;
-  SELECT user_id INTO v_admin FROM public.users WHERE role = 'admin' ORDER BY user_id LIMIT 1;
-  SELECT p.provider_id INTO v_pid FROM public.providers p
-    JOIN public.food_providers fp USING (provider_id)
-    WHERE p.listing_type = 'food' AND p.review_status = 'approved' ORDER BY p.provider_id LIMIT 1;
-  IF v_admin IS NULL OR v_pid IS NULL THEN RAISE EXCEPTION 'seed data missing'; END IF;
+  v_admin := '00000000-0000-0000-0000-000000000987';
+  v_pid := '10000000-0000-0000-0000-000000000987';
 
   -- Grants: only service_role may execute the RPC (migration 155).
   IF has_function_privilege('anon', 'public.admin_review_provider(uuid, public.review_status, text, uuid, jsonb, timestamptz)', 'EXECUTE')
