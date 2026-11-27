@@ -58,6 +58,8 @@ function providerFrom(table: string) {
       delete: () => ({ eq: (...args: unknown[]) => mockProviderDeleteEq(...args) }),
       // #606 duplicate scan reads providers before inserting.
       select: () => ({
+        // #1041: updateProviderFields re-reads review_status after a food type change.
+        eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
         // #606 R1 scan chain: .not().in().gt().order().limit() — empty
         // first page ends the keyset loop immediately.
         not: () => ({

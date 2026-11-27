@@ -3,7 +3,7 @@
 -- and food_providers. Never run it by hand against UAT or prod.
 -- Covers: approving a food provider below the bar is rejected for every writer (postgres, service_role, admin,
 -- moderator) with HALAL_GATE and nothing changes; at the bar and non-food pass; admin_update_provider rejects
--- below the bar and passes when its payload reaches the bar; admin_review_provider unchanged; listing_type -> food
+-- an approval below the bar, ends flagged when the payload has a false answer, and passes when it reaches the bar; admin_review_provider unchanged; listing_type -> food
 -- on an approved provider flags it (no row, below the bar), at the bar or non-approved unchanged, owner writes are
 -- flagged not rejected; INSERT and the JoinHalal import are not rejected; unrelated writes on a below-bar row do
 -- nothing; multi-row UPDATE with one bad row rolls back whole; no EXECUTE for API roles.
@@ -137,12 +137,18 @@ BEGIN
   END IF;
   SELECT * INTO v_fp FROM public.food_providers WHERE provider_id = v_pid;
   IF pg_temp.status_of(v_pid) <> 'pending' OR v_fp.no_pork IS NOT NULL THEN RAISE EXCEPTION '4: rejected call changed data'; END IF;
-  -- A false answer in the same payload: guard 162 flips the row to needs_revision before commit, so the call ends
-  -- flagged instead of rejected. Never approved below the bar either way.
-  PERFORM pg_temp.gated(format($q$SELECT public.admin_update_provider(%L,
-       '{"providers": {"review_status": "approved"}, "food_providers": {"no_alcohol": true, "no_pork": false, "no_gambling": true}}')$q$, v_pid));
-  IF pg_temp.status_of(v_pid) = 'approved' THEN
-    RAISE EXCEPTION '4: admin_update_provider left a provider approved with a false answer in the payload';
+  -- D1 (accepted): a false answer in the same payload ends the provider flagged needs_revision with feedback (guard 162
+  -- flips it inside the call), not rejected. A payload that brings the answers to the bar still succeeds (below).
+  v_res := public.admin_update_provider(v_pid,
+    '{"providers": {"review_status": "approved"}, "food_providers": {"no_alcohol": true, "no_pork": false, "no_gambling": true}}');
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  IF pg_temp.status_of(v_pid) <> 'needs_revision' THEN
+    RAISE EXCEPTION '4: admin_update_provider did not end flagged needs_revision with a false answer in the payload';
+  END IF;
+  -- Not stale: 162 flips the row inside the call, and the RPC builds its return row last.
+  IF v_res->>'review_status' <> 'needs_revision' OR coalesce(v_res->>'review_feedback', '') = '' THEN
+    RAISE EXCEPTION '4: RPC returned a stale status % for the flagged row', v_res->>'review_status';
   END IF;
   PERFORM pg_temp.put(v_pid, 'food', true, true, NULL, true, 'pending');
   IF pg_temp.gated(format($q$SELECT public.admin_update_provider(%L,

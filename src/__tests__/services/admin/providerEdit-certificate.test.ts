@@ -110,7 +110,7 @@ describe('updateProviderFields: certificate_url must be a file of this provider 
   });
 
   it('accepts clearing the certificate without a lookup', async () => {
-    await updateProviderFields(PROVIDER, { certificateUrl: null, listingType: 'food' }, 'admin');
+    await updateProviderFields(PROVIDER, { certificateUrl: null }, 'admin');
     expect(mockMaybeSingle).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledOnce();
   });

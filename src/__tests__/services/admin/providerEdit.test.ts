@@ -256,6 +256,7 @@ describe('buildDeliveryLinksPayload', () => {
 describe('updateProviderFields — RPC integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
   });
 
   it('calls admin_update_provider RPC with correct payload', async () => {
