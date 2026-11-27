@@ -296,6 +296,10 @@ export async function updateProviderFields(
   });
 
   if (error) {
+    // Deadlock or serialization failure from the commit-time halal check (#1041): fails closed, retry works.
+    if (error.code === '40P01' || error.code === '40001') {
+      throw new Error('CONFLICT: Another save was in progress. Please try again.');
+    }
     // The DB halal gate (#1041) raises HALAL_GATE:; the route maps the prefix to a clear message.
     // Anchored on the whole message so another DB error cannot pass as a gate error.
     if (HALAL_GATE_MESSAGE.test(error.message)) throw new Error(error.message);
@@ -316,9 +320,10 @@ export async function updateProviderFields(
       .select('review_status, review_feedback')
       .eq('provider_id', providerId)
       .maybeSingle();
-    if (current) {
+    // Keep the RPC's values when the read errors or returns no row or no status.
+    if (current?.review_status) {
       provider.review_status = current.review_status;
-      provider.review_feedback = current.review_feedback;
+      provider.review_feedback = current.review_feedback ?? null;
     }
   }
 

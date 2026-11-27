@@ -15,6 +15,11 @@
 -- service_role can insert an approved food provider with no food_providers row; 162's insert trigger handles it
 -- only once the row arrives below the bar. Deleting or re-keying the food_providers row of an approved food
 -- provider after approval is not caught either (pre-existing).
+-- DEADLOCK WINDOW (accepted, fails closed): the commit-time check takes FOR SHARE on the food_providers row.
+-- admin_update_provider writes providers then food_providers; admin_review_provider, trigger 162 and owner writes
+-- go food_providers then providers. An approve-only save can therefore deadlock (SQLSTATE 40P01) against a
+-- writer of the food row. One side is aborted and no bad approval commits; the app maps 40P01/40001 to a
+-- retryable 409.
 -- Both checks run at commit. Trigger functions run SECURITY DEFINER (owner writes may not read food_providers); no EXECUTE for API roles.
 
 CREATE OR REPLACE FUNCTION public.halal_unmet_answers(p_provider_id uuid, OUT denied text[], OUT unanswered text[])
@@ -122,7 +127,8 @@ CREATE CONSTRAINT TRIGGER providers_halal_approve_gate
   EXECUTE FUNCTION public.guard_providers_halal_approve();
 
 -- Deferred like the reject trigger. Known limit: the row an RPC returns inside the same call still shows
--- 'approved', and the flag moves updated_at after it, so the admin's next save needs a refresh (CONFLICT).
+-- 'approved' (the flag runs at commit). updated_at does not move after the return: the updated_at trigger uses
+-- NOW(), the transaction start, which is also the value the RPC returned.
 CREATE CONSTRAINT TRIGGER providers_halal_listing_type_flag
   AFTER UPDATE OF listing_type ON public.providers
   DEFERRABLE INITIALLY DEFERRED

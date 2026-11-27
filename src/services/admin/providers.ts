@@ -373,6 +373,10 @@ export async function updateProviderReview(
 
   if (error) {
     const message = error.message ?? '';
+    // Deadlock or serialization failure from the commit-time halal check (#1041): fails closed, retry works.
+    if (error.code === '40P01' || error.code === '40001') {
+      throw new Error('CONFLICT: Another save was in progress. Please try again.');
+    }
     // Deploy-ordering guard (#548): migration 138 creates this RPC, and it is
     // the only review write path (halal footer, provider-list buttons,
     // edit-provider auto-reject). If the code ships ahead of the migration,
