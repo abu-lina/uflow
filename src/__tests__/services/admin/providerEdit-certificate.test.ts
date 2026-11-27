@@ -2,11 +2,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockRpc = vi.fn();
 const mockMaybeSingle = vi.fn();
+// #1041: the post-RPC review_status re-read goes through its own mock, apart from the certificate lookup.
+const mockStatusReread = vi.fn();
 
 vi.mock('@/lib/supabase/admin', () => ({
   getSupabaseAdmin: () => ({
     rpc: mockRpc,
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mockMaybeSingle }) }) }),
+    from: () => ({
+      select: (cols: string) => ({
+        eq: () => ({
+          maybeSingle: cols.startsWith('review_status') ? mockStatusReread : mockMaybeSingle,
+        }),
+      }),
+    }),
   }),
 }));
 
@@ -25,6 +33,7 @@ describe('updateProviderFields: certificate_url must be a file of this provider 
     vi.clearAllMocks();
     mockRpc.mockResolvedValue({ data: { provider_id: PROVIDER }, error: null });
     mockMaybeSingle.mockResolvedValue({ data: { user_created_id: CREATOR }, error: null });
+    mockStatusReread.mockResolvedValue({ data: null, error: null });
   });
 
   it.each([
@@ -110,8 +119,10 @@ describe('updateProviderFields: certificate_url must be a file of this provider 
   });
 
   it('accepts clearing the certificate without a lookup', async () => {
-    await updateProviderFields(PROVIDER, { certificateUrl: null }, 'admin');
+    await updateProviderFields(PROVIDER, { certificateUrl: null, listingType: 'food' }, 'admin');
     expect(mockMaybeSingle).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledOnce();
+    // The clear itself reaches the RPC (the certificate field is only emitted for food).
+    expect(mockRpc.mock.calls[0][1].p_data.food_providers).toMatchObject({ certificate_url: null });
   });
 });

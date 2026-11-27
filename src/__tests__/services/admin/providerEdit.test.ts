@@ -340,6 +340,38 @@ describe('updateProviderFields — RPC integration', () => {
     expect(result.review_feedback).toBe('Halal-Attestierung unvollständig: Kein Alkohol');
   });
 
+  it.each([
+    ['the read errors', { data: null, error: { message: 'boom' } }],
+    ['no row comes back', { data: null, error: null }],
+    ['the row has no columns', { data: {}, error: null }],
+  ])('keeps the RPC status when %s on the re-read (#1041)', async (_label, readResult) => {
+    mockRpc.mockResolvedValue({
+      data: { provider_id: 'p1', review_status: 'approved', review_feedback: 'ok' },
+      error: null,
+    });
+    mockMaybeSingle.mockResolvedValue(readResult);
+
+    const { updateProviderFields } = await import('@/services/admin/providerEdit');
+
+    const result = await updateProviderFields('p1', { listingType: 'food' }, 'admin-id');
+
+    expect(result.review_status).toBe('approved');
+    expect(result.review_feedback).toBe('ok');
+  });
+
+  it.each(['40P01', '40001'])(
+    'maps SQLSTATE %s to a retryable CONFLICT: error (#1041)',
+    async (code) => {
+      mockRpc.mockResolvedValue({ data: null, error: { code, message: 'deadlock detected' } });
+
+      const { updateProviderFields } = await import('@/services/admin/providerEdit');
+
+      await expect(
+        updateProviderFields('test-id', { providerName: 'Test' }, 'admin-id'),
+      ).rejects.toThrow(/^CONFLICT: .*try again/i);
+    },
+  );
+
   it('does not re-read the status when the listing type is not food (#1041)', async () => {
     mockRpc.mockResolvedValue({
       data: { provider_id: 'p1', review_status: 'approved' },
