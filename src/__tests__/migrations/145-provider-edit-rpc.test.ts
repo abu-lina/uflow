@@ -7,6 +7,10 @@ const mockRpc = vi.fn();
 vi.mock('@/lib/supabase/admin', () => ({
   getSupabaseAdmin: () => ({
     rpc: mockRpc,
+    // #1041: re-read of review_status after a food type change.
+    from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+    }),
   }),
 }));
 

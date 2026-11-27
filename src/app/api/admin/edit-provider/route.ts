@@ -191,6 +191,18 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: message }, { status: 400 });
     }
 
+    // The DB halal gate (#1041) rejected an approval below the bar; same 422 text as review-provider.
+    if (error instanceof Error && error.message.startsWith('HALAL_GATE:')) {
+      return NextResponse.json(
+        {
+          error: `Cannot approve: halal attestation incomplete. ${error.message
+            .slice('HALAL_GATE:'.length)
+            .trim()}`,
+        },
+        { status: 422 },
+      );
+    }
+
     // Handle concurrency conflict
     if (error instanceof Error && error.message.startsWith('CONFLICT:')) {
       return NextResponse.json(

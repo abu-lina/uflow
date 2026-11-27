@@ -1,10 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockRpc = vi.fn();
+const mockMaybeSingle = vi.fn();
+const mockFrom = vi.fn(() => ({
+  select: () => ({ eq: () => ({ maybeSingle: mockMaybeSingle }) }),
+}));
 
 vi.mock('@/lib/supabase/admin', () => ({
   getSupabaseAdmin: () => ({
     rpc: mockRpc,
+    from: mockFrom,
   }),
 }));
 
@@ -251,6 +256,7 @@ describe('buildDeliveryLinksPayload', () => {
 describe('updateProviderFields — RPC integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
   });
 
   it('calls admin_update_provider RPC with correct payload', async () => {
@@ -284,6 +290,100 @@ describe('updateProviderFields — RPC integration', () => {
     await expect(
       updateProviderFields('test-id', { providerName: 'Test' }, 'admin-id'),
     ).rejects.toThrow('RPC failed');
+  });
+
+  it('keeps the HALAL_GATE: prefix when the halal gate rejects the save (#1041)', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { message: 'HALAL_GATE: denied=[no_pork], unanswered=[no_gambling]' },
+    });
+
+    const { updateProviderFields } = await import('@/services/admin/providerEdit');
+
+    await expect(
+      updateProviderFields('test-id', { providerName: 'Test' }, 'admin-id'),
+    ).rejects.toThrow(/^HALAL_GATE: denied=\[no_pork\], unanswered=\[no_gambling\]$/);
+  });
+
+  it('does not treat another DB error that echoes HALAL_GATE: as a gate error (#1041)', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { message: 'syntax error near HALAL_GATE: denied=[x], unanswered=[] and more' },
+    });
+
+    const { updateProviderFields } = await import('@/services/admin/providerEdit');
+
+    await expect(
+      updateProviderFields('test-id', { providerName: 'Test' }, 'admin-id'),
+    ).rejects.toThrow(/^Failed to update provider: /);
+  });
+
+  it('returns the committed status when a type change to food was flagged after the RPC (#1041)', async () => {
+    // The deferred DB flag runs at commit, after the RPC built its return row.
+    mockRpc.mockResolvedValue({
+      data: { provider_id: 'p1', review_status: 'approved', review_feedback: null },
+      error: null,
+    });
+    mockMaybeSingle.mockResolvedValue({
+      data: {
+        review_status: 'needs_revision',
+        review_feedback: 'Halal-Attestierung unvollständig: Kein Alkohol',
+      },
+      error: null,
+    });
+
+    const { updateProviderFields } = await import('@/services/admin/providerEdit');
+
+    const result = await updateProviderFields('p1', { listingType: 'food' }, 'admin-id');
+
+    expect(result.review_status).toBe('needs_revision');
+    expect(result.review_feedback).toBe('Halal-Attestierung unvollständig: Kein Alkohol');
+  });
+
+  it.each([
+    ['the read errors', { data: null, error: { message: 'boom' } }],
+    ['no row comes back', { data: null, error: null }],
+    ['the row has no columns', { data: {}, error: null }],
+  ])('keeps the RPC status when %s on the re-read (#1041)', async (_label, readResult) => {
+    mockRpc.mockResolvedValue({
+      data: { provider_id: 'p1', review_status: 'approved', review_feedback: 'ok' },
+      error: null,
+    });
+    mockMaybeSingle.mockResolvedValue(readResult);
+
+    const { updateProviderFields } = await import('@/services/admin/providerEdit');
+
+    const result = await updateProviderFields('p1', { listingType: 'food' }, 'admin-id');
+
+    expect(result.review_status).toBe('approved');
+    expect(result.review_feedback).toBe('ok');
+  });
+
+  it.each(['40P01', '40001'])(
+    'maps SQLSTATE %s to a retryable CONFLICT: error (#1041)',
+    async (code) => {
+      mockRpc.mockResolvedValue({ data: null, error: { code, message: 'deadlock detected' } });
+
+      const { updateProviderFields } = await import('@/services/admin/providerEdit');
+
+      await expect(
+        updateProviderFields('test-id', { providerName: 'Test' }, 'admin-id'),
+      ).rejects.toThrow(/^CONFLICT: .*try again/i);
+    },
+  );
+
+  it('does not re-read the status when the listing type is not food (#1041)', async () => {
+    mockRpc.mockResolvedValue({
+      data: { provider_id: 'p1', review_status: 'approved' },
+      error: null,
+    });
+
+    const { updateProviderFields } = await import('@/services/admin/providerEdit');
+
+    const result = await updateProviderFields('p1', { providerName: 'Test' }, 'admin-id');
+
+    expect(mockFrom).not.toHaveBeenCalled();
+    expect(result.review_status).toBe('approved');
   });
 
   it('merges basic fields, extensions, amenities, menu, and delivery into one payload', async () => {
