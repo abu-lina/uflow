@@ -103,7 +103,8 @@ case "$1" in
     printf '%s\\n' '{"block_ids":["${TEST_REX_LANE_BLOCK}"]}'
     ;;
   capture)
-    printf '❯\\n'
+    # Claude's input box: a rule line, then a line holding only the prompt.
+    printf '────\\n❯\\n'
     ;;
   send)
     cat >> "$REX_PROMPT"
@@ -754,7 +755,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 { printf '%s' "$*" | tr '\\n' ' '; printf '\\n'; } >> "$REX_LOG"
 case "$1" in
   split) printf '%s\\n' '{"block_ids":["block:test-123"]}' ;;
-  capture) printf '❯\\n' ;;
+  capture) printf '────\\n❯\\n' ;;
   send) cat >/dev/null ;;
 esac
 `,
@@ -1088,4 +1089,22 @@ describe('Removed agent paths (#980)', { timeout: spawnTestTimeoutMs }, () => {
     const result = spawnSync('git', ['check-ignore', '-q', '.lane-notes.md'], { cwd: repoRoot });
     expect(result.status).toBe(0);
   });
+
+  it('does not track .lane-signal, so a stray signal cannot fake a handoff', () => {
+    const tracked = execFileSync('git', ['ls-files', '.lane-signal'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    });
+    expect(tracked).toBe('');
+  });
+
+  it.each(['.lane-signal', '.lane-signal-sent', '.lane-signal-fallback'])(
+    'git-ignores %s so lane done works without --force after the Stop hook runs',
+    (file) => {
+      const result = spawnSync('git', ['check-ignore', '-q', '--no-index', file], {
+        cwd: repoRoot,
+      });
+      expect(result.status).toBe(0);
+    },
+  );
 });

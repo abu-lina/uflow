@@ -157,6 +157,9 @@ imports/lottie/.temp-gif-frames/.flowbaby/
 .worktrees/
 .env.lane
 .lane-notes.md
+.lane-signal
+.lane-signal-sent
+.lane-signal-fallback
 .env.local.localdb
 .env.local.remote-backup
 supabase/seed-multi-location-example.sql
