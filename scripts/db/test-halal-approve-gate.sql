@@ -197,11 +197,22 @@ BEGIN
   -- Through admin_update_provider: the returned row already shows the flag.
   PERFORM pg_temp.put(v_pid, 'store', false, NULL, NULL, NULL, 'approved');
   v_res := public.admin_update_provider(v_pid, '{"providers": {"listing_type": "food"}}');
-  IF v_res->>'review_status' <> 'needs_revision' THEN RAISE EXCEPTION '6: admin_update_provider returned %', v_res->>'review_status'; END IF;
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  IF pg_temp.status_of(v_pid) <> 'needs_revision' THEN RAISE EXCEPTION '6: admin_update_provider type change not flagged'; END IF;
+  -- Same call also brings the answers to the bar: not flagged (write order: providers first, food_providers later).
+  PERFORM pg_temp.put(v_pid, 'store', false, NULL, NULL, NULL, 'approved');
+  IF pg_temp.gated(format($q$SELECT public.admin_update_provider(%L,
+       '{"providers": {"listing_type": "food"}, "food_providers": {"no_alcohol": true, "no_pork": true, "no_gambling": true}}')$q$, v_pid)) THEN
+    RAISE EXCEPTION '6: type change with at-bar answers was rejected';
+  END IF;
+  IF pg_temp.status_of(v_pid) <> 'approved' THEN RAISE EXCEPTION '6: type change with at-bar answers was flagged'; END IF;
   -- An owner (authenticated, not admin) changing the type is flagged, not rejected by the 164 column guard.
   PERFORM pg_temp.put(v_pid, 'store', false, NULL, NULL, NULL, 'approved');
   PERFORM pg_temp.as_role('authenticated', v_owner);
   UPDATE public.providers SET listing_type = 'food' WHERE provider_id = v_pid;
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
   PERFORM set_config('role', 'postgres', true);
   IF pg_temp.status_of(v_pid) <> 'needs_revision' THEN RAISE EXCEPTION '6: owner type change not flagged'; END IF;
 

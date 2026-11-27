@@ -7,11 +7,11 @@
 -- INSERT on providers is not guarded: the food_providers row does not exist yet, and 162's insert trigger on
 -- food_providers covers it (the JoinHalal import inserts the provider first).
 -- The bar: no_alcohol, no_pork and no_gambling all exactly TRUE; a missing row means all three unanswered.
--- halal_unmet_answers is used only here; 162 and admin_review_provider keep their own copies (follow-up).
+-- halal_unmet_answers is not SECURITY DEFINER: both callers are definers. It is used only here; 162 and admin_review_provider keep their own copies (follow-up).
 -- The reject check is a DEFERRED constraint trigger: admin_update_provider writes providers before food_providers,
 -- so the answers of the same call are only visible at commit. It re-reads the current rows then. An error at
 -- commit rolls back the whole transaction, including the status write.
--- Trigger functions run SECURITY DEFINER (owner writes may not read food_providers); no EXECUTE for API roles.
+-- Both checks run at commit. Trigger functions run SECURITY DEFINER (owner writes may not read food_providers); no EXECUTE for API roles.
 
 CREATE OR REPLACE FUNCTION public.halal_unmet_answers(p_provider_id uuid, OUT denied text[], OUT unanswered text[])
 LANGUAGE plpgsql
@@ -77,18 +77,26 @@ DECLARE
   v_unanswered text[];
   v_unmet text[];
 BEGIN
-  SELECT u.denied, u.unanswered INTO v_denied, v_unanswered FROM public.halal_unmet_answers(NEW.provider_id) u;
-  v_unmet := v_denied || v_unanswered;
-  IF cardinality(v_unmet) > 0 THEN
-    NEW.review_status := 'needs_revision';
-    NEW.review_feedback := 'Halal-Attestierung unvollständig: ' || concat_ws(', ',
-      CASE WHEN 'no_alcohol' = ANY (v_unmet) THEN 'Kein Alkohol' END,
-      CASE WHEN 'no_pork' = ANY (v_unmet) THEN 'Kein verbotenes Fleisch' END,
-      CASE WHEN 'no_gambling' = ANY (v_unmet) THEN 'Kein Glücksspiel' END);
-    NEW.reviewed_at := now();
-    NEW.reviewed_by := NULL;
+  -- Current state at commit: a payload that also brings the answers to the bar must not be flagged.
+  IF EXISTS (
+    SELECT 1 FROM public.providers
+     WHERE provider_id = NEW.provider_id AND listing_type = 'food' AND review_status = 'approved'
+  ) THEN
+    SELECT u.denied, u.unanswered INTO v_denied, v_unanswered FROM public.halal_unmet_answers(NEW.provider_id) u;
+    v_unmet := v_denied || v_unanswered;
+    IF cardinality(v_unmet) > 0 THEN
+      UPDATE public.providers
+         SET review_status = 'needs_revision',
+             review_feedback = 'Halal-Attestierung unvollständig: ' || concat_ws(', ',
+               CASE WHEN 'no_alcohol' = ANY (v_unmet) THEN 'Kein Alkohol' END,
+               CASE WHEN 'no_pork' = ANY (v_unmet) THEN 'Kein verbotenes Fleisch' END,
+               CASE WHEN 'no_gambling' = ANY (v_unmet) THEN 'Kein Glücksspiel' END),
+             reviewed_at = now(),
+             reviewed_by = NULL
+       WHERE provider_id = NEW.provider_id;
+    END IF;
   END IF;
-  RETURN NEW;
+  RETURN NULL;
 END;
 $$;
 
@@ -103,14 +111,15 @@ CREATE CONSTRAINT TRIGGER providers_halal_approve_gate
   FOR EACH ROW
   WHEN (
     NEW.review_status = 'approved' AND NEW.listing_type = 'food'
-    AND (OLD.review_status IS DISTINCT FROM 'approved' OR OLD.listing_type IS DISTINCT FROM 'food')
+    AND OLD.review_status IS DISTINCT FROM 'approved'  -- type-only changes on approved rows belong to the flag below
   )
   EXECUTE FUNCTION public.guard_providers_halal_approve();
 
--- Trigger names run alphabetically: this one must fire after guard_providers_protected_columns_update (164),
--- whose WHEN looks at review_status; an owner changing the type is flagged, not rejected as "not allowed".
-CREATE TRIGGER providers_halal_listing_type_flag
-  BEFORE UPDATE OF listing_type ON public.providers
+-- Deferred like the reject trigger. Known limit: the row an RPC returns inside the same call still shows
+-- 'approved', and the flag moves updated_at after it, so the admin's next save needs a refresh (CONFLICT).
+CREATE CONSTRAINT TRIGGER providers_halal_listing_type_flag
+  AFTER UPDATE OF listing_type ON public.providers
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW
   WHEN (
     NEW.listing_type = 'food' AND OLD.listing_type IS DISTINCT FROM 'food'
