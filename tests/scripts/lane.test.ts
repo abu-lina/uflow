@@ -103,7 +103,8 @@ case "$1" in
     printf '%s\\n' '{"block_ids":["${TEST_REX_LANE_BLOCK}"]}'
     ;;
   capture)
-    printf '❯\\n'
+    # Claude's input box: a rule line, then a line holding only the prompt.
+    printf '────\\n❯\\n'
     ;;
   send)
     cat >> "$REX_PROMPT"
@@ -754,7 +755,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 { printf '%s' "$*" | tr '\\n' ' '; printf '\\n'; } >> "$REX_LOG"
 case "$1" in
   split) printf '%s\\n' '{"block_ids":["block:test-123"]}' ;;
-  capture) printf '❯\\n' ;;
+  capture) printf '────\\n❯\\n' ;;
   send) cat >/dev/null ;;
 esac
 `,
