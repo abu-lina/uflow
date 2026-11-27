@@ -1088,4 +1088,22 @@ describe('Removed agent paths (#980)', { timeout: spawnTestTimeoutMs }, () => {
     const result = spawnSync('git', ['check-ignore', '-q', '.lane-notes.md'], { cwd: repoRoot });
     expect(result.status).toBe(0);
   });
+
+  it('does not track .lane-signal, so a stray signal cannot fake a handoff', () => {
+    const tracked = execFileSync('git', ['ls-files', '.lane-signal'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    });
+    expect(tracked).toBe('');
+  });
+
+  it.each(['.lane-signal', '.lane-signal-sent', '.lane-signal-fallback'])(
+    'git-ignores %s so lane done works without --force after the Stop hook runs',
+    (file) => {
+      const result = spawnSync('git', ['check-ignore', '-q', '--no-index', file], {
+        cwd: repoRoot,
+      });
+      expect(result.status).toBe(0);
+    },
+  );
 });
