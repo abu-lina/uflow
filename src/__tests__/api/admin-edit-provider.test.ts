@@ -178,6 +178,20 @@ describe('PATCH /api/admin/edit-provider', () => {
     });
   });
 
+  it('shows the existing halal error message when the halal gate rejects the save (#1041)', async () => {
+    mockUpdateProviderFields.mockRejectedValue(
+      new Error('HALAL_GATE: denied=[no_pork], unanswered=[no_gambling]'),
+    );
+
+    const response = await PATCH(createRequest(validBody));
+    expect(response.status).toBe(422);
+    // Same text the review-provider route sends for the same error.
+    expect(await response.json()).toEqual({
+      error:
+        'Cannot approve: halal attestation incomplete. denied=[no_pork], unanswered=[no_gambling]',
+    });
+  });
+
   it('returns 500 on unexpected error', async () => {
     mockUpdateProviderFields.mockRejectedValue(new Error('Unexpected DB failure'));
 

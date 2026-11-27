@@ -286,6 +286,19 @@ describe('updateProviderFields — RPC integration', () => {
     ).rejects.toThrow('RPC failed');
   });
 
+  it('keeps the HALAL_GATE: prefix when the halal gate rejects the save (#1041)', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { message: 'HALAL_GATE: denied=[no_pork], unanswered=[no_gambling]' },
+    });
+
+    const { updateProviderFields } = await import('@/services/admin/providerEdit');
+
+    await expect(
+      updateProviderFields('test-id', { providerName: 'Test' }, 'admin-id'),
+    ).rejects.toThrow(/^HALAL_GATE: denied=\[no_pork\], unanswered=\[no_gambling\]$/);
+  });
+
   it('merges basic fields, extensions, amenities, menu, and delivery into one payload', async () => {
     mockRpc.mockResolvedValue({ data: { provider_id: 'test-id' }, error: null });
 
