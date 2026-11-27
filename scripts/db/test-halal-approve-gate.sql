@@ -1,5 +1,6 @@
 -- #1041: halal gate on providers writes. LOCAL DB ONLY, always rolls back.
---   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-halal-approve-gate.sql
+-- Run via `npm run db:test` only: the fixture helper takes ALTER TABLE ... DISABLE TRIGGER USER locks on providers
+-- and food_providers. Never run it by hand against UAT or prod.
 -- Covers: approving a food provider below the bar is rejected for every writer (postgres, service_role, admin,
 -- moderator) with HALAL_GATE and nothing changes; at the bar and non-food pass; admin_update_provider rejects
 -- below the bar and passes when its payload reaches the bar; admin_review_provider unchanged; listing_type -> food
@@ -185,12 +186,13 @@ BEGIN
     IF v_row.reviewed_by IS NOT NULL OR v_row.reviewed_at IS NULL THEN RAISE EXCEPTION '6: reviewed_by/at not reset'; END IF;
   END LOOP;
   -- At the bar: unchanged. Non-approved: unchanged.
+  -- gated() forces the deferred triggers first, so a wrong flag shows up in the status read below.
   PERFORM pg_temp.put(v_pid, 'store', true, true, true, true, 'approved');
-  UPDATE public.providers SET listing_type = 'food' WHERE provider_id = v_pid;
+  PERFORM pg_temp.gated(format('UPDATE public.providers SET listing_type = %L WHERE provider_id = %L', 'food', v_pid));
   IF pg_temp.status_of(v_pid) <> 'approved' THEN RAISE EXCEPTION '6: at the bar was flagged'; END IF;
   FOREACH v_s IN ARRAY ARRAY['pending', 'rejected', 'needs_revision', 'removed_by_owner']::public.review_status[] LOOP
     PERFORM pg_temp.put(v_pid, 'store', false, NULL, NULL, NULL, v_s);
-    UPDATE public.providers SET listing_type = 'food' WHERE provider_id = v_pid;
+    PERFORM pg_temp.gated(format('UPDATE public.providers SET listing_type = %L WHERE provider_id = %L', 'food', v_pid));
     SELECT * INTO v_row FROM public.providers WHERE provider_id = v_pid;
     IF v_row.review_status <> v_s OR v_row.review_feedback IS NOT NULL THEN RAISE EXCEPTION '6: % row was touched', v_s; END IF;
   END LOOP;
@@ -226,6 +228,23 @@ BEGIN
     RAISE EXCEPTION '7: JoinHalal import was rejected';
   END IF;
 
+  -- 7b. JoinHalal re-import UPDATE path (ON CONFLICT DO UPDATE sets listing_type): an approved non-food row that
+  --     becomes food without answers is flagged; a re-import that meets the bar is not.
+  PERFORM pg_temp.put(v_pid, 'store', false, NULL, NULL, NULL, 'approved');
+  UPDATE public.providers SET import_source = 'joinhalal', import_source_id = 'gate-1041-b' WHERE provider_id = v_pid;
+  PERFORM pg_temp.gated($q$SELECT public.upsert_joinhalal_providers('[{"import_source": "joinhalal",
+       "import_source_id": "gate-1041-b", "provider_name": "Halal gate 1041 B"}]')$q$);
+  IF pg_temp.status_of(v_pid) <> 'needs_revision' OR (SELECT listing_type FROM public.providers WHERE provider_id = v_pid) <> 'food' THEN
+    RAISE EXCEPTION '7b: re-import turning an approved store into food below the bar was not flagged';
+  END IF;
+  PERFORM pg_temp.put(v_pid, 'store', false, NULL, NULL, NULL, 'approved');
+  IF pg_temp.gated($q$SELECT public.upsert_joinhalal_providers('[{"import_source": "joinhalal",
+       "import_source_id": "gate-1041-b", "provider_name": "Halal gate 1041 B",
+       "no_alcohol": true, "no_pork": true, "no_gambling": true}]')$q$) THEN
+    RAISE EXCEPTION '7b: re-import that meets the bar was rejected';
+  END IF;
+  IF pg_temp.status_of(v_pid) <> 'approved' THEN RAISE EXCEPTION '7b: re-import that meets the bar was flagged'; END IF;
+
   -- 8. Unrelated writes on an approved row already below the bar change nothing; re-sending the same status too.
   PERFORM pg_temp.put(v_pid, 'food', true, NULL, NULL, NULL, 'approved');
   IF pg_temp.gated(format('UPDATE public.providers SET provider_name = %L WHERE provider_id = %L', 'renamed 1041', v_pid))
@@ -255,7 +274,7 @@ BEGIN
     RAISE EXCEPTION '10: expected the three #1041 functions';
   END IF;
 
-  RAISE NOTICE 'halal approve gate: 10 scenario groups OK';
+  RAISE NOTICE 'halal approve gate: 11 scenario groups OK';
 END $$;
 
 ROLLBACK;

@@ -277,6 +277,8 @@ export async function assertProviderCertificate(providerId: string, url: string)
  * Update provider fields as admin/moderator.
  * Uses the admin_update_provider RPC function for atomic multi-table writes.
  */
+const HALAL_GATE_MESSAGE = /^HALAL_GATE: denied=\[[a-z_,]*\], unanswered=\[[a-z_,]*\]$/;
+
 export async function updateProviderFields(
   providerId: string,
   editData: AdminProviderEditData,
@@ -295,8 +297,8 @@ export async function updateProviderFields(
 
   if (error) {
     // The DB halal gate (#1041) raises HALAL_GATE:; the route maps the prefix to a clear message.
-    const gateAt = error.message.indexOf('HALAL_GATE:');
-    if (gateAt >= 0) throw new Error(error.message.slice(gateAt));
+    // Anchored on the whole message so another DB error cannot pass as a gate error.
+    if (HALAL_GATE_MESSAGE.test(error.message)) throw new Error(error.message);
     throw new Error(`Failed to update provider: ${error.message}`);
   }
 

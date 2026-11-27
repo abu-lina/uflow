@@ -191,7 +191,6 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: message }, { status: 400 });
     }
 
-    // Handle concurrency conflict
     // The DB halal gate (#1041) rejected an approval below the bar; same 422 text as review-provider.
     if (error instanceof Error && error.message.startsWith('HALAL_GATE:')) {
       return NextResponse.json(
@@ -204,6 +203,7 @@ export async function PATCH(request: Request) {
       );
     }
 
+    // Handle concurrency conflict
     if (error instanceof Error && error.message.startsWith('CONFLICT:')) {
       return NextResponse.json(
         { error: 'This provider was modified by another reviewer. Please refresh and try again.' },

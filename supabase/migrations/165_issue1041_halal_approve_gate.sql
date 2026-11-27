@@ -11,11 +11,14 @@
 -- The reject check is a DEFERRED constraint trigger: admin_update_provider writes providers before food_providers,
 -- so the answers of the same call are only visible at commit. It re-reads the current rows then. An error at
 -- commit rolls back the whole transaction, including the status write.
+-- ACCEPTED GAPS (decision 5, follow-ups): INSERT on providers is not guarded, so admin, moderator or
+-- service_role can insert an approved food provider with no food_providers row; 162's insert trigger handles it
+-- only once the row arrives below the bar. Deleting or re-keying the food_providers row of an approved food
+-- provider after approval is not caught either (pre-existing).
 -- Both checks run at commit. Trigger functions run SECURITY DEFINER (owner writes may not read food_providers); no EXECUTE for API roles.
 
 CREATE OR REPLACE FUNCTION public.halal_unmet_answers(p_provider_id uuid, OUT denied text[], OUT unanswered text[])
 LANGUAGE plpgsql
-STABLE
 SET search_path = public, pg_temp
 AS $$
 DECLARE
@@ -23,7 +26,10 @@ DECLARE
 BEGIN
   denied := ARRAY[]::text[];
   unanswered := ARRAY[]::text[];
-  SELECT * INTO v_row FROM public.food_providers WHERE provider_id = p_provider_id;
+  -- FOR SHARE: a concurrent writer setting an answer false must wait for this commit-time check (and its
+  -- 162 trigger then runs after it), or an approval could commit beside a false answer. FOR SHARE is not
+  -- allowed in a STABLE function, so this one is VOLATILE.
+  SELECT * INTO v_row FROM public.food_providers WHERE provider_id = p_provider_id FOR SHARE;
   IF NOT FOUND THEN
     unanswered := ARRAY['no_alcohol', 'no_pork', 'no_gambling'];
     RETURN;

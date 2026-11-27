@@ -299,6 +299,19 @@ describe('updateProviderFields — RPC integration', () => {
     ).rejects.toThrow(/^HALAL_GATE: denied=\[no_pork\], unanswered=\[no_gambling\]$/);
   });
 
+  it('does not treat another DB error that echoes HALAL_GATE: as a gate error (#1041)', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { message: 'syntax error near HALAL_GATE: denied=[x], unanswered=[] and more' },
+    });
+
+    const { updateProviderFields } = await import('@/services/admin/providerEdit');
+
+    await expect(
+      updateProviderFields('test-id', { providerName: 'Test' }, 'admin-id'),
+    ).rejects.toThrow(/^Failed to update provider: /);
+  });
+
   it('merges basic fields, extensions, amenities, menu, and delivery into one payload', async () => {
     mockRpc.mockResolvedValue({ data: { provider_id: 'test-id' }, error: null });
 

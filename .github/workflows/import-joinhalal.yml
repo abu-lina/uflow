@@ -142,7 +142,7 @@ jobs:
           if [ "$INPUT_OPERATION" = "import" ] && [ "$INPUT_MODE" = "write" ]; then
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "⚠️ **Records inserted with \`review_status = 'pending'\`**" >> $GITHUB_STEP_SUMMARY
-            echo "Approve via admin moderation UI or SQL:" >> $GITHUB_STEP_SUMMARY
+            echo "Approve via admin moderation UI or SQL (the statement rolls back whole if any row is below the halal bar):" >> $GITHUB_STEP_SUMMARY
             echo "\`\`\`sql" >> $GITHUB_STEP_SUMMARY
             echo "UPDATE providers SET review_status = 'approved'" >> $GITHUB_STEP_SUMMARY
             echo "WHERE user_created_id = '00000000-0000-0000-0000-000047000001';" >> $GITHUB_STEP_SUMMARY
