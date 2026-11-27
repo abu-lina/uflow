@@ -294,6 +294,9 @@ export async function updateProviderFields(
   });
 
   if (error) {
+    // The DB halal gate (#1041) raises HALAL_GATE:; the route maps the prefix to a clear message.
+    const gateAt = error.message.indexOf('HALAL_GATE:');
+    if (gateAt >= 0) throw new Error(error.message.slice(gateAt));
     throw new Error(`Failed to update provider: ${error.message}`);
   }
 

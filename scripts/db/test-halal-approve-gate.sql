@@ -136,10 +136,14 @@ BEGIN
   END IF;
   SELECT * INTO v_fp FROM public.food_providers WHERE provider_id = v_pid;
   IF pg_temp.status_of(v_pid) <> 'pending' OR v_fp.no_pork IS NOT NULL THEN RAISE EXCEPTION '4: rejected call changed data'; END IF;
-  IF NOT pg_temp.gated(format($q$SELECT public.admin_update_provider(%L,
-       '{"providers": {"review_status": "approved"}, "food_providers": {"no_alcohol": true, "no_pork": false, "no_gambling": true}}')$q$, v_pid)) THEN
-    RAISE EXCEPTION '4: admin_update_provider approved with a false answer in the payload';
+  -- A false answer in the same payload: guard 162 flips the row to needs_revision before commit, so the call ends
+  -- flagged instead of rejected. Never approved below the bar either way.
+  PERFORM pg_temp.gated(format($q$SELECT public.admin_update_provider(%L,
+       '{"providers": {"review_status": "approved"}, "food_providers": {"no_alcohol": true, "no_pork": false, "no_gambling": true}}')$q$, v_pid));
+  IF pg_temp.status_of(v_pid) = 'approved' THEN
+    RAISE EXCEPTION '4: admin_update_provider left a provider approved with a false answer in the payload';
   END IF;
+  PERFORM pg_temp.put(v_pid, 'food', true, true, NULL, true, 'pending');
   IF pg_temp.gated(format($q$SELECT public.admin_update_provider(%L,
        '{"providers": {"review_status": "approved"}, "food_providers": {"no_alcohol": true, "no_pork": true, "no_gambling": true}}')$q$, v_pid)) THEN
     RAISE EXCEPTION '4: admin_update_provider rejected a payload that reaches the bar';
