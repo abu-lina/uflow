@@ -4,12 +4,24 @@ set -euo pipefail
 
 command -v jq >/dev/null 2>&1 || exit 0
 
-input=$(cat)
-file_path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_input.path // ""')
-basename_path="$(basename "$file_path")"
+# shellcheck source-path=SCRIPTDIR source=lib/tool-paths.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/tool-paths.sh"
 
-# Only gate lane-brief*.md files
-printf '%s' "$basename_path" | grep -qE '^lane-brief.*\.md$' || exit 0
+input=$(cat)
+rc=0
+tool_paths "$input" || rc=$?
+if [[ $rc -eq 1 ]]; then
+  tool_paths_deny "UI-TASTE GATE: $TOOL_PATHS_ERR"
+  exit 0
+fi
+[[ $rc -eq 2 ]] && exit 0
+
+# Only gate lane-brief*.md files (any target path of the edit)
+gated=0
+for file_path in "${TOOL_PATHS[@]}"; do
+  basename "$file_path" | grep -qE '^lane-brief.*\.md$' && gated=1
+done
+[[ $gated -eq 1 ]] || exit 0
 
 root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 repo_name="$(basename "$root")"

@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Shared decoder for PreToolUse gates. Source it; do not execute.
+#   tool_paths "$json"  fills TOOL_PATHS (array, one entry per target path) and returns:
+#     0  paths found
+#     2  object tool_input without a path (not a file edit; caller allows)
+#     1  rejected; TOOL_PATHS_ERR holds the reason (caller must deny)
+# Object input: .file_path // .path. String input: apply_patch text; every Add/Update/
+# Delete target and both ends of a Move are collected.
+
+# shellcheck disable=SC2034 # TOOL_PATHS and TOOL_PATHS_ERR are read by the sourcing gate
+tool_paths() {
+  TOOL_PATHS=()
+  TOOL_PATHS_ERR=""
+  local kind patch line prev="" in_body=0 seen_end=0 p
+
+  kind=$(printf '%s' "$1" | jq -r '.tool_input | type' 2>/dev/null) \
+    || { TOOL_PATHS_ERR="tool_input unreadable: hook input is not valid JSON."; return 1; }
+
+  case "$kind" in
+    object)
+      p=$(printf '%s' "$1" | jq -r '.tool_input.file_path // .tool_input.path // ""')
+      [[ -z "$p" ]] && return 2
+      TOOL_PATHS=("$p")
+      return 0 ;;
+    string) ;;
+    *) TOOL_PATHS_ERR="tool_input has unsupported type '$kind'; expected an object or an apply_patch string."; return 1 ;;
+  esac
+
+  patch=$(printf '%s' "$1" | jq -r '.tool_input')
+  # shortcut: a NUL inside a path cannot survive bash strings; jq escapes it, so reject it.
+  if printf '%s' "$1" | jq -e '.tool_input | contains("\u0000")' >/dev/null; then
+    TOOL_PATHS_ERR="apply_patch input contains a NUL byte."; return 1
+  fi
+
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    if [[ $in_body -eq 0 ]]; then
+      [[ "$line" == '*** Begin Patch' ]] || { TOOL_PATHS_ERR="apply_patch input must start with '*** Begin Patch'."; return 1; }
+      in_body=1; prev="$line"; continue
+    fi
+    [[ $seen_end -eq 1 ]] && { TOOL_PATHS_ERR="apply_patch input has content after '*** End Patch'."; return 1; }
+    case "$line" in
+      '*** End Patch') seen_end=1 ;;
+      '*** End of File') ;;
+      '*** Add File: '* | '*** Delete File: '* | '*** Update File: '*)
+        p="${line#'*** '*' File: '}"
+        [[ -z "$p" ]] && { TOOL_PATHS_ERR="apply_patch header has an empty path: '$line'."; return 1; }
+        TOOL_PATHS+=("$p") ;;
+      '*** Move to: '*)
+        p="${line#'*** Move to: '}"
+        [[ "$prev" == '*** Update File: '* && -n "$p" ]] \
+          || { TOOL_PATHS_ERR="apply_patch 'Move to' must directly follow an 'Update File' header and name a path."; return 1; }
+        TOOL_PATHS+=("$p") ;;
+      '***'*) TOOL_PATHS_ERR="apply_patch has unsupported header: '$line'."; return 1 ;;
+    esac
+    prev="$line"
+  done <<<"$patch"
+
+  [[ $in_body -eq 1 && $seen_end -eq 1 ]] || { TOOL_PATHS_ERR="apply_patch input is truncated: missing '*** End Patch'."; return 1; }
+  [[ ${#TOOL_PATHS[@]} -gt 0 ]] || { TOOL_PATHS_ERR="apply_patch input has no file headers (Add/Update/Delete)."; return 1; }
+  return 0
+}
+
+# Emit the standard PreToolUse deny JSON with the given reason.
+tool_paths_deny() {
+  jq -n --arg r "$1" '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":$r}}'
+}
