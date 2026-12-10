@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import React from 'react';
 import { useAriaHidden } from '@/hooks/useAriaHidden';
 
 describe('useAriaHidden', () => {

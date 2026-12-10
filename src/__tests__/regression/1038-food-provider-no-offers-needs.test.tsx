@@ -5,7 +5,6 @@
  * (ummah) providers keep both rows as before.
  */
 
-import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ProviderFormData } from '@/providers/form-provider';
