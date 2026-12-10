@@ -5,13 +5,16 @@ BEGIN;
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-000000001052', 'owner-1052@example.com'),
-  ('00000000-0000-0000-0000-000000003052', 'admin-1052@example.com')
+  ('00000000-0000-0000-0000-000000003052', 'admin-1052@example.com'),
+  ('00000000-0000-0000-0000-000000004052', 'mod-1052@example.com')
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.users (user_id, email)
 VALUES ('00000000-0000-0000-0000-000000001052', 'owner-1052@example.com'),
-       ('00000000-0000-0000-0000-000000003052', 'admin-1052@example.com')
+       ('00000000-0000-0000-0000-000000003052', 'admin-1052@example.com'),
+       ('00000000-0000-0000-0000-000000004052', 'mod-1052@example.com')
 ON CONFLICT (user_id) DO NOTHING;
 UPDATE public.users SET role = 'admin' WHERE user_id = '00000000-0000-0000-0000-000000003052';
+UPDATE public.users SET role = 'moderator' WHERE user_id = '00000000-0000-0000-0000-000000004052';
 
 -- Owned store provider with stored values in every guarded column.
 INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id, provider_owner_id,
@@ -75,6 +78,7 @@ DO $$
 DECLARE
   v_owner constant uuid := '00000000-0000-0000-0000-000000001052';
   v_admin constant uuid := '00000000-0000-0000-0000-000000003052';
+  v_mod constant uuid := '00000000-0000-0000-0000-000000004052';
   v_pid constant uuid := '10000000-0000-0000-0000-000000001052';
   v_bare constant uuid := '10000000-0000-0000-0000-000000002052';
   v_sql text;
@@ -112,7 +116,7 @@ BEGIN
   -- AC4: authenticated insert with a guarded column set, or review_status other than pending, is rejected.
   FOREACH v_sql IN ARRAY ARRAY[
     format('INSERT INTO public.providers (provider_name, listing_type, user_created_id, review_status) VALUES (%L, %L, %L, %L)',
-           'Approved 1052', 'food', v_owner, 'needs_revision'),
+           'Needs revision 1052', 'food', v_owner, 'needs_revision'),
     format('INSERT INTO public.providers (provider_name, listing_type, user_created_id, review_feedback) VALUES (%L, %L, %L, %L)',
            'Feedback 1052', 'food', v_owner, 'pre-approved'),
     format('INSERT INTO public.providers (provider_name, listing_type, user_created_id, import_source) VALUES (%L, %L, %L, %L)',
@@ -140,6 +144,24 @@ BEGIN
   PERFORM pg_temp.expect_rejected(format(
     'INSERT INTO public.providers (provider_name, listing_type, import_source) VALUES (%L, %L, %L)',
     'Anon 1052', 'food', 'joinhalal'));
+  -- Anon UPDATE: no RLS update path on providers, so no row changes.
+  PERFORM pg_temp.expect_rows(format(
+    'UPDATE public.providers SET review_feedback = %L WHERE provider_id = %L', 'anon', v_pid), 0);
+
+  -- Hostile JWT: an owner claiming admin in user_metadata/app_metadata is still rejected (role comes from public.users).
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated',
+    'user_metadata', json_build_object('role', 'admin'), 'app_metadata', json_build_object('role', 'admin'))::text, true);
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM pg_temp.expect_rejected(format(
+    'UPDATE public.providers SET review_feedback = %L WHERE provider_id = %L', 'forged', v_pid));
+  PERFORM pg_temp.expect_rejected(format(
+    'INSERT INTO public.providers (provider_name, listing_type, user_created_id, import_source) VALUES (%L, %L, %L, %L)',
+    'Forged 1052', 'food', v_owner, 'joinhalal'));
+
+  -- Moderator is exempt like admin.
+  PERFORM pg_temp.as_user(v_mod);
+  PERFORM pg_temp.expect_rows(format(
+    'UPDATE public.providers SET review_feedback = %L, import_source_id = %L WHERE provider_id = %L', 'mod', 'jh-mod', v_pid), 1);
 
   -- AC3: admin updates every guarded column.
   PERFORM pg_temp.as_user(v_admin);
@@ -161,6 +183,7 @@ DO $$
 DECLARE
   v_owner constant uuid := '00000000-0000-0000-0000-000000001052';
   v_admin constant uuid := '00000000-0000-0000-0000-000000003052';
+  v_mod constant uuid := '00000000-0000-0000-0000-000000004052';
   v_pid constant uuid := '10000000-0000-0000-0000-000000001052';
   v_bare constant uuid := '10000000-0000-0000-0000-000000002052';
   v_t text;
@@ -190,6 +213,17 @@ BEGIN
       'UPDATE public.%I SET no_pork = true, has_certificate = %L, certificate_url = %L WHERE provider_id = %L',
       v_t, v_has, v_url, v_pid), 1);
     PERFORM pg_temp.expect_rows(format('INSERT INTO public.%I (provider_id, no_pork) VALUES (%L, true)', v_t, v_bare), 1);
+
+    -- Anon UPDATE reaches the guard through the any-writer stand-in policy and is rejected.
+    PERFORM set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+    PERFORM set_config('role', 'anon', true);
+    PERFORM pg_temp.expect_rejected(format(
+      'UPDATE public.%I SET certificate_url = %L WHERE provider_id = %L', v_t, 'certificates/anon.pdf', v_pid));
+
+    -- Moderator is exempt like admin.
+    PERFORM pg_temp.as_user(v_mod);
+    PERFORM pg_temp.expect_rows(format(
+      'UPDATE public.%I SET certificate_url = %L WHERE provider_id = %L', v_t, 'certificates/mod.pdf', v_pid), 1);
 
     -- AC3: admin changes certificate columns; service role is not guarded.
     PERFORM pg_temp.as_user(v_admin);

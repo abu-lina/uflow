@@ -5,6 +5,9 @@
 -- service_role, postgres and SECURITY DEFINER writers pass. Unchanged re-sent values pass (IS DISTINCT FROM).
 -- Insert: listing_type is NOT NULL with no default, so the submitter must set it; it is not an insert check.
 -- Safe to re-run.
+-- CREATE TRIGGER takes SHARE ROW EXCLUSIVE on providers, food_providers and store_providers: fail fast, don't queue.
+SET LOCAL lock_timeout = '5s';
+
 CREATE OR REPLACE FUNCTION public.guard_providers_protected_columns()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -64,6 +67,7 @@ CREATE OR REPLACE TRIGGER guard_providers_protected_columns_update
 
 -- Extension tables: certificate columns. Same exemptions; a submitter's certificate is written by the
 -- service-role create route. Validation of certificate_url stays in #1044.
+-- No owner INSERT/UPDATE policy exists on food_providers/store_providers in the repo today (follow-up #1069).
 CREATE OR REPLACE FUNCTION public.guard_provider_certificate_columns()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -87,6 +91,7 @@ $$;
 
 REVOKE ALL ON FUNCTION public.guard_provider_certificate_columns() FROM PUBLIC, anon, authenticated;
 
+-- Insert checks the row as sent: an owner upsert re-sending an unchanged stored certificate is rejected here.
 CREATE OR REPLACE TRIGGER guard_food_providers_certificate_insert
   BEFORE INSERT ON public.food_providers
   FOR EACH ROW
