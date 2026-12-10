@@ -4,8 +4,8 @@
 -- Covers: approving a food provider below the bar is rejected for every writer (postgres, service_role, admin,
 -- moderator) with HALAL_GATE and nothing changes; at the bar and non-food pass; admin_update_provider rejects
 -- an approval below the bar, ends flagged when the payload has a false answer, and passes when it reaches the bar; admin_review_provider unchanged; listing_type -> food
--- on an approved provider flags it (no row, below the bar), at the bar or non-approved unchanged, owner writes are
--- flagged not rejected; INSERT and the JoinHalal import are not rejected; unrelated writes on a below-bar row do
+-- on an approved provider flags it (no row, below the bar), at the bar or non-approved unchanged, owner type changes are
+-- rejected by the column guard (#1052); INSERT and the JoinHalal import are not rejected; unrelated writes on a below-bar row do
 -- nothing; multi-row UPDATE with one bad row rolls back whole; no EXECUTE for API roles.
 -- The reject check is deferred to commit, so each case forces it with SET CONSTRAINTS ALL IMMEDIATE.
 BEGIN;
@@ -215,14 +215,17 @@ BEGIN
     RAISE EXCEPTION '6: type change with at-bar answers was rejected';
   END IF;
   IF pg_temp.status_of(v_pid) <> 'approved' THEN RAISE EXCEPTION '6: type change with at-bar answers was flagged'; END IF;
-  -- An owner (authenticated, not admin) changing the type is flagged, not rejected by the 164 column guard.
+  -- An owner (authenticated, not admin) changing the type is rejected by the column guard (#1052, migration 166).
   PERFORM pg_temp.put(v_pid, 'store', false, NULL, NULL, NULL, 'approved');
   PERFORM pg_temp.as_role('authenticated', v_owner);
-  UPDATE public.providers SET listing_type = 'food' WHERE provider_id = v_pid;
-  SET CONSTRAINTS ALL IMMEDIATE;
-  SET CONSTRAINTS ALL DEFERRED;
+  BEGIN
+    UPDATE public.providers SET listing_type = 'food' WHERE provider_id = v_pid;
+    RAISE EXCEPTION '6: owner type change was not rejected';
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM <> 'not allowed' THEN RAISE; END IF;
+  END;
   PERFORM set_config('role', 'postgres', true);
-  IF pg_temp.status_of(v_pid) <> 'needs_revision' THEN RAISE EXCEPTION '6: owner type change not flagged'; END IF;
+  IF pg_temp.status_of(v_pid) <> 'approved' THEN RAISE EXCEPTION '6: rejected owner type change changed status'; END IF;
 
   -- 7. INSERT is not gated: an approved food provider inserted before its row (import order), then a JoinHalal import.
   IF pg_temp.gated($q$INSERT INTO public.providers (provider_id, provider_name, listing_type, review_status)
