@@ -25,6 +25,7 @@ fi
 [[ $rc -eq 2 ]] && exit 0
 
 # Every target path must be allowed; one forbidden path denies the whole edit.
+forbidden=0
 for file_path in "${TOOL_PATHS[@]}"; do
   # Resolve to a path relative to the repo root.
   # Strip the root prefix; if file_path doesn't start with root, use it as-is.
@@ -48,7 +49,7 @@ for file_path in "${TOOL_PATHS[@]}"; do
   forbidden=1
   break
 done
-[[ -z "${forbidden:-}" ]] && exit 0
+[[ $forbidden -eq 1 ]] || exit 0
 
 jq -n '{
   "hookSpecificOutput": {

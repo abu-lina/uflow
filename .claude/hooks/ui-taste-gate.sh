@@ -18,8 +18,9 @@ fi
 
 # Only gate lane-brief*.md files (any target path of the edit)
 gated=0
+shopt -s nocasematch # APFS is case-insensitive: Lane-Brief.md is the same file
 for file_path in "${TOOL_PATHS[@]}"; do
-  basename "$file_path" | grep -qE '^lane-brief.*\.md$' && gated=1
+  [[ "${file_path##*/}" =~ ^lane-brief.*\.md$ ]] && gated=1
 done
 [[ $gated -eq 1 ]] || exit 0
 

@@ -7,6 +7,8 @@
 # Object input: .file_path // .path. String input: apply_patch text; every Add/Update/
 # Delete target and both ends of a Move are collected.
 
+_tp_trimmed() { [[ "$1" == "${1#[[:space:]]}" && "$1" == "${1%[[:space:]]}" ]]; }
+
 # shellcheck disable=SC2034 # TOOL_PATHS and TOOL_PATHS_ERR are read by the sourcing gate
 tool_paths() {
   TOOL_PATHS=()
@@ -18,7 +20,10 @@ tool_paths() {
 
   case "$kind" in
     object)
-      p=$(printf '%s' "$1" | jq -r '.tool_input.file_path // .tool_input.path // ""')
+      # file_path wins over path; a non-string, NUL or multi-line value is rejected, not coerced.
+      p=$(printf '%s' "$1" | jq -r '.tool_input as $i | ($i.file_path | if . == null then $i.path else . end)
+        | if . == null then "" elif type == "string" and ((contains("\n") or contains("\u0000")) | not) then . else error("bad path") end' 2>/dev/null) \
+        || { TOOL_PATHS_ERR="tool_input path must be a single-line string."; return 1; }
       [[ -z "$p" ]] && return 2
       TOOL_PATHS=("$p")
       return 0 ;;
@@ -39,17 +44,21 @@ tool_paths() {
       in_body=1; prev="$line"; continue
     fi
     [[ $seen_end -eq 1 ]] && { TOOL_PATHS_ERR="apply_patch input has content after '*** End Patch'."; return 1; }
+    # A lenient parser might trim this into a real header; refuse the lookalike.
+    [[ "$line" =~ ^[[:space:]]+\*\*\* ]] && { TOOL_PATHS_ERR="apply_patch has an indented '***' line: '$line'."; return 1; }
     case "$line" in
       '*** End Patch') seen_end=1 ;;
       '*** End of File') ;;
       '*** Add File: '* | '*** Delete File: '* | '*** Update File: '*)
-        p="${line#'*** '*' File: '}"
+        p="${line#'*** '*' File: '}" # shortest match strips "*** <Verb> File: " and keeps any " File: " inside the path
         [[ -z "$p" ]] && { TOOL_PATHS_ERR="apply_patch header has an empty path: '$line'."; return 1; }
+        _tp_trimmed "$p" || { TOOL_PATHS_ERR="apply_patch path has leading or trailing whitespace: '$line'."; return 1; }
         TOOL_PATHS+=("$p") ;;
       '*** Move to: '*)
         p="${line#'*** Move to: '}"
         [[ "$prev" == '*** Update File: '* && -n "$p" ]] \
           || { TOOL_PATHS_ERR="apply_patch 'Move to' must directly follow an 'Update File' header and name a path."; return 1; }
+        _tp_trimmed "$p" || { TOOL_PATHS_ERR="apply_patch path has leading or trailing whitespace: '$line'."; return 1; }
         TOOL_PATHS+=("$p") ;;
       '***'*) TOOL_PATHS_ERR="apply_patch has unsupported header: '$line'."; return 1 ;;
     esac
