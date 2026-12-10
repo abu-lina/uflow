@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { confirmBadge, revokeConfirmation } from '@/services/badges';
 import type { BadgeWithConfirmationStatus } from '@/types/badges';

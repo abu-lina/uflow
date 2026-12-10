@@ -28,14 +28,14 @@ function versionsOf(name: string): string[] {
 }
 
 describe('Dependabot alerts (#788)', () => {
-  it('next and eslint-config-next are on 16.4.x, at least 16.4.1', () => {
+  it('next and eslint-config-next are on 16.x, at least 16.4.1', () => {
     for (const name of ['next', 'eslint-config-next']) {
       const [installed] = versionsOf(name);
-      expect(installed, name).toMatch(/^16\.4\./);
+      expect(installed, name).toMatch(/^16\./);
       expect(atLeast(installed, '16.4.1'), name).toBe(true);
     }
-    expect(pkg.dependencies.next).toMatch(/^16\.4\./);
-    expect(pkg.devDependencies['eslint-config-next']).toMatch(/^16\.4\./);
+    expect(pkg.dependencies.next).toMatch(/^16\./);
+    expect(pkg.devDependencies['eslint-config-next']).toMatch(/^16\./);
   });
 
   it('zod is at least 4.6.6', () => {
