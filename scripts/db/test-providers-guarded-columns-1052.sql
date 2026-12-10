@@ -34,8 +34,9 @@ VALUES ('10000000-0000-0000-0000-000000002052', 'Owned bare 1052', 'store',
         '00000000-0000-0000-0000-000000001052', '00000000-0000-0000-0000-000000001052');
 
 -- Stand-ins for any owner write path to the extension tables (local has none), rolled back.
--- UPDATE needs the row visible; local store_providers has no SELECT policy.
-CREATE POLICY "owner select 1052" ON public.store_providers FOR SELECT USING (true);
+-- UPDATE needs the row visible to every tested role; migrations give anon no SELECT on these pending rows.
+CREATE POLICY "any select 1052" ON public.store_providers FOR SELECT USING (true);
+CREATE POLICY "any select 1052" ON public.food_providers FOR SELECT USING (true);
 -- Any-writer UPDATE stand-ins: cover owner and admin; the guard trigger is what is under test.
 CREATE POLICY "any update 1052" ON public.store_providers FOR UPDATE USING (true);
 CREATE POLICY "any update 1052" ON public.food_providers FOR UPDATE USING (true);
