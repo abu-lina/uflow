@@ -3,7 +3,6 @@
  * #694: anonymous visitors on the recommend flow see the shared LoginGate
  * (instead of a middleware bounce to /food) and come back after login.
  */
-import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import RecommendPage from '@/app/(public)/create/recommend/page';

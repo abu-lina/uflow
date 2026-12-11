@@ -4,7 +4,6 @@
  */
 import fs from 'fs';
 import path from 'path';
-import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { LoginPageContent } from '@/app/(public)/login/LoginPageContent';

@@ -1,5 +1,3 @@
-import React from 'react';
-
 interface ProviderIconProps {
   variant: 'store' | 'recommend';
   className?: string;

@@ -1,5 +1,3 @@
-import * as React from 'react';
-
 import { Ornament } from '@/components/ui/Ornament';
 
 interface QuoteCardProps {

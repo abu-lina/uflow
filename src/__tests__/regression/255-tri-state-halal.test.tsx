@@ -14,7 +14,6 @@
  *   AC6.4  the tier text leak is removed from create/halal
  */
 
-import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { readFileSync } from 'fs';

@@ -1,5 +1,3 @@
-import React from 'react';
-
 import type { SVGProps } from 'react';
 
 interface LucideHeartProps extends SVGProps<SVGSVGElement> {
