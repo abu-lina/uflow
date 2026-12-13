@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { load } from 'cheerio';
 import { describe, expect, it } from 'vitest';
 
 type LockPackage = { version?: string };
@@ -20,8 +21,12 @@ function atLeast(actual: string, min: string): boolean {
   return true;
 }
 
-function versionsOf(name: string): string[] {
-  return Object.entries(lock.packages)
+const extLock: Lock = JSON.parse(
+  readFileSync(join(root, 'tools/uflow-memory-extension/package-lock.json'), 'utf8'),
+);
+
+function versionsOf(name: string, from: Lock = lock): string[] {
+  return Object.entries(from.packages)
     .filter(([path]) => path === `node_modules/${name}` || path.endsWith(`/node_modules/${name}`))
     .map(([, p]) => p.version)
     .filter((v): v is string => Boolean(v));
@@ -70,5 +75,38 @@ describe('Dependabot alerts (#788)', () => {
 
   it('sharp stays at or above 0.35.5', () => {
     for (const v of versionsOf('sharp')) expect(atLeast(v, '0.35.5'), v).toBe(true);
+  });
+});
+
+describe('Dependabot alerts (#1075)', () => {
+  it('every css-what copy is at least 8.1.0', () => {
+    const versions = versionsOf('css-what');
+    expect(versions.length).toBeGreaterThan(0);
+    for (const v of versions) expect(atLeast(v, '8.1.0'), v).toBe(true);
+  });
+
+  it('every ws 7.x copy is at least 7.5.14', () => {
+    const sevens = versionsOf('ws').filter((x) => x.startsWith('7.'));
+    expect(sevens.length).toBeGreaterThan(0);
+    for (const v of sevens) expect(atLeast(v, '7.5.14'), v).toBe(true);
+  });
+
+  it('every tar copy in the memory extension is at least 8.0.2', () => {
+    const versions = versionsOf('tar', extLock);
+    expect(versions.length).toBeGreaterThan(0);
+    for (const v of versions) expect(atLeast(v, '8.0.2'), v).toBe(true);
+  });
+
+  it('the memory extension uses node-gyp 13.2.0 or later, since node-gyp 12 breaks on tar 8', () => {
+    const versions = versionsOf('node-gyp', extLock);
+    expect(versions.length).toBeGreaterThan(0);
+    for (const v of versions) expect(atLeast(v, '13.2.0'), v).toBe(true);
+  });
+
+  it('cheerio selectors still work on the css-what 8 override', () => {
+    const $ = load('<ul><li class="a">one</li><li>two</li><li class="a">three</li></ul>');
+    expect($('li:not(.a)').text()).toBe('two');
+    expect($('li:contains("thr")').text()).toBe('three');
+    expect($('li:nth-child(2)').text()).toBe('two');
   });
 });

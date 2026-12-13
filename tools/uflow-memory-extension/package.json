@@ -150,6 +150,7 @@
   },
   "overrides": {
     "ip-address": ">=10.7.1",
-    "brace-expansion": "^2.1.7"
+    "brace-expansion": "^2.1.7",
+    "node-gyp": "^13.2.0"
   }
 }
