@@ -85,15 +85,19 @@ describe('Dependabot alerts (#1075)', () => {
   });
 
   it('every ws 7.x copy is at least 7.5.14', () => {
-    for (const v of versionsOf('ws').filter((x) => x.startsWith('7.'))) {
-      expect(atLeast(v, '7.5.14'), v).toBe(true);
-    }
+    const sevens = versionsOf('ws').filter((x) => x.startsWith('7.'));
+    expect(sevens.length).toBeGreaterThan(0);
+    for (const v of sevens) expect(atLeast(v, '7.5.14'), v).toBe(true);
   });
 
   it('every tar copy in the memory extension is at least 8.0.2', () => {
     const versions = versionsOf('tar', extLock);
     expect(versions.length).toBeGreaterThan(0);
     for (const v of versions) expect(atLeast(v, '8.0.2'), v).toBe(true);
+  });
+
+  it('the memory extension uses node-gyp 13.2.0 or later, since node-gyp 12 breaks on tar 8', () => {
+    for (const v of versionsOf('node-gyp', extLock)) expect(atLeast(v, '13.2.0'), v).toBe(true);
   });
 
   it('the memory extension lockfile has @electron/rebuild at ^4.2.1', () => {
