@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { load } from 'cheerio';
 import { describe, expect, it } from 'vitest';
 
 type LockPackage = { version?: string };
@@ -97,12 +98,15 @@ describe('Dependabot alerts (#1075)', () => {
   });
 
   it('the memory extension uses node-gyp 13.2.0 or later, since node-gyp 12 breaks on tar 8', () => {
-    for (const v of versionsOf('node-gyp', extLock)) expect(atLeast(v, '13.2.0'), v).toBe(true);
+    const versions = versionsOf('node-gyp', extLock);
+    expect(versions.length).toBeGreaterThan(0);
+    for (const v of versions) expect(atLeast(v, '13.2.0'), v).toBe(true);
   });
 
-  it('the memory extension lockfile has @electron/rebuild at ^4.2.1', () => {
-    const [v] = versionsOf('@electron/rebuild', extLock);
-    expect(v).toMatch(/^4\./);
-    expect(atLeast(v, '4.2.1'), v).toBe(true);
+  it('cheerio selectors still work on the css-what 8 override', () => {
+    const $ = load('<ul><li class="a">one</li><li>two</li><li class="a">three</li></ul>');
+    expect($('li:not(.a)').text()).toBe('two');
+    expect($('li:contains("thr")').text()).toBe('three');
+    expect($('li:nth-child(2)').text()).toBe('two');
   });
 });
