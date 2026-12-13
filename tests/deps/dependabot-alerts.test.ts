@@ -20,8 +20,12 @@ function atLeast(actual: string, min: string): boolean {
   return true;
 }
 
-function versionsOf(name: string): string[] {
-  return Object.entries(lock.packages)
+const extLock: Lock = JSON.parse(
+  readFileSync(join(root, 'tools/uflow-memory-extension/package-lock.json'), 'utf8'),
+);
+
+function versionsOf(name: string, from: Lock = lock): string[] {
+  return Object.entries(from.packages)
     .filter(([path]) => path === `node_modules/${name}` || path.endsWith(`/node_modules/${name}`))
     .map(([, p]) => p.version)
     .filter((v): v is string => Boolean(v));
@@ -70,5 +74,31 @@ describe('Dependabot alerts (#788)', () => {
 
   it('sharp stays at or above 0.35.5', () => {
     for (const v of versionsOf('sharp')) expect(atLeast(v, '0.35.5'), v).toBe(true);
+  });
+});
+
+describe('Dependabot alerts (#1075)', () => {
+  it('every css-what copy is at least 8.1.0', () => {
+    const versions = versionsOf('css-what');
+    expect(versions.length).toBeGreaterThan(0);
+    for (const v of versions) expect(atLeast(v, '8.1.0'), v).toBe(true);
+  });
+
+  it('every ws 7.x copy is at least 7.5.14', () => {
+    for (const v of versionsOf('ws').filter((x) => x.startsWith('7.'))) {
+      expect(atLeast(v, '7.5.14'), v).toBe(true);
+    }
+  });
+
+  it('every tar copy in the memory extension is at least 8.0.2', () => {
+    const versions = versionsOf('tar', extLock);
+    expect(versions.length).toBeGreaterThan(0);
+    for (const v of versions) expect(atLeast(v, '8.0.2'), v).toBe(true);
+  });
+
+  it('the memory extension lockfile has @electron/rebuild at ^4.2.1', () => {
+    const [v] = versionsOf('@electron/rebuild', extLock);
+    expect(v).toMatch(/^4\./);
+    expect(atLeast(v, '4.2.1'), v).toBe(true);
   });
 });
