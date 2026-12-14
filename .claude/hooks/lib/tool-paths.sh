@@ -21,8 +21,9 @@ _tp_uspace=($'\xc2\x85' $'\xc2\xa0' $'\xe1\x9a\x80' $'\xe2\x80\x80' $'\xe2\x80\x
   $'\xe2\x80\x84' $'\xe2\x80\x85' $'\xe2\x80\x86' $'\xe2\x80\x87' $'\xe2\x80\x88' $'\xe2\x80\x89' $'\xe2\x80\x8a'
   $'\xe2\x80\xa8' $'\xe2\x80\xa9' $'\xe2\x80\xaf' $'\xe2\x81\x9f' $'\xe3\x80\x80')
 
-# Whitespace a trimming parser would skip before a header: space, tab and the Unicode spaces.
-_tp_ws=$' |\t'
+# Whitespace a trimming parser (Rust char::is_whitespace) skips before a header: space, tab, CR
+# and the Unicode spaces. LF splits lines and VT/FF are denied as control characters.
+_tp_ws=$' |\t|\r'
 for _tp_w in "${_tp_uspace[@]}"; do _tp_ws+="|$_tp_w"; done
 unset _tp_w
 
@@ -90,7 +91,7 @@ tool_paths() {
 
   while IFS= read -r line || [[ -n "$line" ]]; do
     n=$((n + 1))
-    [[ $n -le $_tp_max_lines ]] || { TOOL_PATHS_ERR="apply_patch has too many hunks or files (limit $_tp_max_lines lines); split the patch."; return 1; }
+    [[ $n -le $_tp_max_lines ]] || { TOOL_PATHS_ERR="apply_patch has too many lines after collapsing (limit $_tp_max_lines); split the patch."; return 1; }
     [[ "$line" =~ $'\r'$ ]] && line="${line:0:${#line}-1}" # not ${line%$'\r'}: quadratic on long lines
     if [[ $in_body -eq 0 ]]; then
       [[ "$line" == '*** Begin Patch' ]] || { TOOL_PATHS_ERR="apply_patch input must start with '*** Begin Patch'."; return 1; }
