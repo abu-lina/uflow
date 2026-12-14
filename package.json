@@ -29,7 +29,7 @@
     "analyze:browser": "BUNDLE_ANALYZE=browser npm run build",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "lint:shell": "node scripts/lint-shell.mjs",
+    "lint:shell": "node scripts/lint-shell.mjs scripts/lane.sh scripts/lane .claude/hooks/foreman-no-code-gate.sh .claude/hooks/ui-taste-gate.sh .claude/hooks/lib/tool-paths.sh scripts/hooks/tests/tool-paths-gates.test.sh",
     "lint:watch": "eslint . --watch",
     "lint:check": "eslint . --max-warnings 0",
     "type-check": "tsc --noEmit",
