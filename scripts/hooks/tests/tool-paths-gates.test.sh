@@ -467,7 +467,7 @@ done
 # AC3: missing jq, missing or failing lib, or no repo: the foreman gate denies and says why
 nojq="$tmpd/nojq"; mkdir -p "$nojq"
 for b in git cat dirname basename wc awk sed tr readlink head; do ln -s "$(command -v "$b")" "$nojq/$b"; done
-OUT="$(cd "$main" && PATH="$nojq" "$BASH" "$foreman" <<<"$(obj file_path "$main/scripts/a.sh")" 2>&1)"; RC=$?
+J="$(obj file_path "$main/scripts/a.sh")"; OUT="$(cd "$main" && PATH="$nojq" "$BASH" "$foreman" <<<"$J" 2>&1)"; RC=$?
 closed "AC3 foreman no jq" "jq"
 cp_gate() { rm -rf "$tmpd/g"; mkdir -p "$tmpd/g/lib"; cp "$foreman" "$uitaste" "$tmpd/g/"; }
 cp_gate
@@ -512,7 +512,7 @@ deny "AC5 foreman session cd'd into a worktree is still the foreman"
 
 # AC6: ui-taste fails open with a visible warning; Write and Edit on lane-brief*.md are gated
 rm -f "$sent"
-OUT="$(cd "$main" && PATH="$nojq" "$BASH" "$uitaste" <<<"$(obj file_path lane-brief.md)" 2>&1)"; RC=$?
+J="$(obj file_path lane-brief.md)"; OUT="$(cd "$main" && PATH="$nojq" "$BASH" "$uitaste" <<<"$J" 2>&1)"; RC=$?
 warned "AC6 ui no jq" "UI-TASTE GATE"
 cp_gate
 run "$tmpd/g/ui-taste-gate.sh" "$main" "$(obj file_path lane-brief.md)"; warned "AC6 ui lib missing" "UI-TASTE GATE"
@@ -531,12 +531,45 @@ has_tools "AC1/AC2 foreman matcher" foreman-no-code-gate.sh Write Edit MultiEdit
 run "$foreman" "$lane" "$(bj 'echo x > src/a.ts')"; allow "AC7 lane Bash write"
 run "$foreman" "$lane" "$(tj NotebookEdit notebook_path src/n.ipynb)"; allow "AC7 lane NotebookEdit"
 run "$foreman" "$lane" "$(obj file_path .claude/hooks/x.sh)"; allow "AC7 lane hooks edit"
-OUT="$(cd "$lane" && PATH="$nojq" "$BASH" "$foreman" <<<"$(obj file_path src/a.ts)" 2>&1)"; RC=$?
+J="$(obj file_path src/a.ts)"; OUT="$(cd "$lane" && PATH="$nojq" "$BASH" "$foreman" <<<"$J" 2>&1)"; RC=$?
 allow "AC7 lane no jq"
 
 # AC8: this script runs in CI
 if [[ "$(jq -r '.scripts["test:hooks"] // ""' "$repo/package.json")" == *tool-paths-gates.test.sh* ]]; then ok; else bad "AC8 npm run test:hooks runs this script"; fi
 if grep -q 'npm run test:hooks' "$repo/.github/workflows/ci.yml"; then ok; else bad "AC8 ci.yml runs npm run test:hooks"; fi
+
+# --- #1091 review round ---
+# a long Bash command must finish well inside the 10 s hook timeout (timeout = allow)
+body="$(yes 'moves logic from scripts to docs, see the issue for the full context ok' | head -n 800 | tr '\n' ' ')"
+fast "AC3 foreman 57 KB Bash command" 3000 "$foreman" "$(bj "gh pr create --body \"$body\"; echo x > src/a.ts")"
+deny_reason "AC3 foreman 57 KB Bash command still checked" "FOREMAN GATE"
+J="$(jq -nc --arg c "gh pr create --body \"$body$body\"" '{tool_name:"Bash",tool_input:{command:$c}}')"
+run "$foreman" "$main" "$J"; deny_reason "AC3 foreman Bash command over 64 KB" "too large"
+# APFS is case-insensitive: .claude/HOOKS is .claude/hooks
+for p in .claude/HOOKS/a.sh .claude/Settings.json; do
+  run "$foreman" "$main" "$(obj file_path "$main/$p")"; deny "AC5 foreman case-folded $p"
+  run "$foreman" "$main" "$(bj "echo x > $p")"; deny "AC2 foreman Bash case-folded $p"
+done
+upper_main="$(printf '%s' "$main" | tr '[:lower:]' '[:upper:]')"
+if [[ -d "$upper_main" ]]; then # only on a case-insensitive filesystem
+  run "$foreman" "$main" "$(bj "echo x > $upper_main/src/a.ts")"; deny "AC2 foreman Bash case-folded absolute repo path"
+fi
+# more common write patterns
+for c in 'cd - ; echo x > src/a.ts' 'cd nosuchdir; echo x > src/a.ts' 'echo x >| src/a.ts' '(cd src && echo x > a.ts)' \
+  'pushd src && echo x > a.ts' 'patch -p1 < /tmp/fix.diff' "find src -name '*.ts' -exec sed -i '' s/a/b/ {} +" \
+  'find src -name x -delete' 'git ls-files src | xargs sed -i s/a/b/' 'git checkout main -- src/a.ts' \
+  'git restore src/a.ts' 'curl -so src/a.ts https://example.com/x' 'curl -o src/a.ts https://example.com/x'; do
+  run "$foreman" "$main" "$(bj "$c")"; deny "AC2 foreman Bash deny: $c"
+done
+# no false denies on quoted text, heredoc bodies and read-only git apply
+for c in "gh issue comment 1 --body 'Next step -> src/a.ts'" 'gh pr create --body "moves logic from scripts > src; rm src/x"' \
+  "cat > $mem/trap_z.md <<'EOF'${nl}sed -i '' s/x/y/ src/a.ts${nl}cp .env.local .worktrees/9-x/${nl}EOF" \
+  "cat > $mem/trap_w.md <<-EOF${nl}${tab}echo x > src/a.ts${nl}${tab}EOF${nl}ls" 'git apply --check /tmp/x.diff' \
+  'git checkout -b x' 'find docs -name "*.md"' "gh pr view 1 --json body -q .body | grep -c '>'"; do
+  runh "$foreman" "$main" "$(bj "$c")"; allow "AC2 foreman Bash allow: $c"
+done
+# a heredoc ends at its delimiter: later commands are checked again
+run "$foreman" "$main" "$(bj "cat > /tmp/x <<'EOF'${nl}hi${nl}EOF${nl}echo x > src/a.ts")"; deny "AC2 foreman Bash write after heredoc"
 
 echo "passed=$pass failed=$fail"
 [[ $fail -eq 0 ]]
