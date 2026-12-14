@@ -56,7 +56,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y zsh shellcheck
 
       - name: Lint shell helpers
-        run: npm run lint:shell
+        run: npm run lint:shell && npm run lint:hooks
+
+      - name: Test hook gates
+        run: npm run test:hooks
 
       - name: Run ESLint
         run: npm run lint -- --max-warnings 131

@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# PreToolUse gate: block writing lane-brief*.md unless ui-taste was invoked.
+# PreToolUse gate (Write|Edit|MultiEdit): block writing lane-brief*.md unless ui-taste was invoked.
+# Fails open: when the hook itself is broken the edit goes through with a visible warning.
 set -euo pipefail
 
-command -v jq >/dev/null 2>&1 || exit 0
+# systemMessage is shown to the user; printf, not jq, so it works when jq is the thing missing.
+warn_open() { printf '{"systemMessage":"UI-TASTE GATE: %s; lane-brief check skipped."}\n' "$1"; exit 0; }
+# shellcheck disable=SC2154 # code is assigned inside the trap string
+trap 'code=$?; [[ $code -eq 0 ]] || warn_open "hook failed (exit $code)"' EXIT
 
+command -v jq >/dev/null 2>&1 || warn_open "jq is not installed"
+lib="$(dirname "${BASH_SOURCE[0]}")/lib/tool-paths.sh"
+[[ -f "$lib" ]] || warn_open "lib/tool-paths.sh is missing"
 # shellcheck source-path=SCRIPTDIR source=lib/tool-paths.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/tool-paths.sh"
+source "$lib"
 
 tool_paths_gate "$(cat)" "UI-TASTE GATE"
 

@@ -2,9 +2,9 @@
 # Shared decoder for PreToolUse gates. Source it; do not execute.
 #   tool_paths "$json"  fills TOOL_PATHS (array, one entry per target path) and returns:
 #     0  paths found
-#     2  object tool_input without a path (not a file edit; caller allows)
+#     2  object tool_input without a path (caller decides; see tool_paths_gate)
 #     1  rejected; TOOL_PATHS_ERR holds the reason (caller must deny)
-# Object input: .file_path // .path. String input: apply_patch text; every Add/Update/
+# Object input: first non-empty of .file_path, .notebook_path, .path. String input: apply_patch text; every Add/Update/
 # Delete target and both ends of a Move are collected.
 
 # bash 3.2 ${var#pat} / ${var%pat} are quadratic, so a path over PATH_MAX is denied before any
@@ -60,9 +60,11 @@ tool_paths() {
 
   case "$kind" in
     object)
-      # file_path wins over path; a non-string, NUL or multi-line value is rejected, not coerced.
-      p=$(printf '%s' "$1" | jq -r '.tool_input as $i | ($i.file_path | if . == null then $i.path else . end)
-        | if . == null then "" elif type == "string" and ((contains("\n") or contains("\u0000")) | not) then . else error("bad path") end' 2>/dev/null) \
+      # First non-empty key wins (an empty file_path falls through); a non-string, NUL or multi-line
+      # value is rejected, not coerced.
+      p=$(printf '%s' "$1" | jq -r '[.tool_input | .file_path, .notebook_path, .path | select(. != null and . != "")]
+        | if length == 0 then "" else .[0] end
+        | if type == "string" and ((contains("\n") or contains("\u0000")) | not) then . else error("bad path") end' 2>/dev/null) \
         || { TOOL_PATHS_ERR="tool_input path must be a single-line string."; return 1; }
       [[ -z "$p" ]] && return 2
       [[ ${#p} -le $_tp_max_path ]] || { TOOL_PATHS_ERR="tool_input path is too long (over $_tp_max_path characters)."; return 1; }
@@ -72,6 +74,16 @@ tool_paths() {
     *) TOOL_PATHS_ERR="tool_input has unsupported type '$kind'; expected an object or an apply_patch string."; return 1 ;;
   esac
 
+  # shortcut: a NUL inside a path cannot survive bash strings; jq escapes it, so reject it. Checked
+  # before the collapse below, whose command substitution would warn about (and drop) the NUL.
+  if printf '%s' "$1" | jq -e '.tool_input | contains("\u0000")' >/dev/null; then
+    TOOL_PATHS_ERR="apply_patch input contains a NUL byte."; return 1
+  fi
+  # A parser that splits lines on VT, FF or FS..US would see headers this loop does not.
+  if printf '%s' "$1" | jq -e '.tool_input | test("[\u0001-\u0008\u000b\u000c\u000e-\u001f]")' >/dev/null; then
+    TOOL_PATHS_ERR="apply_patch input contains a control character (only tab, CR and LF are allowed)."; return 1
+  fi
+
   # The bash loop costs ~50 us per line, so collapse each run of body lines (diff, hunk, context,
   # empty) to one '+' line in a single pass; indented header lookalikes stay for the loop to deny.
   # Empty lines count only once another line follows, so trailing newlines after End Patch are fine.
@@ -80,14 +92,6 @@ tool_paths() {
     e { e = 0; if (!d) print "+"; d = 1 }
     /^[-+@ ]/ { if ($0 ~ ENVIRON["TP_RE"]) { print; d = 0 } else if (!d) { print "+"; d = 1 }; next }
     { d = 0; print }')
-  # shortcut: a NUL inside a path cannot survive bash strings; jq escapes it, so reject it.
-  if printf '%s' "$1" | jq -e '.tool_input | contains("\u0000")' >/dev/null; then
-    TOOL_PATHS_ERR="apply_patch input contains a NUL byte."; return 1
-  fi
-  # A parser that splits lines on VT, FF or FS..US would see headers this loop does not.
-  if printf '%s' "$1" | jq -e '.tool_input | test("[\u0001-\u0008\u000b\u000c\u000e-\u001f]")' >/dev/null; then
-    TOOL_PATHS_ERR="apply_patch input contains a control character (only tab, CR and LF are allowed)."; return 1
-  fi
 
   while IFS= read -r line || [[ -n "$line" ]]; do
     n=$((n + 1))
@@ -134,13 +138,15 @@ tool_paths() {
 }
 
 # Run tool_paths on $1 for the gate named $2. Returns with TOOL_PATHS set when paths were
-# found; otherwise exits the gate: allow for an object without a path, deny on any error.
+# found; otherwise exits the gate: deny on any error; for an object without a path, allow,
+# or deny when $3 is "deny".
 tool_paths_gate() {
   local rc=0
   tool_paths "$1" || rc=$?
   case $rc in
     0) return 0 ;;
-    2) exit 0 ;;
+    2) [[ "${3:-}" == deny ]] && tool_paths_deny "$2: tool_input has no file path (file_path, notebook_path or path)."
+       exit 0 ;;
     *) tool_paths_deny "$2: $TOOL_PATHS_ERR"; exit 0 ;;
   esac
 }
