@@ -633,6 +633,7 @@ for c in "\"$(aa 5000)\"" "\"$(aa 8000)\"" "\"$x6k\"; echo hi > src/a.ts" "cd \"
   fast "AC3 foreman long word (${#c} chars)" 8000 "$foreman" "$J"; deny_reason "AC3 foreman long word (${#c} chars)" "over 1024"
 done
 # the settings wrapper finds the repo through CLAUDE_PROJECT_DIR when the cwd is outside any repo
+cp -R "$repo/.claude/hooks/." "$main/.claude/hooks/"
 J="$(obj file_path "$main/docs/agents/x.md")"
 OUT="$(cd "$tmpd/norepo" && CLAUDE_PROJECT_DIR="$main" bash -c "$(hook_cmd foreman-no-code-gate.sh)" <<<"$J" 2>&1)"; RC=$?
 allow "AC3 settings foreman hook from a non-repo cwd uses CLAUDE_PROJECT_DIR"

@@ -5,7 +5,9 @@
 # Fails closed: any error exits 2, which Claude Code treats as a block and shows stderr.
 # A hook killed by the harness timeout (10 s in settings.json) still fails open; no code in the hook
 # can catch that. So the hook denies on its own deadline first (FOREMAN_GATE_DEADLINE_S, at most
-# 5 s), and paths over 1024 characters are denied before any string work.
+# 5 s). The deadline is only checked between steps and one bash 3.2 ${x//} on a long string is a
+# single slow step, so every word and path over 1024 characters is denied before any string work
+# and the awk pass gets at most 64 KB.
 set -euo pipefail
 
 fail_closed() { echo "FOREMAN GATE: $1 Denying until the hook is fixed." >&2; exit 2; }
@@ -111,6 +113,7 @@ bash_protected() {
 # put the result in U (no subshell: a fork per path cost seconds on long commands).
 U=""
 unquote_home() {
+  [[ ${#1} -le 1024 ]] || bash_too_big "has a word over 1024 characters"
   local t="${1//[\"\']/}"
   t="${t#\\}"
   # shellcheck disable=SC2088,SC2016 # matching the literal text the command contains
@@ -119,10 +122,18 @@ unquote_home() {
 }
 
 # True if absolute path $1 is product code, hooks, settings, .worktrees/ or the repo root itself.
+# Case-insensitive on APFS for the path match only; option words stay case-sensitive (perl -I).
 path_protected() {
+  local rc=0
+  [[ $nocase -eq 1 ]] && shopt -s nocasematch
+  path_protected_exact "$1" || rc=$?
+  shopt -u nocasematch
+  return $rc
+}
+path_protected_exact() {
   local rel top
   resolve "$1" || return 0
-  [[ "$R" == "$root" ]] && return 0 # git checkout -- . / git restore .
+  [[ "$R" == "$root" ]] && return 0 # rm -rf . / chmod -R . on the repo root
   if [[ "$R" != "$root"/* ]]; then
     # outside the repo only the user-level gate config counts: it could switch this gate off
     case "$R" in "$home"/.claude/settings*.json | "$home"/.claude/hooks | "$home"/.claude/hooks/*) return 0 ;; esac
@@ -217,7 +228,6 @@ bash_gate() {
   local -a words
   # the awk pass runs before any deadline check, so its input is capped
   [[ ${#cmd} -le 65536 ]] || bash_too_big "is too large to check (over 64 KB)"
-  [[ $nocase -eq 1 ]] && shopt -s nocasematch
   while IFS= read -r seg; do
     check_deadline
     if [[ "$seg" == $'\001' ]]; then cwd="$cwd0" cwd_known=1 cwd_alt=""; continue; fi
@@ -226,14 +236,16 @@ bash_gate() {
       continue
     fi
     read -ra words <<<"$seg" || true
+    for t in ${words[@]+"${words[@]}"}; do [[ ${#t} -le 1024 ]] || bash_too_big "has a word over 1024 characters"; done
     # skip assignments, keywords and wrappers (sudo -u root, env -i, nice -n 5, timeout 5, time -p)
-    i=0 wrapped=0
+    i=0 wrapped=""
     while [[ $i -lt ${#words[@]} ]]; do
       t="${words[$i]}"
       if [[ "$t" =~ ^([A-Za-z_][A-Za-z0-9_]*=.*|then|do|else|if|while|until|!|\{)$ ]]; then i=$((i + 1))
-      elif [[ "$t" =~ ^\\?(sudo|env|command|exec|nohup|time|nice|timeout|stdbuf|setsid|ionice|caffeinate)$ ]]; then i=$((i + 1)) wrapped=1
-      elif [[ $wrapped -eq 1 && "$t" =~ ^-(u|g|C|U)$ ]]; then i=$((i + 2)) # sudo -u root: skip the value
-      elif [[ $wrapped -eq 1 && "$t" =~ ^(-.*|[0-9]+(\.[0-9]+)?[smhd]?)$ ]]; then i=$((i + 1))
+      elif [[ "$t" =~ ^\\?(sudo|env|command|builtin|exec|nohup|time|nice|timeout|stdbuf|setsid|ionice|caffeinate)$ ]]; then i=$((i + 1)) wrapped="${t#\\}"
+      # options that take a separate value: sudo -u root, env -u FOO, timeout -s KILL, ionice -c 3
+      elif [[ "$wrapped:$t" =~ ^(sudo:-[ugCUhpDrt]|env:-[uCS]|nice:-n|timeout:-[sk]|ionice:-[cnp])$ ]]; then i=$((i + 2))
+      elif [[ -n "$wrapped" && "$t" =~ ^(-.*|[0-9]+(\.[0-9]+)?[smhd]?)$ ]]; then i=$((i + 1))
       else break
       fi
     done
@@ -272,7 +284,7 @@ bash_gate() {
         in_place=1
         if [[ "$base" == sed || "$base" == perl ]]; then
           in_place=0
-          for t in "${words[@]:$((i + 1))}"; do [[ "$t" != -[Mm]* && "$t" =~ ^(-[a-zA-Z]*i|--in-place) ]] && in_place=1; done
+          for t in "${words[@]:$((i + 1))}"; do [[ "$t" != -[MmI]* && "$t" =~ ^(-[a-zA-Z]*i|--in-place) ]] && in_place=1; done
         fi
         [[ $in_place -eq 1 ]] || continue
         # cp, install, ln and rsync write only their destination: the last operand or -t DIR
