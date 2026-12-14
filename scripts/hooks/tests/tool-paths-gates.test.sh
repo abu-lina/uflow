@@ -616,11 +616,12 @@ for c in '\rm src/a.ts' 'sudo -n rm src/a.ts' 'sudo -u root rm src/a.ts' 'env -i
   'echo x > ~/.claude/settings.json' 'cp /tmp/s ~/.claude/settings.local.json' 'mv src/a.ts /tmp/a.ts' 'cp /tmp/x src/new.ts'; do
   runh "$foreman" "$main" "$(bj "$c")"; deny "AC2 foreman Bash deny (foreman round): $c"
 done
-# lint:shell covers the hook scripts
-lint="$(jq -r '.scripts["lint:shell"]' "$repo/package.json")"
+# the shell linter covers the hook scripts in CI (lint:hooks, next to lint:shell)
+lint="$(jq -r '.scripts["lint:hooks"] // ""' "$repo/package.json")"
 for s in .claude/hooks/foreman-no-code-gate.sh .claude/hooks/ui-taste-gate.sh .claude/hooks/lib/tool-paths.sh; do
-  if [[ "$lint" == *"$s"* ]]; then ok; else bad "lint:shell covers $s"; fi
+  if [[ "$lint" == *"$s"* ]]; then ok; else bad "lint:hooks covers $s"; fi
 done
+if grep -q 'npm run lint:hooks' "$repo/.github/workflows/ci.yml"; then ok; else bad "ci.yml runs npm run lint:hooks"; fi
 # nocasematch only on a case-insensitive filesystem
 if grep -q '/.GIT" ]] && nocase=1' "$foreman" && ! grep -q '^ *shopt -s nocasematch' "$foreman"; then ok; else bad "nocasematch limited to case-insensitive filesystems"; fi
 # a heredoc ends at its delimiter: later commands are checked again
