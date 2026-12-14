@@ -545,6 +545,10 @@ fast "AC3 foreman 57 KB Bash command" 3000 "$foreman" "$(bj "gh pr create --body
 deny_reason "AC3 foreman 57 KB Bash command still checked" "FOREMAN GATE"
 J="$(jq -nc --arg c "gh pr create --body \"$body$body\"" '{tool_name:"Bash",tool_input:{command:$c}}')"
 run "$foreman" "$main" "$J"; deny_reason "AC3 foreman Bash command over 64 KB" "too large"
+for spec in '> a ' 'cp a b '; do # worst cases under the cap: many redirects, many operands
+  J="$(jq -nc --arg c "$(yes "$spec" | head -n 15000 | tr -d '\n' | head -c 65000)" '{tool_name:"Bash",tool_input:{command:$c}}')"
+  fast "AC3 foreman 64 KB of '$spec'" 3000 "$foreman" "$J"; deny_reason "AC3 foreman 64 KB of '$spec'" "too many"
+done
 # APFS is case-insensitive: .claude/HOOKS is .claude/hooks
 for p in .claude/HOOKS/a.sh .claude/Settings.json; do
   run "$foreman" "$main" "$(obj file_path "$main/$p")"; deny "AC5 foreman case-folded $p"

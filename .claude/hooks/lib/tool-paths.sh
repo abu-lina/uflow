@@ -74,6 +74,16 @@ tool_paths() {
     *) TOOL_PATHS_ERR="tool_input has unsupported type '$kind'; expected an object or an apply_patch string."; return 1 ;;
   esac
 
+  # shortcut: a NUL inside a path cannot survive bash strings; jq escapes it, so reject it. Checked
+  # before the collapse below, whose command substitution would warn about (and drop) the NUL.
+  if printf '%s' "$1" | jq -e '.tool_input | contains("\u0000")' >/dev/null; then
+    TOOL_PATHS_ERR="apply_patch input contains a NUL byte."; return 1
+  fi
+  # A parser that splits lines on VT, FF or FS..US would see headers this loop does not.
+  if printf '%s' "$1" | jq -e '.tool_input | test("[\u0001-\u0008\u000b\u000c\u000e-\u001f]")' >/dev/null; then
+    TOOL_PATHS_ERR="apply_patch input contains a control character (only tab, CR and LF are allowed)."; return 1
+  fi
+
   # The bash loop costs ~50 us per line, so collapse each run of body lines (diff, hunk, context,
   # empty) to one '+' line in a single pass; indented header lookalikes stay for the loop to deny.
   # Empty lines count only once another line follows, so trailing newlines after End Patch are fine.
@@ -82,14 +92,6 @@ tool_paths() {
     e { e = 0; if (!d) print "+"; d = 1 }
     /^[-+@ ]/ { if ($0 ~ ENVIRON["TP_RE"]) { print; d = 0 } else if (!d) { print "+"; d = 1 }; next }
     { d = 0; print }')
-  # shortcut: a NUL inside a path cannot survive bash strings; jq escapes it, so reject it.
-  if printf '%s' "$1" | jq -e '.tool_input | contains("\u0000")' >/dev/null; then
-    TOOL_PATHS_ERR="apply_patch input contains a NUL byte."; return 1
-  fi
-  # A parser that splits lines on VT, FF or FS..US would see headers this loop does not.
-  if printf '%s' "$1" | jq -e '.tool_input | test("[\u0001-\u0008\u000b\u000c\u000e-\u001f]")' >/dev/null; then
-    TOOL_PATHS_ERR="apply_patch input contains a control character (only tab, CR and LF are allowed)."; return 1
-  fi
 
   while IFS= read -r line || [[ -n "$line" ]]; do
     n=$((n + 1))

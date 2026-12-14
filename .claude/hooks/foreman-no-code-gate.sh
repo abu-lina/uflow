@@ -72,11 +72,14 @@ allowed() {
 }
 
 # True if the Bash write target $1 lands on product code, hooks, settings or .worktrees/.
+checks=0
 bash_protected() {
   local t="${1//[\"\']/}" rel top
+  checks=$((checks + 1)); [[ $checks -le 2000 ]] || bash_too_big "has too many paths to check (over 2000)"
   case "$t" in '' | /dev/* | '&'*) return 1 ;; esac
   # shellcheck disable=SC2088,SC2016 # matching the literal text the command contains
   case "$t" in '~/'*) t="$HOME/${t#\~/}" ;; '$HOME/'*) t="$HOME/${t#\$HOME/}" ;; '${HOME}/'*) t="$HOME/${t#\$\{HOME\}/}" ;; esac
+  [[ "$t" == /* || $cwd_known -eq 1 ]] || return 0 # relative after a cd we couldn't follow
   resolve "$t" || return 0
   [[ "$R" == "$root"/* ]] || return 1 # outside the repo is out of scope for Bash
   allowed "$R" && return 1
@@ -88,49 +91,123 @@ bash_protected() {
   [[ -e "$top" || -L "$top" ]]
 }
 
+bash_too_big() { tool_paths_deny "FOREMAN GATE: Bash command $1; split it."; exit 0; }
+
 bash_deny() {
   tool_paths_deny "FOREMAN GATE: this Bash command writes to $1 (product code, hooks, settings or .worktrees/). The foreman does not write code: open a lane with scripts/lane start <issue> <slug>."
   exit 0
 }
 
-# shortcut: a pattern scan, not a shell parser. It splits on ; & | and newlines and reads redirect
-# targets and the operands of common write commands. Quoting, $(...), variables, eval and
-# interpreters (python -c, node -e) are not followed. It stops honest mistakes, not a determined
-# attacker. Upgrade: a real shell parser if that threat model changes.
+# Split a command into one simple command per line, in one linear awk pass (bash 3.2 ${x//} is
+# quadratic and a timeout counts as allow). Splits on ; & | ( ) and newlines outside quotes, starts
+# each redirect on its own line (>| and &> included), blanks operators inside quotes (so --body '-> src/x' is just text), and
+# drops heredoc bodies (TRAP notes quote commands).
+bash_segments() {
+  printf '%s\n' "$1" | LC_ALL=C awk -v sq="'" '
+    BEGIN { q = ""; hd = ""; wre = "^[" sq "\"\\\\]?[A-Za-z_][A-Za-z0-9_]*" }
+    {
+      line = $0
+      if (hd != "") { t = line; if (hdtab) sub(/^\t+/, "", t); if (t == hd) hd = ""; next }
+      n = length(line); hs = 0; prev = ""
+      for (i = 1; i <= n; i++) {
+        c = substr(line, i, 1)
+        if (q != "") {
+          if (c == q) q = ""
+          else if (q == "\"" && c == "\\") { printf "%s", c; i++; c = substr(line, i, 1) }
+          else if (c ~ /[;&|<>()]/) c = " "
+        } else if (c == "\\") { printf "%s", c; i++; c = substr(line, i, 1) }
+        else if (c == sq || c == "\"") q = c
+        else if (substr(line, i, 3) == "<<<") { printf "<<"; i += 2; c = "<" }
+        else if (substr(line, i, 2) == "<<") { hs = i; printf "<"; i++ }
+        else if (c == "&" && substr(line, i + 1, 1) == ">") c = " "
+        else if (c == "|" && prev == ">") c = " "
+        else if (c == ">" && prev != ">") printf "\n" # each redirect on its own short line
+        else if (c ~ /[;&|()]/) c = "\n"
+        printf "%s", c; prev = c
+      }
+      printf (q == "" ? "\n" : " ")
+      if (hs) {
+        r = substr(line, hs + 2); hdtab = (substr(r, 1, 1) == "-"); if (hdtab) r = substr(r, 2)
+        sub(/^[ \t]*/, "", r)
+        if (match(r, wre)) { hd = substr(r, RSTART, RLENGTH); gsub("[" sq "\"\\\\]", "", hd) }
+      }
+    }'
+}
+
+# shortcut: a pattern scan, not a shell parser. It reads redirect targets and the operands of
+# common write commands. Variables, eval, quoted bash -c strings and interpreters (python -c,
+# node -e) are not followed. It stops honest mistakes, not a determined attacker. Upgrade: a real
+# shell parser if that threat model changes.
+cwd_known=1
 bash_gate() {
-  local cmd="$1" seg rest t name base i in_place sub
-  local re='>+\|?[[:space:]]*([^[:space:]<>]*)(.*)'
-  local -a segs words
-  [[ -n "$cmd" ]] || return 0
-  cmd="${cmd//&>/ >}"
-  cmd="${cmd//$'\n'/;}"
-  IFS=$'\x1f' read -ra segs <<<"${cmd//[;&|]/$'\x1f'}"
-  for seg in "${segs[@]}"; do
-    rest="$seg"
-    while [[ "$rest" =~ $re ]]; do
-      t="${BASH_REMATCH[1]}"; rest="${BASH_REMATCH[2]}"
-      bash_protected "$t" && bash_deny "$t"
-    done
+  local cmd="$1" seg t name base i j in_place sub roots hit n=0
+  local re='^>+[[:space:]]*([^[:space:]<>]*)'
+  local -a words
+  [[ ${#cmd} -le 65536 ]] || bash_too_big "is too large to check (over 64 KB)"
+  shopt -s nocasematch # APFS is case-insensitive: .claude/HOOKS is .claude/hooks
+  while IFS= read -r seg; do
+    n=$((n + 1)); [[ $n -le 2000 ]] || bash_too_big "has too many commands to check (over 2000)"
+    if [[ "$seg" =~ $re ]]; then
+      bash_protected "${BASH_REMATCH[1]}" && bash_deny "${BASH_REMATCH[1]}"
+      continue
+    fi
     read -ra words <<<"$seg" || true
     i=0
-    while [[ $i -lt ${#words[@]} && "${words[$i]}" =~ ^([A-Za-z_][A-Za-z0-9_]*=.*|sudo|env|command|exec|nohup|time)$ ]]; do i=$((i + 1)); done
+    while [[ $i -lt ${#words[@]} && "${words[$i]}" =~ ^([A-Za-z_][A-Za-z0-9_]*=.*|sudo|env|command|exec|nohup|time|then|do|else|if|while|until|!|\{)$ ]]; do i=$((i + 1)); done
     [[ $i -lt ${#words[@]} ]] || continue
     name="${words[$i]//[\"\']/}"; base="${name##*/}"
+    if [[ "$base" == xargs ]]; then # xargs <write command>: the targets come from stdin
+      for t in "${words[@]:$((i + 1))}"; do
+        [[ "$t" == -* ]] && continue
+        is_write_cmd "${t##*/}" && bash_deny "the files piped into xargs ${t##*/}"
+        break
+      done
+      continue
+    fi
     case "$base" in
-      cd)
-        [[ -n "${words[$((i + 1))]:-}" ]] && resolve "${words[$((i + 1))]//[\"\']/}" && cwd="$R" ;;
+      cd | pushd)
+        t="${words[$((i + 1))]:-}"; t="${t//[\"\']/}"
+        if [[ -n "$t" && "$t" != -* ]] && resolve "$t" && [[ -d "$R" ]]; then cwd="$R"; else cwd_known=0; fi ;;
+      popd) cwd_known=0 ;;
       git)
         # the subcommand is the first word that isn't an option or the value of -C / -c
-        sub=""; i=$((i + 1))
-        while [[ $i -lt ${#words[@]} ]]; do
-          case "${words[$i]}" in -C | -c) i=$((i + 2)) ;; -*) i=$((i + 1)) ;; *) sub="${words[$i]}"; break ;; esac
+        sub=""; j=$((i + 1))
+        while [[ $j -lt ${#words[@]} ]]; do
+          case "${words[$j]}" in -C | -c) j=$((j + 2)) ;; -*) j=$((j + 1)) ;; *) sub="${words[$j]}"; break ;; esac
         done
-        [[ "$sub" == apply ]] && bash_deny "the working tree (git apply)" ;;
-      tee | cp | mv | rm | ln | install | truncate | touch | mkdir | rmdir | chmod | chown | rsync | patch | unlink | sed | perl | dd)
+        case "$sub" in
+          apply) [[ " ${words[*]} " =~ \ --(check|stat|numstat|summary)\  ]] || bash_deny "the working tree (git apply)" ;;
+          checkout | restore)
+            hit=0; [[ "$sub" == restore ]] && hit=1
+            for t in "${words[@]:$((j + 1))}"; do
+              [[ "$t" == -- ]] && { hit=1; continue; }
+              [[ $hit -eq 1 && "$t" != -* ]] && bash_protected "$t" && bash_deny "$t"
+            done ;;
+        esac ;;
+      patch) [[ " ${words[*]} " == *" --dry-run "* ]] || bash_deny "the working tree (patch)" ;;
+      find)
+        roots=() hit=0
+        for ((j = i + 1; j < ${#words[@]}; j++)); do
+          t="${words[$j]}"
+          case "$t" in -delete) hit=1 ;; -exec | -execdir | -ok | -okdir) is_write_cmd "${words[$((j + 1))]:-}" && hit=1 ;; esac
+          [[ ${#roots[@]} -eq $((j - i - 1)) && "$t" != [-\(\!]* ]] && roots+=("$t")
+        done
+        if [[ $hit -eq 1 ]]; then for t in ${roots[@]+"${roots[@]}"}; do bash_protected "$t" && bash_deny "$t"; done; fi ;;
+      curl | wget)
+        for ((j = i + 1; j < ${#words[@]}; j++)); do
+          t="${words[$j]}"
+          if [[ ("$base" == curl && ("$t" =~ ^-[a-z]*o$ || "$t" == --output)) || ("$base" == wget && "$t" == --output-document) ]] \
+            || [[ "$base" == wget && "$t" =~ ^-[a-z]*O$ ]]; then
+            bash_protected "${words[$((j + 1))]:-}" && bash_deny "${words[$((j + 1))]}"
+          fi
+          case "$t" in --output=* | --output-document=*) bash_protected "${t#*=}" && bash_deny "${t#*=}" ;; esac
+        done ;;
+      *)
+        is_write_cmd "$base" || continue
         in_place=1
         if [[ "$base" == sed || "$base" == perl ]]; then
           in_place=0
-          for t in "${words[@]:$((i + 1))}"; do [[ "$t" =~ ^(-[a-zA-Z]*i|--in-place) ]] && in_place=1; done
+          for t in "${words[@]:$((i + 1))}"; do [[ "$t" =~ ^(-[a-z]*i|--in-place) ]] && in_place=1; done
         fi
         [[ $in_place -eq 1 ]] || continue
         for t in "${words[@]:$((i + 1))}"; do
@@ -139,8 +216,13 @@ bash_gate() {
           bash_protected "$t" && bash_deny "$t"
         done ;;
     esac
-  done
+  done < <(bash_segments "$cmd")
   return 0
+}
+
+is_write_cmd() {
+  case "$1" in tee | cp | mv | rm | ln | install | truncate | touch | mkdir | rmdir | chmod | chown | rsync | unlink | sed | perl | dd) return 0 ;; esac
+  return 1
 }
 
 if [[ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null || true)" == Bash ]]; then
@@ -149,6 +231,7 @@ if [[ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null || true)" == Bash ]
 fi
 
 tool_paths_gate "$input" "FOREMAN GATE" deny
+shopt -s nocasematch # after the decoder: APFS is case-insensitive, so .claude/HOOKS is .claude/hooks
 
 # Every target path must be allowed; one forbidden path denies the whole edit.
 for file_path in "${TOOL_PATHS[@]}"; do
