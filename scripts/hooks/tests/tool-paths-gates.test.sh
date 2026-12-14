@@ -624,6 +624,33 @@ done
 if grep -q 'npm run lint:hooks' "$repo/.github/workflows/ci.yml"; then ok; else bad "ci.yml runs npm run lint:hooks"; fi
 # nocasematch only on a case-insensitive filesystem
 if grep -q '/.GIT" ]] && nocase=1' "$foreman" && ! grep -q '^ *shopt -s nocasematch' "$foreman"; then ok; else bad "nocasematch limited to case-insensitive filesystems"; fi
+# --- foreman round 2 ---
+# one slow string step can't be interrupted by the deadline: long words deny up front
+x6k="$(aa 6000)"
+for c in "\"$(aa 5000)\"" "\"$(aa 8000)\"" "\"$x6k\"; echo hi > src/a.ts" "cd \"$x6k\"; echo hi > src/a.ts" \
+  "git -C \"$x6k\" apply /tmp/p" "$(aa 65000)"; do
+  J="$(jq -nc --arg c "$c" '{tool_name:"Bash",tool_input:{command:$c}}')"
+  fast "AC3 foreman long word (${#c} chars)" 8000 "$foreman" "$J"; deny_reason "AC3 foreman long word (${#c} chars)" "over 1024"
+done
+# the settings wrapper finds the repo through CLAUDE_PROJECT_DIR when the cwd is outside any repo
+J="$(obj file_path "$main/docs/agents/x.md")"
+OUT="$(cd "$tmpd/norepo" && CLAUDE_PROJECT_DIR="$main" bash -c "$(hook_cmd foreman-no-code-gate.sh)" <<<"$J" 2>&1)"; RC=$?
+allow "AC3 settings foreman hook from a non-repo cwd uses CLAUDE_PROJECT_DIR"
+J="$(obj file_path "$main/src/a.ts")"
+OUT="$(cd "$tmpd/norepo" && CLAUDE_PROJECT_DIR="$main" bash -c "$(hook_cmd foreman-no-code-gate.sh)" <<<"$J" 2>&1)"; RC=$?
+deny "AC3 settings foreman hook from a non-repo cwd still denies product code"
+J="$(obj file_path "lane-brief.md")"; rm -f "$sent"
+OUT="$(cd "$tmpd/norepo" && CLAUDE_PROJECT_DIR="$main" bash -c "$(hook_cmd ui-taste-gate.sh)" <<<"$J" 2>&1)"; RC=$?
+deny_reason "AC6 settings ui hook from a non-repo cwd uses CLAUDE_PROJECT_DIR" "$UD"
+# wrapper option values and builtin
+for c in 'timeout -s KILL 5 rm src/a.ts' 'timeout -k 5 5 rm src/a.ts' 'builtin command rm src/a.ts' 'env -u FOO rm src/a.ts' \
+  'ionice -c 3 rm src/a.ts'; do
+  run "$foreman" "$main" "$(bj "$c")"; deny "AC2 foreman Bash deny (round 2): $c"
+done
+# case-sensitive option matching (nocasematch only for paths)
+for c in 'perl -I src/lib x.pl' 'perl -Isrc/lib -e 1' 'perl -Iinclude -e 1' 'git -C .worktrees/1-x -c a=b apply /tmp/p.diff'; do
+  run "$foreman" "$main" "$(bj "$c")"; allow "AC2 foreman Bash allow (round 2): $c"
+done
 # a heredoc ends at its delimiter: later commands are checked again
 run "$foreman" "$main" "$(bj "cat > /tmp/x <<'EOF'${nl}hi${nl}EOF${nl}echo x > src/a.ts")"; deny "AC2 foreman Bash write after heredoc"
 
