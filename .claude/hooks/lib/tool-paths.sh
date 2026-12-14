@@ -55,8 +55,11 @@ tool_paths() {
 
   # The bash loop costs ~50 us per line, so collapse each run of body lines (diff, hunk, context,
   # empty) to one '+' line in a single pass; indented header lookalikes stay for the loop to deny.
+  # Empty lines count only once another line follows, so trailing newlines after End Patch are fine.
   patch=$(printf '%s' "$1" | jq -r '.tool_input' | TP_RE="$indented" LC_ALL=C awk '
-    /^[-+@ ]/ || /^\r?$/ { if ($0 ~ ENVIRON["TP_RE"]) { print; d = 0 } else if (!d) { print "+"; d = 1 }; next }
+    /^\r?$/ { e = 1; next }
+    e { e = 0; if (!d) print "+"; d = 1 }
+    /^[-+@ ]/ { if ($0 ~ ENVIRON["TP_RE"]) { print; d = 0 } else if (!d) { print "+"; d = 1 }; next }
     { d = 0; print }')
   # shortcut: a NUL inside a path cannot survive bash strings; jq escapes it, so reject it.
   if printf '%s' "$1" | jq -e '.tool_input | contains("\u0000")' >/dev/null; then
@@ -65,7 +68,7 @@ tool_paths() {
 
   while IFS= read -r line || [[ -n "$line" ]]; do
     n=$((n + 1))
-    [[ $n -le $_tp_max_lines ]] || { TOOL_PATHS_ERR="apply_patch has too many header lines (over $_tp_max_lines)."; return 1; }
+    [[ $n -le $_tp_max_lines ]] || { TOOL_PATHS_ERR="apply_patch has too many lines after collapsing body runs (over $_tp_max_lines)."; return 1; }
     [[ "$line" =~ $'\r'$ ]] && line="${line:0:${#line}-1}" # not ${line%$'\r'}: quadratic on long lines
     if [[ $in_body -eq 0 ]]; then
       [[ "$line" == '*** Begin Patch' ]] || { TOOL_PATHS_ERR="apply_patch input must start with '*** Begin Patch'."; return 1; }

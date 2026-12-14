@@ -294,6 +294,17 @@ deny_reason "foreman 60k End of File lines" "too many"
 # a deny reason quoting a huge line must still be emitted (jq --arg would hit ARG_MAX and print nothing)
 run "$uitaste" "$main" "$({ printf '*** Begin Patch\n*** Add File: lane-brief.md\n+x\nx'; printf '%s' "$body"; printf '\n*** End Patch'; } | pj)"
 deny_reason "ui deny reason with 1 MB line" "non-patch line"
+# trailing newline(s) after End Patch are normal payloads; text after blank lines is still denied
+run "$foreman" "$main" "$(patch "$(P '*** Add File: scripts/a.sh
++x')${nl}")"; allow "foreman patch ending in LF"
+run "$foreman" "$main" "$(patch "$(crlf "$(P '*** Add File: scripts/a.sh
++x')")"$'\r\n')"; deny_reason "foreman patch ending in a stray CR line" "carriage return"
+run "$foreman" "$main" "$(patch "$(crlf "$(P '*** Add File: scripts/a.sh
++x')")"$'\n')"; allow "foreman patch ending in CRLF"
+run "$foreman" "$main" "$(patch "$(P '*** Add File: scripts/a.sh
++x')${nl}${nl}${nl}")"; allow "foreman patch ending in several LFs"
+run "$foreman" "$main" "$(patch "$(P '*** Add File: scripts/a.sh
++x')${nl}${nl}*** Add File: src/x.ts")"; deny_reason "foreman header after blank lines past End Patch" "after"
 # a body line between Update and Move still breaks adjacency after collapsing
 run "$foreman" "$main" "$(patch "$(P '*** Update File: scripts/a.sh
 @@
