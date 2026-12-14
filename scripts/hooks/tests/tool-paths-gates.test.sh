@@ -256,44 +256,66 @@ run "$foreman" "$main" "$(patch "$(P '*** Update File: docs/agents/a.md
 -a
 +b')")"; allow "foreman context line mentioning a header mid-line"
 
-# input over 1 MB is denied before parsing (a hook timeout counts as allow)
-# built via stdin: jq --arg would hit ARG_MAX (1 MB on macOS)
-big="$(head -c 1100000 /dev/zero | tr '\0' 'a')"
-run "$foreman" "$main" "$(printf '%s' "$(P "*** Add File: scripts/big.sh${nl}+$big")" | jq -Rsc '{tool_name:"apply_patch",tool_input:.}')"; deny_reason "foreman input over 1 MB" "too large"
-run "$uitaste" "$main" "$(printf 'src/%s' "$big" | jq -Rsc '{tool_name:"Write",tool_input:{file_path:.}}')"; deny_reason "ui object input over 1 MB" "too large"
-# input under the cap must still finish well inside the 10 s hook timeout (bash 3.2 prefix/suffix
-# expansions are quadratic, so long paths are denied and long body lines are never expanded)
-long="$(head -c 100000 /dev/zero | tr '\0' 'a')"
-fast() { # name expect-fn args...
-  local n="$1" f="$2" s=$SECONDS; shift 2; "$f" "$@"
-  if [[ $((SECONDS - s)) -lt 5 ]]; then ok; else bad "$n took $((SECONDS - s))s"; fi
-}
-timed_run() { run "$@"; }
-fast "ui obj 100 KB path" timed_run "$uitaste" "$main" "$(printf 'src/%s' "$long" | jq -Rsc '{tool_name:"Write",tool_input:{file_path:.}}')"
-deny_reason "ui obj 100 KB path" "too long"
-fast "foreman patch 100 KB path" timed_run "$foreman" "$main" "$(patch "$(P "*** Add File: scripts/$long${nl}+x")")"
-deny_reason "foreman patch 100 KB path" "too long"
-body="$(head -c 1000000 /dev/zero | tr '\0' 'a')"
-fast "foreman patch 1 MB body line" timed_run "$foreman" "$main" "$(printf '%s' "$(P "*** Add File: scripts/a.sh${nl}+$body")" | jq -Rsc '{tool_name:"apply_patch",tool_input:.}')"
-allow "foreman patch 1 MB body line"
-# many short lines under 1 MB: the bash loop costs ~50 us per line, so body runs must not reach it
+# --- caps (#1067 round 3): sized so the worst case stays far below the 10 s hook timeout,
+# because a timeout counts as allow. jq --arg would hit ARG_MAX on big inputs, so build via stdin.
 pj() { jq -Rsc '{tool_name:"apply_patch",tool_input:.}'; }
 lines() { yes "$1" | head -n "$2"; }
-fast "foreman 490k empty lines" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n*** Add File: scripts/a.md\n'; lines '' 490000; printf '*** End Patch'; } | pj)"
-allow "foreman 490k empty lines"
-fast "foreman 330k + lines" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n*** Add File: scripts/a.md\n'; lines '+' 330000; printf '*** End Patch'; } | pj)"
-allow "foreman 330k + lines"
-fast "foreman 240k context lines" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n*** Update File: scripts/a.md\n@@\n'; lines ' x' 240000; printf '*** End Patch'; } | pj)"
-allow "foreman 240k context lines"
-fast "foreman 20k Update+Move pairs" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n'; for _ in $(seq 20000); do printf '*** Update File: scripts/a\n*** Move to: scripts/b\n'; done; printf '*** End Patch'; } | pj)"
-deny_reason "foreman 20k Update+Move pairs" "too many"
-fast "foreman 250k *x lines" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n*** Add File: scripts/a.md\n'; lines '*x' 250000; printf '*** End Patch'; } | pj)"
-deny_reason "foreman 250k *x lines" "unsupported header"
-fast "foreman 60k End of File lines" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n*** Update File: scripts/a.md\n'; lines '*** End of File' 60000; printf '*** End Patch'; } | pj)"
-deny_reason "foreman 60k End of File lines" "too many"
-# a deny reason quoting a huge line must still be emitted (jq --arg would hit ARG_MAX and print nothing)
-run "$uitaste" "$main" "$({ printf '*** Begin Patch\n*** Add File: lane-brief.md\n+x\nx'; printf '%s' "$body"; printf '\n*** End Patch'; } | pj)"
-deny_reason "ui deny reason with 1 MB line" "non-patch line"
+ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
+fast() { # name max-ms gate json
+  local s el; s=$(ms); run "$3" "$main" "$4"; el=$(($(ms) - s))
+  if [[ $el -lt $2 ]]; then ok; else bad "$1 took ${el}ms (limit $2ms)"; fi
+}
+aa() { head -c "$1" /dev/zero | tr '\0' 'a'; }
+under_cap() { if [[ ${#1} -lt 65536 ]]; then ok; else bad "$2: test input is ${#1} bytes, not under the 64 KB cap"; fi; }
+
+# total input cap: 64 KB
+J="$(printf '%s' "$(P "*** Add File: scripts/big.sh${nl}+$(aa 70000)")" | pj)"
+run "$foreman" "$main" "$J"; deny_reason "foreman input over 64 KB" "split the patch"
+run "$uitaste" "$main" "$(printf 'src/%s' "$(aa 70000)" | jq -Rsc '{tool_name:"Write",tool_input:{file_path:.}}')"; deny_reason "ui object input over 64 KB" "too large"
+# the reviewer's timeout input: 250 headers with ~4082-char paths, allowed ones first, src/ last
+J="$({ printf '*** Begin Patch\n'; for i in $(seq 249); do printf '*** Add File: docs/ai/%s%s\n+x\n' "$i" "$(aa 4070)"; done; printf '*** Add File: src/%s\n+x\n*** End Patch' "$(aa 4078)"; } | pj)"
+fast "foreman 250 x 4082-char headers" 2000 "$foreman" "$J"; deny_reason "foreman 250 x 4082-char headers" "too large"
+fast "ui 250 x 4082-char headers" 2000 "$uitaste" "$J"; deny_reason "ui 250 x 4082-char headers" "too large"
+
+# per-path cap: 1024
+run "$uitaste" "$main" "$(obj file_path "src/$(aa 1100)")"; deny_reason "ui obj 1100-char path" "too long"
+run "$foreman" "$main" "$(patch "$(P "*** Add File: scripts/$(aa 1100)${nl}+x")")"; deny_reason "foreman patch 1100-char path" "too long"
+run "$foreman" "$main" "$(patch "$(P "*** Update File: scripts/a${nl}*** Move to: scripts/$(aa 1100)")")"; deny_reason "foreman Move 1100-char path" "too long"
+run "$foreman" "$main" "$(patch "$(P "*** Add File: scripts/$(aa 1016)${nl}+x")")"; allow "foreman patch 1024-char path"
+
+# worst case under the caps: as many 1024-char header paths as fit in 64 KB, forbidden one last
+J="$({ printf '*** Begin Patch\n'; for i in $(seq 10 70); do printf '*** Add File: docs/ai/%s%s\n' "$i" "$(aa 1014)"; done; printf '*** Add File: src/x.ts\n*** Add File: docs/lane-brief.md\n*** End Patch'; } | pj)"
+under_cap "$J" "worst-case headers"
+fast "foreman worst-case headers under caps" 2000 "$foreman" "$J"; deny_reason "foreman worst-case headers under caps" "$FD"
+fast "ui worst-case headers under caps" 2000 "$uitaste" "$J"; deny_reason "ui worst-case headers under caps" "$UD"
+J="$({ printf '*** Begin Patch\n'; for i in $(seq 10 39); do printf '*** Update File: docs/ai/%s%s\n*** Move to: docs/ai/m%s%s\n' "$i" "$(aa 1014)" "$i" "$(aa 1013)"; done; printf '*** End Patch'; } | pj)"
+under_cap "$J" "worst-case moves"
+fast "foreman worst-case Update+Move under caps" 2000 "$foreman" "$J"; allow "foreman worst-case Update+Move under caps"
+# many short lines under the cap: body runs are collapsed before the bash loop
+for spec in "empty::32000" "plus:+:21000" "ctx: x:16000"; do
+  IFS=: read -r name l n <<<"$spec"
+  J="$({ printf '*** Begin Patch\n*** Update File: scripts/a.md\n@@\n'; lines "$l" "$n"; printf '*** End Patch'; } | pj)"
+  under_cap "$J" "$name lines"
+  fast "foreman $n $name lines" 2000 "$foreman" "$J"; allow "foreman $n $name lines"
+done
+J="$({ printf '*** Begin Patch\n*** Update File: scripts/a.md\n'; lines '*** End of File' 3700; printf '*** End Patch'; } | pj)"
+under_cap "$J" "End of File lines"
+fast "foreman 3700 End of File lines" 2000 "$foreman" "$J"; allow "foreman 3700 End of File lines"
+J="$({ printf '*** Begin Patch\n*** Add File: scripts/a.md\n'; lines '*x' 15000; printf '*** End Patch'; } | pj)"
+fast "foreman 15k *x lines" 2000 "$foreman" "$J"; deny_reason "foreman 15k *x lines" "unsupported header"
+
+# line cap (5000 after collapsing) and target cap (1000)
+J="$({ printf '*** Begin Patch\n*** Update File: scripts/a.md\n'; for _ in $(seq 2600); do printf '+\n*** End of File\n'; done; printf '*** End Patch'; } | pj)"
+under_cap "$J" "line cap"
+run "$foreman" "$main" "$J"; deny_reason "foreman over 5000 lines" "too many hunks or files"
+J="$({ printf '*** Begin Patch\n'; lines '*** Delete File: scripts/a' 1001; printf '*** End Patch'; } | pj)"
+run "$foreman" "$main" "$J"; deny_reason "foreman 1001 targets" "too many file targets"
+J="$({ printf '*** Begin Patch\n'; lines '*** Delete File: scripts/a' 1000; printf '*** End Patch'; } | pj)"
+run "$foreman" "$main" "$J"; allow "foreman 1000 targets"
+
+# a deny reason quoting a long line is truncated and still emitted
+run "$uitaste" "$main" "$({ printf '*** Begin Patch\n*** Add File: lane-brief.md\n+x\nx'; aa 60000; printf '\n*** End Patch'; } | pj)"
+deny_reason "ui deny reason with 60 KB line" "non-patch line"
 # trailing newline(s) after End Patch are normal payloads; text after blank lines is still denied
 run "$foreman" "$main" "$(patch "$(P '*** Add File: scripts/a.sh
 +x')${nl}")"; allow "foreman patch ending in LF"
@@ -327,6 +349,28 @@ for r in run runc; do
     done
   done
 done
+for r in run runc; do
+  for gate in "$foreman" "$uitaste"; do
+    g="$(basename "$gate" .sh) $r"
+    run=$r
+    for ws in "$nbsp" "$nel"; do
+      $run "$gate" "$main" "$(patch "$(P "*** Add File: docs/agents/ok.md${nl}+hi${nl} ${ws}*** Add File: lane-brief.md${nl}+x")")"; deny_reason "$g space+$(printf '%s' "$ws" | od -An -tx1 | tr -d ' ') indented header" "indented"
+    done
+    $run "$gate" "$main" "$(patch "$(P "*** Update File: docs/agents/ok.md${nl}@@${nl}   *** Move to: lane-brief.md")")"; deny_reason "$g spaces-only indented Move" "indented"
+  done
+done
+# context lines that quote patch syntax (code, docs) are ordinary content
+run "$foreman" "$main" "$(patch "$(P "*** Update File: docs/agents/a.md${nl}@@${nl}      '*** End Patch') seen_end=1 ;;${nl}    \"*** Add File: x\"${nl}  - *** Delete File: y${nl}-a${nl}+b")")"; allow "foreman quoted header in context lines"
+run "$uitaste" "$main" "$(patch "$(P "*** Update File: docs/agents/a.md${nl}@@${nl}      '*** Add File: lane-brief.md'${nl}-a${nl}+b")")"; allow "ui quoted header in context line"
+
+# C0 control characters (other than tab, CR, LF) are denied anywhere in a patch
+for c in 01 08 0b 0c 1c 1d 1e 1f; do
+  ch="$(printf '%b' "\\x$c")"
+  run "$foreman" "$main" "$(patch "$(P "*** Add File: scripts/a.sh${nl}+a${ch}b")")"; deny_reason "foreman C0 0x$c in body" "control character"
+  run "$uitaste" "$main" "$(patch "$(P "*** Add File: docs/a${ch}lane-brief.md${nl}+x")")"; deny_reason "ui C0 0x$c in header" "control character"
+done
+run "$foreman" "$main" "$(patch "$(P "*** Add File: scripts/a.sh${nl}+a${tab}b")")"; allow "foreman tab in body allowed"
+
 run "$foreman" "$main" "$(patch "$(P '*** Add File: docs/agents/Übersicht.md
 +x')")"; allow "foreman non-ASCII path still allowed"
 
@@ -340,7 +384,14 @@ gate_rc "$(patch 'hello')"; deny_reason "helper denies malformed with gate prefi
 for gate in "$foreman" "$uitaste"; do
   if grep -q 'tool_paths_gate ' "$gate" && ! grep -q 'rc -eq' "$gate"; then ok; else bad "$(basename "$gate") uses shared helper"; fi
 done
-if grep -q 'shopt -u nocasematch' "$uitaste"; then ok; else bad "ui-taste resets nocasematch after loop"; fi
+# nocasematch is on only for the lane-brief loop: Lane-Brief.md is caught, and the shell state the
+# gate leaves behind (seen by an EXIT trap in the same shell) is case-sensitive again
+nc_run() { OUT="$(cd "$main" && printf '%s' "$1" | bash -c 'trap "shopt -q nocasematch && echo NOCASEMATCH-STILL-ON" EXIT; source "$1"' _ "$uitaste" 2>&1)"; RC=$?; }
+rm -f "$sent"
+nc_run "$(obj file_path "docs/Lane-Brief.md")"
+if [[ "$(printf '%s' "$OUT" | grep -v NOCASEMATCH)" == *"$UD"* && "$OUT" != *NOCASEMATCH-STILL-ON* ]]; then ok; else bad "ui nocasematch: mixed case caught, reset after loop"; fi
+nc_run "$(obj file_path "docs/readme.md")"
+if [[ -z "$OUT" ]]; then ok; else bad "ui nocasematch reset on the early-exit path"; fi
 
 echo "passed=$pass failed=$fail"
 [[ $fail -eq 0 ]]
