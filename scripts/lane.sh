@@ -45,18 +45,19 @@ _lane_check_main() {
   # Block dirty checkouts and ensure local main is in sync with origin/main.
   local git_dir unpushed behind
   git_dir="$(git rev-parse --git-dir)" || return 1
-  for stale in REBASE_HEAD MERGE_HEAD; do
-    if [[ -f "$git_dir/$stale" ]]; then
-      rm -f "$git_dir/$stale"
-      printf 'removed stale %s from previous session\n' "$stale"
-    fi
-  done
-  for stale_dir in rebase-merge rebase-apply; do
-    if [[ -d "$git_dir/$stale_dir" ]]; then
-      rm -rf "${git_dir:?}/$stale_dir"
-      printf 'removed stale %s/ from previous session\n' "$stale_dir"
-    fi
-  done
+  # Refuse rather than delete: the state may hold conflict resolutions and a rebase todo list (#69).
+  local op=""
+  if [[ -f "$git_dir/rebase-apply/applying" ]]; then
+    op=am
+  elif [[ -d "$git_dir/rebase-merge" || -d "$git_dir/rebase-apply" ]]; then
+    op=rebase
+  elif [[ -f "$git_dir/MERGE_HEAD" ]]; then
+    op=merge
+  fi
+  if [[ -n "$op" ]]; then
+    printf '%s in progress in the main checkout; finish it, or run "git %s --abort" if it is stale, before starting a lane; --abort discards the conflict resolutions and todo list made so far\n' "$op" "$op" >&2
+    return 1
+  fi
   # Block lane start when there are uncommitted changes outside .worktrees/.
   local dirty
   dirty="$(git status --porcelain | grep -Ev '^\?\? \.worktrees/')" || true
@@ -69,8 +70,8 @@ _lane_check_main() {
     printf 'no local main branch; run "git checkout main" once to create it\n' >&2
     return 1
   fi
-  unpushed="$(git log --oneline origin/main..main)" || return 1
-  behind="$(git log --oneline main..origin/main)" || return 1
+  unpushed="$(git log --oneline refs/remotes/origin/main..refs/heads/main)" || return 1
+  behind="$(git log --oneline refs/heads/main..refs/remotes/origin/main)" || return 1
   if [[ -n "$unpushed" && -n "$behind" ]]; then
     printf 'local main and origin/main have diverged; resolve manually before starting a lane\n' >&2
     return 1
@@ -78,8 +79,34 @@ _lane_check_main() {
   if [[ -n "$behind" ]]; then
     local n
     n="$(printf '%s\n' "$behind" | wc -l | tr -d ' ')"
-    git update-ref refs/heads/main origin/main ||
-      { printf 'could not fast-forward local main to origin/main\n' >&2; return 1; }
+    # update-ref on the checked-out branch moves HEAD but leaves index and files stale (#67).
+    if [[ "$(git symbolic-ref -q --short HEAD)" == main ]]; then
+      # merge silently overwrites an ignored local file at a path origin/main starts tracking.
+      # --no-renames: a rename onto the path must count as an add. Fails closed on git errors;
+      # check-ignore exits 1 when nothing matches.
+      local top clobbered
+      top="$(git rev-parse --show-toplevel)" || return 1
+      clobbered="$(
+        set -o pipefail
+        git -C "$top" diff -z --no-renames --name-only --diff-filter=A HEAD refs/remotes/origin/main |
+          { git -C "$top" check-ignore -z --stdin; (( $? <= 1 )); } |
+          while IFS= read -r -d '' f; do
+            if [[ -e "$top/$f" || -L "$top/$f" ]]; then printf '  %s\n' "$f"; fi
+          done
+      )" || { printf 'could not check incoming files against local ignored files; not fast-forwarding\n' >&2; return 1; }
+      if [[ -n "$clobbered" ]]; then
+        printf 'origin/main adds files you have locally as ignored files; move them aside before starting a lane:\n%s\n' "$clobbered" >&2
+        return 1
+      fi
+      git merge -q --ff-only refs/remotes/origin/main ||
+        { printf 'could not fast-forward local main to origin/main\n' >&2; return 1; }
+    else
+      # Unlike update-ref, fetch refuses when main is checked out in another worktree.
+      git fetch -q . refs/remotes/origin/main:refs/heads/main || {
+        printf 'could not fast-forward local main to origin/main; if main is checked out in another worktree, update it there\n' >&2
+        return 1
+      }
+    fi
     printf 'fast-forwarded local main by %s commit(s)\n' "$n"
     return 0
   fi
