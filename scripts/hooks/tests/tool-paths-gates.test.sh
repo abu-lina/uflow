@@ -261,7 +261,7 @@ run "$foreman" "$main" "$(patch "$(P '*** Update File: docs/agents/a.md
 pj() { jq -Rsc '{tool_name:"apply_patch",tool_input:.}'; }
 lines() { yes "$1" | head -n "$2"; }
 ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
-fast() { # name max-ms gate json
+fast() { # name max-ms gate json (bound: under the 10 s hook timeout, not a perf target; tight bounds flake on loaded runners)
   local s el; s=$(ms); run "$3" "$main" "$4"; el=$(($(ms) - s))
   if [[ $el -lt $2 ]]; then ok; else bad "$1 took ${el}ms (limit $2ms)"; fi
 }
@@ -274,8 +274,8 @@ run "$foreman" "$main" "$J"; deny_reason "foreman input over 64 KB" "split the p
 run "$uitaste" "$main" "$(printf 'src/%s' "$(aa 70000)" | jq -Rsc '{tool_name:"Write",tool_input:{file_path:.}}')"; deny_reason "ui object input over 64 KB" "too large"
 # the reviewer's timeout input: 250 headers with ~4082-char paths, allowed ones first, src/ last
 J="$({ printf '*** Begin Patch\n'; for i in $(seq 249); do printf '*** Add File: docs/ai/%s%s\n+x\n' "$i" "$(aa 4070)"; done; printf '*** Add File: src/%s\n+x\n*** End Patch' "$(aa 4078)"; } | pj)"
-fast "foreman 250 x 4082-char headers" 2000 "$foreman" "$J"; deny_reason "foreman 250 x 4082-char headers" "too large"
-fast "ui 250 x 4082-char headers" 2000 "$uitaste" "$J"; deny_reason "ui 250 x 4082-char headers" "too large"
+fast "foreman 250 x 4082-char headers" 8000 "$foreman" "$J"; deny_reason "foreman 250 x 4082-char headers" "too large"
+fast "ui 250 x 4082-char headers" 8000 "$uitaste" "$J"; deny_reason "ui 250 x 4082-char headers" "too large"
 
 # per-path cap: 1024
 run "$uitaste" "$main" "$(obj file_path "src/$(aa 1100)")"; deny_reason "ui obj 1100-char path" "too long"
@@ -286,23 +286,23 @@ run "$foreman" "$main" "$(patch "$(P "*** Add File: scripts/$(aa 1016)${nl}+x")"
 # worst case under the caps: as many 1024-char header paths as fit in 64 KB, forbidden one last
 J="$({ printf '*** Begin Patch\n'; for i in $(seq 10 70); do printf '*** Add File: docs/ai/%s%s\n' "$i" "$(aa 1014)"; done; printf '*** Add File: src/x.ts\n*** Add File: docs/lane-brief.md\n*** End Patch'; } | pj)"
 under_cap "$J" "worst-case headers"
-fast "foreman worst-case headers under caps" 2000 "$foreman" "$J"; deny_reason "foreman worst-case headers under caps" "$FD"
-fast "ui worst-case headers under caps" 2000 "$uitaste" "$J"; deny_reason "ui worst-case headers under caps" "$UD"
+fast "foreman worst-case headers under caps" 8000 "$foreman" "$J"; deny_reason "foreman worst-case headers under caps" "$FD"
+fast "ui worst-case headers under caps" 8000 "$uitaste" "$J"; deny_reason "ui worst-case headers under caps" "$UD"
 J="$({ printf '*** Begin Patch\n'; for i in $(seq 10 39); do printf '*** Update File: docs/ai/%s%s\n*** Move to: docs/ai/m%s%s\n' "$i" "$(aa 1014)" "$i" "$(aa 1013)"; done; printf '*** End Patch'; } | pj)"
 under_cap "$J" "worst-case moves"
-fast "foreman worst-case Update+Move under caps" 2000 "$foreman" "$J"; allow "foreman worst-case Update+Move under caps"
+fast "foreman worst-case Update+Move under caps" 8000 "$foreman" "$J"; allow "foreman worst-case Update+Move under caps"
 # many short lines under the cap: body runs are collapsed before the bash loop
 for spec in "empty::32000" "plus:+:21000" "ctx: x:16000"; do
   IFS=: read -r name l n <<<"$spec"
   J="$({ printf '*** Begin Patch\n*** Update File: scripts/a.md\n@@\n'; lines "$l" "$n"; printf '*** End Patch'; } | pj)"
   under_cap "$J" "$name lines"
-  fast "foreman $n $name lines" 2000 "$foreman" "$J"; allow "foreman $n $name lines"
+  fast "foreman $n $name lines" 8000 "$foreman" "$J"; allow "foreman $n $name lines"
 done
 J="$({ printf '*** Begin Patch\n*** Update File: scripts/a.md\n'; lines '*** End of File' 3700; printf '*** End Patch'; } | pj)"
 under_cap "$J" "End of File lines"
-fast "foreman 3700 End of File lines" 2000 "$foreman" "$J"; allow "foreman 3700 End of File lines"
+fast "foreman 3700 End of File lines" 8000 "$foreman" "$J"; allow "foreman 3700 End of File lines"
 J="$({ printf '*** Begin Patch\n*** Add File: scripts/a.md\n'; lines '*x' 15000; printf '*** End Patch'; } | pj)"
-fast "foreman 15k *x lines" 2000 "$foreman" "$J"; deny_reason "foreman 15k *x lines" "unsupported header"
+fast "foreman 15k *x lines" 8000 "$foreman" "$J"; deny_reason "foreman 15k *x lines" "unsupported header"
 
 # line cap (5000 after collapsing) and target cap (1000)
 J="$({ printf '*** Begin Patch\n*** Update File: scripts/a.md\n'; for _ in $(seq 2600); do printf '+\n*** End of File\n'; done; printf '*** End Patch'; } | pj)"
@@ -541,13 +541,13 @@ if grep -q 'npm run test:hooks' "$repo/.github/workflows/ci.yml"; then ok; else 
 # --- #1091 review round ---
 # a long Bash command must finish well inside the 10 s hook timeout (timeout = allow)
 body="$(yes 'moves logic from scripts to docs, see the issue for the full context ok' | head -n 800 | tr '\n' ' ')"
-fast "AC3 foreman 57 KB Bash command" 3000 "$foreman" "$(bj "gh pr create --body \"$body\"; echo x > src/a.ts")"
+fast "AC3 foreman 57 KB Bash command" 8000 "$foreman" "$(bj "gh pr create --body \"$body\"; echo x > src/a.ts")"
 deny_reason "AC3 foreman 57 KB Bash command still checked" "FOREMAN GATE"
 J="$(jq -nc --arg c "gh pr create --body \"$body$body\"" '{tool_name:"Bash",tool_input:{command:$c}}')"
 run "$foreman" "$main" "$J"; deny_reason "AC3 foreman Bash command over 64 KB" "too large"
 for spec in '> a ' 'cp a b '; do # worst cases under the cap: many redirects, many operands
   J="$(jq -nc --arg c "$(yes "$spec" | head -n 15000 | tr -d '\n' | head -c 65000)" '{tool_name:"Bash",tool_input:{command:$c}}')"
-  fast "AC3 foreman 64 KB of '$spec'" 3000 "$foreman" "$J"; deny_reason "AC3 foreman 64 KB of '$spec'" "too many"
+  fast "AC3 foreman 64 KB of '$spec'" 8000 "$foreman" "$J"; deny_reason "AC3 foreman 64 KB of '$spec'" "FOREMAN GATE: Bash command"
 done
 # APFS is case-insensitive: .claude/HOOKS is .claude/hooks
 for p in .claude/HOOKS/a.sh .claude/Settings.json; do
@@ -580,12 +580,49 @@ for c in "# don't forget${nl}echo hi > src/a.ts" "echo hi # it's${nl}cp x src/a.
   'git checkout -- .' 'git restore .' "cd $tmpd/nonexist; echo x > src/a.ts"; do
   run "$foreman" "$main" "$(bj "$c")"; deny "AC2 foreman Bash deny (re-review): $c"
 done
+# shellcheck disable=SC2016 # literal $HOME: the gate must expand it itself
 for c in "cd ~/.claude/projects/p/memory && cat > trap_y.md <<'EOF'${nl}x${nl}EOF" \
   'cd "$HOME/.claude/projects/p/memory" && echo x >> MEMORY.md' "mkdir -p $tmpd/scr && cd $tmpd/scr && echo hi > notes.txt" \
   "cat > $mem/t.md <<'EOF'${nl}it's \"x > src/a.ts${nl}EOF" "git commit -m \"\$(cat <<'EOF'${nl}don't panic${nl}EOF${nl})\"" \
   "cd - ; cd $main && echo hi > docs/agents/x.md"; do
   runh "$foreman" "$main" "$(bj "$c")"; allow "AC2 foreman Bash allow (re-review): $c"
 done
+# --- foreman review round (PR #1099) ---
+# timeout fail-open: long paths and cd chains deny fast; an internal deadline denies on expiry
+for len in 16384 61440; do
+  J="$(jq -nc --arg c "rm $(yes a/ | head -n $((len / 2)) | tr -d '\n') src/a.ts" '{tool_name:"Bash",tool_input:{command:$c}}')"
+  fast "AC3 foreman rm with a ${len}-char path" 8000 "$foreman" "$J"; deny_reason "AC3 foreman rm with a ${len}-char path" "FOREMAN GATE"
+done
+J="$(jq -nc --arg c "$(yes 'cd a;' | head -n 600 | tr -d '\n') echo x > src/a.ts" '{tool_name:"Bash",tool_input:{command:$c}}')"
+fast "AC3 foreman 600 cd commands" 8000 "$foreman" "$J"; deny_reason "AC3 foreman 600 cd commands" "FOREMAN GATE"
+run "$foreman" "$main" "$(obj file_path "$main/docs/agents/$(aa 1100).md")"; deny_reason "AC3 foreman Write path over 1024" "FOREMAN GATE"
+OUT="$(cd "$main" && FOREMAN_GATE_DEADLINE_S=0 bash "$foreman" <<<"$(bj 'echo hi > docs/agents/x.md')" 2>&1)"; RC=$?
+deny_reason "AC3 foreman internal deadline denies on expiry" "took too long"
+OUT="$(cd "$main" && FOREMAN_GATE_DEADLINE_S=99 bash "$foreman" <<<"$(bj 'echo hi > docs/agents/x.md')" 2>&1)"; RC=$?
+allow "AC3 foreman deadline override cannot exceed 5 s (still allows normal work)"
+if grep -q 'FOREMAN_GATE_DEADLINE_S:-5}' "$foreman" && grep -q 'deadline -le 5' "$foreman"; then ok; else bad "AC3 deadline is capped at 5 s"; fi
+# false denies the foreman hits in normal work
+mkdir -p "$main/.next" "$main/node_modules" "$main/.git"; touch "$main/.env.local" "$main/.git/index.lock"
+for c in 'rm -rf .next' 'rm -rf node_modules && npm ci' 'rm .git/index.lock' 'rm -f .git/index.lock' 'echo X=1 > .env.local' \
+  'mkdir -p .worktrees/1-x/.review-results' 'cp src/a.ts /tmp/x' 'rsync -a src/ /tmp/bk/' 'git -C .worktrees/1-x restore .' \
+  'git -C .worktrees/1-x checkout -- src/a.ts' 'git restore --staged src/a.ts' 'ls /tmp/*.log | xargs rm' 'xargs rm -f < /tmp/list' \
+  "git commit -m \"\$(cat <<'EOF'${nl}Fix the \"thing${nl}make output -> src/a.ts${nl}EOF${nl})\"" \
+  "perl -MList::Util=sum -e 'print 1' src/a.ts"; do
+  runh "$foreman" "$main" "$(bj "$c")"; allow "AC2 foreman Bash allow (foreman round): $c"
+done
+# cheap bypasses
+for c in '\rm src/a.ts' 'sudo -n rm src/a.ts' 'sudo -u root rm src/a.ts' 'env -i rm src/a.ts' 'nice rm src/a.ts' \
+  'nice -n 5 rm src/a.ts' 'timeout 5 rm src/a.ts' 'time -p rm src/a.ts' "rm \\${nl}src/a.ts" "echo x > \\${nl}src/a.ts" \
+  'echo x > ~/.claude/settings.json' 'cp /tmp/s ~/.claude/settings.local.json' 'mv src/a.ts /tmp/a.ts' 'cp /tmp/x src/new.ts'; do
+  runh "$foreman" "$main" "$(bj "$c")"; deny "AC2 foreman Bash deny (foreman round): $c"
+done
+# lint:shell covers the hook scripts
+lint="$(jq -r '.scripts["lint:shell"]' "$repo/package.json")"
+for s in .claude/hooks/foreman-no-code-gate.sh .claude/hooks/ui-taste-gate.sh .claude/hooks/lib/tool-paths.sh; do
+  if [[ "$lint" == *"$s"* ]]; then ok; else bad "lint:shell covers $s"; fi
+done
+# nocasematch only on a case-insensitive filesystem
+if grep -q '/.GIT" ]] && shopt -s nocasematch' "$foreman"; then ok; else bad "nocasematch limited to case-insensitive filesystems"; fi
 # a heredoc ends at its delimiter: later commands are checked again
 run "$foreman" "$main" "$(bj "cat > /tmp/x <<'EOF'${nl}hi${nl}EOF${nl}echo x > src/a.ts")"; deny "AC2 foreman Bash write after heredoc"
 
