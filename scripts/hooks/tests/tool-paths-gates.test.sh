@@ -572,6 +572,20 @@ for c in "gh issue comment 1 --body 'Next step -> src/a.ts'" 'gh pr create --bod
   'git checkout -b x' 'find docs -name "*.md"' "gh pr view 1 --json body -q .body | grep -c '>'"; do
   runh "$foreman" "$main" "$(bj "$c")"; allow "AC2 foreman Bash allow: $c"
 done
+# re-review: quote or heredoc state must never hide later commands
+for c in "# don't forget${nl}echo hi > src/a.ts" "echo hi # it's${nl}cp x src/a.ts" "# don't${nl}echo > src/a.ts${nl}# it's" \
+  "echo \$'a\\'b'; cp x src/a.ts" "cat <<END-NOTE${nl}body${nl}END-NOTE${nl}cp x src/a.ts" \
+  "echo \$(( mask << shift ))${nl}cp x src/a.ts" \
+  "git commit -m \"\$(cat <<'EOF'${nl}fix 12\" screens${nl}EOF${nl})\" && sed -i s/a/b/ src/a.ts" \
+  'git checkout -- .' 'git restore .' "cd $tmpd/nonexist; echo x > src/a.ts"; do
+  run "$foreman" "$main" "$(bj "$c")"; deny "AC2 foreman Bash deny (re-review): $c"
+done
+for c in "cd ~/.claude/projects/p/memory && cat > trap_y.md <<'EOF'${nl}x${nl}EOF" \
+  'cd "$HOME/.claude/projects/p/memory" && echo x >> MEMORY.md' "mkdir -p $tmpd/scr && cd $tmpd/scr && echo hi > notes.txt" \
+  "cat > $mem/t.md <<'EOF'${nl}it's \"x > src/a.ts${nl}EOF" "git commit -m \"\$(cat <<'EOF'${nl}don't panic${nl}EOF${nl})\"" \
+  "cd - ; cd $main && echo hi > docs/agents/x.md"; do
+  runh "$foreman" "$main" "$(bj "$c")"; allow "AC2 foreman Bash allow (re-review): $c"
+done
 # a heredoc ends at its delimiter: later commands are checked again
 run "$foreman" "$main" "$(bj "cat > /tmp/x <<'EOF'${nl}hi${nl}EOF${nl}echo x > src/a.ts")"; deny "AC2 foreman Bash write after heredoc"
 
