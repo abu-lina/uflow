@@ -59,7 +59,7 @@ run "$foreman" "$main" "$(patch "$(P '*** Delete File: docs/agents/old.md')")"; 
 # --- multi-file ---
 run "$foreman" "$main" "$(patch "$(P '*** Add File: scripts/a.sh
 +x
-*** Update File: .claude/hooks/b.sh
+*** Update File: .claude/agents/b.md
 @@
 -a
 +b

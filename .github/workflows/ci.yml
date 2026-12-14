@@ -58,6 +58,9 @@ jobs:
       - name: Lint shell helpers
         run: npm run lint:shell
 
+      - name: Test hook gates
+        run: npm run test:hooks
+
       - name: Run ESLint
         run: npm run lint -- --max-warnings 131
 
