@@ -12,26 +12,37 @@ root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 # If we're inside a worktree, this is a lane — allow everything.
 [[ "$root" == */.worktrees/* ]] && exit 0
 
-input=$(cat)
-file_path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_input.path // ""')
-[[ -z "$file_path" ]] && exit 0
+# shellcheck source-path=SCRIPTDIR source=lib/tool-paths.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/tool-paths.sh"
 
-# Resolve to a path relative to the repo root.
-# Strip the root prefix; if file_path doesn't start with root, use it as-is.
-rel="${file_path#"$root"/}"
+tool_paths_gate "$(cat)" "FOREMAN GATE"
 
-# Allowed paths the foreman may edit (docs, scripts, agent config, learnings).
-case "$rel" in
-  AGENTS.md)                  exit 0 ;;
-  docs/agents/*)              exit 0 ;;
-  docs/ai/*)                  exit 0 ;;
-  docs/adr/*)                 exit 0 ;;
-  scripts/*)                  exit 0 ;;
-  .claude/*)                  exit 0 ;;
-  reference/*)                exit 0 ;;
-  .github/*)                  exit 0 ;;
-  *.md)                       exit 0 ;;  # any markdown at repo root (README, etc.)
-esac
+# Every target path must be allowed; one forbidden path denies the whole edit.
+forbidden=0
+for file_path in "${TOOL_PATHS[@]}"; do
+  # Resolve to a path relative to the repo root.
+  # Strip the root prefix; if file_path doesn't start with root, use it as-is.
+  rel="${file_path#"$root"/}"
+
+  # ".." segments would let scripts/../src/x.ts pass the allowlist.
+  case "/$rel/" in */../*) rel="/forbidden" ;; esac
+
+  # Allowed paths the foreman may edit (docs, scripts, agent config, learnings).
+  case "$rel" in
+    AGENTS.md)                  continue ;;
+    docs/agents/*)              continue ;;
+    docs/ai/*)                  continue ;;
+    docs/adr/*)                 continue ;;
+    scripts/*)                  continue ;;
+    .claude/*)                  continue ;;
+    reference/*)                continue ;;
+    .github/*)                  continue ;;
+    *.md)                       continue ;;  # any markdown at repo root (README, etc.)
+  esac
+  forbidden=1
+  break
+done
+[[ $forbidden -eq 1 ]] || exit 0
 
 jq -n '{
   "hookSpecificOutput": {
