@@ -4,9 +4,10 @@ import { expect, test, TEST_EMAIL, TEST_PASSWORD } from './fixtures';
 
 const PROFILE_MENU = '[data-testid="profile-menu-trigger"]';
 const LOGOUT_BUTTON = '[data-testid="logout-button"]';
-const EMAIL_INPUT = 'input[type="email"]';
-const PASSWORD_INPUT = 'input[type="password"]';
-const SUBMIT_BUTTON = 'button[type="submit"]';
+// :visible skips React's hidden streamed copy of the form (#1090); users never see it.
+const EMAIL_INPUT = 'input[type="email"]:visible';
+const PASSWORD_INPUT = 'input[type="password"]:visible';
+const SUBMIT_BUTTON = 'button[type="submit"]:visible';
 
 async function login(page: Page): Promise<void> {
   // 'load' (not the default commit) so hydration is complete before we click
@@ -40,7 +41,7 @@ test.describe('authentication', () => {
 
       w.__maxVisibleEmailInputs = 0;
       new MutationObserver(() => {
-        const visible = [...document.querySelectorAll('input[type="email"]')].filter(
+        const visible = Array.from(document.querySelectorAll('input[type="email"]')).filter(
           (el) => (el as HTMLElement).offsetParent !== null,
         ).length;
         w.__maxVisibleEmailInputs = Math.max(w.__maxVisibleEmailInputs, visible);
