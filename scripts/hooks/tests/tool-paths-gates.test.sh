@@ -307,7 +307,7 @@ fast "foreman 15k *x lines" 2000 "$foreman" "$J"; deny_reason "foreman 15k *x li
 # line cap (5000 after collapsing) and target cap (1000)
 J="$({ printf '*** Begin Patch\n*** Update File: scripts/a.md\n'; for _ in $(seq 2600); do printf '+\n*** End of File\n'; done; printf '*** End Patch'; } | pj)"
 under_cap "$J" "line cap"
-run "$foreman" "$main" "$J"; deny_reason "foreman over 5000 lines" "too many hunks or files"
+run "$foreman" "$main" "$J"; deny_reason "foreman over 5000 lines" "too many lines after collapsing"
 J="$({ printf '*** Begin Patch\n'; lines '*** Delete File: scripts/a' 1001; printf '*** End Patch'; } | pj)"
 run "$foreman" "$main" "$J"; deny_reason "foreman 1001 targets" "too many file targets"
 J="$({ printf '*** Begin Patch\n'; lines '*** Delete File: scripts/a' 1000; printf '*** End Patch'; } | pj)"
@@ -362,6 +362,30 @@ done
 # context lines that quote patch syntax (code, docs) are ordinary content
 run "$foreman" "$main" "$(patch "$(P "*** Update File: docs/agents/a.md${nl}@@${nl}      '*** End Patch') seen_end=1 ;;${nl}    \"*** Add File: x\"${nl}  - *** Delete File: y${nl}-a${nl}+b")")"; allow "foreman quoted header in context lines"
 run "$uitaste" "$main" "$(patch "$(P "*** Update File: docs/agents/a.md${nl}@@${nl}      '*** Add File: lane-brief.md'${nl}-a${nl}+b")")"; allow "ui quoted header in context line"
+
+# every Rust char::is_whitespace character, before a header in three placements, is denied
+# (a real parser trims all of them); CR first, by name, since round 3 missed it
+rm -f "$sent"
+ws_table=($'\x09' $'\x0a' $'\x0b' $'\x0c' $'\x0d' ' ' "${nel}" "${nbsp}" $'\xe1\x9a\x80' $'\xe2\x80\x80' $'\xe2\x80\x81'
+  $'\xe2\x80\x82' $'\xe2\x80\x83' $'\xe2\x80\x84' $'\xe2\x80\x85' $'\xe2\x80\x86' $'\xe2\x80\x87' $'\xe2\x80\x88' $'\xe2\x80\x89'
+  $'\xe2\x80\x8a' $'\xe2\x80\xa8' $'\xe2\x80\xa9' $'\xe2\x80\xaf' $'\xe2\x81\x9f' $'\xe3\x80\x80')
+for r in run runc; do
+  for gate in "$foreman" "$uitaste"; do
+    g="$(basename "$gate" .sh) $r"; run=$r
+    if [[ "$gate" == "$foreman" ]]; then target="src/evil.ts"; else target="docs/lane-brief.md"; fi
+    for pre in " ${cr}" " ${tab}${cr}" "${tab}${cr}" "${cr} "; do
+      $run "$gate" "$main" "$(patch "$(P "*** Add File: docs/agents/ok.md${nl}+x${nl}${pre}*** Add File: ${target}${nl}+boom")")"
+      deny "$g CR lookalike $(printf '%s' "$pre" | od -An -tx1 | tr -d ' ')"
+    done
+    for c in "${ws_table[@]}"; do
+      cx="$(printf '%s' "$c" | od -An -tx1 | tr -d ' ')"
+      for pre in " $c" "$c " "$c$c"; do
+        $run "$gate" "$main" "$(patch "$(P "*** Add File: docs/agents/ok.md${nl}+x${nl}${pre}*** Add File: ${target}${nl}+boom")")"
+        deny "$g whitespace $cx lookalike ($(printf '%s' "$pre" | od -An -tx1 | tr -d ' '))"
+      done
+    done
+  done
+done
 
 # C0 control characters (other than tab, CR, LF) are denied anywhere in a patch
 for c in 01 08 0b 0c 1c 1d 1e 1f; do
