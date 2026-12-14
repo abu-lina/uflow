@@ -60,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/.claude/hooks/ui-taste-gate.sh\" || echo '{\"systemMessage\":\"UI-TASTE GATE: hook failed to run; lane-brief check skipped.\"}'",
+            "command": "bash \"$(git -C \"${CLAUDE_PROJECT_DIR:-.}\" rev-parse --show-toplevel 2>/dev/null || git rev-parse --show-toplevel)/.claude/hooks/ui-taste-gate.sh\" || echo '{\"systemMessage\":\"UI-TASTE GATE: hook failed to run; lane-brief check skipped.\"}'",
             "timeout": 10
           }
         ]
@@ -70,7 +70,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/.claude/hooks/foreman-no-code-gate.sh\" || { echo 'FOREMAN GATE: hook failed to run (CLAUDE_PROJECT_DIR unset and not in a git repo, or the script is missing). Denying. The owner can recover by hand: restore the script or edit .claude/settings.json.' >&2; exit 2; }",
+            "command": "bash \"$(git -C \"${CLAUDE_PROJECT_DIR:-.}\" rev-parse --show-toplevel 2>/dev/null || git rev-parse --show-toplevel)/.claude/hooks/foreman-no-code-gate.sh\" || { echo 'FOREMAN GATE: hook failed to run (CLAUDE_PROJECT_DIR unset and not in a git repo, or the script is missing). Denying. The owner can recover by hand: restore the script or edit .claude/settings.json.' >&2; exit 2; }",
             "timeout": 10
           }
         ]
