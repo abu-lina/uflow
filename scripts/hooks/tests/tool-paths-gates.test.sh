@@ -276,6 +276,48 @@ deny_reason "foreman patch 100 KB path" "too long"
 body="$(head -c 1000000 /dev/zero | tr '\0' 'a')"
 fast "foreman patch 1 MB body line" timed_run "$foreman" "$main" "$(printf '%s' "$(P "*** Add File: scripts/a.sh${nl}+$body")" | jq -Rsc '{tool_name:"apply_patch",tool_input:.}')"
 allow "foreman patch 1 MB body line"
+# many short lines under 1 MB: the bash loop costs ~50 us per line, so body runs must not reach it
+pj() { jq -Rsc '{tool_name:"apply_patch",tool_input:.}'; }
+lines() { yes "$1" | head -n "$2"; }
+fast "foreman 490k empty lines" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n*** Add File: scripts/a.md\n'; lines '' 490000; printf '*** End Patch'; } | pj)"
+allow "foreman 490k empty lines"
+fast "foreman 330k + lines" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n*** Add File: scripts/a.md\n'; lines '+' 330000; printf '*** End Patch'; } | pj)"
+allow "foreman 330k + lines"
+fast "foreman 240k context lines" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n*** Update File: scripts/a.md\n@@\n'; lines ' x' 240000; printf '*** End Patch'; } | pj)"
+allow "foreman 240k context lines"
+fast "foreman 20k Update+Move pairs" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n'; for _ in $(seq 20000); do printf '*** Update File: scripts/a\n*** Move to: scripts/b\n'; done; printf '*** End Patch'; } | pj)"
+deny_reason "foreman 20k Update+Move pairs" "too many"
+fast "foreman 250k *x lines" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n*** Add File: scripts/a.md\n'; lines '*x' 250000; printf '*** End Patch'; } | pj)"
+deny_reason "foreman 250k *x lines" "unsupported header"
+fast "foreman 60k End of File lines" timed_run "$foreman" "$main" "$({ printf '*** Begin Patch\n*** Update File: scripts/a.md\n'; lines '*** End of File' 60000; printf '*** End Patch'; } | pj)"
+deny_reason "foreman 60k End of File lines" "too many"
+# a deny reason quoting a huge line must still be emitted (jq --arg would hit ARG_MAX and print nothing)
+run "$uitaste" "$main" "$({ printf '*** Begin Patch\n*** Add File: lane-brief.md\n+x\nx'; printf '%s' "$body"; printf '\n*** End Patch'; } | pj)"
+deny_reason "ui deny reason with 1 MB line" "non-patch line"
+# a body line between Update and Move still breaks adjacency after collapsing
+run "$foreman" "$main" "$(patch "$(P '*** Update File: scripts/a.sh
+@@
+-a
+*** Move to: scripts/b.sh')")"; deny_reason "foreman Move after hunk lines" "Move"
+
+# mixed indents and Unicode whitespace around header paths, in UTF-8 and C locales
+runc() { OUT="$(cd "$2" && printf '%s' "$3" | LC_ALL=C bash "$1" 2>&1)"; RC=$?; }
+for r in run runc; do
+  for gate in "$foreman" "$uitaste"; do
+    g="$(basename "$gate" .sh) $r"
+    run=$r
+    $run "$gate" "$main" "$(patch "$(P "*** Add File: docs/agents/ok.md${nl}+hi${nl} ${tab}*** Add File: lane-brief.md${nl}+x")")"; deny_reason "$g space+tab indented header" "indented"
+    $run "$gate" "$main" "$(patch "$(P "*** Add File: docs/agents/ok.md${nl}+hi${nl} ${emsp}*** Add File: lane-brief.md${nl}+x")")"; deny_reason "$g space+emsp indented header" "indented"
+    for ws in "$emsp" "$nbsp" "$nel"; do
+      wx="$(printf '%s' "$ws" | od -An -tx1 | tr -d ' ')"
+      $run "$gate" "$main" "$(patch "$(P "*** Add File: docs/agents/lane-brief.md${ws}${nl}+x")")"; deny_reason "$g trailing $wx in path" "whitespace"
+      $run "$gate" "$main" "$(patch "$(P "*** Add File: ${ws}docs/agents/lane-brief.md${nl}+x")")"; deny_reason "$g leading $wx in path" "whitespace"
+      $run "$gate" "$main" "$(patch "$(P "*** Update File: docs/agents/a.md${nl}*** Move to: docs/agents/lane-brief.md${ws}${nl}@@${nl}-a${nl}+b")")"; deny_reason "$g Move trailing $wx" "whitespace"
+    done
+  done
+done
+run "$foreman" "$main" "$(patch "$(P '*** Add File: docs/agents/Übersicht.md
++x')")"; allow "foreman non-ASCII path still allowed"
 
 # shared three-state helper in lib/tool-paths.sh
 lib="$repo/.claude/hooks/lib/tool-paths.sh"

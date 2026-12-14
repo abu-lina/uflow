@@ -10,14 +10,27 @@
 # bash 3.2 ${var#pat} / ${var%pat} are quadratic, so a path over PATH_MAX is denied before any
 # expansion runs on it; otherwise a long path could outlast the hook timeout (timeout = allow).
 _tp_max_path=4096
+_tp_max_targets=1000
+_tp_max_lines=5000 # lines left after collapsing body runs; ~50 us each in the loop
+# Unicode whitespace a trimming parser would strip from a header path (bash 3.2 [[:space:]] misses
+# these in the C locale, and NEL in every locale).
+_tp_uspace=($'\xc2\x85' $'\xc2\xa0' $'\xe1\x9a\x80' $'\xe2\x80\x80' $'\xe2\x80\x81' $'\xe2\x80\x82' $'\xe2\x80\x83'
+  $'\xe2\x80\x84' $'\xe2\x80\x85' $'\xe2\x80\x86' $'\xe2\x80\x87' $'\xe2\x80\x88' $'\xe2\x80\x89' $'\xe2\x80\x8a'
+  $'\xe2\x80\xa8' $'\xe2\x80\xa9' $'\xe2\x80\xaf' $'\xe2\x81\x9f' $'\xe3\x80\x80')
 
-_tp_trimmed() { [[ "$1" == "${1#[[:space:]]}" && "$1" == "${1%[[:space:]]}" ]]; }
+_tp_trimmed() {
+  local w
+  for w in "${_tp_uspace[@]}"; do [[ "$1" == *"$w"* ]] && return 1; done
+  [[ "$1" == "${1#[[:space:]]}" && "$1" == "${1%[[:space:]]}" ]]
+}
 
 # shellcheck disable=SC2034 # TOOL_PATHS and TOOL_PATHS_ERR are read by the sourcing gate
 tool_paths() {
   TOOL_PATHS=()
   TOOL_PATHS_ERR=""
-  local kind patch line prev="" in_body=0 seen_end=0 p
+  local kind patch line prev="" in_body=0 seen_end=0 p n=0
+  # Indented header lookalike: a space, then any non-alnum bytes (tab, Unicode space), then a header.
+  local indented='^ [^[:alnum:]*]*\*\*\* (Add File:|Update File:|Delete File:|Move to:|Begin Patch|End Patch|End of File)'
 
   # A slow parse could hit the hook timeout, and a timeout counts as allow.
   [[ $(printf '%s' "$1" | wc -c) -le 1048576 ]] \
@@ -40,13 +53,19 @@ tool_paths() {
     *) TOOL_PATHS_ERR="tool_input has unsupported type '$kind'; expected an object or an apply_patch string."; return 1 ;;
   esac
 
-  patch=$(printf '%s' "$1" | jq -r '.tool_input')
+  # The bash loop costs ~50 us per line, so collapse each run of body lines (diff, hunk, context,
+  # empty) to one '+' line in a single pass; indented header lookalikes stay for the loop to deny.
+  patch=$(printf '%s' "$1" | jq -r '.tool_input' | TP_RE="$indented" LC_ALL=C awk '
+    /^[-+@ ]/ || /^\r?$/ { if ($0 ~ ENVIRON["TP_RE"]) { print; d = 0 } else if (!d) { print "+"; d = 1 }; next }
+    { d = 0; print }')
   # shortcut: a NUL inside a path cannot survive bash strings; jq escapes it, so reject it.
   if printf '%s' "$1" | jq -e '.tool_input | contains("\u0000")' >/dev/null; then
     TOOL_PATHS_ERR="apply_patch input contains a NUL byte."; return 1
   fi
 
   while IFS= read -r line || [[ -n "$line" ]]; do
+    n=$((n + 1))
+    [[ $n -le $_tp_max_lines ]] || { TOOL_PATHS_ERR="apply_patch has too many header lines (over $_tp_max_lines)."; return 1; }
     [[ "$line" =~ $'\r'$ ]] && line="${line:0:${#line}-1}" # not ${line%$'\r'}: quadratic on long lines
     if [[ $in_body -eq 0 ]]; then
       [[ "$line" == '*** Begin Patch' ]] || { TOOL_PATHS_ERR="apply_patch input must start with '*** Begin Patch'."; return 1; }
@@ -59,7 +78,7 @@ tool_paths() {
       '' | [-+@*]* | ' '*) ;;
       *) TOOL_PATHS_ERR="apply_patch has an indented or non-patch line: '$line'."; return 1 ;;
     esac
-    [[ "$line" =~ ^\ +\*\*\*\ (Add\ File:|Update\ File:|Delete\ File:|Move\ to:|Begin\ Patch|End\ Patch|End\ of\ File) ]] \
+    [[ "$line" =~ $indented ]] \
       && { TOOL_PATHS_ERR="apply_patch has an indented header line: '$line'."; return 1; }
     case "$line" in
       '***'*$'\r'*) TOOL_PATHS_ERR="apply_patch header contains a carriage return: '$line'."; return 1 ;;
@@ -72,14 +91,15 @@ tool_paths() {
         p="${line#'*** '*' File: '}" # shortest match strips "*** <Verb> File: " and keeps any " File: " inside the path
         [[ -z "$p" ]] && { TOOL_PATHS_ERR="apply_patch header has an empty path: '$line'."; return 1; }
         _tp_trimmed "$p" || { TOOL_PATHS_ERR="apply_patch path has leading or trailing whitespace: '$line'."; return 1; }
-        TOOL_PATHS+=("$p") ;;
+        TOOL_PATHS+=("$p")
+        [[ ${#TOOL_PATHS[@]} -le $_tp_max_targets ]] || { TOOL_PATHS_ERR="apply_patch has too many file targets (over $_tp_max_targets)."; return 1; } ;;
       '*** Move to: '*)
         p="${line#'*** Move to: '}"
         [[ "$prev" == '*** Update File: '* && -n "$p" ]] \
           || { TOOL_PATHS_ERR="apply_patch 'Move to' must directly follow an 'Update File' header and name a path."; return 1; }
         _tp_trimmed "$p" || { TOOL_PATHS_ERR="apply_patch path has leading or trailing whitespace: '$line'."; return 1; }
         TOOL_PATHS+=("$p") ;;
-      '***'*) TOOL_PATHS_ERR="apply_patch has unsupported header: '$line'."; return 1 ;;
+      '*'*) TOOL_PATHS_ERR="apply_patch has unsupported header: '$line'."; return 1 ;;
     esac
     prev="$line"
   done <<<"$patch"
@@ -103,5 +123,6 @@ tool_paths_gate() {
 
 # Emit the standard PreToolUse deny JSON with the given reason.
 tool_paths_deny() {
-  jq -n --arg r "$1" '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":$r}}'
+  # Truncated: the reason may quote a long line, and Linux caps one argument at 128 KB.
+  jq -n --arg r "${1:0:1000}" '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":$r}}'
 }
