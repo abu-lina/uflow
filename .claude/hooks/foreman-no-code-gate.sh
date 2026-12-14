@@ -74,13 +74,32 @@ allowed() {
 # True if the Bash write target $1 lands on product code, hooks, settings or .worktrees/.
 checks=0
 bash_protected() {
-  local t="${1//[\"\']/}" rel top
+  local t
   checks=$((checks + 1)); [[ $checks -le 2000 ]] || bash_too_big "has too many paths to check (over 2000)"
+  t="$(unquote_home "$1")"
   case "$t" in '' | /dev/* | '&'*) return 1 ;; esac
+  if [[ "$t" != /* ]]; then
+    [[ $cwd_known -eq 1 ]] || return 0 # relative after a cd we couldn't follow
+    # after a cd into a directory that doesn't exist yet, the cd may fail and leave the old cwd
+    [[ -n "$cwd_alt" ]] && path_protected "$cwd_alt/$t" && return 0
+    t="$cwd/$t"
+  fi
+  path_protected "$t"
+}
+
+# Strip quotes from word $1 and expand a leading ~/, $HOME/ or ${HOME}/.
+unquote_home() {
+  local t="${1//[\"\']/}"
   # shellcheck disable=SC2088,SC2016 # matching the literal text the command contains
-  case "$t" in '~/'*) t="$HOME/${t#\~/}" ;; '$HOME/'*) t="$HOME/${t#\$HOME/}" ;; '${HOME}/'*) t="$HOME/${t#\$\{HOME\}/}" ;; esac
-  [[ "$t" == /* || $cwd_known -eq 1 ]] || return 0 # relative after a cd we couldn't follow
-  resolve "$t" || return 0
+  case "$t" in '~' | '~/'*) t="$HOME${t#\~}" ;; '$HOME' | '$HOME/'*) t="$HOME${t#\$HOME}" ;; '${HOME}' | '${HOME}/'*) t="$HOME${t#\$\{HOME\}}" ;; esac
+  printf '%s' "$t"
+}
+
+# True if absolute path $1 is product code, hooks, settings, .worktrees/ or the repo root itself.
+path_protected() {
+  local rel top
+  resolve "$1" || return 0
+  [[ "$R" == "$root" ]] && return 0 # git checkout -- . / git restore .
   [[ "$R" == "$root"/* ]] || return 1 # outside the repo is out of scope for Bash
   allowed "$R" && return 1
   rel="${R#"$root"/}"
@@ -99,23 +118,26 @@ bash_deny() {
 }
 
 # Split a command into one simple command per line, in one linear awk pass (bash 3.2 ${x//} is
-# quadratic and a timeout counts as allow). Splits on ; & | ( ) and newlines outside quotes, starts
-# each redirect on its own line (>| and &> included), blanks operators inside quotes (so --body '-> src/x' is just text), and
-# drops heredoc bodies (TRAP notes quote commands).
+# quadratic and a timeout counts as allow). Splits on ; & | ( ) and newlines outside quotes and
+# comments, starts each redirect on its own line (>| and &> included), blanks operators inside
+# quotes (so --body '-> src/x' is just text) and drops heredoc bodies (TRAP notes quote commands).
+# A line holding only \001 starts the fallback rescan (see END).
 bash_segments() {
   printf '%s\n' "$1" | LC_ALL=C awk -v sq="'" '
-    BEGIN { q = ""; hd = ""; wre = "^[" sq "\"\\\\]?[A-Za-z_][A-Za-z0-9_]*" }
+    BEGIN { q = ""; hd = "" }
     {
-      line = $0
+      line = $0; raw[NR] = line
       if (hd != "") { t = line; if (hdtab) sub(/^\t+/, "", t); if (t == hd) hd = ""; next }
       n = length(line); hs = 0; prev = ""
       for (i = 1; i <= n; i++) {
         c = substr(line, i, 1)
         if (q != "") {
-          if (c == q) q = ""
-          else if (q == "\"" && c == "\\") { printf "%s", c; i++; c = substr(line, i, 1) }
+          if (c == "\\" && (q == "\"" || ansi)) { printf "%s", c; i++; c = substr(line, i, 1); if (c ~ /[;&|<>()]/) c = " " }
+          else if (c == q) { q = ""; ansi = 0 }
           else if (c ~ /[;&|<>()]/) c = " "
         } else if (c == "\\") { printf "%s", c; i++; c = substr(line, i, 1) }
+        else if (c == "#" && (prev == "" || prev ~ /[ \t\n]/)) break # comment to end of line
+        else if (c == sq && prev == "$") { q = c; ansi = 1 } # ANSI-C quote: backslash escapes the quote char
         else if (c == sq || c == "\"") q = c
         else if (substr(line, i, 3) == "<<<") { printf "<<"; i += 2; c = "<" }
         else if (substr(line, i, 2) == "<<") { hs = i; printf "<"; i++ }
@@ -129,7 +151,18 @@ bash_segments() {
       if (hs) {
         r = substr(line, hs + 2); hdtab = (substr(r, 1, 1) == "-"); if (hdtab) r = substr(r, 2)
         sub(/^[ \t]*/, "", r)
-        if (match(r, wre)) { hd = substr(r, RSTART, RLENGTH); gsub("[" sq "\"\\\\]", "", hd) }
+        if (match(r, /^[^ \t;&|<>()]+/)) { hd = substr(r, RSTART, RLENGTH); gsub("[" sq "\"\\\\]", "", hd) }
+      }
+    }
+    # An open quote or unterminated heredoc at the end means this pass misread the command (a lone
+    # apostrophe, $((a << b))), so it may have hidden real commands: rescan every line ignoring
+    # quotes and heredocs. Fails safe: more denies, never fewer.
+    END {
+      if (q == "" && hd == "") exit
+      print "\001"
+      for (k = 1; k <= NR; k++) {
+        l = raw[k]; gsub(/&>/, " >", l); gsub(/>\|/, ">", l); gsub(/[;&|()]/, "\n", l); gsub(/>+/, "\n&", l)
+        print l
       }
     }'
 }
@@ -138,15 +171,16 @@ bash_segments() {
 # common write commands. Variables, eval, quoted bash -c strings and interpreters (python -c,
 # node -e) are not followed. It stops honest mistakes, not a determined attacker. Upgrade: a real
 # shell parser if that threat model changes.
-cwd_known=1
+cwd_known=1 cwd_alt=""
 bash_gate() {
-  local cmd="$1" seg t name base i j in_place sub roots hit n=0
+  local cmd="$1" seg t name base i j in_place sub roots hit n=0 cwd0="$cwd"
   local re='^>+[[:space:]]*([^[:space:]<>]*)'
   local -a words
   [[ ${#cmd} -le 65536 ]] || bash_too_big "is too large to check (over 64 KB)"
   shopt -s nocasematch # APFS is case-insensitive: .claude/HOOKS is .claude/hooks
   while IFS= read -r seg; do
     n=$((n + 1)); [[ $n -le 2000 ]] || bash_too_big "has too many commands to check (over 2000)"
+    if [[ "$seg" == $'\001' ]]; then cwd="$cwd0" cwd_known=1 cwd_alt=""; continue; fi
     if [[ "$seg" =~ $re ]]; then
       bash_protected "${BASH_REMATCH[1]}" && bash_deny "${BASH_REMATCH[1]}"
       continue
@@ -166,8 +200,15 @@ bash_gate() {
     fi
     case "$base" in
       cd | pushd)
-        t="${words[$((i + 1))]:-}"; t="${t//[\"\']/}"
-        if [[ -n "$t" && "$t" != -* ]] && resolve "$t" && [[ -d "$R" ]]; then cwd="$R"; else cwd_known=0; fi ;;
+        t="$(unquote_home "${words[$((i + 1))]:-}")"
+        if [[ -z "$t" || "$t" == -* ]] || { [[ "$t" != /* && $cwd_known -eq 0 ]]; } || ! resolve "$t"; then
+          cwd_known=0 # cd, cd -, or relative to an unknown cwd
+        elif [[ -d "$R" ]]; then
+          cwd="$R" cwd_known=1 cwd_alt=""
+        else # not there yet (mkdir -p d && cd d), or a typo the shell will reject: check both cwds
+          [[ -n "$cwd_alt" ]] || cwd_alt="$cwd"
+          cwd="$R" cwd_known=1
+        fi ;;
       popd) cwd_known=0 ;;
       git)
         # the subcommand is the first word that isn't an option or the value of -C / -c
