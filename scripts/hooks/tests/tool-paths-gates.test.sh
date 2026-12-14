@@ -643,6 +643,19 @@ deny "AC3 settings foreman hook from a non-repo cwd still denies product code"
 J="$(obj file_path "lane-brief.md")"; rm -f "$sent"
 OUT="$(cd "$tmpd/norepo" && CLAUDE_PROJECT_DIR="$main" bash -c "$(hook_cmd ui-taste-gate.sh)" <<<"$J" 2>&1)"; RC=$?
 deny_reason "AC6 settings ui hook from a non-repo cwd uses CLAUDE_PROJECT_DIR" "$UD"
+# CLAUDE_PROJECT_DIR may point at a subdirectory of the repo: the wrapper resolves the root from it
+J="$(obj file_path "$main/docs/agents/x.md")"
+OUT="$(cd "$tmpd/norepo" && CLAUDE_PROJECT_DIR="$main/src" bash -c "$(hook_cmd foreman-no-code-gate.sh)" <<<"$J" 2>&1)"; RC=$?
+allow "AC3 settings foreman hook with CLAUDE_PROJECT_DIR in a subdirectory"
+J="$(obj file_path "$main/src/a.ts")"
+OUT="$(cd "$tmpd/norepo" && CLAUDE_PROJECT_DIR="$main/src" bash -c "$(hook_cmd foreman-no-code-gate.sh)" <<<"$J" 2>&1)"; RC=$?
+deny "AC3 settings foreman hook with CLAUDE_PROJECT_DIR in a subdirectory still denies src"
+J="$(obj file_path "lane-brief.md")"; rm -f "$sent"
+OUT="$(cd "$tmpd/norepo" && CLAUDE_PROJECT_DIR="$main/src" bash -c "$(hook_cmd ui-taste-gate.sh)" <<<"$J" 2>&1)"; RC=$?
+deny_reason "AC6 settings ui hook with CLAUDE_PROJECT_DIR in a subdirectory" "$UD"
+J="$(obj file_path "$main/docs/agents/x.md")"
+OUT="$(cd "$tmpd/norepo" && CLAUDE_PROJECT_DIR="$tmpd/norepo" bash -c "$(hook_cmd foreman-no-code-gate.sh)" <<<"$J" 2>&1)"; RC=$?
+closed "AC3 settings foreman hook with CLAUDE_PROJECT_DIR outside any repo fails closed" "FOREMAN GATE"
 # wrapper option values and builtin
 for c in 'timeout -s KILL 5 rm src/a.ts' 'timeout -k 5 5 rm src/a.ts' 'builtin command rm src/a.ts' 'env -u FOO rm src/a.ts' \
   'ionice -c 3 rm src/a.ts'; do
