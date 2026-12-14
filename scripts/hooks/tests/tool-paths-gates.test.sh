@@ -227,5 +227,46 @@ run "$foreman" "$main" "$(patch "$(P '*** Add File: -x/a.ts
 +x')")"; deny_reason "foreman leading-dash path forbidden" "$FD"
 run "$foreman" "$main" "$(obj file_path "-x/a.ts")"; deny_reason "foreman obj leading-dash path forbidden" "$FD"
 
+# --- review round 2 (#1067, 2026-12-14) ---
+emsp=$'\xe2\x80\x83' nbsp=$'\xc2\xa0' nel=$'\xc2\x85' cr=$'\r'
+for gate in "$foreman" "$uitaste"; do
+  g="$(basename "$gate" .sh)"
+  # Unicode-whitespace header lookalikes after an allowed header are denied by the line shape check
+  for ws in "$emsp" "$nbsp" "$nel"; do
+    run "$gate" "$main" "$(patch "$(P "*** Add File: scripts/a.sh${nl}+x${nl}${ws}*** Add File: src/x.ts")")"; deny_reason "$g unicode-space lookalike $(printf '%s' "$ws" | od -An -tx1 | tr -d ' ')" "apply_patch"
+  done
+  run "$gate" "$main" "$(patch "$(P "*** Add File: scripts/a.sh${nl}+x${nl}stray text")")"; deny_reason "$g stray non-patch line" "apply_patch"
+  # lone CR inside a header line
+  run "$gate" "$main" "$(patch "$(P "*** Add File: scripts/a${cr}.sh${nl}+x")")"; deny_reason "$g lone CR in header" "carriage return"
+  run "$gate" "$main" "$(patch "$(P "*** Update File: scripts/a.sh${nl}*** Move to: scripts/b${cr}src/x.ts${nl}@@${nl}-a${nl}+b")")"; deny_reason "$g lone CR in Move" "carriage return"
+done
+# markdown context lines starting with a space and *** are ordinary patch content
+run "$foreman" "$main" "$(patch "$(P '*** Update File: docs/agents/a.md
+@@
+ ***bold***
+-a
++b')")"; allow "foreman markdown ***bold*** context line"
+run "$foreman" "$main" "$(patch "$(P '*** Add File: docs/agents/a.md
++x
+
++y')")"; allow "foreman empty line inside patch"
+
+# input over 1 MB is denied before parsing (a hook timeout counts as allow)
+big="$(head -c 1100000 /dev/zero | tr '\0' 'a')"
+run "$foreman" "$main" "$(patch "$(P "*** Add File: scripts/big.sh${nl}+$big")")"; deny_reason "foreman input over 1 MB" "too large"
+run "$uitaste" "$main" "$(obj file_path "src/$big")"; deny_reason "ui object input over 1 MB" "too large"
+
+# shared three-state helper in lib/tool-paths.sh
+lib="$repo/.claude/hooks/lib/tool-paths.sh"
+gate_rc() { OUT="$(printf '%s' "$1" | bash -c 'source "$1"; tool_paths_gate "$(cat)" "T GATE"; echo "paths=${TOOL_PATHS[*]}"' _ "$lib" 2>&1)"; RC=$?; }
+gate_rc "$(obj file_path "scripts/a.sh")"
+if [[ $RC -eq 0 && "$OUT" == "paths=scripts/a.sh" ]]; then ok; else bad "helper returns with paths"; fi
+gate_rc '{"tool_name":"Write","tool_input":{"command":"ls"}}'; allow "helper exits allow for object without path"
+gate_rc "$(patch 'hello')"; deny_reason "helper denies malformed with gate prefix" "T GATE: apply_patch"
+for gate in "$foreman" "$uitaste"; do
+  if grep -q 'tool_paths_gate ' "$gate" && ! grep -q 'rc -eq' "$gate"; then ok; else bad "$(basename "$gate") uses shared helper"; fi
+done
+if grep -q 'shopt -u nocasematch' "$uitaste"; then ok; else bad "ui-taste resets nocasematch after loop"; fi
+
 echo "passed=$pass failed=$fail"
 [[ $fail -eq 0 ]]
