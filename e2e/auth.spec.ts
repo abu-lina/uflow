@@ -24,38 +24,50 @@ async function login(page: Page): Promise<void> {
 test.describe('authentication', () => {
   test('/login shows exactly one email input at every moment (#1090)', async ({ page }) => {
     // React streams the /login Suspense boundary as <div hidden id="S:N"> and
-    // reveals it later through a batched timer ($RV). When hydration wins that
-    // race, React client-renders the boundary and the hidden server copy stays
-    // in the DOM until the timer fires. Slow CI runners hit this window; hold
-    // it open for 1.5s so every run covers it. If React renames $RV this
-    // becomes a plain load and the test still holds.
+    // reveals it later through a batched timer ($RV). When a provider update
+    // during hydration wins that race, React client-renders the boundary and
+    // the hidden server copy stays in the DOM until the timer fires. Slow CI
+    // runners hit this window; hold it open for 1.5s so every run covers it.
     await page.addInitScript(() => {
-      const w = window as unknown as { __maxVisibleEmailInputs: number };
+      const w = window as unknown as { __maxVisibleEmailInputs: number; __revealsHeld: number };
       const nativeSetTimeout = window.setTimeout.bind(window);
       const nativeRaf = window.requestAnimationFrame.bind(window);
-      const isReveal = (fn: unknown) => typeof fn === 'function' && fn.name.includes('$RV');
+      const holdReveal = (fn: unknown) => {
+        const isReveal = typeof fn === 'function' && fn.name.includes('$RV');
+        if (isReveal) w.__revealsHeld += 1;
+        return isReveal;
+      };
       window.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) =>
-        nativeSetTimeout(fn, isReveal(fn) ? 1500 : ms, ...args)) as typeof window.setTimeout;
+        nativeSetTimeout(fn, holdReveal(fn) ? 1500 : ms, ...args)) as typeof window.setTimeout;
       window.requestAnimationFrame = (fn) =>
-        isReveal(fn) ? nativeSetTimeout(fn, 1500) : nativeRaf(fn);
+        holdReveal(fn) ? nativeSetTimeout(fn, 1500) : nativeRaf(fn);
 
       w.__maxVisibleEmailInputs = 0;
+      w.__revealsHeld = 0;
       new MutationObserver(() => {
-        const visible = Array.from(document.querySelectorAll('input[type="email"]')).filter(
-          (el) => (el as HTMLElement).offsetParent !== null,
+        const visible = Array.from(document.querySelectorAll('input[type="email"]')).filter((el) =>
+          el.checkVisibility(),
         ).length;
         w.__maxVisibleEmailInputs = Math.max(w.__maxVisibleEmailInputs, visible);
-      }).observe(document, { childList: true, subtree: true });
+      }).observe(document, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['hidden', 'style', 'class'],
+      });
     });
 
     await page.goto('/login', { waitUntil: 'load' });
     // The login() helper must find a single, fillable email input in this window.
     await page.locator(EMAIL_INPUT).fill(TEST_EMAIL);
-    await page.waitForTimeout(2_000);
+    await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'));
 
-    const maxVisible = await page.evaluate(
-      () => (window as unknown as { __maxVisibleEmailInputs: number }).__maxVisibleEmailInputs,
-    );
+    const { maxVisible, revealsHeld } = await page.evaluate(() => {
+      const w = window as unknown as { __maxVisibleEmailInputs: number; __revealsHeld: number };
+      return { maxVisible: w.__maxVisibleEmailInputs, revealsHeld: w.__revealsHeld };
+    });
+    // 0 means React no longer reveals through $RV and this test covers nothing; revisit it.
+    expect(revealsHeld, 'React reveal timer ($RV) was not intercepted').toBeGreaterThan(0);
     expect(maxVisible).toBe(1);
     await expect(page.locator(EMAIL_INPUT)).toHaveValue(TEST_EMAIL);
   });
