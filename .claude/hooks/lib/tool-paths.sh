@@ -7,6 +7,10 @@
 # Object input: .file_path // .path. String input: apply_patch text; every Add/Update/
 # Delete target and both ends of a Move are collected.
 
+# bash 3.2 ${var#pat} / ${var%pat} are quadratic, so a path over PATH_MAX is denied before any
+# expansion runs on it; otherwise a long path could outlast the hook timeout (timeout = allow).
+_tp_max_path=4096
+
 _tp_trimmed() { [[ "$1" == "${1#[[:space:]]}" && "$1" == "${1%[[:space:]]}" ]]; }
 
 # shellcheck disable=SC2034 # TOOL_PATHS and TOOL_PATHS_ERR are read by the sourcing gate
@@ -14,6 +18,10 @@ tool_paths() {
   TOOL_PATHS=()
   TOOL_PATHS_ERR=""
   local kind patch line prev="" in_body=0 seen_end=0 p
+
+  # A slow parse could hit the hook timeout, and a timeout counts as allow.
+  [[ $(printf '%s' "$1" | wc -c) -le 1048576 ]] \
+    || { TOOL_PATHS_ERR="hook input is too large (over 1 MB)."; return 1; }
 
   kind=$(printf '%s' "$1" | jq -r '.tool_input | type' 2>/dev/null) \
     || { TOOL_PATHS_ERR="tool_input unreadable: hook input is not valid JSON."; return 1; }
@@ -25,6 +33,7 @@ tool_paths() {
         | if . == null then "" elif type == "string" and ((contains("\n") or contains("\u0000")) | not) then . else error("bad path") end' 2>/dev/null) \
         || { TOOL_PATHS_ERR="tool_input path must be a single-line string."; return 1; }
       [[ -z "$p" ]] && return 2
+      [[ ${#p} -le $_tp_max_path ]] || { TOOL_PATHS_ERR="tool_input path is too long (over $_tp_max_path characters)."; return 1; }
       TOOL_PATHS=("$p")
       return 0 ;;
     string) ;;
@@ -38,14 +47,24 @@ tool_paths() {
   fi
 
   while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line%$'\r'}"
+    [[ "$line" =~ $'\r'$ ]] && line="${line:0:${#line}-1}" # not ${line%$'\r'}: quadratic on long lines
     if [[ $in_body -eq 0 ]]; then
       [[ "$line" == '*** Begin Patch' ]] || { TOOL_PATHS_ERR="apply_patch input must start with '*** Begin Patch'."; return 1; }
       in_body=1; prev="$line"; continue
     fi
     [[ $seen_end -eq 1 ]] && { TOOL_PATHS_ERR="apply_patch input has content after '*** End Patch'."; return 1; }
-    # A lenient parser might trim this into a real header; refuse the lookalike.
-    [[ "$line" =~ ^[[:space:]]+\*\*\* ]] && { TOOL_PATHS_ERR="apply_patch has an indented '***' line: '$line'."; return 1; }
+    # Shape check: anything but a header, hunk, diff or context line could be a header lookalike
+    # (Unicode whitespace, tab) that a lenient parser trims into a real header.
+    case "$line" in
+      '' | [-+@*]* | ' '*) ;;
+      *) TOOL_PATHS_ERR="apply_patch has an indented or non-patch line: '$line'."; return 1 ;;
+    esac
+    [[ "$line" =~ ^\ +\*\*\*\ (Add\ File:|Update\ File:|Delete\ File:|Move\ to:|Begin\ Patch|End\ Patch|End\ of\ File) ]] \
+      && { TOOL_PATHS_ERR="apply_patch has an indented header line: '$line'."; return 1; }
+    case "$line" in
+      '***'*$'\r'*) TOOL_PATHS_ERR="apply_patch header contains a carriage return: '$line'."; return 1 ;;
+      '***'*) [[ ${#line} -le $_tp_max_path ]] || { TOOL_PATHS_ERR="apply_patch header path is too long (over $_tp_max_path characters)."; return 1; } ;;
+    esac
     case "$line" in
       '*** End Patch') seen_end=1 ;;
       '*** End of File') ;;
@@ -68,6 +87,18 @@ tool_paths() {
   [[ $in_body -eq 1 && $seen_end -eq 1 ]] || { TOOL_PATHS_ERR="apply_patch input is truncated: missing '*** End Patch'."; return 1; }
   [[ ${#TOOL_PATHS[@]} -gt 0 ]] || { TOOL_PATHS_ERR="apply_patch input has no file headers (Add/Update/Delete)."; return 1; }
   return 0
+}
+
+# Run tool_paths on $1 for the gate named $2. Returns with TOOL_PATHS set when paths were
+# found; otherwise exits the gate: allow for an object without a path, deny on any error.
+tool_paths_gate() {
+  local rc=0
+  tool_paths "$1" || rc=$?
+  case $rc in
+    0) return 0 ;;
+    2) exit 0 ;;
+    *) tool_paths_deny "$2: $TOOL_PATHS_ERR"; exit 0 ;;
+  esac
 }
 
 # Emit the standard PreToolUse deny JSON with the given reason.

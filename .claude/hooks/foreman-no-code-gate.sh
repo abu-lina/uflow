@@ -15,14 +15,7 @@ root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 # shellcheck source-path=SCRIPTDIR source=lib/tool-paths.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/tool-paths.sh"
 
-input=$(cat)
-rc=0
-tool_paths "$input" || rc=$?
-if [[ $rc -eq 1 ]]; then
-  tool_paths_deny "FOREMAN GATE: $TOOL_PATHS_ERR"
-  exit 0
-fi
-[[ $rc -eq 2 ]] && exit 0
+tool_paths_gate "$(cat)" "FOREMAN GATE"
 
 # Every target path must be allowed; one forbidden path denies the whole edit.
 forbidden=0

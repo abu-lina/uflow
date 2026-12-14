@@ -250,11 +250,32 @@ run "$foreman" "$main" "$(patch "$(P '*** Add File: docs/agents/a.md
 +x
 
 +y')")"; allow "foreman empty line inside patch"
+run "$foreman" "$main" "$(patch "$(P '*** Update File: docs/agents/a.md
+@@
+ write *** Add File: <path> to add a file
+-a
++b')")"; allow "foreman context line mentioning a header mid-line"
 
 # input over 1 MB is denied before parsing (a hook timeout counts as allow)
+# built via stdin: jq --arg would hit ARG_MAX (1 MB on macOS)
 big="$(head -c 1100000 /dev/zero | tr '\0' 'a')"
-run "$foreman" "$main" "$(patch "$(P "*** Add File: scripts/big.sh${nl}+$big")")"; deny_reason "foreman input over 1 MB" "too large"
-run "$uitaste" "$main" "$(obj file_path "src/$big")"; deny_reason "ui object input over 1 MB" "too large"
+run "$foreman" "$main" "$(printf '%s' "$(P "*** Add File: scripts/big.sh${nl}+$big")" | jq -Rsc '{tool_name:"apply_patch",tool_input:.}')"; deny_reason "foreman input over 1 MB" "too large"
+run "$uitaste" "$main" "$(printf 'src/%s' "$big" | jq -Rsc '{tool_name:"Write",tool_input:{file_path:.}}')"; deny_reason "ui object input over 1 MB" "too large"
+# input under the cap must still finish well inside the 10 s hook timeout (bash 3.2 prefix/suffix
+# expansions are quadratic, so long paths are denied and long body lines are never expanded)
+long="$(head -c 100000 /dev/zero | tr '\0' 'a')"
+fast() { # name expect-fn args...
+  local n="$1" f="$2" s=$SECONDS; shift 2; "$f" "$@"
+  if [[ $((SECONDS - s)) -lt 5 ]]; then ok; else bad "$n took $((SECONDS - s))s"; fi
+}
+timed_run() { run "$@"; }
+fast "ui obj 100 KB path" timed_run "$uitaste" "$main" "$(printf 'src/%s' "$long" | jq -Rsc '{tool_name:"Write",tool_input:{file_path:.}}')"
+deny_reason "ui obj 100 KB path" "too long"
+fast "foreman patch 100 KB path" timed_run "$foreman" "$main" "$(patch "$(P "*** Add File: scripts/$long${nl}+x")")"
+deny_reason "foreman patch 100 KB path" "too long"
+body="$(head -c 1000000 /dev/zero | tr '\0' 'a')"
+fast "foreman patch 1 MB body line" timed_run "$foreman" "$main" "$(printf '%s' "$(P "*** Add File: scripts/a.sh${nl}+$body")" | jq -Rsc '{tool_name:"apply_patch",tool_input:.}')"
+allow "foreman patch 1 MB body line"
 
 # shared three-state helper in lib/tool-paths.sh
 lib="$repo/.claude/hooks/lib/tool-paths.sh"
