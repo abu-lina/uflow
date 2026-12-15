@@ -1,0 +1,56 @@
+import { expect, test } from './fixtures';
+
+// #1029: /search is mobile-only markup. At 768px and wider it hands off to the results page.
+const mobileHeading = /^(Search|Suchen)$/;
+
+test.describe('/search desktop redirect (#1029)', () => {
+  for (const width of [375, 767]) {
+    test(`at ${width}px I stay on /search and see the mobile page`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/search');
+
+      await expect(page.getByRole('heading', { name: mobileHeading })).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe('/search');
+    });
+  }
+
+  test('at 768px /search lands on /food', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 800 });
+    await page.goto('/search');
+
+    await page.waitForURL((url) => url.pathname === '/food');
+  });
+
+  test('at 1280px section, q and city carry over to the Ummah results', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/search?section=ummah&q=pizza&city=Berlin');
+
+    await page.waitForURL((url) => url.pathname === '/ummah/berlin');
+    expect(new URL(page.url()).searchParams.get('q')).toBe('pizza');
+  });
+
+  test('at 1280px back after the redirect does not return to /search', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/food');
+    await page.goto('/search?section=ummah');
+    await page.waitForURL((url) => url.pathname === '/ummah');
+
+    await page.goBack();
+
+    await page.waitForURL((url) => url.pathname === '/food');
+  });
+
+  test('at 1280px the results page has no visible edit button that bounces to /search', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/food');
+    await expect(page.locator('main, [role="main"], header').first()).toBeVisible();
+
+    await expect(
+      page
+        .getByRole('button', { name: /^(Edit search|Suche bearbeiten)$/ })
+        .filter({ visible: true }),
+    ).toHaveCount(0);
+  });
+});

@@ -3,7 +3,7 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
 import SearchPage from './page';
 
-let mockSection: 'food' | 'ummah' | 'business' = 'food';
+let mockSection: 'food' | 'ummah' | 'store' | 'business' | '' = 'food';
 let mockExtraParams = '';
 let mockPathname = '/search';
 const mockPush = vi.fn();
@@ -531,5 +531,67 @@ describe('Search page Wo defaults and selection behavior', () => {
 
     const replacedUrl = mockReplace.mock.calls[0][0] as string;
     expect(new URLSearchParams(replacedUrl.split('?')[1]).has('near_me')).toBe(false);
+  });
+});
+
+describe('desktop redirect (#1029)', () => {
+  const setViewport = (width: number) => {
+    window.matchMedia = vi.fn((query: string) => {
+      const min = Number(/min-width:\s*(\d+)px/.exec(query)?.[1] ?? Infinity);
+      return { matches: width >= min, media: query } as MediaQueryList;
+    });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSection = '';
+    mockExtraParams = '';
+  });
+
+  afterEach(() => {
+    // jsdom has no matchMedia; restore that so other suites stay on the mobile page
+    delete (window as Partial<Window>).matchMedia;
+  });
+
+  it('when I open /search at 768px and wider, I land on /food', async () => {
+    setViewport(768);
+    render(<SearchPage />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/food'));
+  });
+
+  it('when I open /search?section=store at 1280px, I land on /stores', async () => {
+    setViewport(1280);
+    mockSection = 'store';
+    render(<SearchPage />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/stores'));
+  });
+
+  it('when I open /search?section=ummah&q=pizza&city=Berlin at 1280px, I land on Ummah results with q and city kept', async () => {
+    setViewport(1280);
+    mockSection = 'ummah';
+    mockExtraParams = '&q=pizza&city=Berlin&open=wo';
+    render(<SearchPage />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/ummah/berlin?q=pizza'));
+  });
+
+  it('when I press back after the redirect, I do not return to /search (replace, not push)', async () => {
+    setViewport(1280);
+    render(<SearchPage />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/food'));
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('when I open /search at 375px, I stay on /search', async () => {
+    setViewport(375);
+    render(<SearchPage />);
+    await screen.findByRole('heading', { name: 'Wo?' });
+    expect(mockReplace).not.toHaveBeenCalledWith(expect.stringMatching(/^\/(food|ummah|stores)/));
+  });
+
+  it('when I open /search at 767px, I stay on /search', async () => {
+    setViewport(767);
+    render(<SearchPage />);
+    await screen.findByRole('heading', { name: 'Wo?' });
+    expect(mockReplace).not.toHaveBeenCalledWith(expect.stringMatching(/^\/(food|ummah|stores)/));
   });
 });
