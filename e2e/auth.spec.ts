@@ -13,10 +13,17 @@ async function login(page: Page): Promise<void> {
   await page.goto('/login', { waitUntil: 'load' });
   await page.locator(EMAIL_INPUT).fill(TEST_EMAIL);
   await page.locator('input[type="password"]:visible').fill(TEST_PASSWORD);
+  // AuthSyncer writes the session cookie via this POST after the profile menu
+  // renders (#1103), so listen before submit and await it last.
+  const authSet = page.waitForResponse(
+    (r) => r.url().endsWith('/api/auth/set') && r.request().method() === 'POST',
+    { timeout: 15_000 },
+  );
   await page.locator('button[type="submit"]:visible').click();
   // The app redirects via a user-driven effect once auth state commits.
   await page.waitForURL((url) => url.pathname !== '/login', { timeout: 15_000 });
   await expect(page.locator(PROFILE_MENU)).toBeVisible({ timeout: 15_000 });
+  expect((await authSet).ok()).toBe(true);
 }
 
 test.describe('authentication', () => {
