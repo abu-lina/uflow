@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { stubViewport } from '@/__tests__/utils/viewport';
 import { render, screen, fireEvent, act, waitFor, cleanup } from '@testing-library/react';
 import SearchPage from '@/app/(public)/search/page';
 
@@ -183,6 +184,8 @@ vi.mock('lucide-react', () => {
 });
 
 beforeEach(() => {
+  // jsdom 31 matchMedia reports 1024px; this suite tests the mobile page (#1029)
+  stubViewport(375);
   vi.clearAllMocks();
   localStorageStore = {};
   sessionStorageStore = {};

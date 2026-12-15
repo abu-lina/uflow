@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
+import { stubViewport } from '@/__tests__/utils/viewport';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+  fireEvent,
+  waitFor,
+} from '@testing-library/react';
 import SearchPage from './page';
 
-let mockSection: 'food' | 'ummah' | 'business' = 'food';
+let mockSection: 'food' | 'ummah' | 'store' | 'business' | '' = 'food';
 let mockExtraParams = '';
 let mockPathname = '/search';
 const mockPush = vi.fn();
@@ -150,7 +159,7 @@ vi.mock('@/providers/LanguageProvider', () => ({
         return 'Search Page';
       }
       if (key === 'common.loading') {
-        return 'Loading';
+        return 'Wird geladen';
       }
       return key;
     },
@@ -261,6 +270,8 @@ describe('Search page Wo defaults and selection behavior', () => {
   };
 
   beforeEach(() => {
+    // jsdom 31 matchMedia reports 1024px; this suite tests the mobile page (#1029)
+    stubViewport(375);
     vi.clearAllMocks();
     mockSection = 'food';
     mockExtraParams = '';
@@ -531,5 +542,113 @@ describe('Search page Wo defaults and selection behavior', () => {
 
     const replacedUrl = mockReplace.mock.calls[0][0] as string;
     expect(new URLSearchParams(replacedUrl.split('?')[1]).has('near_me')).toBe(false);
+  });
+});
+
+describe('desktop redirect (#1029)', () => {
+  const redirectedTo = () =>
+    mockReplace.mock.calls
+      .map(([url]) => url as string)
+      .filter((url) => !url.startsWith('/search'));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSection = '';
+    mockExtraParams = '';
+    window.history.replaceState(null, '', '/search');
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  // The page reads the live URL at redirect time, so keep window.location in step with the mock.
+  const openSearch = (query: string) => {
+    window.history.replaceState(null, '', `/search?${query}`);
+    const [section, ...rest] = query.split('&');
+    mockSection = section.replace('section=', '') as typeof mockSection;
+    mockExtraParams = rest.length ? `&${rest.join('&')}` : '';
+    render(<SearchPage />);
+  };
+
+  it('when I open /search at 768px and wider, I land on /food with replace, not push', async () => {
+    stubViewport(768);
+    openSearch('section=');
+    await waitFor(() => expect(redirectedTo()).toEqual(['/food']));
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('when I open /search?section=store at 1280px while Stores is inactive, I land on /food like the mobile Search button', async () => {
+    stubViewport(1280);
+    openSearch('section=store');
+    await waitFor(() => expect(redirectedTo()).toEqual(['/food']));
+  });
+
+  it('when I open /search?section=ummah&q=pizza&city=Berlin at 1280px, I land on results with q and city kept (Ummah inactive, so Food)', async () => {
+    stubViewport(1280);
+    openSearch('section=ummah&q=pizza&city=Berlin&open=wo');
+    await waitFor(() => expect(redirectedTo()).toEqual(['/food/berlin?q=pizza']));
+  });
+
+  it('trims q before building the results URL', async () => {
+    stubViewport(1280);
+    openSearch('section=food&q=%20%20pizza%20%20');
+    await waitFor(() => expect(redirectedTo()).toEqual(['/food?q=pizza']));
+  });
+
+  it('drops a city that slugifies to nothing instead of producing /food/', async () => {
+    stubViewport(1280);
+    openSearch('section=food&city=%21%21%21&q=pizza');
+    await waitFor(() => expect(redirectedTo()).toEqual(['/food?q=pizza']));
+  });
+
+  it('keeps hostile city and q input inside the path segment and the q param', async () => {
+    stubViewport(1280);
+    openSearch('section=food&city=..%2F..%2Fadmin&q=pizza%26filters%3Dx');
+    await waitFor(() => expect(redirectedTo()).toEqual(['/food/admin?q=pizza%26filters%3Dx']));
+  });
+
+  it('when I open /search at 375px, I stay on /search', async () => {
+    stubViewport(375);
+    openSearch('section=');
+    await screen.findByRole('heading', { name: 'Wo?' });
+    expect(redirectedTo()).toEqual([]);
+  });
+
+  it('when I open /search at 767px, I stay on /search', async () => {
+    stubViewport(767);
+    openSearch('section=');
+    await screen.findByRole('heading', { name: 'Wo?' });
+    expect(redirectedTo()).toEqual([]);
+  });
+
+  it('when I widen the window from 375px to 1280px, I am redirected once', async () => {
+    const viewport = stubViewport(375);
+    openSearch('section=food&q=pizza');
+    await screen.findByRole('heading', { name: 'Wo?' });
+    expect(redirectedTo()).toEqual([]);
+
+    act(() => viewport.resize(1280));
+    await waitFor(() => expect(redirectedTo()).toEqual(['/food?q=pizza']));
+
+    act(() => viewport.resize(375));
+    act(() => viewport.resize(1280));
+    expect(redirectedTo()).toEqual(['/food?q=pizza']);
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('after I leave /search, widening the window does not redirect', async () => {
+    const viewport = stubViewport(375);
+    openSearch('section=');
+    await screen.findByRole('heading', { name: 'Wo?' });
+    cleanup();
+    act(() => viewport.resize(1280));
+    expect(redirectedTo()).toEqual([]);
+  });
+
+  it('the only exposed loading status announces the localized common.loading text', () => {
+    stubViewport(1280);
+    openSearch('section=');
+    const statuses = screen.getAllByRole('status');
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toHaveTextContent('Wird geladen');
   });
 });
