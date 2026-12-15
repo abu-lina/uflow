@@ -53,6 +53,13 @@ CREATE POLICY "owner insert 1072" ON public.food_providers FOR INSERT WITH CHECK
   SELECT 1 FROM public.providers p WHERE p.provider_id = food_providers.provider_id AND p.provider_owner_id = auth.uid()));
 CREATE POLICY "owner insert 1072" ON public.ummah_providers FOR INSERT WITH CHECK (EXISTS (
   SELECT 1 FROM public.providers p WHERE p.provider_id = ummah_providers.provider_id AND p.provider_owner_id = auth.uid()));
+-- Staff insert stand-in, so the moderator insert reaches the guard trigger.
+CREATE POLICY "staff insert 1072" ON public.store_providers FOR INSERT WITH CHECK (EXISTS (
+  SELECT 1 FROM public.users u WHERE u.user_id = auth.uid() AND u.role IN ('admin', 'moderator')));
+CREATE POLICY "staff insert 1072" ON public.food_providers FOR INSERT WITH CHECK (EXISTS (
+  SELECT 1 FROM public.users u WHERE u.user_id = auth.uid() AND u.role IN ('admin', 'moderator')));
+CREATE POLICY "staff insert 1072" ON public.ummah_providers FOR INSERT WITH CHECK (EXISTS (
+  SELECT 1 FROM public.users u WHERE u.user_id = auth.uid() AND u.role IN ('admin', 'moderator')));
 GRANT INSERT, UPDATE ON public.ummah_providers TO anon, authenticated;
 
 CREATE FUNCTION pg_temp.as_user(p_uid uuid) RETURNS void LANGUAGE plpgsql AS $f$
@@ -134,6 +141,12 @@ BEGIN
   PERFORM set_config('role', 'authenticated', true);
   PERFORM pg_temp.expect_rejected(format(
     'UPDATE public.providers SET muslim_owned = false WHERE provider_id = %L', v_pid));
+
+  -- Re-running 166 after 167 would drop these two columns from the shared trigger; catch that drift.
+  IF (SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE tgname = 'guard_providers_protected_columns_update'
+        AND tgrelid = 'public.providers'::regclass) !~ 'muslim_owned.*recommender_email' THEN
+    RAISE EXCEPTION '#1072 guard check failed: guard_providers_protected_columns_update lacks 167 columns';
+  END IF;
 
   -- Moderator and admin change both columns.
   PERFORM pg_temp.as_user(v_mod);
@@ -227,8 +240,12 @@ BEGIN
     PERFORM set_config('role', 'authenticated', true);
     PERFORM pg_temp.expect_rejected(format('UPDATE public.%I SET %s WHERE provider_id = %L', v_t, v_updates[1], v_pid));
 
-    -- Moderator, admin and service role change every guarded column.
+    -- Moderator, admin and service role change every guarded column; moderator insert with guarded values passes.
     PERFORM pg_temp.as_user(v_mod);
+    PERFORM set_config('role', 'postgres', true);
+    EXECUTE format('DELETE FROM public.%I WHERE provider_id = %L', v_t, v_bare);
+    PERFORM pg_temp.as_user(v_mod);
+    PERFORM pg_temp.expect_rows(format('INSERT INTO public.%I ' || v_inserts[1], v_t, v_bare), 1);
     PERFORM pg_temp.expect_rows(format('UPDATE public.%I SET %s WHERE provider_id = %L',
                                        v_t, array_to_string(v_updates, ', '), v_pid), 1);
     PERFORM set_config('role', 'postgres', true);
