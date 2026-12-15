@@ -20,6 +20,8 @@ async function openFood(page: Page, width: number, locale: string): Promise<Loca
 // and not be covered by a neighbour (the tab bar used to sit on top of the About link).
 async function clippedControls(header: Locator): Promise<string[]> {
   await expect(header.locator('.animate-pulse')).toHaveCount(0);
+  // Label widths change when web fonts swap in; measure after they settle.
+  await header.page().evaluate(() => document.fonts.ready);
   return header.locator('a, button, [role="tab"]').evaluateAll((els) =>
     els
       .filter((el) => (el as HTMLElement).offsetParent !== null)
