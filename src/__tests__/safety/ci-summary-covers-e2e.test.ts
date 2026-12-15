@@ -58,8 +58,13 @@ describe('CI Summary covers the Playwright smoke suite (#1030)', () => {
 
   it('a check named exactly "Playwright smoke suite" still reports on PRs to main', () => {
     expect(e2eJobId).toBeDefined();
-    const pr = ci.on?.pull_request as { branches?: string[] } | undefined;
+    const job = ci.jobs[e2eJobId as string];
+    // A skipped required check counts as passing, so nothing may skip this job.
+    expect(job.if).toBeUndefined();
+    expect(job.needs).toBeUndefined();
+    const pr = ci.on?.pull_request as { branches?: string[]; paths?: unknown } | undefined;
     expect(pr?.branches).toContain('main');
+    expect(pr?.paths).toBeUndefined();
   });
 
   it('the repo docs list the required checks and note Security Audit and DB Tests are not required', () => {
