@@ -21,23 +21,24 @@ test.describe('/search desktop redirect (#1029)', () => {
     await page.waitForURL((url) => url.pathname === '/food');
   });
 
-  test('at 1280px section, q and city carry over to the Ummah results', async ({ page }) => {
+  // Ummah is inactive (SECTION_META), so like the mobile Search button it resolves to Food.
+  test('at 1280px q and city carry over to the results page', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/search?section=ummah&q=pizza&city=Berlin');
 
-    await page.waitForURL((url) => url.pathname === '/ummah/berlin');
+    await page.waitForURL((url) => url.pathname === '/food/berlin');
     expect(new URL(page.url()).searchParams.get('q')).toBe('pizza');
   });
 
   test('at 1280px back after the redirect does not return to /search', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/food');
-    await page.goto('/search?section=ummah');
-    await page.waitForURL((url) => url.pathname === '/ummah');
+    await page.goto('/about');
+    await page.goto('/search');
+    await page.waitForURL((url) => url.pathname === '/food');
 
     await page.goBack();
 
-    await page.waitForURL((url) => url.pathname === '/food');
+    await page.waitForURL((url) => url.pathname === '/about');
   });
 
   test('at 1280px the results page has no visible edit button that bounces to /search', async ({

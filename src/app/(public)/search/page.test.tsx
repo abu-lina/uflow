@@ -559,19 +559,19 @@ describe('desktop redirect (#1029)', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/food'));
   });
 
-  it('when I open /search?section=store at 1280px, I land on /stores', async () => {
+  it('when I open /search?section=store at 1280px while Stores is inactive, I land on /food like the mobile Search button', async () => {
     setViewport(1280);
     mockSection = 'store';
     render(<SearchPage />);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/stores'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/food'));
   });
 
-  it('when I open /search?section=ummah&q=pizza&city=Berlin at 1280px, I land on Ummah results with q and city kept', async () => {
+  it('when I open /search?section=ummah&q=pizza&city=Berlin at 1280px, I land on results with q and city kept (Ummah inactive, so Food)', async () => {
     setViewport(1280);
     mockSection = 'ummah';
     mockExtraParams = '&q=pizza&city=Berlin&open=wo';
     render(<SearchPage />);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/ummah/berlin?q=pizza'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/food/berlin?q=pizza'));
   });
 
   it('when I press back after the redirect, I do not return to /search (replace, not push)', async () => {
