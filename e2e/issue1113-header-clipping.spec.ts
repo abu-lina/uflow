@@ -16,7 +16,8 @@ async function openFood(page: Page, width: number, locale: string): Promise<Loca
     .filter({ has: page.getByRole('tablist') });
 }
 
-// Every link, button and tab in the header must sit inside the viewport and not overflow its own box.
+// Every link, button and tab in the header must sit inside the viewport, not overflow its own box
+// and not be covered by a neighbour (the tab bar used to sit on top of the About link).
 async function clippedControls(header: Locator): Promise<string[]> {
   await expect(header.locator('.animate-pulse')).toHaveCount(0);
   return header.locator('a, button, [role="tab"]').evaluateAll((els) =>
@@ -26,9 +27,11 @@ async function clippedControls(header: Locator): Promise<string[]> {
         const r = el.getBoundingClientRect();
         const outside = r.left < -1 || r.right > window.innerWidth + 1;
         const overflow = el.scrollWidth > el.clientWidth + 1;
-        const tabLabel = el.querySelector('span');
-        const labelOverflow = !!tabLabel && tabLabel.getBoundingClientRect().right > r.right + 1;
-        return outside || overflow || labelOverflow;
+        const label = el.querySelector('span')?.getBoundingClientRect();
+        const labelOverflow = !!label && (label.left < r.left - 1 || label.right > r.right + 1);
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        const covered = !hit || !el.contains(hit);
+        return outside || overflow || labelOverflow || covered;
       })
       .map((el) => (el.getAttribute('aria-label') || el.textContent || el.tagName).trim()),
   );
