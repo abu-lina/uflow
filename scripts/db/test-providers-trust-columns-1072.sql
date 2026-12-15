@@ -5,6 +5,9 @@
 -- food_providers/store_providers/ummah_providers trust columns: non-admin insert (non-default) and update rejected.
 BEGIN;
 
+-- Re-running migration 167 on a migrated DB must not error (it is hand-applied on UAT and prod).
+\ir ../../supabase/migrations/167_issue1072_provider_trust_columns.sql
+
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-000000001072', 'owner-1072@example.com'),
   ('00000000-0000-0000-0000-000000003072', 'admin-1072@example.com'),
