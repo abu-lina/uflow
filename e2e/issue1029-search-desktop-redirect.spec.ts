@@ -41,17 +41,16 @@ test.describe('/search desktop redirect (#1029)', () => {
     await page.waitForURL((url) => url.pathname === '/about');
   });
 
-  test('at 1280px the results page has no visible edit button that bounces to /search', async ({
+  test('loading at 375px then widening to 1280px redirects to the results page', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/food');
-    await expect(page.locator('main, [role="main"], header').first()).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/search?q=pizza');
+    await expect(page.getByRole('heading', { name: mobileHeading })).toBeVisible();
 
-    await expect(
-      page
-        .getByRole('button', { name: /^(Edit search|Suche bearbeiten)$/ })
-        .filter({ visible: true }),
-    ).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await page.waitForURL((url) => url.pathname === '/food');
+    expect(new URL(page.url()).searchParams.get('q')).toBe('pizza');
   });
 });
