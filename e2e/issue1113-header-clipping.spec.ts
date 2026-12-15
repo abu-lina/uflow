@@ -38,7 +38,7 @@ async function clippedControls(header: Locator): Promise<string[]> {
 }
 
 test.describe('header and section tabs do not clip (#1113)', () => {
-  for (const locale of ['en', 'de', 'ar']) {
+  for (const locale of ['en', 'de', 'ar', 'ur', 'tr', 'ps']) {
     test(`at 1280px every header nav item and the Register button show full text (${locale})`, async ({
       page,
     }) => {

@@ -200,10 +200,11 @@ export function Header() {
         }`}
       >
         <nav className="flex w-full flex-col items-center gap-4 py-2">
-          {/* Top row: Logo + About + SectionSelector + Auth */}
-          <div className="grid w-full grid-cols-[1fr_800px_1fr] items-center px-12">
+          {/* Top row: Logo + About + SectionSelector + Auth. Below xl the selector
+              drops to its own row; a fixed 800px center column clipped the sides (#1113). */}
+          <div className="grid w-full grid-cols-[1fr_auto] items-center gap-x-6 gap-y-4 px-12 xl:grid-cols-[1fr_minmax(0,800px)_1fr]">
             {/* Left: Logo + About */}
-            <div className="flex h-14 items-center justify-start gap-8">
+            <div className="flex h-14 items-center justify-start gap-8 whitespace-nowrap">
               <Link
                 aria-label="Zur Startseite"
                 className="relative flex flex-shrink-0 items-center justify-center"
@@ -228,7 +229,7 @@ export function Header() {
             </div>
 
             {/* Center: SectionSelector */}
-            <div className="w-[800px]">
+            <div className="col-span-2 row-start-2 mx-auto w-full max-w-[800px] xl:col-span-1 xl:col-start-2 xl:row-start-1">
               <SectionSelector
                 selectedSection={selectedSection}
                 onSectionChange={handleSectionChange}
@@ -236,7 +237,7 @@ export function Header() {
             </div>
 
             {/* Right: Auth */}
-            <div className="flex h-12 items-center justify-end gap-4">
+            <div className="col-start-2 row-start-1 flex h-12 items-center justify-end gap-4 whitespace-nowrap xl:col-start-3">
               <Link
                 aria-label={t('navigation.create')}
                 className="hidden h-10 w-10 items-center justify-center rounded-xl border border-border text-content md:flex"
