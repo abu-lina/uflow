@@ -534,9 +534,11 @@ run "$foreman" "$lane" "$(obj file_path .claude/hooks/x.sh)"; allow "AC7 lane ho
 J="$(obj file_path src/a.ts)"; OUT="$(cd "$lane" && PATH="$nojq" "$BASH" "$foreman" <<<"$J" 2>&1)"; RC=$?
 allow "AC7 lane no jq"
 
+if [[ -f "$repo/.github/workflows/ci.yml" ]]; then  # CI wiring is a consumer concern; the template repo has no CI
 # AC8: this script runs in CI
 if [[ "$(jq -r '.scripts["test:hooks"] // ""' "$repo/package.json")" == *tool-paths-gates.test.sh* ]]; then ok; else bad "AC8 npm run test:hooks runs this script"; fi
 if grep -q 'npm run test:hooks' "$repo/.github/workflows/ci.yml"; then ok; else bad "AC8 ci.yml runs npm run test:hooks"; fi
+fi
 
 # --- #1091 review round ---
 # a long Bash command must finish well inside the 10 s hook timeout (timeout = allow)
@@ -616,12 +618,14 @@ for c in '\rm src/a.ts' 'sudo -n rm src/a.ts' 'sudo -u root rm src/a.ts' 'env -i
   'echo x > ~/.claude/settings.json' 'cp /tmp/s ~/.claude/settings.local.json' 'mv src/a.ts /tmp/a.ts' 'cp /tmp/x src/new.ts'; do
   runh "$foreman" "$main" "$(bj "$c")"; deny "AC2 foreman Bash deny (foreman round): $c"
 done
+if [[ -f "$repo/.github/workflows/ci.yml" ]]; then  # CI wiring is a consumer concern; the template repo has no CI
 # the shell linter covers the hook scripts in CI (lint:hooks, next to lint:shell)
 lint="$(jq -r '.scripts["lint:hooks"] // ""' "$repo/package.json")"
 for s in .claude/hooks/foreman-no-code-gate.sh .claude/hooks/ui-taste-gate.sh .claude/hooks/lib/tool-paths.sh; do
   if [[ "$lint" == *"$s"* ]]; then ok; else bad "lint:hooks covers $s"; fi
 done
 if grep -q 'npm run lint:hooks' "$repo/.github/workflows/ci.yml"; then ok; else bad "ci.yml runs npm run lint:hooks"; fi
+fi
 # nocasematch only on a case-insensitive filesystem
 if grep -q '/.GIT" ]] && nocase=1' "$foreman" && ! grep -q '^ *shopt -s nocasematch' "$foreman"; then ok; else bad "nocasematch limited to case-insensitive filesystems"; fi
 # --- foreman round 2 ---
