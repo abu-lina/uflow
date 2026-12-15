@@ -5,10 +5,15 @@ import { expect, test } from './fixtures';
 // #1113: the desktop header clipped nav items, Register and the section tabs at 768 and 1280px.
 // Layout overflow only exists in a real browser, so this is an e2e spec, not a unit test.
 
-async function openFood(page: Page, width: number, locale: string): Promise<Locator> {
+async function openPage(
+  page: Page,
+  width: number,
+  locale: string,
+  path = '/food',
+): Promise<Locator> {
   await page.addInitScript((lang) => localStorage.setItem('preferred-language', lang), locale);
   await page.setViewportSize({ width, height: 900 });
-  await page.goto('/food');
+  await page.goto(path);
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
   // The mobile discovery header (md:hidden) also holds a tablist; exclude it.
   return page
@@ -44,18 +49,18 @@ test.describe('header and section tabs do not clip (#1113)', () => {
     test(`at 1280px every header nav item and the Register button show full text (${locale})`, async ({
       page,
     }) => {
-      const header = await openFood(page, 1280, locale);
+      const header = await openPage(page, 1280, locale);
       expect(await clippedControls(header)).toEqual([]);
     });
 
     test(`at 768px all section tabs show full text (${locale})`, async ({ page }) => {
-      const header = await openFood(page, 768, locale);
+      const header = await openPage(page, 768, locale);
       expect(await clippedControls(header)).toEqual([]);
     });
 
     for (const width of [1024, 1440]) {
       test(`at ${width}px no header control is clipped (${locale})`, async ({ page }) => {
-        const header = await openFood(page, width, locale);
+        const header = await openPage(page, width, locale);
         expect(await clippedControls(header)).toEqual([]);
       });
     }
@@ -64,10 +69,37 @@ test.describe('header and section tabs do not clip (#1113)', () => {
   test('at 375px the layout is unchanged: desktop header hidden, mobile tabs unclipped', async ({
     page,
   }) => {
-    const header = await openFood(page, 375, 'en');
+    const header = await openPage(page, 375, 'en');
     await expect(header).toBeHidden();
     expect(
       await clippedControls(page.getByTestId('discovery-header').getByRole('tablist')),
     ).toEqual([]);
   });
+});
+
+// The taller header below xl must not hide page content on pages that used a hardcoded offset.
+test.describe('pages clear the desktop header (#1113)', () => {
+  for (const path of ['/terms', '/privacy-policy', '/impressum', '/saved']) {
+    for (const width of [768, 1024, 1279, 1280, 1440]) {
+      test(`at ${width}px ${path} shows its content below the header`, async ({ page }) => {
+        const header = await openPage(page, width, 'en', path);
+        expect(await clippedControls(header)).toEqual([]);
+        const hidden = await header.evaluate((desk) =>
+          [...document.querySelectorAll('main h1, main h2, main h3, main p, main label, h1')]
+            .filter((el) => (el as HTMLElement).offsetParent !== null && !desk.contains(el))
+            .filter((el) => {
+              const r = el.getBoundingClientRect();
+              if (r.bottom < 0 || r.top > window.innerHeight) return false;
+              const hit = document.elementFromPoint(
+                r.left + Math.min(10, r.width / 2),
+                r.top + r.height / 2,
+              );
+              return !!hit && desk.contains(hit);
+            })
+            .map((el) => (el.textContent || el.tagName).trim().slice(0, 30)),
+        );
+        expect(hidden).toEqual([]);
+      });
+    }
+  }
 });
