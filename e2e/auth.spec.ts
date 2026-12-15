@@ -19,6 +19,8 @@ async function login(page: Page): Promise<void> {
     (r) => r.url().endsWith('/api/auth/set') && r.request().method() === 'POST',
     { timeout: 15_000 },
   );
+  // Keeps an early failure below from also surfacing as an unhandled rejection.
+  authSet.catch(() => {});
   await page.locator('button[type="submit"]:visible').click();
   // The app redirects via a user-driven effect once auth state commits.
   await page.waitForURL((url) => url.pathname !== '/login', { timeout: 15_000 });
