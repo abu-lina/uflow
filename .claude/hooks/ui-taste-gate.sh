@@ -25,13 +25,16 @@ done
 shopt -u nocasematch
 [[ $gated -eq 1 ]] || exit 0
 
-root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-repo_name="$(basename "$root")"
-repo_name="${repo_name//[^a-zA-Z0-9_-]/}"
-sentinel="/tmp/.${repo_name}-ui-taste-invoked"
+root="$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel 2>/dev/null || git rev-parse --show-toplevel 2>/dev/null || pwd)"
+# Inside .git/ (owner-only), not /tmp (world-writable, predictable). Ignored after 8 h so an old session can't satisfy it.
+sentinel="$(git -C "$root" rev-parse --absolute-git-dir)/ui-taste-invoked"
 
-[[ -f "$sentinel" ]] && exit 0
+# Only a positive match allows: a find error leaves the output empty and falls through to deny.
+[[ -f "$sentinel" && -n "$(find "$sentinel" -mmin -480 2>/dev/null)" ]] && exit 0
 
-jq -n --arg r "$repo_name" \
-  '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":("ui-taste must be invoked before writing a lane brief. Run the ui-taste skill first, then: touch /tmp/." + $r + "-ui-taste-invoked")}}'
+# Shell-quoted: the agent runs this hint as written, and a path may hold spaces or metacharacters.
+printf -v hint_path '%q' "$sentinel"
+
+jq -n --arg s "$hint_path" \
+  '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":("ui-taste must be invoked before writing a lane brief. Run the ui-taste skill first, then: touch " + $s)}}'
 exit 0
