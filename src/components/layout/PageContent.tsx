@@ -115,10 +115,10 @@ export function PageContent({
         // Top padding: safe area + header height + 24px gap
         // Mobile: 16px padding + 40px header + 24px gap = 80px
         // Tablet (sm): 24px padding + 48px header + 24px gap = 96px
-        // Desktop (md): 24px padding + 56px header + 24px gap = 104px
+        // Desktop (md): measured fixed desktop header (Header.tsx) + 24px gap
         'pt-[calc(env(safe-area-inset-top)+80px)]',
         'sm:pt-[calc(env(safe-area-inset-top)+96px)]',
-        'md:pt-[calc(env(safe-area-inset-top)+104px)]',
+        'md:pt-[calc(var(--desktop-header-height,153px)+24px)]',
         // Desktop: When centering vertically, use equal top/bottom spacing for perfect centering
         // Header: safe-area + 24px padding + 48px height + 8px bottom = safe-area + 80px
         // Footer: ~68px (py-6 = 24px*2 + content ~20px)
@@ -128,7 +128,7 @@ export function PageContent({
           ? 'md:mx-auto md:w-full md:max-w-2xl md:pt-4'
           : centerVertically
             ? 'md:flex md:h-full md:items-center md:justify-center md:pb-[80px] md:pt-[calc(env(safe-area-inset-top)+80px)]'
-            : 'md:pt-[calc(env(safe-area-inset-top)+104px)]',
+            : 'md:pt-[calc(var(--desktop-header-height,153px)+24px)]',
         paddingX,
         // When centering vertically, bottom padding is handled above
         centerVertically && !createDesktopLayout ? '' : bottomPadding,

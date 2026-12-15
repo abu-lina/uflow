@@ -259,14 +259,16 @@ export function TermsOfServiceContent() {
   return (
     <ScrollablePageLayout>
       <PageHeader
-        className={cn('md:top-20 md:z-[100] [&>div]:md:max-w-full [&>div]:md:px-0')}
+        className={cn(
+          'md:top-[var(--desktop-header-height,153px)] md:z-[100] [&>div]:md:max-w-full [&>div]:md:px-0',
+        )}
         title={langContent.title}
         variant="back-and-title"
         onBack={goBack}
       />
 
       <PageContent
-        className={cn('sm:mx-auto sm:max-w-[640px] sm:px-6 md:px-8')}
+        className={cn('sm:mx-auto sm:max-w-[640px] sm:px-6 md:px-8 md:pt-20')}
         maxWidth="full"
         paddingBottom="pb-12"
         paddingX="px-6 sm:px-0"

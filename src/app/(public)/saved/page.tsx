@@ -350,7 +350,10 @@ export default function SavedProvidersPage() {
   if (emptyStateType === 'login_required') {
     return (
       <PageLayout hasBackground={false}>
-        <PageContentWrapper centerVertically={true} contentClassName="gap-10">
+        <PageContentWrapper
+          centerVertically={true}
+          contentClassName="gap-10 md:pt-[var(--desktop-header-height,153px)]"
+        >
           <TitleSection>
             <TitleAndText
               description={t('saved.loginDescription')}
