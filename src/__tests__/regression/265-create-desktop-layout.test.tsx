@@ -87,7 +87,7 @@ describe('Plan 265 create desktop layout', () => {
 
     expect(container.querySelector('header')).not.toHaveClass('md:static');
     expect(container.querySelector('main')).toHaveClass(
-      'md:pt-[calc(env(safe-area-inset-top)+104px)]',
+      'md:pt-[calc(var(--desktop-header-height,153px)+24px)]',
     );
   });
 
