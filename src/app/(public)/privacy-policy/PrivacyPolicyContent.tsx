@@ -310,6 +310,7 @@ export function PrivacyPolicyContent() {
         onBack={goBack}
       />
 
+      {/* md:pt-20 clears the PageHeader title row (24px + 48px + 8px) pinned under the desktop header. */}
       <PageContent
         className={cn('sm:mx-auto sm:max-w-[640px] sm:px-6 md:px-8 md:pt-20')}
         maxWidth="full"

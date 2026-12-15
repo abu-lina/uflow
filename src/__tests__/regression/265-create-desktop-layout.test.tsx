@@ -75,7 +75,7 @@ describe('Plan 265 create desktop layout', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
   });
 
-  it('leaves shared layout defaults unchanged when the create opt-in is omitted', () => {
+  it('keeps the shared desktop default when the create opt-in is omitted', () => {
     const { container } = render(
       <ScrollablePageLayout>
         <PageHeader title="Other page" />
