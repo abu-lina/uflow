@@ -28,13 +28,14 @@ const runsAlways = (job: Job) => /^(\$\{\{\s*)?always\(\)(\s*\}\})?$/.test(job.i
 const GUARD = 'Require a passing IOC scan';
 const guard = (job: Job) => job.steps?.find((s) => s.name === GUARD);
 // Either key would let the job pass with the guard skipped or ignored.
-function findGuard(job: Job): Step {
-  const step = guard(job);
-  if (!step) throw new Error(`no step named "${GUARD}"`);
+function requireGuard(job: Job): Step {
+  const steps = (job.steps ?? []).filter((s) => s.name === GUARD);
+  if (steps.length !== 1)
+    throw new Error(`expected one step named "${GUARD}", found ${steps.length}`);
   for (const key of ['if', 'continue-on-error'] as const) {
-    if (key in step) throw new Error(`"${GUARD}" must not set ${key}:`);
+    if (key in steps[0]) throw new Error(`"${GUARD}" must not set ${key}:`);
   }
-  return step;
+  return steps[0];
 }
 const withSteps = (steps: Step[]): Job => ({ ...e2e, steps });
 
@@ -77,7 +78,7 @@ describe('CI Summary covers the Playwright smoke suite (#1030)', () => {
 
   it('when the IOC scan fails, is skipped or cancelled, the Playwright smoke suite fails', () => {
     expect(e2e.needs).toEqual(['supply-chain-ioc-scan']);
-    const gate = findGuard(e2e);
+    const gate = requireGuard(e2e);
     expect(runStep(gate, {}).status).toBe(0);
     for (const result of ['failure', 'cancelled', 'skipped']) {
       expect(runStep(gate, { 'supply-chain-ioc-scan': result }).status, result).not.toBe(0);
@@ -88,13 +89,15 @@ describe('CI Summary covers the Playwright smoke suite (#1030)', () => {
     const others = (e2e.steps ?? []).filter((s) => s.name !== GUARD);
     for (const patch of [{ 'continue-on-error': true }, { if: 'always()' }]) {
       const job = withSteps([{ ...guard(e2e), ...patch }, ...others]);
-      expect(() => findGuard(job), JSON.stringify(patch)).toThrow(GUARD);
+      expect(() => requireGuard(job), JSON.stringify(patch)).toThrow(/must not set/);
     }
   });
 
   it('when I insert a step before the guard, the guard is still found by name', () => {
     const job = withSteps([{ name: 'Inserted', run: 'true' }, ...(e2e.steps ?? [])]);
-    expect(findGuard(job)?.name).toBe(GUARD);
+    expect(requireGuard(job).name).toBe(GUARD);
+    const dup = withSteps([{ ...guard(e2e), 'continue-on-error': true }, ...(e2e.steps ?? [])]);
+    expect(() => requireGuard(dup)).toThrow(/expected one step/);
   });
 
   it('Playwright runs once per PR', () => {
