@@ -5,7 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 // #1030: CI Summary must cover the Playwright smoke suite, which now lives in ci.yml.
-type Step = { run?: string; env?: Record<string, string> };
+type Step = {
+  name?: string;
+  run?: string;
+  if?: string;
+  'continue-on-error'?: unknown;
+  env?: Record<string, string>;
+};
 type Job = { name?: string; needs?: string[]; if?: string; steps?: Step[] };
 type Workflow = { on?: Record<string, unknown>; jobs: Record<string, Job> };
 
@@ -18,6 +24,13 @@ const e2eJobId = Object.keys(ci.jobs).find((id) => ci.jobs[id].name === 'Playwri
 const e2e = ci.jobs[e2eJobId ?? ''];
 const neededJob = (expr: string) => /needs\.([\w-]+)\.result/.exec(expr)?.[1];
 const runsAlways = (job: Job) => /^(\$\{\{\s*)?always\(\)(\s*\}\})?$/.test(job.if?.trim() ?? '');
+
+const GUARD = 'Require a passing IOC scan';
+function findGuard(job: Job): Step | undefined {
+  return job.steps?.[0];
+}
+const guard = (job: Job) => job.steps?.find((s) => s.name === GUARD);
+const withSteps = (steps: Step[]): Job => ({ ...e2e, steps });
 
 // Runs `step` with every `needs.<job>.result` set to success except the ones in `overrides`.
 function runStep(step: Step | undefined, overrides: Record<string, string>) {
@@ -58,11 +71,24 @@ describe('CI Summary covers the Playwright smoke suite (#1030)', () => {
 
   it('when the IOC scan fails, is skipped or cancelled, the Playwright smoke suite fails', () => {
     expect(e2e.needs).toEqual(['supply-chain-ioc-scan']);
-    const gate = e2e.steps?.[0];
+    const gate = findGuard(e2e);
     expect(runStep(gate, {}).status).toBe(0);
     for (const result of ['failure', 'cancelled', 'skipped']) {
       expect(runStep(gate, { 'supply-chain-ioc-scan': result }).status, result).not.toBe(0);
     }
+  });
+
+  it('when I add continue-on-error: true or an if: to the guard step, the guard check fails', () => {
+    const others = (e2e.steps ?? []).filter((s) => s.name !== GUARD);
+    for (const patch of [{ 'continue-on-error': true }, { if: 'always()' }]) {
+      const job = withSteps([{ ...guard(e2e), ...patch }, ...others]);
+      expect(() => findGuard(job), JSON.stringify(patch)).toThrow(GUARD);
+    }
+  });
+
+  it('when I insert a step before the guard, the guard is still found by name', () => {
+    const job = withSteps([{ name: 'Inserted', run: 'true' }, ...(e2e.steps ?? [])]);
+    expect(findGuard(job)?.name).toBe(GUARD);
   });
 
   it('there is no e2e.yml and Playwright runs once per PR', () => {
