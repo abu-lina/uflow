@@ -29,6 +29,7 @@ import type { MapPin as ProviderMapPin } from '@/features/search/components/Sear
 import { supabase } from '@/lib/supabase/client';
 import type { Section } from '@/providers/search-provider';
 import { buildResultsUrl, buildSearchResultsUrl } from '@/features/search/discoveryQuery';
+import { slugify } from '@/lib/slugify';
 import { toFoodRecentSearches } from '@/features/search/recentSearches';
 import { SECTION_META } from '@/config/sectionFilters';
 import { getFeatureFlag } from '@/config/feature-flags';
@@ -71,6 +72,27 @@ const SearchMap = dynamic(
  * useSearchParams wrapped in Suspense per Next.js 15 requirement.
  */
 
+const DESKTOP_QUERY = '(min-width: 768px)';
+
+/** Shown at md+ while the #1029 redirect is pending; hidden on phones. */
+function DesktopRedirectSpinner() {
+  const { t } = useLanguage();
+  return (
+    <div
+      aria-label={t('common.loading')}
+      className="fixed inset-0 hidden items-center justify-center md:flex"
+      role="status"
+    >
+      {/* LoadingSpinner's own role=status has a hardcoded English label; hide it from AT. */}
+      <div aria-hidden="true">
+        <MotionConfig reducedMotion="user">
+          <LoadingSpinner text={t('common.loading')} />
+        </MotionConfig>
+      </div>
+    </div>
+  );
+}
+
 function SearchPageContent() {
   const router = useRouter();
   const handleBack = useBackOrFallback('/');
@@ -90,18 +112,34 @@ function SearchPageContent() {
 
   const urlSection = resolveSection(searchParams.get('section'));
 
-  // #1029: this page is mobile-only markup. At md+ hand off to the results page once, on load.
-  // matchMedia, not useIsMobile: that hook is false on first render.
+  // #1029: this page is mobile-only markup. At md+ (on load, or once when widened past it)
+  // hand off to the results page. matchMedia, not useIsMobile: that hook is false on first render.
   useEffect(() => {
-    if (!window.matchMedia?.('(min-width: 768px)').matches) return;
-    router.replace(
-      buildResultsUrl({
-        section: urlSection,
-        city: searchParams.get('city'),
-        query: searchParams.get('q'),
-      }),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- load-time only, not on resize or param change
+    const desktop = window.matchMedia(DESKTOP_QUERY);
+    const redirect = () => {
+      // Live URL, not the load-time searchParams: the page syncs its state into the URL.
+      const params = new URLSearchParams(window.location.search);
+      const city = params.get('city');
+      router.replace(
+        buildResultsUrl({
+          section: resolveSection(params.get('section')),
+          city: city && slugify(city) ? city : null,
+          query: params.get('q')?.trim(),
+        }),
+      );
+    };
+    if (desktop.matches) {
+      redirect();
+      return;
+    }
+    const onChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) return;
+      desktop.removeEventListener('change', onChange);
+      redirect();
+    };
+    desktop.addEventListener('change', onChange);
+    return () => desktop.removeEventListener('change', onChange);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot handoff, not re-armed on param change
   }, []);
 
   const urlQuery = (searchParams.get('q') || '').trim();
@@ -851,11 +889,7 @@ function SearchPageContent() {
 
   return (
     <>
-      <div className="fixed inset-0 hidden items-center justify-center md:flex">
-        <MotionConfig reducedMotion="user">
-          <LoadingSpinner text={t('common.loading')} />
-        </MotionConfig>
-      </div>
+      <DesktopRedirectSpinner />
       <ScrollablePageLayout background="bg-uflow-light" className="md:hidden">
         {/* ── Header ────────────────────────────────────────────────────── */}
         {!isMobileFoodMapMode && (
@@ -935,7 +969,7 @@ function SearchPageContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<DesktopRedirectSpinner />}>
       <SearchPageContent />
     </Suspense>
   );
