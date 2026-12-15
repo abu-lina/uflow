@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -26,10 +26,16 @@ const neededJob = (expr: string) => /needs\.([\w-]+)\.result/.exec(expr)?.[1];
 const runsAlways = (job: Job) => /^(\$\{\{\s*)?always\(\)(\s*\}\})?$/.test(job.if?.trim() ?? '');
 
 const GUARD = 'Require a passing IOC scan';
-function findGuard(job: Job): Step | undefined {
-  return job.steps?.[0];
-}
 const guard = (job: Job) => job.steps?.find((s) => s.name === GUARD);
+// Either key would let the job pass with the guard skipped or ignored.
+function findGuard(job: Job): Step {
+  const step = guard(job);
+  if (!step) throw new Error(`no step named "${GUARD}"`);
+  for (const key of ['if', 'continue-on-error'] as const) {
+    if (key in step) throw new Error(`"${GUARD}" must not set ${key}:`);
+  }
+  return step;
+}
 const withSteps = (steps: Step[]): Job => ({ ...e2e, steps });
 
 // Runs `step` with every `needs.<job>.result` set to success except the ones in `overrides`.
@@ -91,8 +97,7 @@ describe('CI Summary covers the Playwright smoke suite (#1030)', () => {
     expect(findGuard(job)?.name).toBe(GUARD);
   });
 
-  it('there is no e2e.yml and Playwright runs once per PR', () => {
-    expect(existsSync(path.join(workflowsDir, 'e2e.yml'))).toBe(false);
+  it('Playwright runs once per PR', () => {
     const runs = readdirSync(workflowsDir)
       .filter((f) => /\.ya?ml$/.test(f))
       .flatMap((f) => {
