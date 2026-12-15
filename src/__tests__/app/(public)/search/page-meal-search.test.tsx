@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubViewport } from '@/__tests__/utils/viewport';
 import { fireEvent, render, screen, act } from '@testing-library/react';
 import SearchPage from '@/app/(public)/search/page';
 
@@ -262,6 +263,8 @@ vi.mock('@/services/offers', () => ({
 
 describe('/search page meal search wiring (Plan 096)', () => {
   beforeEach(() => {
+    // jsdom 31 matchMedia reports 1024px; this suite tests the mobile page (#1029)
+    stubViewport(375);
     vi.useFakeTimers();
     vi.clearAllMocks();
     mockSearchParams = new URLSearchParams('section=food');

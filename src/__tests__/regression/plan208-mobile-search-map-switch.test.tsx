@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { stubViewport } from '@/__tests__/utils/viewport';
 import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import SearchPage from '@/app/(public)/search/page';
 
@@ -123,6 +124,8 @@ vi.mock('@/components/ui/Button', () => ({
 
 describe('Plan 208 mobile map switch', () => {
   beforeEach(() => {
+    // jsdom 31 matchMedia reports 1024px; this suite tests the mobile page (#1029)
+    stubViewport(375);
     mockIsMobile = false;
     mockSection = 'food';
     mockView = null;

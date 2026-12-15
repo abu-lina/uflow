@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubViewport } from '@/__tests__/utils/viewport';
 import { render, screen } from '@testing-library/react';
 import SearchPage from '@/app/(public)/search/page';
 
@@ -110,6 +111,8 @@ vi.mock('@/services/offers', () => ({
 
 describe('/search ?open=wo deep link', () => {
   beforeEach(() => {
+    // jsdom 31 matchMedia reports 1024px; this suite tests the mobile page (#1029)
+    stubViewport(375);
     vi.clearAllMocks();
     localStorage.clear();
     sessionStorage.clear();
