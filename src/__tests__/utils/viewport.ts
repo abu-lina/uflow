@@ -24,13 +24,9 @@ export function stubViewport(initialWidth: number) {
       get matches() {
         return matches(min);
       },
-      onchange: null,
       addEventListener: (_type: string, listener: ChangeListener) => entry.listeners.add(listener),
       removeEventListener: (_type: string, listener: ChangeListener) =>
         entry.listeners.delete(listener),
-      addListener: (listener: ChangeListener) => entry.listeners.add(listener),
-      removeListener: (listener: ChangeListener) => entry.listeners.delete(listener),
-      dispatchEvent: () => true,
     } as unknown as MediaQueryList;
   });
 
@@ -46,9 +42,5 @@ export function stubViewport(initialWidth: number) {
         );
       });
     },
-    listenerCount: (query?: string) =>
-      lists
-        .filter((list) => query === undefined || list.query === query)
-        .reduce((total, list) => total + list.listeners.size, 0),
   };
 }

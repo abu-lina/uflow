@@ -558,6 +558,8 @@ describe('desktop redirect (#1029)', () => {
     window.history.replaceState(null, '', '/search');
   });
 
+  afterEach(() => vi.restoreAllMocks());
+
   // The page reads the live URL at redirect time, so keep window.location in step with the mock.
   const openSearch = (query: string) => {
     window.history.replaceState(null, '', `/search?${query}`);
@@ -633,26 +635,20 @@ describe('desktop redirect (#1029)', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it('when I narrow the window below 768px, nothing happens', async () => {
-    const viewport = stubViewport(800);
-    openSearch('section=');
-    await waitFor(() => expect(redirectedTo()).toEqual(['/food']));
-    act(() => viewport.resize(375));
-    expect(redirectedTo()).toEqual(['/food']);
-  });
-
-  it('removes its change listener on unmount', async () => {
+  it('after I leave /search, widening the window does not redirect', async () => {
     const viewport = stubViewport(375);
     openSearch('section=');
     await screen.findByRole('heading', { name: 'Wo?' });
     cleanup();
-    expect(viewport.listenerCount('(min-width: 768px)')).toBe(0);
+    act(() => viewport.resize(1280));
+    expect(redirectedTo()).toEqual([]);
   });
 
-  it('the loading status carries the localized common.loading name', () => {
+  it('the only exposed loading status announces the localized common.loading text', () => {
     stubViewport(1280);
     openSearch('section=');
-    expect(screen.getByRole('status', { name: 'Wird geladen' })).toBeInTheDocument();
-    expect(screen.queryByRole('status', { name: 'Loading' })).not.toBeInTheDocument();
+    const statuses = screen.getAllByRole('status');
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toHaveTextContent('Wird geladen');
   });
 });

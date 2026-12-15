@@ -78,16 +78,15 @@ const DESKTOP_QUERY = '(min-width: 768px)';
 function DesktopRedirectSpinner() {
   const { t } = useLanguage();
   return (
-    <div
-      aria-label={t('common.loading')}
-      className="fixed inset-0 hidden items-center justify-center md:flex"
-      role="status"
-    >
+    <div className="fixed inset-0 hidden items-center justify-center md:flex">
       {/* LoadingSpinner's own role=status has a hardcoded English label; hide it from AT. */}
       <div aria-hidden="true">
         <MotionConfig reducedMotion="user">
           <LoadingSpinner text={t('common.loading')} />
         </MotionConfig>
+      </div>
+      <div role="status">
+        <span className="sr-only">{t('common.loading')}</span>
       </div>
     </div>
   );
