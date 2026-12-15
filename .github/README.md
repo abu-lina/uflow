@@ -44,7 +44,7 @@ The active ruleset "CI gates for main" blocks a merge to `main` until these chec
 - `Build Verification`
 - `Playwright smoke suite`
 
-`CI Summary`, `Security Audit` and `DB Tests` are not required by the ruleset; the required set is tracked in #544. `CI Summary` still goes red when any job it needs (including `Playwright smoke suite`) ends as anything other than `success`. Don't rename a required job: the ruleset matches on the exact check name.
+`CI Summary`, `Security Audit` and `DB Tests` are not required by the ruleset; the required set is tracked in #544. `CI Summary` still goes red when any job it needs (including `Playwright smoke suite`) ends as anything other than `success`. `Playwright smoke suite` waits for `Supply Chain IOC Scan` and fails when the scan does not succeed; it never skips, because a skipped required check counts as passing. Don't rename a required job: the ruleset matches on the exact check name.
 
 ## 🎯 Best Practices Implemented
 

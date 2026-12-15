@@ -213,13 +213,25 @@ jobs:
 
   # Playwright smoke suite against a local Supabase stack (moved from e2e.yml, #1030).
   # The job name is matched by the "CI gates for main" ruleset; don't rename it.
-  # No `needs`: a skipped required check counts as passing, so this must always run.
+  # A skipped required check counts as passing, so this job never skips: it always runs
+  # and its first step fails it unless the IOC scan succeeded.
   e2e-smoke:
     name: Playwright smoke suite
     runs-on: ubuntu-latest
+    needs: [supply-chain-ioc-scan]
+    if: always()
     timeout-minutes: 30
 
     steps:
+      - name: Require a passing IOC scan
+        env:
+          RESULT_IOC: ${{ needs.supply-chain-ioc-scan.result }}
+        run: |
+          if [ "$RESULT_IOC" != "success" ]; then
+            echo "::error::Supply Chain IOC Scan result is '$RESULT_IOC', not success"
+            exit 1
+          fi
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

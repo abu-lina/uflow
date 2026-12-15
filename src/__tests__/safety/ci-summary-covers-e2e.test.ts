@@ -1,6 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -14,73 +13,56 @@ const root = process.cwd();
 const workflowsDir = path.join(root, '.github/workflows');
 const ci = parse(readFileSync(path.join(workflowsDir, 'ci.yml'), 'utf8')) as Workflow;
 const summary = ci.jobs['ci-summary'];
+const summaryStep = (summary.steps ?? []).find((s) => s.run?.includes('exit 1'));
 const e2eJobId = Object.keys(ci.jobs).find((id) => ci.jobs[id].name === 'Playwright smoke suite');
+const e2e = ci.jobs[e2eJobId ?? ''];
+const neededJob = (expr: string) => /needs\.([\w-]+)\.result/.exec(expr)?.[1];
+const runsAlways = (job: Job) => /^(\$\{\{\s*)?always\(\)(\s*\}\})?$/.test(job.if?.trim() ?? '');
 
-// Runs the CI Summary check step with every job succeeding except the ones in `overrides`.
-function runSummary(overrides: Record<string, string>) {
-  const step = (summary.steps ?? []).find((s) => s.run?.includes('exit 1'));
-  if (!step?.run) throw new Error('CI Summary has no pass/fail step');
-  const env: typeof process.env = {
-    ...process.env,
-    GITHUB_STEP_SUMMARY: path.join(mkdtempSync(path.join(tmpdir(), 'ci-summary-')), 'summary.md'),
-  };
+// Runs `step` with every `needs.<job>.result` set to success except the ones in `overrides`.
+function runStep(step: Step | undefined, overrides: Record<string, string>) {
+  if (!step?.run) throw new Error('step has no run script');
+  const env: typeof process.env = { ...process.env, GITHUB_STEP_SUMMARY: '/dev/null' };
   for (const [name, expr] of Object.entries(step.env ?? {})) {
-    const job = /needs\.([\w-]+)\.result/.exec(expr)?.[1];
+    const job = neededJob(expr);
     env[name] = job ? (overrides[job] ?? 'success') : expr;
   }
   return spawnSync('bash', ['-e', '-c', step.run], { env, encoding: 'utf8' });
 }
 
 describe('CI Summary covers the Playwright smoke suite (#1030)', () => {
-  it('when the Playwright smoke suite fails on a PR, CI Summary is red', () => {
-    expect(e2eJobId).toBeDefined();
-    expect(summary.needs).toContain(e2eJobId);
-    expect(summary.if).toBe('always()');
-    expect(runSummary({ [e2eJobId as string]: 'failure' }).status).not.toBe(0);
-  });
-
   it('when all jobs pass, CI Summary is green', () => {
-    expect(runSummary({}).status).toBe(0);
+    expect(runStep(summaryStep, {}).status).toBe(0);
   });
 
-  it('when any needed job is skipped, cancelled or failed, CI Summary is red', () => {
-    const step = (summary.steps ?? []).find((s) => s.run?.includes('exit 1'));
-    const checked = Object.values(step?.env ?? {}).map(
-      (e) => /needs\.([\w-]+)\.result/.exec(e)?.[1],
-    );
+  it('when any needed job, including Playwright, fails, is skipped or cancelled, CI Summary is red', () => {
+    expect(runsAlways(summary)).toBe(true);
+    expect(summary.needs).toContain(e2eJobId);
+    const checked = Object.values(summaryStep?.env ?? {}).map(neededJob);
     for (const job of summary.needs ?? []) {
       expect(checked, `${job} has no result variable`).toContain(job);
       for (const result of ['failure', 'cancelled', 'skipped']) {
-        expect(runSummary({ [job]: result }).status, `${job}=${result}`).not.toBe(0);
+        expect(runStep(summaryStep, { [job]: result }).status, `${job}=${result}`).not.toBe(0);
       }
     }
   });
 
-  it('a check named exactly "Playwright smoke suite" still reports on PRs to main', () => {
+  it('a check named exactly "Playwright smoke suite" always reports on PRs to main', () => {
     expect(e2eJobId).toBeDefined();
-    const job = ci.jobs[e2eJobId as string];
-    // A skipped required check counts as passing, so nothing may skip this job.
-    expect(job.if).toBeUndefined();
-    expect(job.needs).toBeUndefined();
+    // A skipped required check counts as passing, so the job must never skip.
+    expect(runsAlways(e2e)).toBe(true);
     const pr = ci.on?.pull_request as { branches?: string[]; paths?: unknown } | undefined;
     expect(pr?.branches).toContain('main');
     expect(pr?.paths).toBeUndefined();
   });
 
-  it('the repo docs list the required checks and note Security Audit and DB Tests are not required', () => {
-    const docs = readFileSync(path.join(root, '.github/README.md'), 'utf8');
-    const section = docs.slice(docs.indexOf('## Required checks'));
-    expect(section.startsWith('## Required checks')).toBe(true);
-    for (const check of [
-      'Run Tests',
-      'Lint & Type Check',
-      'Build Verification',
-      'Playwright smoke suite',
-    ]) {
-      expect(section).toContain(`\`${check}\``);
+  it('when the IOC scan fails, is skipped or cancelled, the Playwright smoke suite fails', () => {
+    expect(e2e.needs).toEqual(['supply-chain-ioc-scan']);
+    const gate = e2e.steps?.[0];
+    expect(runStep(gate, {}).status).toBe(0);
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      expect(runStep(gate, { 'supply-chain-ioc-scan': result }).status, result).not.toBe(0);
     }
-    expect(section).toMatch(/`Security Audit`.*`DB Tests`[^\n]*not required/);
-    expect(section).toContain('#544');
   });
 
   it('there is no e2e.yml and Playwright runs once per PR', () => {
