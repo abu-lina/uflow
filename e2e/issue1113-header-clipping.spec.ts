@@ -85,7 +85,7 @@ test.describe('pages clear the desktop header (#1113)', () => {
         const header = await openPage(page, width, 'en', path);
         expect(await clippedControls(header)).toEqual([]);
         const hidden = await header.evaluate((desk) =>
-          [...document.querySelectorAll('main h1, main h2, main h3, main p, main label, h1')]
+          Array.from(document.querySelectorAll('main h1, main h2, main h3, main p, main label, h1'))
             .filter((el) => (el as HTMLElement).offsetParent !== null && !desk.contains(el))
             .filter((el) => {
               const r = el.getBoundingClientRect();
