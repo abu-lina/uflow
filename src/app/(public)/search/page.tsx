@@ -2,6 +2,7 @@
 
 import { Suspense, useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
+import { MotionConfig } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Heart, Search, MapPin } from 'lucide-react';
 import { useLanguage } from '@/providers/LanguageProvider';
@@ -13,6 +14,7 @@ import { PageContent } from '@/components/layout/PageContent';
 import { SectionSelector } from '@/features/search/components/SectionSelector';
 import { ExpandSection } from '@/components/ui/ExpandSection';
 import { Button } from '@/components/ui/Button';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { WasMealResults } from '@/features/search/components/WasMealResults';
 import { WasCategoryResults } from '@/features/search/components/WasCategoryResults';
 import { WasServiceTypeResults } from '@/features/search/components/WasServiceTypeResults';
@@ -26,7 +28,7 @@ import { UmmahFilterSection } from '@/features/search/components/UmmahFilterSect
 import type { MapPin as ProviderMapPin } from '@/features/search/components/SearchMap';
 import { supabase } from '@/lib/supabase/client';
 import type { Section } from '@/providers/search-provider';
-import { buildSearchResultsUrl } from '@/features/search/discoveryQuery';
+import { buildResultsUrl, buildSearchResultsUrl } from '@/features/search/discoveryQuery';
 import { toFoodRecentSearches } from '@/features/search/recentSearches';
 import { SECTION_META } from '@/config/sectionFilters';
 import { getFeatureFlag } from '@/config/feature-flags';
@@ -87,6 +89,21 @@ function SearchPageContent() {
   };
 
   const urlSection = resolveSection(searchParams.get('section'));
+
+  // #1029: this page is mobile-only markup. At md+ hand off to the results page once, on load.
+  // matchMedia, not useIsMobile: that hook is false on first render.
+  useEffect(() => {
+    if (!window.matchMedia?.('(min-width: 768px)').matches) return;
+    router.replace(
+      buildResultsUrl({
+        section: urlSection,
+        city: searchParams.get('city'),
+        query: searchParams.get('q'),
+      }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load-time only, not on resize or param change
+  }, []);
+
   const urlQuery = (searchParams.get('q') || '').trim();
   const urlView = searchParams.get('view');
   const [selectedSection, setSelectedSection] = useState<Section>(urlSection);
@@ -833,79 +850,86 @@ function SearchPageContent() {
   );
 
   return (
-    <ScrollablePageLayout background="bg-uflow-light">
-      {/* ── Header ────────────────────────────────────────────────────── */}
-      {!isMobileFoodMapMode && (
-        <PageHeader title={t('suchen.title')} variant="back-and-title" onBack={handleBack} />
-      )}
-
-      <PageContent hasFooter maxWidth="full" paddingX="px-4">
-        {/* ── Section selector (sticky) ───────────────────────────────── */}
-        <div className="sticky top-[calc(env(safe-area-inset-top)+64px)] z-40 bg-uflow-light pb-4">
-          <SectionSelector
-            selectedSection={selectedSection}
-            onSectionChange={handleSectionChange}
-          />
-        </div>
-
-        {/* ── Main body ───────────────────────────────────────────── */}
-        {isMobileFoodMapMode ? (
-          <ErrorBoundary fallback={accordionBody}>
-            <SearchMap pins={mapPins} />
-          </ErrorBoundary>
-        ) : (
-          accordionBody
+    <>
+      <div className="fixed inset-0 hidden items-center justify-center md:flex">
+        <MotionConfig reducedMotion="user">
+          <LoadingSpinner text={t('common.loading')} />
+        </MotionConfig>
+      </div>
+      <ScrollablePageLayout background="bg-uflow-light" className="md:hidden">
+        {/* ── Header ────────────────────────────────────────────────────── */}
+        {!isMobileFoodMapMode && (
+          <PageHeader title={t('suchen.title')} variant="back-and-title" onBack={handleBack} />
         )}
-      </PageContent>
 
-      {/* ── Fixed bottom bar ─────────────────────────────────────────── */}
-      {!isMobileFoodMapMode ? (
-        <div
-          className="fixed bottom-0 left-0 right-0 z-[60] flex items-center justify-between border-t border-border/30 px-6 pt-4"
-          style={{
-            background: 'linear-gradient(to bottom, #f5f5f5 0%, #fbfbfb 100%)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
-            boxShadow: '0 -2px 8px rgba(0, 0, 0, 0.04), 0 -1px 2px rgba(0, 0, 0, 0.06)',
-            paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))',
-          }}
-        >
-          <button
-            className="text-sm font-medium text-text-primary underline underline-offset-2 transition-opacity hover:opacity-70"
-            onClick={() => {
-              setWasQuery('');
-              setWasResults([]);
-              setIsLoadingWas(false);
-              setIsErrorWas(false);
-              setSelectedWas({
-                type: 'all-restaurants' as const,
-                label: t('suchen.was.everything'),
-              });
-              setOpenAccordion('was');
-              setWoInputQuery('');
-              setSelectedWoCity(null);
-              setWerSelection(null);
-              setWerResetSignal((prev) => prev + 1);
-              setSelectedFilters([]);
-              handleSectionChange('food');
-              localStorage.removeItem('selectedCity');
-              sessionStorage.removeItem('selectedCity');
-              sessionStorage.setItem('uflow:wo-cleared-this-session', 'true');
+        <PageContent hasFooter maxWidth="full" paddingX="px-4">
+          {/* ── Section selector (sticky) ───────────────────────────────── */}
+          <div className="sticky top-[calc(env(safe-area-inset-top)+64px)] z-40 bg-uflow-light pb-4">
+            <SectionSelector
+              selectedSection={selectedSection}
+              onSectionChange={handleSectionChange}
+            />
+          </div>
+
+          {/* ── Main body ───────────────────────────────────────────── */}
+          {isMobileFoodMapMode ? (
+            <ErrorBoundary fallback={accordionBody}>
+              <SearchMap pins={mapPins} />
+            </ErrorBoundary>
+          ) : (
+            accordionBody
+          )}
+        </PageContent>
+
+        {/* ── Fixed bottom bar ─────────────────────────────────────────── */}
+        {!isMobileFoodMapMode ? (
+          <div
+            className="fixed bottom-0 left-0 right-0 z-[60] flex items-center justify-between border-t border-border/30 px-6 pt-4"
+            style={{
+              background: 'linear-gradient(to bottom, #f5f5f5 0%, #fbfbfb 100%)',
+              backdropFilter: 'blur(20px)',
+              WebkitBackdropFilter: 'blur(20px)',
+              boxShadow: '0 -2px 8px rgba(0, 0, 0, 0.04), 0 -1px 2px rgba(0, 0, 0, 0.06)',
+              paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))',
             }}
           >
-            {t('suchen.clearAll')}
-          </button>
-          <Button
-            className="shadow-[0_8px_24px_rgba(88,157,150,0.25)]"
-            disabled={!selectedWas}
-            icon={<Heart className="h-4 w-4" />}
-            onClick={handleSearch}
-          >
-            {t('suchen.searchButton')}
-          </Button>
-        </div>
-      ) : null}
-    </ScrollablePageLayout>
+            <button
+              className="text-sm font-medium text-text-primary underline underline-offset-2 transition-opacity hover:opacity-70"
+              onClick={() => {
+                setWasQuery('');
+                setWasResults([]);
+                setIsLoadingWas(false);
+                setIsErrorWas(false);
+                setSelectedWas({
+                  type: 'all-restaurants' as const,
+                  label: t('suchen.was.everything'),
+                });
+                setOpenAccordion('was');
+                setWoInputQuery('');
+                setSelectedWoCity(null);
+                setWerSelection(null);
+                setWerResetSignal((prev) => prev + 1);
+                setSelectedFilters([]);
+                handleSectionChange('food');
+                localStorage.removeItem('selectedCity');
+                sessionStorage.removeItem('selectedCity');
+                sessionStorage.setItem('uflow:wo-cleared-this-session', 'true');
+              }}
+            >
+              {t('suchen.clearAll')}
+            </button>
+            <Button
+              className="shadow-[0_8px_24px_rgba(88,157,150,0.25)]"
+              disabled={!selectedWas}
+              icon={<Heart className="h-4 w-4" />}
+              onClick={handleSearch}
+            >
+              {t('suchen.searchButton')}
+            </Button>
+          </div>
+        ) : null}
+      </ScrollablePageLayout>
+    </>
   );
 }
 
