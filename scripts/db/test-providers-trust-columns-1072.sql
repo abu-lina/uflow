@@ -3,6 +3,20 @@
 --   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-providers-trust-columns-1072.sql
 -- providers: muslim_owned, recommender_email may be set at insert; any later change is admin/moderator only.
 -- food_providers/store_providers/ummah_providers trust columns: non-admin insert (non-default) and update rejected.
+\set ON_ERROR_STOP on
+
+-- Refuse anything but the local stack before touching the DB (this file re-applies 167 and writes fixtures).
+-- Client side: psql must connect to a loopback host or a local socket. Server side: same check as
+-- test-editor-987.sh, the server must report a loopback or private address.
+SELECT (:'HOST' IN ('127.0.0.1', 'localhost', '::1') OR :'HOST' LIKE '/%')
+       AND coalesce(inet_server_addr() <<= ANY (ARRAY['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12',
+                                                     '192.168.0.0/16', '::1/128']::inet[]), true)
+       AS is_local_db \gset
+\if :is_local_db
+\else
+  DO $$ BEGIN RAISE EXCEPTION '#1072 test refused: not a local DB (loopback host required)'; END $$;
+\endif
+
 BEGIN;
 
 -- Re-running migration 167 on a migrated DB must not error (it is hand-applied on UAT and prod).
@@ -30,6 +44,9 @@ VALUES ('10000000-0000-0000-0000-000000001072', 'Owned 1072', 'ummah',
        ('10000000-0000-0000-0000-000000002072', 'Owned null 1072', 'store',
         '00000000-0000-0000-0000-000000001072', '00000000-0000-0000-0000-000000001072',
         false, NULL);
+-- Stored MUSLIM_OWNED badge on the owned provider, for the badge delete path.
+INSERT INTO public.provider_badges (provider_id, badge_type_id)
+SELECT '10000000-0000-0000-0000-000000001072', id FROM public.badge_types WHERE badge_key = 'MUSLIM_OWNED';
 INSERT INTO public.food_providers (provider_id, verification_method, last_verified_at, next_audit_due, halal_screened_at)
 VALUES ('10000000-0000-0000-0000-000000001072', 'onsite', '2026-01-01T00:00:00Z', '2027-01-01T00:00:00Z',
         '2026-01-02T00:00:00Z');
@@ -129,6 +146,18 @@ BEGIN
   PERFORM pg_temp.expect_rejected(format(
     'INSERT INTO public.provider_badges (provider_id, badge_type_id) '
     'SELECT %L, id FROM public.badge_types WHERE badge_key = %L', v_null, 'MUSLIM_OWNED'));
+
+  -- Badge delete path: provider_badges has no DELETE policy, so an owner delete hits no rows today.
+  PERFORM pg_temp.expect_rows(format(
+    'DELETE FROM public.provider_badges WHERE provider_id = %L', v_pid), 0);
+  -- If an owner delete policy is ever added, the badge-sync trigger's unset of muslim_owned is still rejected.
+  PERFORM set_config('role', 'postgres', true);
+  EXECUTE 'CREATE POLICY "owner delete 1072" ON public.provider_badges FOR DELETE USING (EXISTS ('
+          'SELECT 1 FROM public.providers p WHERE p.provider_id = provider_badges.provider_id '
+          'AND p.provider_owner_id = auth.uid()))';
+  PERFORM pg_temp.as_user(v_owner);
+  PERFORM pg_temp.expect_rejected(format(
+    'DELETE FROM public.provider_badges WHERE provider_id = %L', v_pid));
 
   -- Owner insert may set both columns at creation.
   PERFORM pg_temp.expect_rows(format(

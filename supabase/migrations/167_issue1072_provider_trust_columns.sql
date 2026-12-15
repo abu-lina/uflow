@@ -8,7 +8,9 @@
 --   No owner write policy exists on these tables today (#1069); this is defence in depth.
 -- Same rules as 164/166: only current_user anon/authenticated is guarded; admins and moderators (public.users.role),
 -- service_role, postgres and SECURITY DEFINER writers pass. Unchanged re-sent values pass (IS DISTINCT FROM).
--- Safe to re-run.
+-- Safe to re-run. Run as one transaction: SET LOCAL lock_timeout only works inside one.
+-- NEVER re-run 166 after 167: 166 redefines guard_providers_protected_columns_update without muslim_owned and
+-- recommender_email, silently reopening them. To repair drift, re-run 167 (or a later migration) instead.
 SET LOCAL lock_timeout = '5s';
 
 -- providers: 166's trigger plus muslim_owned and recommender_email. The function already rejects any UPDATE
