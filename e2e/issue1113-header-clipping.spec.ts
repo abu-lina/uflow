@@ -71,13 +71,31 @@ async function login(page: Page): Promise<void> {
 
 // Holds back the JS chunks so the server-rendered header stays on screen, measures it once fonts
 // have loaded, then lets the app hydrate and measures again.
+// React reveals streamed Suspense content on the next animation frame, so the server render can
+// show a fallback for a frame or longer. Holding frames until the release measures that state
+// every time instead of only on slow runners (#1141).
 async function measureAcrossHydration(page: Page, width: number) {
-  let release = () => {};
-  const gate = new Promise<void>((resolve) => (release = resolve));
+  let releaseChunks = () => {};
+  const gate = new Promise<void>((resolve) => (releaseChunks = resolve));
   await page.route('**/_next/static/chunks/**', async (route) => {
     await gate;
     await route.continue();
   });
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    const held: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (cb) => (held.push(cb), 0);
+    Object.assign(window, {
+      __releaseFrames: () => {
+        window.requestAnimationFrame = raf;
+        held.splice(0).forEach((cb) => raf(cb));
+      },
+    });
+  });
+  const release = async () => {
+    await page.evaluate(() => (window as unknown as { __releaseFrames(): void }).__releaseFrames());
+    releaseChunks();
+  };
   // de is the server-rendered language, so the text is the same before and after hydration.
   await setLocale(page, 'de');
   await page.setViewportSize({ width, height: 900 });
@@ -97,7 +115,7 @@ async function measureAcrossHydration(page: Page, width: number) {
       };
     });
   const before = await snapshot();
-  release();
+  await release();
   // Header.tsx publishes its measured height from an effect, so this proves it hydrated.
   await expect
     .poll(() =>
