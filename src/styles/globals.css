@@ -21,6 +21,27 @@
     }
   }
 
+  /* Below xl the two-row header slides away on scroll down (#1123). Keyboard focus or an open
+     dropdown inside it keeps it shown. This one rule decides "hidden"; the header and the rows
+     pinned under it both read --desktop-header-offset, so they cannot disagree. */
+  :root {
+    --desktop-header-offset: var(--desktop-header-height);
+    --desktop-header-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  }
+  @media (max-width: 1279.98px) {
+    html:has([data-desktop-header][data-scroll-hidden]):not(
+        :has([data-desktop-header] :is(:focus-visible, [aria-expanded='true']))
+      ) {
+      --desktop-header-offset: 0px;
+      --desktop-header-shadow: none;
+    }
+  }
+  /* header[...] outranks .header-gradient's box-shadow; the default matches the old shadow-sm. */
+  header[data-desktop-header] {
+    transform: translateY(calc(var(--desktop-header-offset) - var(--desktop-header-height)));
+    box-shadow: var(--desktop-header-shadow);
+  }
+
   :root {
     /* ========== Design system: Brand colors ========== */
     --color-primary: 180 24% 48%;
