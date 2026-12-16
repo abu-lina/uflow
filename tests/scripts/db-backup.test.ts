@@ -58,12 +58,12 @@ printf 'rclone %s\\n' "$*" >> "$STUB_LOG"
 ${envLine('rclone')}
 max=-1; prev=
 for arg in "$@"; do [ "$prev" = --max-delete ] && max=$arg; prev=$arg; done
-if [ -n "$RCLONE_WOULD_DELETE" ] && [ "$max" -ge 0 ] && [ "$RCLONE_WOULD_DELETE" -gt "$max" ]; then
+if [ -n "$STUB_RCLONE_WOULD_DELETE" ] && [ "$max" -ge 0 ] && [ "$STUB_RCLONE_WOULD_DELETE" -gt "$max" ]; then
   echo 'ERROR : Fatal error received - not deleting any more files: max delete limit reached' >&2
   exit 7
 fi
-if [ -n "$RCLONE_HANG" ]; then exec sleep 30; fi
-if [ -n "$RCLONE_FAIL" ]; then exit 1; fi
+if [ -n "$STUB_RCLONE_HANG" ]; then exec sleep 30; fi
+if [ -n "$STUB_RCLONE_FAIL" ]; then exit 1; fi
 `,
   logger: `#!/bin/sh
 printf 'logger %s\\n' "$*" >> "$STUB_LOG"
@@ -234,7 +234,7 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       expect(dumps(fx.backupDir)).toHaveLength(1);
     });
 
-    it.each([
+    it.each<[string, Env, string]>([
       [
         'the UAT project',
         { SUPABASE_DB_URL: DIRECT_URL.replaceAll(PROD_REF, UAT_REF), BACKUP_PROJECT_REF: UAT_REF },
@@ -299,7 +299,7 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
             `a heartbeat URL containing ${JSON.stringify(bad)}`,
             { HEARTBEAT_URL: `https://hc-ping.example/a${bad}b` },
             'HEARTBEAT_URL must start with https://',
-          ] as const,
+          ] as [string, Env, string],
       ),
     ])('refuses %s with a clear reason and never runs pg_dump', (_label, env, reason) => {
       const fx = setup();
@@ -395,8 +395,8 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
         expect(env, tool).toContain('PGPASSWORD= ');
         expect(env, tool).toContain('HEARTBEAT_URL= ');
       }
-      expect(logLine(result.log, 'rclone-env ')).toContain(
-        `RCLONE_CONFIG=${fx.root}/.config/rclone/rclone.conf RCLONE_STRAY=`,
+      expect(logLine(result.log, 'rclone-env ')).toMatch(
+        new RegExp(`RCLONE_CONFIG=${fx.root}/\\.config/rclone/rclone\\.conf RCLONE_STRAY=$`),
       );
     });
 
@@ -491,7 +491,7 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
     it('a tripped delete cap fails the run, keeps tonight’s dump and prunes nothing', () => {
       const fx = setup();
       seed(fx);
-      const result = run(fx, { RCLONE_WOULD_DELETE: '150' });
+      const result = run(fx, { STUB_RCLONE_WOULD_DELETE: '150' });
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain('BACKUP FAILED: storage copy failed (rclone exit 7)');
       expect(dumps(fx.backupDir)).toHaveLength(17);
@@ -500,14 +500,14 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
 
     it('a raised BACKUP_MAX_DELETE lets an intended clean-up through', () => {
       const fx = setup();
-      const result = run(fx, { RCLONE_WOULD_DELETE: '150', BACKUP_MAX_DELETE: '200' });
+      const result = run(fx, { STUB_RCLONE_WOULD_DELETE: '150', BACKUP_MAX_DELETE: '200' });
       expect(result.status, result.output).toBe(0);
     });
 
     it('fails on an rclone error: keeps the new dump, prunes nothing', () => {
       const fx = setup();
       seed(fx);
-      const result = run(fx, { RCLONE_FAIL: '1' });
+      const result = run(fx, { STUB_RCLONE_FAIL: '1' });
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain('BACKUP FAILED: storage copy failed (rclone exit 1)');
       expect(dumps(fx.backupDir)).toHaveLength(17);
@@ -517,7 +517,7 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
     it('stops a hanging rclone at the timeout', () => {
       const fx = setup();
       const started = Date.now();
-      const result = run(fx, { RCLONE_HANG: '1', BACKUP_TIMEOUT: '1' });
+      const result = run(fx, { STUB_RCLONE_HANG: '1', BACKUP_TIMEOUT: '1' });
       expect(Date.now() - started).toBeLessThan(20_000);
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain('BACKUP FAILED: storage copy timed out after 1 s');
