@@ -733,7 +733,7 @@ export function ProfileContent({ user }: ProfileContentProps) {
 
   // Desktop: tabbed view
   const desktopContent = (
-    <div className="flex min-h-full w-full flex-col items-center gap-8 sm:mx-auto sm:max-w-screen-xl md:pb-8 md:pt-[calc(var(--desktop-header-height,153px)+24px)]">
+    <div className="flex min-h-full w-full flex-col items-center gap-8 sm:mx-auto sm:max-w-screen-xl md:pb-8 md:pt-[calc(var(--desktop-header-height)+24px)]">
       {/* Profile header (greeting, avatar, etc.) */}
       <div className="flex w-full flex-col items-center">
         <div className="flex w-full flex-row items-center justify-center">

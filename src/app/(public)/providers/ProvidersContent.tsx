@@ -704,7 +704,7 @@ export function ProvidersContent({
         />
       )}
 
-      <main className="mobile-nav-spacing mx-auto min-h-full w-full max-w-screen-xl overflow-x-hidden pt-0 sm:pt-0 md:pt-[var(--desktop-header-height,153px)]">
+      <main className="mobile-nav-spacing mx-auto min-h-full w-full max-w-screen-xl overflow-x-hidden pt-0 sm:pt-0 md:pt-[var(--desktop-header-height)]">
         {!showGreeting && section === 'food' && hasOpenedMap && (
           <div
             style={{

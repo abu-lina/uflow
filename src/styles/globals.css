@@ -10,6 +10,17 @@
 @tailwind utilities;
 
 @layer base {
+  /* Desktop header height for first paint; Header.tsx overwrites it with the measured value.
+     Below xl the section tabs wrap to a second row (#1113). */
+  :root {
+    --desktop-header-height: 265px;
+  }
+  @media (min-width: 1280px) {
+    :root {
+      --desktop-header-height: 193px;
+    }
+  }
+
   :root {
     /* ========== Design system: Brand colors ========== */
     --color-primary: 180 24% 48%;
@@ -125,9 +136,6 @@
     );
     --header-total-tablet: calc(
       var(--header-padding-desktop) + var(--header-height-tablet) + var(--content-gap)
-    );
-    --header-total-desktop: calc(
-      var(--header-padding-desktop) + var(--header-height-desktop) + var(--content-gap)
     );
   }
 
@@ -790,10 +798,9 @@
 
   @media (min-width: 768px) {
     .header-spacer {
-      /* Desktop: safe-area + header-padding + header-height + content-gap */
-      /* Total: env(safe-area-inset-top) + 24px + 56px + 24px = env(safe-area-inset-top) + 104px */
-      height: calc(env(safe-area-inset-top) + var(--header-total-desktop));
-      min-height: var(--header-total-desktop); /* 104px fallback */
+      /* Desktop: fixed desktop header (measured, includes safe area) + 24px content gap */
+      height: calc(var(--desktop-header-height) + 24px);
+      min-height: calc(var(--desktop-header-height) + 24px);
     }
   }
 
