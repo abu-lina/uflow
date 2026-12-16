@@ -303,7 +303,7 @@ export function PrivacyPolicyContent() {
     <ScrollablePageLayout>
       <PageHeader
         className={cn(
-          'md:top-[var(--desktop-header-height)] md:z-[100] [&>div]:md:max-w-full [&>div]:md:px-0',
+          'md:top-[var(--desktop-header-offset)] md:z-[100] md:transition-[top] md:duration-300 [&>div]:md:max-w-full [&>div]:md:px-0',
         )}
         title={langContent.title}
         variant="back-and-title"

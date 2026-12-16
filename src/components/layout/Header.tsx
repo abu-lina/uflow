@@ -193,11 +193,12 @@ export function Header() {
 
   return (
     <>
+      {/* globals.css slides it away below xl (#1123); an open menu keeps it shown. */}
       <header
         ref={headerRef}
-        className={`header-gradient fixed left-0 right-0 top-0 z-50 w-full pt-[calc(env(safe-area-inset-top)+16px)] shadow-sm transition-all duration-300 ${
-          isVisible ? 'translate-y-0' : '-translate-y-full'
-        }`}
+        className="header-gradient fixed left-0 right-0 top-0 z-50 w-full pt-[calc(env(safe-area-inset-top)+16px)] shadow-sm transition-all duration-300"
+        data-desktop-header=""
+        data-scroll-hidden={isVisible || dropdownOpen ? undefined : ''}
       >
         <nav className="flex w-full flex-col items-center gap-4 py-2">
           {/* Top row: Logo + About + SectionSelector + Auth. Below xl the selector

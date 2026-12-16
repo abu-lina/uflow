@@ -86,6 +86,22 @@ test.describe('desktop header hides on scroll between 768 and 1279px (#1123)', (
     await expectShown(header);
   });
 
+  test('on /terms the pinned title row moves up with the header and back down under it', async ({
+    page,
+  }) => {
+    const header = await openPage(page, '/terms', 768);
+    const titleRow = page.locator('header', { has: page.locator('h1:visible') }).last();
+    const rowTop = () => titleRow.evaluate((h) => h.getBoundingClientRect().top);
+    await wheel(page, 600);
+    await expectHidden(header);
+    await expect.poll(rowTop).toBeLessThanOrEqual(1);
+    await wheel(page, -200);
+    await expectShown(header);
+    await expect
+      .poll(async () => Math.abs((await rowTop()) - (await bottom(header))))
+      .toBeLessThanOrEqual(1);
+  });
+
   test('at 1279px the header also hides on scroll down', async ({ page }) => {
     const header = await openPage(page, '/food', 1279);
     await wheel(page, 600);
@@ -112,9 +128,11 @@ test.describe('desktop header hides on scroll between 768 and 1279px (#1123)', (
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const header = await openPage(page, '/terms', 768);
-    expect(await header.evaluate((h) => getComputedStyle(h).transitionDuration)).toMatch(
-      /^0s(, 0s)*$/,
+    // globals.css cuts every transition to 0.01ms under reduced motion.
+    const durations = await header.evaluate((h) =>
+      getComputedStyle(h).transitionDuration.split(',').map(parseFloat),
     );
+    expect(Math.max(...durations)).toBeLessThan(0.05);
     await wheel(page, 600);
     await expectHidden(header);
     await wheel(page, -200);
