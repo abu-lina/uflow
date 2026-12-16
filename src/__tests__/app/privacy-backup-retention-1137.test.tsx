@@ -36,65 +36,75 @@ const PHRASES: Record<
     germany: string;
     encrypted: string;
     keyOffline: string;
+    liveAtOnce: string;
     deletedFromBackups: string;
     removedPhotos: string;
   }
 > = {
   en: {
-    nightly: 'Every night we back up the database',
-    kept14Days: 'We keep each backup for 14 days',
+    nightly:
+      'every night we back up the database and the photos of listed businesses and initiatives',
+    kept14Days: 'We normally keep each backup for 14 days',
     germany: 'our own server at Hetzner in Nuremberg, Germany',
-    encrypted: 'Database backups are encrypted before they are saved',
+    encrypted: 'database backups are encrypted before they are saved',
     keyOffline: 'kept offline, not on the server',
+    liveAtOnce: 'it leaves the live database at once',
     deletedFromBackups:
-      'it disappears from backups once the last backup that contains it is deleted',
-    removedPhotos: 'stay in the backup for another 14 days',
+      'It disappears from backups once the last backup that contains it is deleted, normally after 14 days',
+    removedPhotos:
+      'Photos removed from the service normally stay in the backup for 14 more days after removal',
   },
   de: {
-    nightly: 'Jede Nacht sichern wir die Datenbank',
-    kept14Days: 'Jede Sicherung bewahren wir 14 Tage auf',
+    nightly:
+      'Jede Nacht sichern wir die Datenbank und die Fotos der eingetragenen Betriebe und Initiativen',
+    kept14Days: 'Jede Sicherung bewahren wir in der Regel 14 Tage auf',
     germany: 'unserem eigenen Server bei Hetzner in Nürnberg, Deutschland',
     encrypted: 'Datenbanksicherungen werden verschlüsselt, bevor sie gespeichert werden',
     keyOffline: 'offline aufbewahrt, nicht auf dem Server',
+    liveAtOnce: 'werden diese sofort aus der Live-Datenbank entfernt',
     deletedFromBackups:
-      'verschwinden diese aus den Sicherungen, sobald die letzte Sicherung gelöscht ist',
-    removedPhotos: 'bleiben noch 14 Tage in der Sicherung',
+      'Aus den Sicherungen verschwinden diese, sobald die letzte Sicherung gelöscht ist',
+    removedPhotos: 'bleiben in der Regel noch 14 Tage nach dem Entfernen in der Sicherung',
   },
   ar: {
-    nightly: 'كل ليلة ننسخ قاعدة البيانات',
-    kept14Days: 'نحتفظ بكل نسخة احتياطية 14 يومًا',
+    nightly: 'كل ليلة ننسخ قاعدة البيانات وصور الأنشطة والمبادرات المدرجة',
+    kept14Days: 'نحتفظ عادةً بكل نسخة احتياطية 14 يومًا',
     germany: 'خادمنا الخاص لدى Hetzner في نورنبرغ، ألمانيا',
     encrypted: 'تُشفَّر النسخ الاحتياطية لقاعدة البيانات قبل حفظها',
     keyOffline: 'دون اتصال بالإنترنت، وليس على الخادم',
+    liveAtOnce: 'تُزال فورًا من قاعدة البيانات الحية',
     deletedFromBackups: 'تختفي من النسخ الاحتياطية عند حذف آخر نسخة تحتويها',
-    removedPhotos: 'تبقى في النسخة الاحتياطية 14 يومًا أخرى',
+    removedPhotos: 'تبقى عادةً في النسخة الاحتياطية 14 يومًا أخرى بعد إزالتها',
   },
   tr: {
-    nightly: 'Her gece veritabanını',
-    kept14Days: 'Her yedeği 14 gün saklar',
+    nightly: 'Her gece veritabanını ve listelenen işletme ve girişimlerin fotoğraflarını',
+    kept14Days: 'Her yedeği genellikle 14 gün saklar',
     germany: "Almanya'nın Nürnberg kentinde, Hetzner'deki kendi sunucumuza",
     encrypted: 'Veritabanı yedekleri kaydedilmeden önce şifrelenir',
     keyOffline: 'sunucuda değil, çevrimdışı saklanır',
+    liveAtOnce: 'canlı veritabanından hemen kaldırılır',
     deletedFromBackups: 'onları içeren son yedek silindiğinde',
-    removedPhotos: '14 gün daha yedekte kalır',
+    removedPhotos: 'kaldırıldıktan sonra genellikle 14 gün daha yedekte kalır',
   },
   ur: {
-    nightly: 'ہم ہر رات ڈیٹا بیس',
-    kept14Days: 'ہر بیک اپ 14 دن رکھا جاتا ہے',
+    nightly: 'ہم ہر رات ڈیٹا بیس اور درج کاروباروں اور اقدامات کی تصاویر',
+    kept14Days: 'ہر بیک اپ عام طور پر 14 دن رکھا جاتا ہے',
     germany: 'جرمنی کے شہر نیورمبرگ میں Hetzner پر اپنے سرور',
     encrypted: 'ڈیٹا بیس کے بیک اپ محفوظ کرنے سے پہلے انکرپٹ کیے جاتے ہیں',
     keyOffline: 'آف لائن رکھی جاتی ہے، سرور پر نہیں',
+    liveAtOnce: 'لائیو ڈیٹا بیس سے فوراً ہٹا دیا جاتا ہے',
     deletedFromBackups: 'بیک اپ سے اس وقت ختم ہو جاتا ہے جب اسے رکھنے والا آخری بیک اپ حذف ہو جائے',
-    removedPhotos: 'مزید 14 دن بیک اپ میں رہتی ہیں',
+    removedPhotos: 'عام طور پر مزید 14 دن بیک اپ میں رہتی ہیں',
   },
   ps: {
-    nightly: 'هره شپه موږ ډیټابیس',
-    kept14Days: 'هر بیک اپ 14 ورځې ساتو',
+    nightly: 'هره شپه موږ ډیټابیس او د لیست شویو کاروبارونو او نوښتونو انځورونه',
+    kept14Days: 'هر بیک اپ معمولاً 14 ورځې ساتو',
     germany: 'په آلمان کې د نورنبرګ ښار کې د Hetzner پر خپل سرور',
-    encrypted: 'د ډیټابیس بیک اپونه له ساتلو مخکې کوډ کېږي',
+    encrypted: 'د ډیټابیس بیک اپونه له ساتلو مخکې رمزي کېږي',
     keyOffline: 'آفلاین ساتل کېږي، نه پر سرور',
+    liveAtOnce: 'سمدستي له ژوندي ډیټابیس څخه لرې کېږي',
     deletedFromBackups: 'له بیک اپونو څخه هغه وخت ورکېږي',
-    removedPhotos: 'نور 14 ورځې په بیک اپ کې پاتې کېږي',
+    removedPhotos: 'معمولاً نور 14 ورځې په بیک اپ کې پاتې کېږي',
   },
 };
 
@@ -103,8 +113,14 @@ describe('#1137 Privacy policy states the nightly encrypted backup, 14-day reten
     const text = policyText(locale);
     expect(text).toContain(PHRASES[locale].nightly);
     expect(text).toContain(PHRASES[locale].encrypted);
-    expect(text).toContain(PHRASES[locale].keyOffline);
   });
+
+  it.each(LOCALES)(
+    '%s: says the key to read backups is kept offline, not on the server',
+    (locale) => {
+      expect(policyText(locale)).toContain(PHRASES[locale].keyOffline);
+    },
+  );
 
   it.each(LOCALES)('%s: says backups are kept 14 days', (locale) => {
     expect(policyText(locale)).toContain(PHRASES[locale].kept14Days);
@@ -121,6 +137,7 @@ describe('#1137 Privacy policy states the nightly encrypted backup, 14-day reten
     '%s: says deleted data disappears from backups within the retention period',
     (locale) => {
       expect(policyText(locale)).toContain(PHRASES[locale].deletedFromBackups);
+      expect(policyText(locale)).toContain(PHRASES[locale].liveAtOnce);
     },
   );
 
