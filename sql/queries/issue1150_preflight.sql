@@ -10,7 +10,7 @@ WITH counted AS (
                                 AND bc.user_id IS DISTINCT FROM p.user_created_id) AS recounted,
          count(bc.id) FILTER (WHERE bc.user_id = p.provider_owner_id OR bc.user_id = p.user_created_id) AS owner_rows
     FROM public.provider_badges pb
-    JOIN public.providers p ON p.provider_id = pb.provider_id
+    LEFT JOIN public.providers p ON p.provider_id = pb.provider_id
     LEFT JOIN public.badge_confirmations bc ON bc.provider_badge_id = pb.id
    GROUP BY pb.id, pb.trust_level, pb.confirmation_count
 )

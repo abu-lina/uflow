@@ -197,6 +197,14 @@ BEGIN
   END LOOP;
   PERFORM pg_temp.expect_badge(0, 'UMMAH_FLOW_VERIFIED', 'withdrawals on a verified badge');
 
+  -- The definer must bypass the 168 admin-only UPDATE policy, or the count silently stops moving.
+  PERFORM set_config('role', 'postgres', true);
+  IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner
+                  WHERE p.oid = 'public.update_confirmation_count()'::regprocedure
+                    AND p.prosecdef AND p.proconfig @> ARRAY['search_path=""'] AND r.rolbypassrls) THEN
+    RAISE EXCEPTION '#1150 check failed: update_confirmation_count is not a BYPASSRLS-owned definer with empty search_path';
+  END IF;
+
   -- When anon or authenticated calls update_confirmation_count directly, they get permission denied.
   PERFORM pg_temp.as_user(pg_temp.u(3));
   PERFORM pg_temp.expect_error('SELECT public.update_confirmation_count()', '42501');
@@ -271,18 +279,17 @@ BEGIN
 END $$;
 
 -- Deleting auth users does not error and leaves counts sane.
--- Creator u2 has an old row on badge 1: user_created_id is SET NULL and the row cascades. If the SET NULL runs first,
--- the row looks like a non-owner row and lowers the count by 1; either way the count stays within [4, 5].
+-- Creator u2 has an old row on badge 1: user_created_id is SET NULL and the row cascades. The SET NULL runs first, so
+-- the row looks like a non-owner row and lowers the count from 5 to 4 (known limit, pinned).
 -- Owner u1: provider_owner_id cascades, so the listing, its badges and their endorsements go with it.
 DELETE FROM auth.users WHERE id = pg_temp.u(2);
 DO $$
 DECLARE v_count int;
 BEGIN
   SELECT confirmation_count INTO v_count FROM public.provider_badges WHERE id = '20000000-0000-0000-0000-000000001150';
-  IF v_count NOT BETWEEN 4 AND 5 THEN
-    RAISE EXCEPTION '#1150 check failed: deleting the creator left count %, expected 4 or 5', v_count;
+  IF v_count IS DISTINCT FROM 4 THEN
+    RAISE EXCEPTION '#1150 check failed: deleting the creator left count %, expected 4', v_count;
   END IF;
-  RAISE NOTICE '#1150 creator deletion left count % (5 = owner row skipped, 4 = known limit)', v_count;
 END $$;
 -- u1's old owner row is deleted first. Fixture artifact: the badge row was inserted in this same transaction, so when
 -- the cascade removes u1's row after the listing but before the badge, the trigger's update makes Postgres re-check

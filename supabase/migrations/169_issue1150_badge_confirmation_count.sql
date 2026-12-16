@@ -24,7 +24,22 @@
 --   Lock order: badge_confirmations (SHARE ROW EXCLUSIVE, waits for in-flight endorsements) then provider_badges rows,
 --   the same order as the endorse/withdraw trigger path. A concurrent cascade delete of a badge or listing takes the
 --   opposite order and can deadlock with it; Postgres then aborts one transaction, nothing is half-applied, re-run.
+-- Bounds the function swap and REVOKEs on the one-transaction path; a no-op (warning) on the CLI path.
 SET LOCAL lock_timeout = '5s';
+
+-- Stop before changing anything on an unexpected badge_confirmations policy (permissive policies are OR'd).
+DO $$
+DECLARE
+  extra text;
+BEGIN
+  SELECT string_agg(format('%s (%s)', policyname, cmd), ', ') INTO extra FROM pg_policies
+   WHERE schemaname = 'public' AND tablename = 'badge_confirmations'
+     AND policyname NOT IN ('Authenticated users can insert their own confirmations',
+                            'Badge confirmations are viewable by everyone', 'Users can delete their own confirmations');
+  IF extra IS NOT NULL THEN
+    RAISE EXCEPTION '#1150: unexpected badge_confirmations policies: %; review and drop them first', extra;
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.update_confirmation_count()
 RETURNS trigger
@@ -71,6 +86,7 @@ REVOKE TRUNCATE ON public.badge_confirmations FROM anon, authenticated;
 -- bare LOCK TABLE is rejected (25P01). The DO block is atomic and holds the lock until the transaction ends.
 DO $$
 BEGIN
+  SET LOCAL lock_timeout = '5s';  -- here too: on the CLI path this DO block is its own transaction
   LOCK TABLE public.badge_confirmations IN SHARE ROW EXCLUSIVE MODE;
   WITH counted AS (
     SELECT pb.id, count(bc.id) FILTER (WHERE bc.user_id IS DISTINCT FROM p.provider_owner_id
@@ -86,18 +102,14 @@ BEGIN
    WHERE c.id = pb.id AND pb.confirmation_count IS DISTINCT FROM c.n;
 END $$;
 
--- Hand-applied on UAT and prod: stop on an unexpected badge_confirmations policy (permissive policies are OR'd)
--- or if the function or TRUNCATE is still open to the API.
+-- Stop if the function or TRUNCATE is still open to the API, or the definer cannot write past the 168 admin-only
+-- UPDATE policy (an owner without BYPASSRLS would make the count stop moving with no error).
 DO $$
-DECLARE
-  extra text;
 BEGIN
-  SELECT string_agg(format('%s (%s)', policyname, cmd), ', ') INTO extra FROM pg_policies
-   WHERE schemaname = 'public' AND tablename = 'badge_confirmations'
-     AND policyname NOT IN ('Authenticated users can insert their own confirmations',
-                            'Badge confirmations are viewable by everyone', 'Users can delete their own confirmations');
-  IF extra IS NOT NULL THEN
-    RAISE EXCEPTION '#1150: unexpected badge_confirmations policies: %; review and drop them first', extra;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner
+                  WHERE p.oid = 'public.update_confirmation_count()'::regprocedure
+                    AND p.prosecdef AND p.proconfig @> ARRAY['search_path=""'] AND r.rolbypassrls) THEN
+    RAISE EXCEPTION '#1150: update_confirmation_count must be SECURITY DEFINER, search_path empty, owner with BYPASSRLS';
   END IF;
   IF has_function_privilege('anon', 'public.update_confirmation_count()', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.update_confirmation_count()', 'EXECUTE')
