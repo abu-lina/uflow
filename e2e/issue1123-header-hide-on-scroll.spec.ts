@@ -34,6 +34,10 @@ async function openPage(page: Page, path: string, width: number, locale = 'en') 
       ),
     )
     .not.toBe('');
+  // React reveals streamed page content a frame or more after the header hydrates. Padding before
+  // that lands in the outer <main>, the page's own <main> then scrolls nothing and the header
+  // never hides (#1141). Hidden S: divs are the streamed segments not yet revealed.
+  await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0);
   // CI's database can leave /food empty ("No results found"), so pad the innermost <main> to
   // make every page scroll in its own container regardless of seed data.
   await page.evaluate(() => {
