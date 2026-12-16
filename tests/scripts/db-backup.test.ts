@@ -8,6 +8,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -29,6 +30,10 @@ const HEARTBEAT = 'https://hc-ping.example/secret-uuid-1131';
 const OLD = new Date('2000-01-01');
 
 // Each non-pg_dump tool logs which secrets reached its environment; only pg_dump may see PGPASSWORD.
+// A lingering child must never hold the backup lock (fd 9).
+const fd9Probe = (tool: string) =>
+  `(: >&9) 2>/dev/null && printf '${tool} fd9-open\\n' >> "$STUB_LOG"`;
+
 const envLine = (tool: string) =>
   `printf '${tool}-env PGPASSWORD=%s HEARTBEAT_URL=%s RCLONE_CONFIG=%s RCLONE_STRAY=%s\\n' "$PGPASSWORD" "$HEARTBEAT_URL" "$RCLONE_CONFIG" "$RCLONE_STRAY" >> "$STUB_LOG"`;
 
@@ -40,7 +45,14 @@ printf 'pg_dump %s\\n' "$*" >> "$STUB_LOG"
 printf 'pg_dump-env PGPASSWORD=%s PGSSLMODE=%s PGSSLROOTCERT=%s PGCONNECT_TIMEOUT=%s PGSSLKEY=%s SUPABASE_DB_URL=%s\\n' \\
   "$PGPASSWORD" "$PGSSLMODE" "$PGSSLROOTCERT" "$PGCONNECT_TIMEOUT" "$PGSSLKEY" "$SUPABASE_DB_URL" >> "$STUB_LOG"
 printf 'pg_dump-pid %s\\n' "$$" >> "$STUB_LOG"
+${fd9Probe('pg_dump')}
 if [ -n "$STUB_DUMP_HANG" ]; then exec sleep 30; fi
+# Slow to die: on TERM it takes 2 s to exit, like a pg_dump finishing a write.
+if [ -n "$STUB_DUMP_SLOW_DIE" ]; then
+  trap 'kill "$s" 2>/dev/null; sleep 2; printf "pg_dump-exited\\n" >> "$STUB_LOG"; exit 143' TERM
+  sleep 30 & s=$!
+  wait "$s"
+fi
 if [ -n "$STUB_DUMP_FAIL" ]; then echo 'pg_dump: error: connection failed' >&2; exit 1; fi
 printf '${PLAINTEXT}\\n'
 `,
@@ -48,6 +60,8 @@ printf '${PLAINTEXT}\\n'
   age: `#!/bin/sh
 printf 'age %s\\n' "$*" >> "$STUB_LOG"
 ${envLine('age')}
+${fd9Probe('age')}
+if [ -n "$STUB_AGE_KILL_PARENT" ]; then kill -9 "$PPID"; cat > /dev/null; exit 0; fi
 if [ -n "$AGE_FAIL" ]; then cat > /dev/null; exit 1; fi
 printf 'age-encryption.org/v1\\n'
 base64
@@ -56,6 +70,7 @@ base64
   rclone: `#!/bin/sh
 printf 'rclone %s\\n' "$*" >> "$STUB_LOG"
 ${envLine('rclone')}
+${fd9Probe('rclone')}
 max=-1; prev=
 for arg in "$@"; do [ "$prev" = --max-delete ] && max=$arg; prev=$arg; done
 if [ -n "$STUB_RCLONE_WOULD_DELETE" ] && [ "$max" -ge 0 ] && [ "$STUB_RCLONE_WOULD_DELETE" -gt "$max" ]; then
@@ -67,17 +82,23 @@ if [ -n "$STUB_RCLONE_FAIL" ]; then exit 1; fi
 `,
   logger: `#!/bin/sh
 printf 'logger %s\\n' "$*" >> "$STUB_LOG"
+${fd9Probe('logger')}
 `,
   curl: `#!/bin/sh
 printf 'curl %s\\n' "$*" >> "$STUB_LOG"
 ${envLine('curl')}
+${fd9Probe('curl')}
 printf 'curl-stdin %s\\n' "$(cat)" >> "$STUB_LOG"
 [ -z "$CURL_FAIL" ]
 `,
-  // A stand-in for GNU timeout on every OS so tests can see its argv. Same contract: forwards TERM
-  // to the command, exit 124 on expiry. (-k is accepted; the kill-after grace is not simulated.)
-  timeout: `#!/usr/bin/perl
-open(my $log, '>>', $ENV{STUB_LOG}); print $log "timeout @ARGV\\n"; close $log;
+};
+
+// macOS (bash 3.2, BSD userland) is not representative of the server: there the tests fall back to perl
+// shims for GNU timeout and util-linux flock. On Linux (CI) the real tools run; command -v decides.
+// The timeout shim keeps GNU's contract: forwards TERM to the command, exit 124 on expiry. With
+// TIMEOUT_LOG set it also logs its argv (used only by the argv test). -k is accepted, not simulated.
+const timeoutShim = `#!/usr/bin/perl
+if ($ENV{TIMEOUT_LOG}) { open(my $log, '>>', $ENV{STUB_LOG}); print $log "timeout @ARGV\\n"; close $log; }
 if ($ARGV[0] eq '-k') { shift; shift; }
 my $t = shift; my $pid = fork();
 if ($pid == 0) { exec @ARGV or exit 127; }
@@ -85,8 +106,12 @@ $SIG{TERM} = sub { kill 'TERM', $pid; waitpid($pid, 0); exit 143; };
 $SIG{ALRM} = sub { kill 'TERM', $pid; waitpid($pid, 0); exit 124; };
 alarm $t; waitpid($pid, 0); alarm 0;
 exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
-`,
-};
+`;
+const hasTool = (tool: string) =>
+  spawnSync('sh', ['-c', `command -v ${tool}`], {
+    env: { NODE_ENV: 'test', PATH: '/usr/bin:/bin' },
+  }).status === 0;
+const hasTimeout = hasTool('timeout');
 
 // macOS has no flock(1); CI (Linux) uses util-linux flock. The shim takes a real flock(2) lock on the
 // inherited fd: the lock belongs to the open file, which the script keeps, so it holds after perl exits.
@@ -96,10 +121,7 @@ my ($opt, $fd) = @ARGV;
 open(my $fh, '>&=', $fd) or exit 1;
 exit(flock($fh, LOCK_EX | LOCK_NB) ? 0 : 1);
 `;
-const hasFlock =
-  spawnSync('sh', ['-c', 'command -v flock'], {
-    env: { NODE_ENV: 'test', PATH: '/usr/bin:/bin' },
-  }).status === 0;
+const hasFlock = hasTool('flock');
 
 const fixtures: string[] = [];
 afterEach(() => {
@@ -120,6 +142,7 @@ const setup = (extraStubs: Record<string, string> = {}) => {
     writeFileSync(join(bin, name), body, { mode: 0o755 });
   }
   if (!hasFlock) writeFileSync(join(bin, 'flock'), flockShim, { mode: 0o755 });
+  if (!hasTimeout) writeFileSync(join(bin, 'timeout'), timeoutShim, { mode: 0o755 });
   const ca = join(root, 'supabase-ca.crt');
   writeFileSync(ca, 'dummy CA');
   chmodSync(ca, 0o644);
@@ -167,10 +190,17 @@ const start = (fx: Fixture, env: Env = {}) => {
   let stderr = '';
   child.stdout.on('data', (chunk) => (stdout += chunk));
   child.stderr.on('data', (chunk) => (stderr += chunk));
+  // 'exit' fires when bash exits; 'close' waits until every holder of its stdout/stderr (children
+  // included) is gone. Tests about what is still alive when the script exits must use onExit.
+  let onExit: (() => void) | undefined;
+  const exited = new Promise<void>((resolve) => {
+    onExit = resolve;
+  });
+  child.on('exit', () => onExit?.());
   const done = new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) =>
     child.on('close', (status) => resolve({ status, stdout, stderr })),
   );
-  return { child, done };
+  return { child, exited, done };
 };
 
 const waitFor = async (check: () => boolean, ms = 10_000) => {
@@ -208,7 +238,10 @@ const allFiles = (dir: string): string[] =>
   });
 
 // 16 old dumps (2000-01-01 .. 2000-01-16) and 16 removed-image folders with an old mtime.
+const makeBackupDir = (fx: Fixture) => mkdirSync(fx.backupDir, { mode: 0o700 });
+
 const seed = (fx: Fixture, count = 16) => {
+  makeBackupDir(fx);
   mkdirSync(join(fx.backupDir, 'storage', 'deleted'), { recursive: true });
   for (let day = 1; day <= count; day += 1) {
     const stamp = `200001${String(day).padStart(2, '0')}T030000Z`;
@@ -362,6 +395,28 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       expect(result.log).toContain('pg_dump-env PGPASSWORD=p@ss$w0rd ');
     });
 
+    // CI runs these on Linux bash 5 (the server needs bash 4+); macOS bash 3.2 is not representative.
+    it.each([
+      ['%00', 'pw%00x'],
+      ['%zz', 'pw%zz'],
+      ['a trailing %4', 'pw%4'],
+    ])('refuses a password with %s before connecting', (_label, password) => {
+      const fx = setup();
+      const result = run(fx, { SUPABASE_DB_URL: DIRECT_URL.replace(PASSWORD, password) });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toMatch(
+        /BACKUP FAILED: the SUPABASE_DB_URL password has a malformed percent escape or %00/,
+      );
+      expect(result.log).not.toContain('pg_dump');
+    });
+
+    it('keeps a plus sign literal (URL userinfo, not form encoding)', () => {
+      const fx = setup();
+      const result = run(fx, { SUPABASE_DB_URL: DIRECT_URL.replace(PASSWORD, 'a+b') });
+      expect(result.status, result.output).toBe(0);
+      expect(result.log).toContain('pg_dump-env PGPASSWORD=a+b ');
+    });
+
     it('keeps a trailing newline in a percent-encoded password (%0a)', () => {
       const fx = setup();
       const result = run(fx, { SUPABASE_DB_URL: DIRECT_URL.replace(PASSWORD, 'pw%0a') });
@@ -401,8 +456,9 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
     });
 
     it('runs pg_dump and rclone under one timeout with a kill-after grace', () => {
-      const fx = setup();
-      const result = run(fx, { BACKUP_TIMEOUT: '120' });
+      // The one test that needs timeout's argv, so it always uses the logging shim.
+      const fx = setup({ timeout: timeoutShim });
+      const result = run(fx, { BACKUP_TIMEOUT: '120', TIMEOUT_LOG: '1' });
       expect(result.status, result.output).toBe(0);
       expect(result.log).toMatch(/^timeout -k 30 120 pg_dump /m);
       expect(result.log).toMatch(/^timeout -k 30 120 rclone sync /m);
@@ -419,22 +475,35 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       expect(dumps(fx.backupDir)).toHaveLength(16);
     });
 
-    it.each(['SIGTERM', 'SIGINT'] as const)(
-      'on %s stops the running pg_dump, cleans up and logs BACKUP FAILED',
+    it.each(['SIGTERM', 'SIGINT', 'SIGHUP'] as const)(
+      'on %s waits for a slow-to-die pg_dump, then fails once and cleans up',
       async (signal) => {
         const fx = setup();
-        const { child, done } = start(fx, { STUB_DUMP_HANG: '1', BACKUP_TIMEOUT: '600' });
+        const { child, exited, done } = start(fx, {
+          STUB_DUMP_SLOW_DIE: '1',
+          BACKUP_TIMEOUT: '600',
+        });
         await waitFor(() => readLog(fx).includes('pg_dump-pid '));
         const pid = Number(/^pg_dump-pid (\d+)$/m.exec(readLog(fx))?.[1]);
         const started = Date.now();
         child.kill(signal);
+        await exited;
+        // The script may only exit once pg_dump is gone.
+        const pgDumpAliveAtExit = alive(pid);
+        const elapsedAtExit = Date.now() - started;
         const result = await done;
-        expect(Date.now() - started).toBeLessThan(10_000);
+        expect(pgDumpAliveAtExit).toBe(false);
+        expect(readLog(fx)).toContain('pg_dump-exited');
+        expect(elapsedAtExit).toBeGreaterThanOrEqual(1_500);
+        expect(Date.now() - started).toBeLessThan(15_000);
         expect(result.status).not.toBe(0);
+        expect(result.stdout).not.toContain('BACKUP OK');
+        expect(result.stderr.match(/BACKUP FAILED/g)).toEqual(['BACKUP FAILED']);
         expect(result.stderr).toContain('BACKUP FAILED: interrupted by a signal');
-        await waitFor(() => !alive(pid), 5_000);
         expect(readdirSync(fx.backupDir).filter((name) => name.includes('partial'))).toEqual([]);
         expect(dumps(fx.backupDir)).toHaveLength(0);
+        // The lock is free again: a fresh run succeeds.
+        expect(run(fx).status).toBe(0);
       },
     );
   });
@@ -558,7 +627,7 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
 
     it('removes partial files older than a day left by a killed run', () => {
       const fx = setup();
-      mkdirSync(fx.backupDir);
+      makeBackupDir(fx);
       const stale = join(fx.backupDir, '.db-20000101T030000Z.partial');
       writeFileSync(stale, 'ciphertext from a killed run');
       utimesSync(stale, OLD, OLD);
@@ -590,7 +659,7 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
 
     it('is not blocked by a lock file left behind by a dead run', () => {
       const fx = setup();
-      mkdirSync(fx.backupDir);
+      makeBackupDir(fx);
       writeFileSync(join(fx.backupDir, '.lock'), '');
       utimesSync(join(fx.backupDir, '.lock'), OLD, OLD);
       const result = run(fx);
@@ -649,11 +718,54 @@ exit 128
       expect(result.log).not.toContain('pg_dump');
     });
 
-    it('makes an existing BACKUP_DIR private (mode 700)', () => {
+    it('creates a new BACKUP_DIR with mode 700', () => {
       const fx = setup();
-      mkdirSync(fx.backupDir, { mode: 0o755 });
       expect(run(fx).status).toBe(0);
       expect(statSync(fx.backupDir).mode & 0o777).toBe(0o700);
+    });
+
+    it.each([
+      ['group-readable', 0o750],
+      ['world-readable', 0o705],
+    ])('refuses an existing %s BACKUP_DIR instead of fixing it', (_label, mode) => {
+      const fx = setup();
+      mkdirSync(fx.backupDir);
+      chmodSync(fx.backupDir, mode);
+      const result = run(fx);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('BACKUP FAILED: BACKUP_DIR must be mode 700 or stricter');
+      expect(result.log).not.toContain('pg_dump');
+    });
+
+    it('refuses a BACKUP_DIR that is a symlink', () => {
+      const fx = setup();
+      const real = join(fx.root, 'real-backups');
+      mkdirSync(real, { mode: 0o700 });
+      symlinkSync(real, fx.backupDir);
+      const result = run(fx);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('BACKUP FAILED: BACKUP_DIR must be a real directory');
+      expect(result.log).not.toContain('pg_dump');
+    });
+
+    it('refuses a lock path that is a symlink', () => {
+      const fx = setup();
+      makeBackupDir(fx);
+      symlinkSync(join(fx.root, 'elsewhere'), join(fx.backupDir, '.lock'));
+      const result = run(fx);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('BACKUP FAILED: the lock path');
+      expect(result.log).not.toContain('pg_dump');
+    });
+
+    it('names the lock file when it cannot be opened', () => {
+      const fx = setup();
+      makeBackupDir(fx);
+      mkdirSync(join(fx.backupDir, '.lock'));
+      const result = run(fx);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('BACKUP FAILED: cannot open the lock file');
+      expect(result.log).not.toContain('pg_dump');
     });
   });
 
@@ -670,6 +782,27 @@ exit 128
       const result = run(fx, { STUB_DUMP_FAIL: '1' });
       expect(result.stderr).toMatch(/BACKUP FAILED/);
       expect(result.log).toMatch(/^logger .*BACKUP FAILED/m);
+    });
+
+    it('names the cause when the dump step dies without recording its exit codes', () => {
+      const fx = setup();
+      const result = run(fx, { STUB_AGE_KILL_PARENT: '1' });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(
+        'BACKUP FAILED: the dump step ended without recording its exit codes',
+      );
+    });
+
+    it('no child process inherits the lock fd (fd 9)', () => {
+      const fx = setup();
+      const ok = run(fx, { HEARTBEAT_URL: HEARTBEAT });
+      const failed = run(setup(), { STUB_DUMP_FAIL: '1' });
+      expect(ok.status, ok.output).toBe(0);
+      for (const tool of ['pg_dump', 'age', 'rclone', 'curl', 'logger']) {
+        expect(ok.log, tool).toContain(`${tool} `);
+      }
+      expect(ok.log).not.toContain('fd9-open');
+      expect(failed.log).not.toContain('fd9-open');
     });
 
     it('logs BACKUP FAILED on an unexpected error too', () => {
