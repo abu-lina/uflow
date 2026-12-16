@@ -1,5 +1,6 @@
--- RUN AS ONE TRANSACTION: paste `BEGIN;` + this file + `COMMIT;`. SET LOCAL and LOCK need it. The file does not wrap
--- itself because scripts/db/test-badge-confirmation-count-1150.sql includes it inside its own rolled-back transaction.
+-- RUN AS ONE TRANSACTION: paste `BEGIN;` + this file + `COMMIT;` (SET LOCAL needs it; the recount is atomic either
+-- way). The file does not wrap itself: scripts/db/test-badge-confirmation-count-1150.sql includes it inside its own
+-- rolled-back transaction.
 -- Safe to re-run.
 --
 -- #1150: badge endorsements move provider_badges.confirmation_count again. Owner decisions 2026-12-16.
@@ -66,19 +67,24 @@ $$;
 REVOKE ALL ON FUNCTION public.update_confirmation_count() FROM PUBLIC, anon, authenticated;
 REVOKE TRUNCATE ON public.badge_confirmations FROM anon, authenticated;
 
-LOCK TABLE public.badge_confirmations IN SHARE ROW EXCLUSIVE MODE;
-WITH counted AS (
-  SELECT pb.id, count(bc.id) FILTER (WHERE bc.user_id IS DISTINCT FROM p.provider_owner_id
-                                       AND bc.user_id IS DISTINCT FROM p.user_created_id)::int AS n
-    FROM public.provider_badges pb
-    LEFT JOIN public.providers p ON p.provider_id = pb.provider_id
-    LEFT JOIN public.badge_confirmations bc ON bc.provider_badge_id = pb.id
-   GROUP BY pb.id
-)
-UPDATE public.provider_badges pb
-   SET confirmation_count = c.n
-  FROM counted c
- WHERE c.id = pb.id AND pb.confirmation_count IS DISTINCT FROM c.n;
+-- Lock and recount in one DO block: the Supabase CLI runs migration statements outside a transaction block, where a
+-- bare LOCK TABLE is rejected (25P01). The DO block is atomic and holds the lock until the transaction ends.
+DO $$
+BEGIN
+  LOCK TABLE public.badge_confirmations IN SHARE ROW EXCLUSIVE MODE;
+  WITH counted AS (
+    SELECT pb.id, count(bc.id) FILTER (WHERE bc.user_id IS DISTINCT FROM p.provider_owner_id
+                                         AND bc.user_id IS DISTINCT FROM p.user_created_id)::int AS n
+      FROM public.provider_badges pb
+      LEFT JOIN public.providers p ON p.provider_id = pb.provider_id
+      LEFT JOIN public.badge_confirmations bc ON bc.provider_badge_id = pb.id
+     GROUP BY pb.id
+  )
+  UPDATE public.provider_badges pb
+     SET confirmation_count = c.n
+    FROM counted c
+   WHERE c.id = pb.id AND pb.confirmation_count IS DISTINCT FROM c.n;
+END $$;
 
 -- Hand-applied on UAT and prod: stop on an unexpected badge_confirmations policy (permissive policies are OR'd)
 -- or if the function or TRUNCATE is still open to the API.
