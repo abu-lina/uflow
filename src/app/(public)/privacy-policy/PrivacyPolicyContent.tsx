@@ -37,7 +37,7 @@ export function PrivacyPolicyContent() {
         'This policy explains in plain language which personal data Ummah Flow processes, why, where it goes and which rights you have under the EU General Data Protection Regulation (GDPR).',
 
       dataController: 'Who is responsible',
-      dataControllerText: `The controller is ${ltr(name)}, ${ltr(LEGAL_ADDRESS_LINE)}, Germany. ${ltr(name)} runs Ummah Flow as a private individual. Email: ${ltr(email)}, phone: ${ltr(phone)}.`,
+      dataControllerText: `The controller is ${name}, ${LEGAL_ADDRESS_LINE}, Germany. ${name} runs Ummah Flow as a private individual. Email: ${email}, phone: ${phone}.`,
 
       dataCollection: 'What data we process',
       dataCollectionText: 'We process:',
@@ -65,7 +65,7 @@ export function PrivacyPolicyContent() {
         '• Plausible (visitor statistics): Plausible Insights OÜ, Estonia (EU), or our own Plausible installation. Plausible sets no cookies, stores no IP addresses and builds no user profiles; it only counts visits in total. Legal basis: Art. 6(1)(f) GDPR.\n' +
         '• OpenStreetMap maps (tile.openstreetmap.de, run by FOSSGIS e.V., Germany): your browser loads map images directly from this server, which receives your IP address. Legal basis: Art. 6(1)(f) GDPR.\n' +
         '• OpenStreetMap search (nominatim.openstreetmap.org, run by the OpenStreetMap Foundation, UK): when you search for an address or city, your browser sends your IP address and the text you type to this server. The UK has an EU adequacy decision. Legal basis: Art. 6(1)(f) GDPR.\n' +
-        "• Push notifications (optional): if you allow notifications, your browser creates a push address that we store with your account. Messages are delivered through your browser maker's push service (for example Google, Mozilla or Apple), which can process the push address in the USA; Google and Apple are certified under the EU-US Data Privacy Framework (DPF). You can turn notifications off at any time in your browser. Legal basis: consent, Art. 6(1)(a) GDPR.",
+        "• Push notifications (optional): if you allow notifications, your browser creates a push address that we store with your account, together with your browser's user agent (browser name and version), platform and browser language. Messages are delivered through your browser maker's push service (for example Google, Mozilla or Apple), which can process the push address in the USA; Google and Apple are certified under the EU-US Data Privacy Framework (DPF). You can turn notifications off at any time in your browser. Legal basis: consent, Art. 6(1)(a) GDPR.",
 
       userRights: 'Your rights',
       userRightsText: 'You have the right to:',
@@ -86,14 +86,14 @@ export function PrivacyPolicyContent() {
       cookies: 'Cookies and local storage',
       cookiesText: 'We use only the cookies needed for login:',
       cookiesList:
-        '• Login session cookies (required to stay signed in)\n\nWe use no tracking or advertising cookies. Plausible sets no cookies. Your browser stores your language and city choice, and your email if you join the waitlist, locally so the app remembers them.',
+        '• Login session cookies (required to stay signed in)\n\nWe use no tracking or advertising cookies. Plausible sets no cookies. Your browser stores your language and city choice, and, if you join the waitlist, your email and a waitlist token, locally so the app remembers them.',
 
       changes: 'Changes to this policy',
       changesText:
         'We update this policy when our services or the law change. The date at the top shows the latest version. We tell you about important changes by email or in the app.',
 
       contact: 'Contact',
-      contactText: `For questions about your data or to use your rights, write to ${ltr(email)}.`,
+      contactText: `For questions about your data or to use your rights, write to ${email}.`,
     },
     de: {
       title: 'Datenschutzerklärung',
@@ -102,7 +102,7 @@ export function PrivacyPolicyContent() {
         'Diese Erklärung beschreibt in einfacher Sprache, welche personenbezogenen Daten Ummah Flow verarbeitet, warum, wohin sie gehen und welche Rechte Sie nach der Datenschutz-Grundverordnung (DSGVO) haben.',
 
       dataController: 'Verantwortlicher',
-      dataControllerText: `Verantwortlich ist ${ltr(name)}, ${ltr(LEGAL_ADDRESS_LINE)}, Deutschland. ${ltr(name)} betreibt Ummah Flow als Privatperson. E-Mail: ${ltr(email)}, Telefon: ${ltr(phone)}.`,
+      dataControllerText: `Verantwortlich ist ${name}, ${LEGAL_ADDRESS_LINE}, Deutschland. ${name} betreibt Ummah Flow als Privatperson. E-Mail: ${email}, Telefon: ${phone}.`,
 
       dataCollection: 'Welche Daten wir verarbeiten',
       dataCollectionText: 'Wir verarbeiten:',
@@ -130,7 +130,7 @@ export function PrivacyPolicyContent() {
         '• Plausible (Besucherstatistik): Plausible Insights OÜ, Estland (EU), oder unsere eigene Plausible-Installation. Plausible setzt keine Cookies, speichert keine IP-Adressen und bildet keine Nutzerprofile; es zählt nur Besuche insgesamt. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.\n' +
         '• OpenStreetMap-Karten (tile.openstreetmap.de, betrieben von FOSSGIS e.V., Deutschland): Ihr Browser lädt Kartenbilder direkt von diesem Server, der dabei Ihre IP-Adresse erhält. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.\n' +
         '• OpenStreetMap-Suche (nominatim.openstreetmap.org, betrieben von der OpenStreetMap Foundation, Vereinigtes Königreich): Wenn Sie nach einer Adresse oder Stadt suchen, sendet Ihr Browser Ihre IP-Adresse und den eingegebenen Text an diesen Server. Für das Vereinigte Königreich gilt ein Angemessenheitsbeschluss der EU. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.\n' +
-        '• Push-Benachrichtigungen (freiwillig): Wenn Sie Benachrichtigungen erlauben, erzeugt Ihr Browser eine Push-Adresse, die wir mit Ihrem Konto speichern. Nachrichten werden über den Push-Dienst Ihres Browserherstellers zugestellt (zum Beispiel Google, Mozilla oder Apple), der die Push-Adresse in den USA verarbeiten kann; Google und Apple sind unter dem EU-US Data Privacy Framework (DPF) zertifiziert. Sie können Benachrichtigungen jederzeit im Browser abschalten. Rechtsgrundlage: Einwilligung, Art. 6 Abs. 1 lit. a DSGVO.',
+        '• Push-Benachrichtigungen (freiwillig): Wenn Sie Benachrichtigungen erlauben, erzeugt Ihr Browser eine Push-Adresse, die wir mit Ihrem Konto speichern, zusammen mit dem User-Agent Ihres Browsers (Browsername und -version), der Plattform und der Browsersprache. Nachrichten werden über den Push-Dienst Ihres Browserherstellers zugestellt (zum Beispiel Google, Mozilla oder Apple), der die Push-Adresse in den USA verarbeiten kann; Google und Apple sind unter dem EU-US Data Privacy Framework (DPF) zertifiziert. Sie können Benachrichtigungen jederzeit im Browser abschalten. Rechtsgrundlage: Einwilligung, Art. 6 Abs. 1 lit. a DSGVO.',
 
       userRights: 'Ihre Rechte',
       userRightsText: 'Sie haben das Recht auf:',
@@ -151,14 +151,14 @@ export function PrivacyPolicyContent() {
       cookies: 'Cookies und lokaler Speicher',
       cookiesText: 'Wir verwenden nur Cookies, die für die Anmeldung nötig sind:',
       cookiesList:
-        '• Sitzungs-Cookies für die Anmeldung (nötig, um angemeldet zu bleiben)\n\nWir verwenden keine Tracking- oder Werbe-Cookies. Plausible setzt keine Cookies. Ihr Browser speichert Ihre Sprach- und Stadtwahl und, wenn Sie sich auf die Warteliste setzen, Ihre E-Mail-Adresse lokal, damit die App sie sich merkt.',
+        '• Sitzungs-Cookies für die Anmeldung (nötig, um angemeldet zu bleiben)\n\nWir verwenden keine Tracking- oder Werbe-Cookies. Plausible setzt keine Cookies. Ihr Browser speichert Ihre Sprach- und Stadtwahl und, wenn Sie sich auf die Warteliste setzen, Ihre E-Mail-Adresse und ein Wartelisten-Token lokal, damit die App sie sich merkt.',
 
       changes: 'Änderungen dieser Erklärung',
       changesText:
         'Wir passen diese Erklärung an, wenn sich unsere Dienste oder das Recht ändern. Das Datum oben zeigt die aktuelle Fassung. Über wichtige Änderungen informieren wir Sie per E-Mail oder in der App.',
 
       contact: 'Kontakt',
-      contactText: `Für Fragen zu Ihren Daten oder um Ihre Rechte auszuüben, schreiben Sie an ${ltr(email)}.`,
+      contactText: `Für Fragen zu Ihren Daten oder um Ihre Rechte auszuüben, schreiben Sie an ${email}.`,
     },
     ar: {
       title: 'سياسة الخصوصية',
@@ -195,7 +195,7 @@ export function PrivacyPolicyContent() {
         '• Plausible (إحصاءات الزوار): Plausible Insights OÜ، إستونيا (الاتحاد الأوروبي)، أو نسخة Plausible الخاصة بنا. لا يضع Plausible ملفات تعريف ارتباط، ولا يخزن عناوين IP، ولا ينشئ ملفات تعريف للمستخدمين؛ بل يحسب الزيارات بشكل إجمالي فقط. الأساس القانوني: المادة 6(1)(f) من GDPR.\n' +
         '• خرائط OpenStreetMap (tile.openstreetmap.de، تديرها FOSSGIS e.V.، ألمانيا): يحمّل متصفحك صور الخرائط مباشرة من هذا الخادم، الذي يتلقى عنوان IP الخاص بك. الأساس القانوني: المادة 6(1)(f) من GDPR.\n' +
         '• بحث OpenStreetMap (nominatim.openstreetmap.org، تديره مؤسسة OpenStreetMap، المملكة المتحدة): عند البحث عن عنوان أو مدينة، يرسل متصفحك عنوان IP الخاص بك والنص الذي تكتبه إلى هذا الخادم. للمملكة المتحدة قرار كفاية من الاتحاد الأوروبي. الأساس القانوني: المادة 6(1)(f) من GDPR.\n' +
-        '• الإشعارات الفورية (اختيارية): إذا سمحت بالإشعارات، ينشئ متصفحك عنوان إشعارات نخزنه مع حسابك. تُسلَّم الرسائل عبر خدمة الإشعارات التابعة لصانع متصفحك (مثل Google أو Mozilla أو Apple)، والتي قد تعالج هذا العنوان في الولايات المتحدة؛ وGoogle وApple معتمدتان ضمن إطار خصوصية البيانات بين الاتحاد الأوروبي والولايات المتحدة (DPF). يمكنك إيقاف الإشعارات في أي وقت من متصفحك. الأساس القانوني: الموافقة، المادة 6(1)(a) من GDPR.',
+        '• الإشعارات الفورية (اختيارية): إذا سمحت بالإشعارات، ينشئ متصفحك عنوان إشعارات نخزنه مع حسابك، مع وكيل المستخدم لمتصفحك (اسم المتصفح وإصداره) والمنصة ولغة المتصفح. تُسلَّم الرسائل عبر خدمة الإشعارات التابعة لصانع متصفحك (مثل Google أو Mozilla أو Apple)، والتي قد تعالج هذا العنوان في الولايات المتحدة؛ وGoogle وApple معتمدتان ضمن إطار خصوصية البيانات بين الاتحاد الأوروبي والولايات المتحدة (DPF). يمكنك إيقاف الإشعارات في أي وقت من متصفحك. الأساس القانوني: الموافقة، المادة 6(1)(a) من GDPR.',
 
       userRights: 'حقوقك',
       userRightsText: 'لديك الحق في:',
@@ -216,7 +216,7 @@ export function PrivacyPolicyContent() {
       cookies: 'ملفات تعريف الارتباط والتخزين المحلي',
       cookiesText: 'نستخدم فقط ملفات تعريف الارتباط اللازمة لتسجيل الدخول:',
       cookiesList:
-        '• ملفات تعريف ارتباط جلسة تسجيل الدخول (مطلوبة للبقاء مسجلاً)\n\nلا نستخدم ملفات تعريف ارتباط للتتبع أو الإعلانات. لا يضع Plausible أي ملفات تعريف ارتباط. يحفظ متصفحك اختيارك للغة والمدينة، وبريدك الإلكتروني إذا انضممت إلى قائمة الانتظار، محليًا ليتذكرها التطبيق.',
+        '• ملفات تعريف ارتباط جلسة تسجيل الدخول (مطلوبة للبقاء مسجلاً)\n\nلا نستخدم ملفات تعريف ارتباط للتتبع أو الإعلانات. لا يضع Plausible أي ملفات تعريف ارتباط. يحفظ متصفحك اختيارك للغة والمدينة، وبريدك الإلكتروني ورمز قائمة الانتظار إذا انضممت إلى قائمة الانتظار، محليًا ليتذكرها التطبيق.',
 
       changes: 'التغييرات على هذه السياسة',
       changesText:
@@ -232,7 +232,7 @@ export function PrivacyPolicyContent() {
         "Bu politika, Ummah Flow'un hangi kişisel verileri işlediğini, neden işlediğini, verilerin nereye gittiğini ve AB Genel Veri Koruma Yönetmeliği (GDPR) kapsamındaki haklarınızı sade bir dille açıklar.",
 
       dataController: 'Veri sorumlusu',
-      dataControllerText: `Veri sorumlusu ${ltr(name)}, ${ltr(LEGAL_ADDRESS_LINE)}, Almanya'dır. ${ltr(name)}, Ummah Flow'u bireysel olarak işletir. E-posta: ${ltr(email)}, telefon: ${ltr(phone)}.`,
+      dataControllerText: `Veri sorumlusu ${name}, ${LEGAL_ADDRESS_LINE}, Almanya'dır. ${name}, Ummah Flow'u bireysel olarak işletir. E-posta: ${email}, telefon: ${phone}.`,
 
       dataCollection: 'Hangi verileri işliyoruz',
       dataCollectionText: 'Şunları işliyoruz:',
@@ -260,7 +260,7 @@ export function PrivacyPolicyContent() {
         '• Plausible (ziyaretçi istatistikleri): Plausible Insights OÜ, Estonya (AB) veya kendi Plausible kurulumumuz. Plausible çerez kullanmaz, IP adresi saklamaz ve kullanıcı profili oluşturmaz; yalnızca toplam ziyaretleri sayar. Hukuki dayanak: GDPR Madde 6(1)(f).\n' +
         '• OpenStreetMap haritaları (tile.openstreetmap.de, FOSSGIS e.V., Almanya tarafından işletilir): tarayıcınız harita görüntülerini doğrudan bu sunucudan yükler ve sunucu IP adresinizi alır. Hukuki dayanak: GDPR Madde 6(1)(f).\n' +
         "• OpenStreetMap araması (nominatim.openstreetmap.org, OpenStreetMap Foundation, Birleşik Krallık tarafından işletilir): bir adres veya şehir aradığınızda tarayıcınız IP adresinizi ve yazdığınız metni bu sunucuya gönderir. Birleşik Krallık için AB'nin bir yeterlilik kararı vardır. Hukuki dayanak: GDPR Madde 6(1)(f).\n" +
-        "• Anlık bildirimler (isteğe bağlı): Bildirimlere izin verirseniz tarayıcınız, hesabınızla birlikte sakladığımız bir bildirim adresi oluşturur. Mesajlar tarayıcı üreticinizin bildirim hizmeti (örneğin Google, Mozilla veya Apple) üzerinden iletilir; bu hizmet bildirim adresini ABD'de işleyebilir. Google ve Apple, AB-ABD Veri Gizliliği Çerçevesi (DPF) kapsamında sertifikalıdır. Bildirimleri tarayıcınızdan istediğiniz zaman kapatabilirsiniz. Hukuki dayanak: onay, GDPR Madde 6(1)(a).",
+        "• Anlık bildirimler (isteğe bağlı): Bildirimlere izin verirseniz tarayıcınız, hesabınızla birlikte sakladığımız bir bildirim adresi oluşturur; bunu tarayıcınızın kullanıcı aracısı (tarayıcı adı ve sürümü), platform ve tarayıcı diliyle birlikte saklarız. Mesajlar tarayıcı üreticinizin bildirim hizmeti (örneğin Google, Mozilla veya Apple) üzerinden iletilir; bu hizmet bildirim adresini ABD'de işleyebilir. Google ve Apple, AB-ABD Veri Gizliliği Çerçevesi (DPF) kapsamında sertifikalıdır. Bildirimleri tarayıcınızdan istediğiniz zaman kapatabilirsiniz. Hukuki dayanak: onay, GDPR Madde 6(1)(a).",
 
       userRights: 'Haklarınız',
       userRightsText: 'Şu haklara sahipsiniz:',
@@ -281,14 +281,14 @@ export function PrivacyPolicyContent() {
       cookies: 'Çerezler ve yerel depolama',
       cookiesText: 'Yalnızca giriş için gerekli çerezleri kullanırız:',
       cookiesList:
-        '• Giriş oturumu çerezleri (oturumunuzun açık kalması için gerekli)\n\nİzleme veya reklam çerezi kullanmayız. Plausible çerez kullanmaz. Tarayıcınız dil ve şehir seçiminizi ve bekleme listesine katılırsanız e-posta adresinizi yerel olarak saklar, böylece uygulama bunları hatırlar.',
+        '• Giriş oturumu çerezleri (oturumunuzun açık kalması için gerekli)\n\nİzleme veya reklam çerezi kullanmayız. Plausible çerez kullanmaz. Tarayıcınız dil ve şehir seçiminizi ve bekleme listesine katılırsanız e-posta adresinizi ve bir bekleme listesi belirtecini yerel olarak saklar, böylece uygulama bunları hatırlar.',
 
       changes: 'Bu politikadaki değişiklikler',
       changesText:
         'Hizmetlerimiz veya yasa değiştiğinde bu politikayı güncelleriz. Üstteki tarih en güncel sürümü gösterir. Önemli değişiklikleri e-posta veya uygulama içinden bildiririz.',
 
       contact: 'İletişim',
-      contactText: `Verilerinizle ilgili sorular veya haklarınızı kullanmak için ${ltr(email)} adresine yazın.`,
+      contactText: `Verilerinizle ilgili sorular veya haklarınızı kullanmak için ${email} adresine yazın.`,
     },
     ur: {
       title: 'رازداری کی پالیسی',
@@ -325,7 +325,7 @@ export function PrivacyPolicyContent() {
         '• Plausible (وزیٹر کے اعداد و شمار): Plausible Insights OÜ، ایسٹونیا (یورپی یونین)، یا ہماری اپنی Plausible تنصیب۔ Plausible کوئی کوکیز نہیں لگاتا، IP ایڈریس محفوظ نہیں کرتا اور صارف پروفائل نہیں بناتا؛ یہ صرف کل وزٹس گنتا ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔\n' +
         '• OpenStreetMap نقشے (tile.openstreetmap.de، جسے FOSSGIS e.V.، جرمنی چلاتا ہے): آپ کا براؤزر نقشے کی تصاویر براہ راست اس سرور سے لوڈ کرتا ہے، جسے آپ کا IP ایڈریس ملتا ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔\n' +
         '• OpenStreetMap تلاش (nominatim.openstreetmap.org، جسے OpenStreetMap Foundation، برطانیہ چلاتی ہے): جب آپ کوئی پتہ یا شہر تلاش کرتے ہیں تو آپ کا براؤزر آپ کا IP ایڈریس اور آپ کا لکھا ہوا متن اس سرور کو بھیجتا ہے۔ برطانیہ کے لیے یورپی یونین کا ایڈیکویسی فیصلہ موجود ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔\n' +
-        '• پُش نوٹیفکیشنز (اختیاری): اگر آپ نوٹیفکیشنز کی اجازت دیتے ہیں تو آپ کا براؤزر ایک پُش ایڈریس بناتا ہے جسے ہم آپ کے اکاؤنٹ کے ساتھ محفوظ کرتے ہیں۔ پیغامات آپ کے براؤزر بنانے والے کی پُش سروس (مثلاً Google، Mozilla یا Apple) کے ذریعے پہنچائے جاتے ہیں، جو یہ ایڈریس امریکہ میں پروسیس کر سکتی ہے؛ Google اور Apple، EU-US ڈیٹا پرائیویسی فریم ورک (DPF) کے تحت تصدیق شدہ ہیں۔ آپ کسی بھی وقت براؤزر میں نوٹیفکیشنز بند کر سکتے ہیں۔ قانونی بنیاد: رضامندی، GDPR آرٹیکل 6(1)(a)۔',
+        '• پُش نوٹیفکیشنز (اختیاری): اگر آپ نوٹیفکیشنز کی اجازت دیتے ہیں تو آپ کا براؤزر ایک پُش ایڈریس بناتا ہے جسے ہم آپ کے اکاؤنٹ کے ساتھ محفوظ کرتے ہیں، اس کے ساتھ آپ کے براؤزر کا یوزر ایجنٹ (براؤزر کا نام اور ورژن)، پلیٹ فارم اور براؤزر کی زبان بھی۔ پیغامات آپ کے براؤزر بنانے والے کی پُش سروس (مثلاً Google، Mozilla یا Apple) کے ذریعے پہنچائے جاتے ہیں، جو یہ ایڈریس امریکہ میں پروسیس کر سکتی ہے؛ Google اور Apple، EU-US ڈیٹا پرائیویسی فریم ورک (DPF) کے تحت تصدیق شدہ ہیں۔ آپ کسی بھی وقت براؤزر میں نوٹیفکیشنز بند کر سکتے ہیں۔ قانونی بنیاد: رضامندی، GDPR آرٹیکل 6(1)(a)۔',
 
       userRights: 'آپ کے حقوق',
       userRightsText: 'آپ کو یہ حقوق حاصل ہیں:',
@@ -346,7 +346,7 @@ export function PrivacyPolicyContent() {
       cookies: 'کوکیز اور مقامی اسٹوریج',
       cookiesText: 'ہم صرف لاگ ان کے لیے ضروری کوکیز استعمال کرتے ہیں:',
       cookiesList:
-        '• لاگ ان سیشن کوکیز (لاگ ان رہنے کے لیے ضروری)\n\nہم ٹریکنگ یا اشتہاری کوکیز استعمال نہیں کرتے۔ Plausible کوئی کوکیز نہیں لگاتا۔ آپ کا براؤزر آپ کی زبان اور شہر کا انتخاب، اور ویٹ لسٹ میں شامل ہونے پر آپ کا ای میل، مقامی طور پر محفوظ کرتا ہے تاکہ ایپ انہیں یاد رکھے۔',
+        '• لاگ ان سیشن کوکیز (لاگ ان رہنے کے لیے ضروری)\n\nہم ٹریکنگ یا اشتہاری کوکیز استعمال نہیں کرتے۔ Plausible کوئی کوکیز نہیں لگاتا۔ آپ کا براؤزر آپ کی زبان اور شہر کا انتخاب، اور ویٹ لسٹ میں شامل ہونے پر آپ کا ای میل اور ویٹ لسٹ ٹوکن، مقامی طور پر محفوظ کرتا ہے تاکہ ایپ انہیں یاد رکھے۔',
 
       changes: 'اس پالیسی میں تبدیلیاں',
       changesText:
@@ -390,7 +390,7 @@ export function PrivacyPolicyContent() {
         '• Plausible (د لیدونکو احصایې): Plausible Insights OÜ، استونیا (اروپايي اتحادیه)، یا زموږ خپل Plausible نصب. Plausible هېڅ کوکیز نه ږدي، IP پتې نه ساتي او د کاروونکو پروفایلونه نه جوړوي؛ یوازې ټول لیدنې شمېري. قانوني بنسټ: د GDPR 6(1)(f) ماده.\n' +
         '• د OpenStreetMap نقشې (tile.openstreetmap.de، چې FOSSGIS e.V.، آلمان یې چلوي): ستاسو براوزر د نقشې انځورونه مستقیم له دې سرور څخه راوړي، چې ستاسو IP پته ترلاسه کوي. قانوني بنسټ: د GDPR 6(1)(f) ماده.\n' +
         '• د OpenStreetMap لټون (nominatim.openstreetmap.org، چې OpenStreetMap Foundation، بریتانیا یې چلوي): کله چې تاسو د یوې پتې یا ښار لټون کوئ، ستاسو براوزر ستاسو IP پته او هغه متن چې تاسو یې لیکئ دې سرور ته لېږي. بریتانیا ته د اروپايي اتحادیې د کفایت پرېکړه شته. قانوني بنسټ: د GDPR 6(1)(f) ماده.\n' +
-        '• پوش خبرتیاوې (اختیاري): که تاسو خبرتیاوو ته اجازه ورکړئ، ستاسو براوزر یوه پوش پته جوړوي چې موږ یې ستاسو له حساب سره ساتو. پیغامونه ستاسو د براوزر جوړوونکي د پوش خدمت (لکه Google، Mozilla یا Apple) له لارې رسول کېږي، چې کېدای شي دا پته په امریکا کې پروسس کړي؛ Google او Apple د اروپايي اتحادیې او امریکا د معلوماتو د محرمیت چوکاټ (DPF) لاندې تصدیق شوي دي. تاسو کولی شئ هر وخت په خپل براوزر کې خبرتیاوې بندې کړئ. قانوني بنسټ: رضایت، د GDPR 6(1)(a) ماده.',
+        '• پوش خبرتیاوې (اختیاري): که تاسو خبرتیاوو ته اجازه ورکړئ، ستاسو براوزر یوه پوش پته جوړوي چې موږ یې ستاسو له حساب سره ساتو، د ستاسو د براوزر یوزر ایجنټ (د براوزر نوم او نسخه)، پلیټفارم او د براوزر ژبې سره یوځای. پیغامونه ستاسو د براوزر جوړوونکي د پوش خدمت (لکه Google، Mozilla یا Apple) له لارې رسول کېږي، چې کېدای شي دا پته په امریکا کې پروسس کړي؛ Google او Apple د اروپايي اتحادیې او امریکا د معلوماتو د محرمیت چوکاټ (DPF) لاندې تصدیق شوي دي. تاسو کولی شئ هر وخت په خپل براوزر کې خبرتیاوې بندې کړئ. قانوني بنسټ: رضایت، د GDPR 6(1)(a) ماده.',
 
       userRights: 'ستاسو حقونه',
       userRightsText: 'تاسو دا حقونه لرئ:',
@@ -411,7 +411,7 @@ export function PrivacyPolicyContent() {
       cookies: 'کوکیز او محلي ساتنه',
       cookiesText: 'موږ یوازې هغه کوکیز کاروو چې د ننوتلو لپاره اړین دي:',
       cookiesList:
-        '• د ننوتلو د ناستې کوکیز (د ننوتلي پاتې کېدو لپاره اړین)\n\nموږ د تعقیب یا اعلاناتو کوکیز نه کاروو. Plausible هېڅ کوکیز نه ږدي. ستاسو براوزر ستاسو د ژبې او ښار انتخاب، او که د انتظار لیست سره یوځای شئ ستاسو برېښنالیک، په محلي ډول ساتي ترڅو اپلیکیشن یې په یاد ولري.',
+        '• د ننوتلو د ناستې کوکیز (د ننوتلي پاتې کېدو لپاره اړین)\n\nموږ د تعقیب یا اعلاناتو کوکیز نه کاروو. Plausible هېڅ کوکیز نه ږدي. ستاسو براوزر ستاسو د ژبې او ښار انتخاب، او که د انتظار لیست سره یوځای شئ ستاسو برېښنالیک او د انتظار لیست ټوکن، په محلي ډول ساتي ترڅو اپلیکیشن یې په یاد ولري.',
 
       changes: 'په دې تګلاره کې بدلونونه',
       changesText:

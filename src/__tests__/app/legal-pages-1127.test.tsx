@@ -34,13 +34,13 @@ function renderIn(locale: string, Page: ComponentType) {
 
 afterEach(() => cleanup());
 
-// Every English heading, paragraph and list item of 40+ characters must be absent
+// Every English heading, paragraph and list item of 20+ characters must be absent
 // from the other locales, so a locale that falls back to English body text fails.
 function expectNoEnglishBody(Page: ComponentType) {
   const { container } = renderIn('en', Page);
   const enBlocks = Array.from(container.querySelectorAll('h2, p, li'))
     .map((el) => el.textContent?.trim() ?? '')
-    .filter((t) => t.length >= 40);
+    .filter((t) => t.length >= 20);
   cleanup();
   expect(enBlocks.length).toBeGreaterThanOrEqual(3);
   for (const locale of LOCALES.filter((l) => l !== 'en')) {
@@ -138,6 +138,39 @@ const PRIVACY: Record<
   },
 };
 
+const PUSH: Record<Locale, { heading: string; device: string; waitlist: string }> = {
+  en: {
+    heading: 'Push notifications (optional)',
+    device: 'platform and browser language',
+    waitlist: 'your email and a waitlist token',
+  },
+  de: {
+    heading: 'Push-Benachrichtigungen (freiwillig)',
+    device: 'der Plattform und der Browsersprache',
+    waitlist: 'Ihre E-Mail-Adresse und ein Wartelisten-Token',
+  },
+  ar: {
+    heading: 'الإشعارات الفورية (اختيارية)',
+    device: 'والمنصة ولغة المتصفح',
+    waitlist: 'وبريدك الإلكتروني ورمز قائمة الانتظار',
+  },
+  tr: {
+    heading: 'Anlık bildirimler (isteğe bağlı)',
+    device: 'platform ve tarayıcı diliyle',
+    waitlist: 'e-posta adresinizi ve bir bekleme listesi belirtecini',
+  },
+  ur: {
+    heading: 'پُش نوٹیفکیشنز (اختیاری)',
+    device: 'پلیٹ فارم اور براؤزر کی زبان',
+    waitlist: 'آپ کا ای میل اور ویٹ لسٹ ٹوکن',
+  },
+  ps: {
+    heading: 'پوش خبرتیاوې (اختیاري)',
+    device: 'پلیټفارم او د براوزر ژبې',
+    waitlist: 'ستاسو برېښنالیک او د انتظار لیست ټوکن',
+  },
+};
+
 describe('#1127 Privacy policy: real controller and every service with purpose, basis, location, transfer basis', () => {
   it('has its own body text in every locale (no English fallback)', () => {
     expectNoEnglishBody(PrivacyPolicyContent);
@@ -200,20 +233,15 @@ describe('#1127 Privacy policy: real controller and every service with purpose, 
     expect(renderIn('en', PrivacyPolicyContent).text).toMatch(/open and click tracking is off/i);
   });
 
-  it.each(LOCALES)('%s: lists web push notifications and their browser push services', (locale) => {
-    expect(renderIn(locale, PrivacyPolicyContent).text).toMatch(/Mozilla/);
+  it.each(LOCALES)('%s: lists push notifications with the device data stored', (locale) => {
+    const { text } = renderIn(locale, PrivacyPolicyContent);
+    expect(text).toContain(PUSH[locale].heading);
+    expect(text).toContain(PUSH[locale].device);
   });
 
-  it('en: says the waitlist email is stored in the browser', () => {
-    expect(renderIn('en', PrivacyPolicyContent).text).toMatch(/email if you join the waitlist/);
+  it.each(LOCALES)('%s: says the waitlist email and token are stored in the browser', (locale) => {
+    expect(renderIn(locale, PrivacyPolicyContent).text).toContain(PUSH[locale].waitlist);
   });
-
-  it.each(['ar', 'ur', 'ps'])(
-    '%s: isolates the phone number so it stays in order inside RTL text',
-    (locale) => {
-      expect(renderIn(locale, PrivacyPolicyContent).text).toContain(`\u2066${phone}\u2069`);
-    },
-  );
 
   it.each(LOCALES)('%s: does not mention Turnstile', (locale) => {
     expect(renderIn(locale, PrivacyPolicyContent).text).not.toMatch(/Turnstile/i);
@@ -245,4 +273,47 @@ describe('#1127 Terms: halal-verification disclaimer, reporting contact, operato
     expect(text).toMatch(/do not certify/i);
     expect(text).toMatch(/halal/i);
   });
+});
+
+// U+2066 (LRI) … U+2069 (PDI), written out so the expected value does not come from ltr().
+const iso = (value: string) => `\u2066${value}\u2069`;
+const RTL = ['ar', 'ur', 'ps'];
+
+describe('#1127 RTL display: LTR values are isolated in ar, ur and ps only', () => {
+  it.each(RTL)('%s: Impressum isolates the address and marks the email link LTR', (locale) => {
+    const { container, text } = renderIn(locale, ImpressumContent);
+    expect(text).toContain(iso(street));
+    expect(text).toContain(iso(city));
+    expect(text).toContain(iso(LEGAL_ADDRESS_LINE));
+    expect(container.querySelector(`a[href="mailto:${email}"]`)?.getAttribute('dir')).toBe('ltr');
+  });
+
+  // Every occurrence must be isolated, so one unisolated line cannot hide behind another.
+  const count = (text: string, value: string) => text.split(value).length - 1;
+
+  it.each(RTL)('%s: Terms isolate every operator name, address and email', (locale) => {
+    const { text } = renderIn(locale, TermsOfServiceContent);
+    for (const value of [name, LEGAL_ADDRESS_LINE, email]) {
+      expect(count(text, value), value).toBeGreaterThan(0);
+      expect(count(text, iso(value)), value).toBe(count(text, value));
+    }
+  });
+
+  it.each(RTL)('%s: Privacy isolates every operator name, address, email and phone', (locale) => {
+    const { text } = renderIn(locale, PrivacyPolicyContent);
+    for (const value of [name, LEGAL_ADDRESS_LINE, email, phone]) {
+      expect(count(text, value), value).toBeGreaterThan(0);
+      expect(count(text, iso(value)), value).toBe(count(text, value));
+    }
+  });
+
+  it.each(['en', 'de', 'tr'])(
+    '%s: no page contains hidden isolate characters (clean copy-paste)',
+    (locale) => {
+      for (const Page of [ImpressumContent, PrivacyPolicyContent, TermsOfServiceContent]) {
+        expect(renderIn(locale, Page).text).not.toMatch(/[\u2066-\u2069]/);
+        cleanup();
+      }
+    },
+  );
 });

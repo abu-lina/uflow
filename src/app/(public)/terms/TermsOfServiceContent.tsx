@@ -37,14 +37,14 @@ export function TermsOfServiceContent() {
         'Welcome to Ummah Flow. By accessing or using our platform, you agree to be bound by these Terms of Service. Please read them carefully.',
 
       operator: 'Operator',
-      operatorText: `Ummah Flow is run by ${ltr(name)} as a private individual, ${ltr(LEGAL_ADDRESS_LINE)}, Germany. Full details are in the Legal Notice.`,
+      operatorText: `Ummah Flow is run by ${name} as a private individual, ${LEGAL_ADDRESS_LINE}, Germany. Full details are in the Legal Notice.`,
 
       halal: 'Halal information',
       halalText:
         'Ummah Flow is a directory. Halal status, certificates and other details about listings come from providers, users and public sources. We do not certify, inspect or guarantee that any provider, product or dish is halal. Check with the provider or the certifying body before you rely on it.',
 
       report: 'Reporting illegal or incorrect content',
-      reportText: `To report illegal or incorrect content, including wrong halal information, email ${ltr(email)} with the page link and the reason. We review every report and remove or correct content that is illegal or breaks these terms.`,
+      reportText: `To report illegal or incorrect content, including wrong halal information, email ${email} with the page link and the reason. We review every report and remove or correct content that is illegal or breaks these terms.`,
 
       acceptance: 'Acceptance of Terms',
       acceptanceText:
@@ -93,8 +93,7 @@ export function TermsOfServiceContent() {
         'These Terms of Service are governed by the laws of Germany and the European Union. Any disputes will be resolved in the courts of Germany.',
 
       contact: 'Contact Us',
-      contactText:
-        'If you have questions about these Terms of Service, please contact us at support@ummahflow.com.',
+      contactText: `If you have questions about these Terms of Service, please contact us at ${email}.`,
     },
     de: {
       title: 'Allgemeine Geschäftsbedingungen',
@@ -103,14 +102,14 @@ export function TermsOfServiceContent() {
         'Willkommen bei Ummah Flow. Durch den Zugriff auf oder die Nutzung unserer Plattform stimmen Sie diesen Allgemeinen Geschäftsbedingungen zu. Bitte lesen Sie sie sorgfältig.',
 
       operator: 'Betreiber',
-      operatorText: `Ummah Flow wird von ${ltr(name)} als Privatperson betrieben, ${ltr(LEGAL_ADDRESS_LINE)}, Deutschland. Alle Angaben finden Sie im Impressum.`,
+      operatorText: `Ummah Flow wird von ${name} als Privatperson betrieben, ${LEGAL_ADDRESS_LINE}, Deutschland. Alle Angaben finden Sie im Impressum.`,
 
       halal: 'Halal-Angaben',
       halalText:
         'Ummah Flow ist ein Verzeichnis. Halal-Status, Zertifikate und andere Angaben zu Einträgen stammen von Anbietern, Nutzern und öffentlichen Quellen. Wir zertifizieren, prüfen oder garantieren nicht, dass ein Anbieter, Produkt oder Gericht halal ist. Fragen Sie beim Anbieter oder bei der Zertifizierungsstelle nach, bevor Sie sich darauf verlassen.',
 
       report: 'Rechtswidrige oder falsche Inhalte melden',
-      reportText: `Um rechtswidrige oder falsche Inhalte zu melden, auch falsche Halal-Angaben, schreiben Sie an ${ltr(email)} mit dem Link zur Seite und dem Grund. Wir prüfen jede Meldung und entfernen oder korrigieren Inhalte, die rechtswidrig sind oder gegen diese Bedingungen verstoßen.`,
+      reportText: `Um rechtswidrige oder falsche Inhalte zu melden, auch falsche Halal-Angaben, schreiben Sie an ${email} mit dem Link zur Seite und dem Grund. Wir prüfen jede Meldung und entfernen oder korrigieren Inhalte, die rechtswidrig sind oder gegen diese Bedingungen verstoßen.`,
 
       acceptance: 'Annahme der Bedingungen',
       acceptanceText:
@@ -160,8 +159,7 @@ export function TermsOfServiceContent() {
         'Diese Allgemeinen Geschäftsbedingungen unterliegen dem Recht Deutschlands und der Europäischen Union. Streitigkeiten werden vor den Gerichten Deutschlands beigelegt.',
 
       contact: 'Kontaktieren Sie uns',
-      contactText:
-        'Wenn Sie Fragen zu diesen Allgemeinen Geschäftsbedingungen haben, kontaktieren Sie uns bitte unter support@ummahflow.com.',
+      contactText: `Wenn Sie Fragen zu diesen Allgemeinen Geschäftsbedingungen haben, kontaktieren Sie uns bitte unter ${email}.`,
     },
     ar: {
       title: 'شروط الخدمة',
@@ -226,8 +224,7 @@ export function TermsOfServiceContent() {
         'تخضع شروط الخدمة هذه لقوانين ألمانيا والاتحاد الأوروبي. سيتم حل أي نزاعات في محاكم ألمانيا.',
 
       contact: 'اتصل بنا',
-      contactText:
-        'إذا كان لديك أسئلة حول شروط الخدمة هذه، يرجى الاتصال بنا على support@ummahflow.com.',
+      contactText: `إذا كان لديك أسئلة حول شروط الخدمة هذه، يرجى الاتصال بنا على ${ltr(email)}.`,
     },
     tr: {
       title: 'Hizmet Şartları',
@@ -236,14 +233,14 @@ export function TermsOfServiceContent() {
         "Ummah Flow'a hoş geldiniz. Platformumuza erişerek veya kullanarak bu Hizmet Şartlarına bağlı kalmayı kabul edersiniz. Lütfen dikkatle okuyun.",
 
       operator: 'İşletmeci',
-      operatorText: `Ummah Flow, ${ltr(name)} tarafından bireysel olarak işletilir, ${ltr(LEGAL_ADDRESS_LINE)}, Almanya. Tüm bilgiler Yasal Bildirim sayfasındadır.`,
+      operatorText: `Ummah Flow, ${name} tarafından bireysel olarak işletilir, ${LEGAL_ADDRESS_LINE}, Almanya. Tüm bilgiler Yasal Bildirim sayfasındadır.`,
 
       halal: 'Helal bilgileri',
       halalText:
         'Ummah Flow bir rehberdir. Kayıtlara ilişkin helal durumu, sertifikalar ve diğer bilgiler sağlayıcılardan, kullanıcılardan ve kamuya açık kaynaklardan gelir. Hiçbir sağlayıcının, ürünün veya yemeğin helal olduğunu sertifikalandırmıyor, denetlemiyor veya garanti etmiyoruz. Bu bilgilere güvenmeden önce sağlayıcıya veya sertifika kuruluşuna danışın.',
 
       report: 'Yasa dışı veya yanlış içeriği bildirme',
-      reportText: `Yanlış helal bilgileri dahil yasa dışı veya yanlış içeriği bildirmek için sayfa bağlantısı ve nedeniyle birlikte ${ltr(email)} adresine yazın. Her bildirimi inceler, yasa dışı olan veya bu şartları ihlal eden içeriği kaldırır ya da düzeltiriz.`,
+      reportText: `Yanlış helal bilgileri dahil yasa dışı veya yanlış içeriği bildirmek için sayfa bağlantısı ve nedeniyle birlikte ${email} adresine yazın. Her bildirimi inceler, yasa dışı olan veya bu şartları ihlal eden içeriği kaldırır ya da düzeltiriz.`,
 
       acceptance: 'Şartların Kabulü',
       acceptanceText:
@@ -293,8 +290,7 @@ export function TermsOfServiceContent() {
         'Bu Hizmet Şartları Almanya ve Avrupa Birliği yasalarına tabidir. Herhangi bir anlaşmazlık Almanya mahkemelerinde çözülecektir.',
 
       contact: 'Bize Ulaşın',
-      contactText:
-        'Bu Hizmet Şartları hakkında sorularınız varsa, lütfen support@ummahflow.com adresinden bizimle iletişime geçin.',
+      contactText: `Bu Hizmet Şartları hakkında sorularınız varsa, lütfen ${email} adresinden bizimle iletişime geçin.`,
     },
     ur: {
       title: 'شرائطِ استعمال',

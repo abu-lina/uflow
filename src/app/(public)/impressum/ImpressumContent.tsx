@@ -8,13 +8,14 @@ import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR } from '@/config/legalOperator';
-import { ltr } from '@/utils/bidi';
+import { ltrFor } from '@/utils/bidi';
 
 export function ImpressumContent() {
   const goBack = useBackOrFallback('/');
   const { language } = useLanguage();
 
   const { name, street, city, email, phone } = LEGAL_OPERATOR;
+  const ltr = ltrFor(language);
 
   // Impressum labels per language; operator values come from LEGAL_OPERATOR.
   const content: Record<string, Record<string, string>> = {
