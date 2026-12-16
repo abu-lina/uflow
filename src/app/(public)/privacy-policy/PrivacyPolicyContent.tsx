@@ -7,6 +7,7 @@ import { ContentSection } from '@/components/layout/ContentSection';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR } from '@/config/legalOperator';
 
 export function PrivacyPolicyContent() {
   const goBack = useBackOrFallback('/');
@@ -24,276 +25,394 @@ export function PrivacyPolicyContent() {
       ));
   };
 
+  const { name, email, phone } = LEGAL_OPERATOR;
+  const addr = LEGAL_ADDRESS_LINE;
+
   // Privacy Policy content in all languages
   const content: Record<string, Record<string, string>> = {
     en: {
       title: 'Privacy Policy',
-      lastUpdated: 'Last updated: December 2024',
+      lastUpdated: 'Last updated: December 2026',
       intro:
-        'We take your privacy seriously. This Privacy Policy explains how we collect, use, and protect your personal data in accordance with the General Data Protection Regulation (GDPR).',
+        'This policy explains in plain language which personal data Ummah Flow processes, why, where it goes and which rights you have under the EU General Data Protection Regulation (GDPR).',
 
-      dataController: 'Data Controller',
-      dataControllerText:
-        'Ummah Flow is the data controller responsible for your personal data. For any questions about this Privacy Policy or your data, please contact us at support@ummahflow.com.',
+      dataController: 'Who is responsible',
+      dataControllerText: `The controller is ${name}, ${addr}, Germany. ${name} runs Ummah Flow as a private individual. Email: ${email}, phone: ${phone}.`,
 
-      dataCollection: 'Data Collection',
-      dataCollectionText: 'We collect the following personal data:',
+      dataCollection: 'What data we process',
+      dataCollectionText: 'We process:',
       dataCollectionList:
-        '• Email address (required for account creation and authentication)\n• Name (provided by you)\n• User-generated content (providers, bookmarks, recommendations)\n• Language preference (to provide localized content)\n• IP address and user agent (for security and audit purposes)',
+        '• Account data: email address and name\n• Content you add: listings, recommendations, bookmarks and photos\n• Language and city preferences\n• Location searches: the city or address you type\n• Technical data: IP address, browser type and time of each request (for security and to run the service)',
 
-      legalBasis: 'Legal Basis for Processing',
-      legalBasisText: 'We process your personal data based on:',
+      legalBasis: 'Legal basis',
+      legalBasisText: 'We rely on these legal bases under Art. 6(1) GDPR:',
       legalBasisList:
-        '• Contract performance: To provide our services and fulfill our terms of service\n• Legitimate interest: To ensure platform security and prevent fraud\n• Consent: For optional features and data processing activities',
+        '• (b) Contract: to run your account and provide the service\n• (f) Legitimate interest: security, abuse prevention, a stable service, maps and cookieless visitor statistics\n• (c) Legal obligation: where the law requires us to keep or disclose data\n• (a) Consent: where we ask for it; you can withdraw it at any time',
 
-      dataProcessing: 'How We Process Your Data',
-      dataProcessingText: 'Your data is processed to:',
+      dataProcessing: 'Why we process your data',
+      dataProcessingText: 'We use your data to:',
       dataProcessingList:
-        '• Provide and maintain our services\n• Authenticate your account and ensure security\n• Personalize your experience (language, preferences)\n• Send important service notifications\n• Comply with legal obligations',
+        '• Provide and maintain the service\n• Log you in and keep your account secure\n• Show the app in your language and for your city\n• Send emails you need, such as sign-up confirmation and password reset\n• Meet legal obligations',
 
-      thirdParty: 'Third-Party Services',
-      thirdPartyText: 'We use the following third-party services that may process your data:',
+      thirdParty: 'Service providers and where your data goes',
+      thirdPartyText:
+        'We use the following providers. They process data on our behalf under a data processing agreement, except the map services, which your browser contacts directly.',
       thirdPartyList:
-        '• Supabase (database and authentication) - EU region\n• Hetzner Cloud (hosting) - Germany/EU\n• Cloudflare (CDN and security) - Global with EU data centers\n• Resend (email service) - EU compliant',
-      thirdPartyNote: 'All third-party services are GDPR-compliant and process data within the EU.',
+        '• Supabase (database, login, file storage): Supabase, Inc., USA. Your data is stored in the EU (Frankfurt, Germany). Supabase staff or sub-processors outside the EU may access it; these transfers rely on Standard Contractual Clauses (SCCs). Supabase must tell us about a data breach within 48 hours. When a project is deleted, its backups are deleted within 30 days. Legal basis: Art. 6(1)(b) GDPR.\n' +
+        '• Hetzner Cloud (servers): Hetzner Online GmbH, Germany. Our servers are in Germany; no transfer outside the EU. Legal basis: Art. 6(1)(f) GDPR.\n' +
+        '• Resend (email): a US company that sends sign-up, login and service emails. Emails are sent through Ireland, but Resend stores email metadata, logs and API records in the United States. Transfers rely on the EU-US Data Privacy Framework (DPF) and Standard Contractual Clauses (SCCs). Open and click tracking is off. Legal basis: Art. 6(1)(b) GDPR.\n' +
+        '• Cloudflare (content delivery, DNS, protection against attacks): Cloudflare, Inc., USA. Every request to Ummah Flow passes through Cloudflare, which sees your IP address and request data. Data can be processed in the USA and other countries; there is no EU-only commitment. Transfers rely on the EU-US Data Privacy Framework (DPF), with Standard Contractual Clauses (SCCs) as a fallback. Legal basis: Art. 6(1)(f) GDPR.\n' +
+        '• Plausible (visitor statistics): Plausible Insights OÜ, Estonia (EU), or our own Plausible installation. Plausible sets no cookies, stores no IP addresses and builds no user profiles; it only counts visits in total. Legal basis: Art. 6(1)(f) GDPR.\n' +
+        '• OpenStreetMap maps (tile.openstreetmap.de, run by FOSSGIS e.V., Germany): your browser loads map images directly from this server, which receives your IP address. Legal basis: Art. 6(1)(f) GDPR.\n' +
+        '• OpenStreetMap search (nominatim.openstreetmap.org, run by the OpenStreetMap Foundation, UK): when you search for an address or city, your browser sends your IP address and the text you type to this server. The UK has an EU adequacy decision. Legal basis: Art. 6(1)(f) GDPR.',
 
-      dataLocation: 'Data Location',
-      dataLocationText:
-        'Your personal data is stored and processed within the European Union (EU):',
-      dataLocationList:
-        '• Application servers: Hetzner Cloud, Germany\n• Database: Supabase, EU region\n• CDN: Cloudflare (prioritizes EU data centers)',
-
-      userRights: 'Your Rights',
-      userRightsText: 'Under GDPR, you have the following rights:',
+      userRights: 'Your rights',
+      userRightsText: 'You have the right to:',
       userRightsList:
-        '• Right to access: You can request a copy of your personal data\n• Right to rectification: You can correct inaccurate data\n• Right to erasure: You can delete your account and all associated data\n• Right to portability: You can export your data in a machine-readable format\n• Right to object: You can object to certain processing activities',
-      userRightsExport:
-        'To exercise your right to data portability, you can download your data from your profile settings.',
+        '• Access your data (Art. 15 GDPR)\n• Correct inaccurate data (Art. 16 GDPR)\n• Have your data deleted (Art. 17 GDPR)\n• Restrict processing (Art. 18 GDPR)\n• Receive your data in a machine-readable format (Art. 20 GDPR)\n• Object to processing based on legitimate interest (Art. 21 GDPR)\n• Withdraw consent at any time, with effect for the future\n• Complain to a data protection authority, for example the LfDI Baden-Württemberg (State Commissioner for Data Protection and Freedom of Information)',
+      userRightsExport: 'You can download your data from your profile settings.',
 
-      dataRetention: 'Data Retention',
-      dataRetentionText: 'We retain your personal data:',
+      dataRetention: 'How long we keep data',
+      dataRetentionText: 'We keep your data:',
       dataRetentionList:
-        '• While your account is active\n• Until you request deletion\n• For a maximum of 30 days after account deletion (for backup purposes)\n• Consent logs are retained for compliance and audit purposes',
+        '• Account data and your content: as long as your account exists\n• After you delete your account: removed from the live database at once; backups are overwritten within 30 days\n• Consent records: as long as we need them to prove consent\n• Data the law requires us to keep: until the legal retention period ends',
 
-      security: 'Security Measures',
-      securityText: 'We implement the following security measures to protect your data:',
+      security: 'Security',
+      securityText: 'We protect your data with:',
       securityList:
-        '• Encryption in transit (HTTPS/TLS)\n• Encryption at rest (database encryption)\n• Row Level Security (RLS) policies\n• Regular security audits\n• Access controls and authentication',
+        '• Encryption in transit (HTTPS/TLS)\n• Encryption at rest (database encryption)\n• Row Level Security (RLS) policies\n• Access controls and authentication',
 
-      cookies: 'Cookies',
-      cookiesText: 'We use only essential cookies:',
+      cookies: 'Cookies and local storage',
+      cookiesText: 'We use only the cookies needed for login:',
       cookiesList:
-        '• Authentication cookies (required for login)\n\nWe do not use tracking cookies, analytics cookies, advertising cookies, or preference cookies.',
+        '• Login session cookies (required to stay signed in)\n\nWe use no tracking or advertising cookies. Plausible sets no cookies. Your browser stores your language and city choice locally so the app remembers them.',
 
-      changes: 'Changes to This Policy',
+      changes: 'Changes to this policy',
       changesText:
-        'We may update this Privacy Policy from time to time. We will notify you of any material changes by email or through our platform. The "Last updated" date at the top indicates when this policy was last revised.',
+        'We update this policy when our services or the law change. The date at the top shows the latest version. We tell you about important changes by email or in the app.',
 
-      contact: 'Contact Us',
-      contactText:
-        'If you have questions about this Privacy Policy or wish to exercise your rights, please contact us at support@ummahflow.com.',
+      contact: 'Contact',
+      contactText: `For questions about your data or to use your rights, write to ${email}.`,
     },
     de: {
-      title: 'Datenschutzrichtlinie',
-      lastUpdated: 'Zuletzt aktualisiert: Dezember 2024',
+      title: 'Datenschutzerklärung',
+      lastUpdated: 'Zuletzt aktualisiert: Dezember 2026',
       intro:
-        'Wir nehmen Ihren Datenschutz ernst. Diese Datenschutzrichtlinie erklärt, wie wir Ihre persönlichen Daten gemäß der Datenschutz-Grundverordnung (DSGVO) sammeln, verwenden und schützen.',
+        'Diese Erklärung beschreibt in einfacher Sprache, welche personenbezogenen Daten Ummah Flow verarbeitet, warum, wohin sie gehen und welche Rechte Sie nach der Datenschutz-Grundverordnung (DSGVO) haben.',
 
       dataController: 'Verantwortlicher',
-      dataControllerText:
-        'Ummah Flow ist der für Ihre persönlichen Daten verantwortliche Datencontroller. Bei Fragen zu dieser Datenschutzrichtlinie oder Ihren Daten kontaktieren Sie uns bitte unter support@ummahflow.com.',
+      dataControllerText: `Verantwortlich ist ${name}, ${addr}, Deutschland. ${name} betreibt Ummah Flow als Privatperson. E-Mail: ${email}, Telefon: ${phone}.`,
 
-      dataCollection: 'Datenerhebung',
-      dataCollectionText: 'Wir erheben folgende persönliche Daten:',
+      dataCollection: 'Welche Daten wir verarbeiten',
+      dataCollectionText: 'Wir verarbeiten:',
       dataCollectionList:
-        '• E-Mail-Adresse (erforderlich für Kontoerstellung und Authentifizierung)\n• Name (von Ihnen bereitgestellt)\n• Von Benutzern erstellte Inhalte (Anbieter, Lesezeichen, Empfehlungen)\n• Sprachpräferenz (zur Bereitstellung lokalisierter Inhalte)\n• IP-Adresse und User-Agent (zu Sicherheits- und Prüfzwecken)',
+        '• Kontodaten: E-Mail-Adresse und Name\n• Inhalte, die Sie hinzufügen: Einträge, Empfehlungen, Lesezeichen und Fotos\n• Sprach- und Stadteinstellungen\n• Ortssuchen: die Stadt oder Adresse, die Sie eingeben\n• Technische Daten: IP-Adresse, Browsertyp und Zeitpunkt jeder Anfrage (für die Sicherheit und den Betrieb des Dienstes)',
 
-      legalBasis: 'Rechtsgrundlage für die Verarbeitung',
-      legalBasisText: 'Wir verarbeiten Ihre persönlichen Daten auf Grundlage von:',
+      legalBasis: 'Rechtsgrundlagen',
+      legalBasisText: 'Wir stützen uns auf diese Rechtsgrundlagen nach Art. 6 Abs. 1 DSGVO:',
       legalBasisList:
-        '• Vertragserfüllung: Zur Bereitstellung unserer Dienste und Erfüllung unserer Geschäftsbedingungen\n• Berechtigtes Interesse: Zur Gewährleistung der Plattformsicherheit und Betrugsprävention\n• Einwilligung: Für optionale Funktionen und Datenverarbeitungsaktivitäten',
+        '• lit. b Vertrag: um Ihr Konto zu führen und den Dienst bereitzustellen\n• lit. f Berechtigtes Interesse: Sicherheit, Missbrauchsschutz, stabiler Betrieb, Karten und cookielose Besucherstatistik\n• lit. c Rechtliche Pflicht: wenn das Gesetz uns zur Aufbewahrung oder Herausgabe verpflichtet\n• lit. a Einwilligung: wenn wir Sie darum bitten; Sie können sie jederzeit widerrufen',
 
-      dataProcessing: 'Wie wir Ihre Daten verarbeiten',
-      dataProcessingText: 'Ihre Daten werden verarbeitet, um:',
+      dataProcessing: 'Wofür wir Ihre Daten verarbeiten',
+      dataProcessingText: 'Wir nutzen Ihre Daten, um:',
       dataProcessingList:
-        '• Unsere Dienste bereitzustellen und zu warten\n• Ihr Konto zu authentifizieren und Sicherheit zu gewährleisten\n• Ihre Erfahrung zu personalisieren (Sprache, Präferenzen)\n• Wichtige Service-Benachrichtigungen zu senden\n• Rechtlichen Verpflichtungen nachzukommen',
+        '• Den Dienst bereitzustellen und zu betreiben\n• Sie anzumelden und Ihr Konto zu schützen\n• Die App in Ihrer Sprache und für Ihre Stadt anzuzeigen\n• Notwendige E-Mails zu senden, etwa Registrierungsbestätigung und Passwort-Zurücksetzung\n• Rechtliche Pflichten zu erfüllen',
 
-      thirdParty: 'Drittanbieter-Dienste',
+      thirdParty: 'Dienstleister und wohin Ihre Daten gehen',
       thirdPartyText:
-        'Wir verwenden folgende Drittanbieter-Dienste, die Ihre Daten verarbeiten können:',
+        'Wir nutzen folgende Dienstleister. Sie verarbeiten Daten in unserem Auftrag auf Grundlage eines Auftragsverarbeitungsvertrags, außer den Kartendiensten, die Ihr Browser direkt aufruft.',
       thirdPartyList:
-        '• Supabase (Datenbank und Authentifizierung) - EU-Region\n• Hetzner Cloud (Hosting) - Deutschland/EU\n• Cloudflare (CDN und Sicherheit) - Global mit EU-Rechenzentren\n• Resend (E-Mail-Service) - DSGVO-konform',
-      thirdPartyNote:
-        'Alle Drittanbieter-Dienste sind DSGVO-konform und verarbeiten Daten innerhalb der EU.',
-
-      dataLocation: 'Datenstandort',
-      dataLocationText:
-        'Ihre persönlichen Daten werden innerhalb der Europäischen Union (EU) gespeichert und verarbeitet:',
-      dataLocationList:
-        '• Anwendungsserver: Hetzner Cloud, Deutschland\n• Datenbank: Supabase, EU-Region\n• CDN: Cloudflare (priorisiert EU-Rechenzentren)',
+        '• Supabase (Datenbank, Anmeldung, Dateispeicher): Supabase, Inc., USA. Ihre Daten werden in der EU gespeichert (Frankfurt, Deutschland). Mitarbeitende oder Unterauftragnehmer von Supabase außerhalb der EU können darauf zugreifen; diese Übermittlungen stützen sich auf Standardvertragsklauseln (SCC). Supabase muss uns eine Datenpanne innerhalb von 48 Stunden melden. Wird ein Projekt gelöscht, werden seine Backups innerhalb von 30 Tagen gelöscht. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.\n' +
+        '• Hetzner Cloud (Server): Hetzner Online GmbH, Deutschland. Unsere Server stehen in Deutschland; keine Übermittlung außerhalb der EU. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.\n' +
+        '• Resend (E-Mail): ein US-Unternehmen, das Registrierungs-, Anmelde- und Service-E-Mails versendet. E-Mails werden über Irland versendet, aber Resend speichert E-Mail-Metadaten, Protokolle und API-Daten in den USA. Die Übermittlung stützt sich auf das EU-US Data Privacy Framework (DPF) und Standardvertragsklauseln (SCC). Öffnungs- und Klick-Tracking ist ausgeschaltet. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.\n' +
+        '• Cloudflare (Auslieferung von Inhalten, DNS, Schutz vor Angriffen): Cloudflare, Inc., USA. Jede Anfrage an Ummah Flow läuft über Cloudflare, das Ihre IP-Adresse und Anfragedaten sieht. Daten können in den USA und anderen Ländern verarbeitet werden; eine reine EU-Verarbeitung ist nicht zugesagt. Die Übermittlung stützt sich auf das EU-US Data Privacy Framework (DPF), ergänzend auf Standardvertragsklauseln (SCC). Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.\n' +
+        '• Plausible (Besucherstatistik): Plausible Insights OÜ, Estland (EU), oder unsere eigene Plausible-Installation. Plausible setzt keine Cookies, speichert keine IP-Adressen und bildet keine Nutzerprofile; es zählt nur Besuche insgesamt. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.\n' +
+        '• OpenStreetMap-Karten (tile.openstreetmap.de, betrieben von FOSSGIS e.V., Deutschland): Ihr Browser lädt Kartenbilder direkt von diesem Server, der dabei Ihre IP-Adresse erhält. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.\n' +
+        '• OpenStreetMap-Suche (nominatim.openstreetmap.org, betrieben von der OpenStreetMap Foundation, Vereinigtes Königreich): Wenn Sie nach einer Adresse oder Stadt suchen, sendet Ihr Browser Ihre IP-Adresse und den eingegebenen Text an diesen Server. Für das Vereinigte Königreich gilt ein Angemessenheitsbeschluss der EU. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.',
 
       userRights: 'Ihre Rechte',
-      userRightsText: 'Unter der DSGVO haben Sie folgende Rechte:',
+      userRightsText: 'Sie haben das Recht auf:',
       userRightsList:
-        '• Recht auf Auskunft: Sie können eine Kopie Ihrer persönlichen Daten anfordern\n• Recht auf Berichtigung: Sie können ungenaue Daten korrigieren\n• Recht auf Löschung: Sie können Ihr Konto und alle zugehörigen Daten löschen\n• Recht auf Datenübertragbarkeit: Sie können Ihre Daten in einem maschinenlesbaren Format exportieren\n• Widerspruchsrecht: Sie können bestimmten Verarbeitungsaktivitäten widersprechen',
-      userRightsExport:
-        'Um Ihr Recht auf Datenübertragbarkeit auszuüben, können Sie Ihre Daten in den Profileinstellungen herunterladen.',
+        '• Auskunft über Ihre Daten (Art. 15 DSGVO)\n• Berichtigung falscher Daten (Art. 16 DSGVO)\n• Löschung Ihrer Daten (Art. 17 DSGVO)\n• Einschränkung der Verarbeitung (Art. 18 DSGVO)\n• Herausgabe Ihrer Daten in einem maschinenlesbaren Format (Art. 20 DSGVO)\n• Widerspruch gegen Verarbeitung auf Grundlage berechtigter Interessen (Art. 21 DSGVO)\n• Widerruf einer Einwilligung jederzeit mit Wirkung für die Zukunft\n• Beschwerde bei einer Datenschutzaufsichtsbehörde, zum Beispiel beim LfDI Baden-Württemberg (Landesbeauftragter für den Datenschutz und die Informationsfreiheit)',
+      userRightsExport: 'Sie können Ihre Daten in den Profileinstellungen herunterladen.',
 
-      dataRetention: 'Datenspeicherung',
-      dataRetentionText: 'Wir speichern Ihre persönlichen Daten:',
+      dataRetention: 'Wie lange wir Daten speichern',
+      dataRetentionText: 'Wir speichern Ihre Daten:',
       dataRetentionList:
-        '• Solange Ihr Konto aktiv ist\n• Bis Sie die Löschung anfordern\n• Maximal 30 Tage nach Kontolöschung (zu Backup-Zwecken)\n• Einwilligungsprotokolle werden zu Compliance- und Prüfzwecken aufbewahrt',
+        '• Kontodaten und Ihre Inhalte: solange Ihr Konto besteht\n• Nach Löschung Ihres Kontos: sofort aus der Live-Datenbank entfernt; Backups werden innerhalb von 30 Tagen überschrieben\n• Einwilligungsnachweise: solange wir sie als Nachweis brauchen\n• Gesetzlich aufzubewahrende Daten: bis zum Ende der gesetzlichen Frist',
 
-      security: 'Sicherheitsmaßnahmen',
-      securityText: 'Wir implementieren folgende Sicherheitsmaßnahmen zum Schutz Ihrer Daten:',
+      security: 'Sicherheit',
+      securityText: 'Wir schützen Ihre Daten durch:',
       securityList:
-        '• Verschlüsselung während der Übertragung (HTTPS/TLS)\n• Verschlüsselung im Ruhezustand (Datenbankverschlüsselung)\n• Row Level Security (RLS) Richtlinien\n• Regelmäßige Sicherheitsaudits\n• Zugriffskontrollen und Authentifizierung',
+        '• Verschlüsselung bei der Übertragung (HTTPS/TLS)\n• Verschlüsselung im Ruhezustand (Datenbankverschlüsselung)\n• Row Level Security (RLS) Richtlinien\n• Zugriffskontrollen und Authentifizierung',
 
-      cookies: 'Cookies',
-      cookiesText: 'Wir verwenden nur essentielle Cookies:',
+      cookies: 'Cookies und lokaler Speicher',
+      cookiesText: 'Wir verwenden nur Cookies, die für die Anmeldung nötig sind:',
       cookiesList:
-        '• Authentifizierungs-Cookies (erforderlich für die Anmeldung)\n\nWir verwenden keine Tracking-Cookies, Analyse-Cookies, Werbe-Cookies oder Präferenz-Cookies.',
+        '• Sitzungs-Cookies für die Anmeldung (nötig, um angemeldet zu bleiben)\n\nWir verwenden keine Tracking- oder Werbe-Cookies. Plausible setzt keine Cookies. Ihr Browser speichert Ihre Sprach- und Stadtwahl lokal, damit die App sie sich merkt.',
 
-      changes: 'Änderungen an dieser Richtlinie',
+      changes: 'Änderungen dieser Erklärung',
       changesText:
-        'Wir können diese Datenschutzrichtlinie von Zeit zu Zeit aktualisieren. Wir werden Sie über wesentliche Änderungen per E-Mail oder über unsere Plattform informieren. Das Datum "Zuletzt aktualisiert" oben zeigt an, wann diese Richtlinie zuletzt überarbeitet wurde.',
+        'Wir passen diese Erklärung an, wenn sich unsere Dienste oder das Recht ändern. Das Datum oben zeigt die aktuelle Fassung. Über wichtige Änderungen informieren wir Sie per E-Mail oder in der App.',
 
-      contact: 'Kontaktieren Sie uns',
-      contactText:
-        'Wenn Sie Fragen zu dieser Datenschutzrichtlinie haben oder Ihre Rechte ausüben möchten, kontaktieren Sie uns bitte unter support@ummahflow.com.',
+      contact: 'Kontakt',
+      contactText: `Für Fragen zu Ihren Daten oder um Ihre Rechte auszuüben, schreiben Sie an ${email}.`,
     },
     ar: {
       title: 'سياسة الخصوصية',
-      lastUpdated: 'آخر تحديث: ديسمبر 2024',
+      lastUpdated: 'آخر تحديث: ديسمبر 2026',
       intro:
-        'نحن نأخذ خصوصيتك على محمل الجد. توضح سياسة الخصوصية هذه كيفية جمع واستخدام وحماية بياناتك الشخصية وفقًا للائحة العامة لحماية البيانات (GDPR).',
+        'توضح هذه السياسة بلغة بسيطة البيانات الشخصية التي يعالجها Ummah Flow، ولماذا، وإلى أين تذهب، وما هي حقوقك بموجب اللائحة العامة لحماية البيانات في الاتحاد الأوروبي (GDPR).',
 
-      dataController: 'مسؤول البيانات',
-      dataControllerText:
-        'Ummah Flow هو مسؤول البيانات المسؤول عن بياناتك الشخصية. لأي أسئلة حول سياسة الخصوصية هذه أو بياناتك، يرجى الاتصال بنا على support@ummahflow.com.',
+      dataController: 'المسؤول عن البيانات',
+      dataControllerText: `المسؤول عن البيانات هو ${name}، ${addr}، ألمانيا. يدير ${name} منصة Ummah Flow بصفته فردًا. البريد الإلكتروني: ${email}، الهاتف: ${phone}.`,
 
-      dataCollection: 'جمع البيانات',
-      dataCollectionText: 'نجمع البيانات الشخصية التالية:',
+      dataCollection: 'البيانات التي نعالجها',
+      dataCollectionText: 'نعالج:',
       dataCollectionList:
-        '• عنوان البريد الإلكتروني (مطلوب لإنشاء الحساب والمصادقة)\n• الاسم (مقدم منك)\n• المحتوى الذي ينشئه المستخدم (مقدمي الخدمات، الإشارات المرجعية، التوصيات)\n• تفضيل اللغة (لتوفير محتوى محلي)\n• عنوان IP ووكيل المستخدم (لأغراض الأمان والتدقيق)',
+        '• بيانات الحساب: البريد الإلكتروني والاسم\n• المحتوى الذي تضيفه: القوائم والتوصيات والإشارات المرجعية والصور\n• تفضيلات اللغة والمدينة\n• عمليات البحث عن المواقع: المدينة أو العنوان الذي تكتبه\n• البيانات التقنية: عنوان IP ونوع المتصفح ووقت كل طلب (للأمان ولتشغيل الخدمة)',
 
-      legalBasis: 'الأساس القانوني للمعالجة',
-      legalBasisText: 'نقوم بمعالجة بياناتك الشخصية على أساس:',
+      legalBasis: 'الأساس القانوني',
+      legalBasisText: 'نعتمد على الأسس القانونية التالية وفق المادة 6(1) من GDPR:',
       legalBasisList:
-        '• تنفيذ العقد: لتقديم خدماتنا والوفاء بشروط الخدمة\n• المصلحة المشروعة: لضمان أمان المنصة ومنع الاحتيال\n• الموافقة: للميزات الاختيارية وأنشطة معالجة البيانات',
+        '• (b) العقد: لإدارة حسابك وتقديم الخدمة\n• (f) المصلحة المشروعة: الأمان ومنع إساءة الاستخدام واستقرار الخدمة والخرائط وإحصاءات الزوار بدون ملفات تعريف الارتباط\n• (c) الالتزام القانوني: عندما يلزمنا القانون بحفظ البيانات أو الإفصاح عنها\n• (a) الموافقة: عندما نطلبها منك؛ ويمكنك سحبها في أي وقت',
 
-      dataProcessing: 'كيف نعالج بياناتك',
-      dataProcessingText: 'يتم معالجة بياناتك من أجل:',
+      dataProcessing: 'لماذا نعالج بياناتك',
+      dataProcessingText: 'نستخدم بياناتك من أجل:',
       dataProcessingList:
-        '• تقديم وصيانة خدماتنا\n• المصادقة على حسابك وضمان الأمان\n• تخصيص تجربتك (اللغة، التفضيلات)\n• إرسال إشعارات الخدمة المهمة\n• الامتثال للالتزامات القانونية',
+        '• تقديم الخدمة وصيانتها\n• تسجيل دخولك وحماية حسابك\n• عرض التطبيق بلغتك ولمدينتك\n• إرسال الرسائل الضرورية مثل تأكيد التسجيل وإعادة تعيين كلمة المرور\n• الوفاء بالالتزامات القانونية',
 
-      thirdParty: 'خدمات الطرف الثالث',
-      thirdPartyText: 'نستخدم خدمات الطرف الثالث التالية التي قد تعالج بياناتك:',
+      thirdParty: 'مقدمو الخدمات وإلى أين تذهب بياناتك',
+      thirdPartyText:
+        'نستخدم مقدمي الخدمات التاليين. يعالجون البيانات نيابةً عنا بموجب اتفاقية معالجة بيانات، باستثناء خدمات الخرائط التي يتصل بها متصفحك مباشرة.',
       thirdPartyList:
-        '• Supabase (قاعدة البيانات والمصادقة) - منطقة الاتحاد الأوروبي\n• Hetzner Cloud (الاستضافة) - ألمانيا/الاتحاد الأوروبي\n• Cloudflare (CDN والأمان) - عالمي مع مراكز بيانات الاتحاد الأوروبي\n• Resend (خدمة البريد الإلكتروني) - متوافق مع GDPR',
-      thirdPartyNote:
-        'جميع خدمات الطرف الثالث متوافقة مع GDPR وتعالج البيانات داخل الاتحاد الأوروبي.',
-
-      dataLocation: 'موقع البيانات',
-      dataLocationText: 'يتم تخزين ومعالجة بياناتك الشخصية داخل الاتحاد الأوروبي (EU):',
-      dataLocationList:
-        '• خوادم التطبيق: Hetzner Cloud، ألمانيا\n• قاعدة البيانات: Supabase، منطقة الاتحاد الأوروبي\n• CDN: Cloudflare (يُفضل مراكز بيانات الاتحاد الأوروبي)',
+        '• Supabase (قاعدة البيانات وتسجيل الدخول وتخزين الملفات): Supabase, Inc.، الولايات المتحدة. تُخزَّن بياناتك في الاتحاد الأوروبي (Frankfurt، ألمانيا). قد يصل إليها موظفو Supabase أو معالجون فرعيون خارج الاتحاد الأوروبي؛ وتستند هذه النقلات إلى البنود التعاقدية القياسية (SCC). يجب على Supabase إبلاغنا بأي خرق للبيانات خلال 48 ساعة. عند حذف مشروع، تُحذف نسخه الاحتياطية خلال 30 يومًا. الأساس القانوني: المادة 6(1)(b) من GDPR.\n' +
+        '• Hetzner Cloud (الخوادم): Hetzner Online GmbH، ألمانيا. خوادمنا في ألمانيا؛ لا يوجد نقل خارج الاتحاد الأوروبي. الأساس القانوني: المادة 6(1)(f) من GDPR.\n' +
+        '• Resend (البريد الإلكتروني): شركة أمريكية ترسل رسائل التسجيل وتسجيل الدخول والخدمة. تُرسل الرسائل عبر أيرلندا، لكن Resend تخزن بيانات الرسائل الوصفية والسجلات وسجلات API في الولايات المتحدة. يستند النقل إلى إطار خصوصية البيانات بين الاتحاد الأوروبي والولايات المتحدة (DPF) والبنود التعاقدية القياسية (SCC). تتبع فتح الرسائل والنقرات معطّل. الأساس القانوني: المادة 6(1)(b) من GDPR.\n' +
+        '• Cloudflare (توصيل المحتوى وDNS والحماية من الهجمات): Cloudflare, Inc.، الولايات المتحدة. يمر كل طلب إلى Ummah Flow عبر Cloudflare، التي ترى عنوان IP الخاص بك وبيانات الطلب. قد تُعالج البيانات في الولايات المتحدة ودول أخرى؛ ولا يوجد التزام بالمعالجة داخل الاتحاد الأوروبي فقط. يستند النقل إلى إطار خصوصية البيانات (DPF)، مع البنود التعاقدية القياسية (SCC) كبديل. الأساس القانوني: المادة 6(1)(f) من GDPR.\n' +
+        '• Plausible (إحصاءات الزوار): Plausible Insights OÜ، إستونيا (الاتحاد الأوروبي)، أو نسخة Plausible الخاصة بنا. لا يضع Plausible ملفات تعريف ارتباط، ولا يخزن عناوين IP، ولا ينشئ ملفات تعريف للمستخدمين؛ بل يحسب الزيارات بشكل إجمالي فقط. الأساس القانوني: المادة 6(1)(f) من GDPR.\n' +
+        '• خرائط OpenStreetMap (tile.openstreetmap.de، تديرها FOSSGIS e.V.، ألمانيا): يحمّل متصفحك صور الخرائط مباشرة من هذا الخادم، الذي يتلقى عنوان IP الخاص بك. الأساس القانوني: المادة 6(1)(f) من GDPR.\n' +
+        '• بحث OpenStreetMap (nominatim.openstreetmap.org، تديره مؤسسة OpenStreetMap، المملكة المتحدة): عند البحث عن عنوان أو مدينة، يرسل متصفحك عنوان IP الخاص بك والنص الذي تكتبه إلى هذا الخادم. للمملكة المتحدة قرار كفاية من الاتحاد الأوروبي. الأساس القانوني: المادة 6(1)(f) من GDPR.',
 
       userRights: 'حقوقك',
-      userRightsText: 'بموجب GDPR، لديك الحقوق التالية:',
+      userRightsText: 'لديك الحق في:',
       userRightsList:
-        '• حق الوصول: يمكنك طلب نسخة من بياناتك الشخصية\n• حق التصحيح: يمكنك تصحيح البيانات غير الدقيقة\n• حق الحذف: يمكنك حذف حسابك وجميع البيانات المرتبطة\n• حق قابلية النقل: يمكنك تصدير بياناتك بتنسيق قابل للقراءة آليًا\n• حق الاعتراض: يمكنك الاعتراض على أنشطة معالجة معينة',
-      userRightsExport:
-        'لممارسة حقك في قابلية نقل البيانات، يمكنك تنزيل بياناتك من إعدادات الملف الشخصي.',
+        '• الاطلاع على بياناتك (المادة 15 من GDPR)\n• تصحيح البيانات غير الدقيقة (المادة 16)\n• حذف بياناتك (المادة 17)\n• تقييد المعالجة (المادة 18)\n• الحصول على بياناتك بتنسيق قابل للقراءة آليًا (المادة 20)\n• الاعتراض على المعالجة القائمة على المصلحة المشروعة (المادة 21)\n• سحب الموافقة في أي وقت بأثر مستقبلي\n• تقديم شكوى إلى سلطة حماية البيانات، مثل LfDI Baden-Württemberg (مفوض حماية البيانات وحرية المعلومات في ولاية بادن-فورتمبيرغ)',
+      userRightsExport: 'يمكنك تنزيل بياناتك من إعدادات الملف الشخصي.',
 
-      dataRetention: 'الاحتفاظ بالبيانات',
-      dataRetentionText: 'نحتفظ ببياناتك الشخصية:',
+      dataRetention: 'مدة الاحتفاظ بالبيانات',
+      dataRetentionText: 'نحتفظ ببياناتك:',
       dataRetentionList:
-        '• بينما حسابك نشط\n• حتى تطلب الحذف\n• لمدة أقصاها 30 يومًا بعد حذف الحساب (لأغراض النسخ الاحتياطي)\n• يتم الاحتفاظ بسجلات الموافقة لأغراض الامتثال والتدقيق',
+        '• بيانات الحساب ومحتواك: طالما أن حسابك موجود\n• بعد حذف حسابك: تُزال فورًا من قاعدة البيانات الحية؛ وتُستبدل النسخ الاحتياطية خلال 30 يومًا\n• سجلات الموافقة: طالما احتجنا إليها لإثبات الموافقة\n• البيانات التي يلزمنا القانون بحفظها: حتى انتهاء مدة الحفظ القانونية',
 
-      security: 'تدابير الأمان',
-      securityText: 'ننفذ تدابير الأمان التالية لحماية بياناتك:',
+      security: 'الأمان',
+      securityText: 'نحمي بياناتك من خلال:',
       securityList:
-        '• التشفير أثناء النقل (HTTPS/TLS)\n• التشفير في حالة السكون (تشفير قاعدة البيانات)\n• سياسات أمان مستوى الصف (RLS)\n• عمليات تدقيق الأمان المنتظمة\n• ضوابط الوصول والمصادقة',
+        '• التشفير أثناء النقل (HTTPS/TLS)\n• التشفير أثناء التخزين (تشفير قاعدة البيانات)\n• سياسات أمان مستوى الصف (RLS)\n• ضوابط الوصول والمصادقة',
 
-      cookies: 'ملفات تعريف الارتباط',
-      cookiesText: 'نستخدم ملفات تعريف الارتباط الأساسية فقط:',
+      cookies: 'ملفات تعريف الارتباط والتخزين المحلي',
+      cookiesText: 'نستخدم فقط ملفات تعريف الارتباط اللازمة لتسجيل الدخول:',
       cookiesList:
-        '• ملفات تعريف الارتباط للمصادقة (مطلوبة لتسجيل الدخول)\n\nلا نستخدم ملفات تعريف الارتباط للتتبع أو التحليلات أو الإعلانات أو التفضيلات.',
+        '• ملفات تعريف ارتباط جلسة تسجيل الدخول (مطلوبة للبقاء مسجلاً)\n\nلا نستخدم ملفات تعريف ارتباط للتتبع أو الإعلانات. لا يضع Plausible أي ملفات تعريف ارتباط. يحفظ متصفحك اختيارك للغة والمدينة محليًا ليتذكرها التطبيق.',
 
       changes: 'التغييرات على هذه السياسة',
       changesText:
-        'قد نحدث سياسة الخصوصية هذه من وقت لآخر. سنخطرك بأي تغييرات جوهرية عبر البريد الإلكتروني أو من خلال منصتنا. يشير تاريخ "آخر تحديث" في الأعلى إلى آخر مراجعة لهذه السياسة.',
+        'نحدّث هذه السياسة عندما تتغير خدماتنا أو القانون. يوضح التاريخ في الأعلى أحدث نسخة. نبلغك بالتغييرات المهمة عبر البريد الإلكتروني أو داخل التطبيق.',
 
       contact: 'اتصل بنا',
-      contactText:
-        'إذا كان لديك أسئلة حول سياسة الخصوصية هذه أو ترغب في ممارسة حقوقك، يرجى الاتصال بنا على support@ummahflow.com.',
+      contactText: `للأسئلة حول بياناتك أو لممارسة حقوقك، راسلنا على ${email}.`,
     },
     tr: {
       title: 'Gizlilik Politikası',
-      lastUpdated: 'Son güncelleme: Aralık 2024',
+      lastUpdated: 'Son güncelleme: Aralık 2026',
       intro:
-        'Gizliliğinizi ciddiye alıyoruz. Bu Gizlilik Politikası, Genel Veri Koruma Yönetmeliği (GDPR) uyarınca kişisel verilerinizi nasıl topladığımızı, kullandığımızı ve koruduğumuzu açıklar.',
+        "Bu politika, Ummah Flow'un hangi kişisel verileri işlediğini, neden işlediğini, verilerin nereye gittiğini ve AB Genel Veri Koruma Yönetmeliği (GDPR) kapsamındaki haklarınızı sade bir dille açıklar.",
 
-      dataController: 'Veri Sorumlusu',
-      dataControllerText:
-        'Ummah Flow, kişisel verilerinizden sorumlu veri sorumlusudur. Bu Gizlilik Politikası veya verileriniz hakkında sorularınız için lütfen support@ummahflow.com adresinden bizimle iletişime geçin.',
+      dataController: 'Veri sorumlusu',
+      dataControllerText: `Veri sorumlusu ${name}, ${addr}, Almanya'dır. ${name}, Ummah Flow'u bireysel olarak işletir. E-posta: ${email}, telefon: ${phone}.`,
 
-      dataCollection: 'Veri Toplama',
-      dataCollectionText: 'Aşağıdaki kişisel verileri topluyoruz:',
+      dataCollection: 'Hangi verileri işliyoruz',
+      dataCollectionText: 'Şunları işliyoruz:',
       dataCollectionList:
-        '• E-posta adresi (hesap oluşturma ve kimlik doğrulama için gerekli)\n• İsim (sizin tarafınızdan sağlanan)\n• Kullanıcı tarafından oluşturulan içerik (sağlayıcılar, yer imleri, öneriler)\n• Dil tercihi (yerelleştirilmiş içerik sağlamak için)\n• IP adresi ve kullanıcı aracısı (güvenlik ve denetim amaçları için)',
+        '• Hesap verileri: e-posta adresi ve isim\n• Eklediğiniz içerik: kayıtlar, öneriler, yer imleri ve fotoğraflar\n• Dil ve şehir tercihleri\n• Konum aramaları: yazdığınız şehir veya adres\n• Teknik veriler: IP adresi, tarayıcı türü ve her isteğin zamanı (güvenlik ve hizmetin çalışması için)',
 
-      legalBasis: 'İşleme Hukuki Dayanağı',
-      legalBasisText: 'Kişisel verilerinizi şu temellere dayanarak işliyoruz:',
+      legalBasis: 'Hukuki dayanak',
+      legalBasisText: "GDPR Madde 6(1)'deki şu hukuki dayanaklara dayanıyoruz:",
       legalBasisList:
-        '• Sözleşme performansı: Hizmetlerimizi sağlamak ve hizmet şartlarımızı yerine getirmek için\n• Meşru menfaat: Platform güvenliğini sağlamak ve dolandırıcılığı önlemek için\n• Onay: İsteğe bağlı özellikler ve veri işleme faaliyetleri için',
+        '• (b) Sözleşme: hesabınızı yönetmek ve hizmeti sunmak için\n• (f) Meşru menfaat: güvenlik, kötüye kullanımın önlenmesi, istikrarlı hizmet, haritalar ve çerezsiz ziyaretçi istatistikleri\n• (c) Yasal yükümlülük: yasa verileri saklamamızı veya paylaşmamızı gerektirdiğinde\n• (a) Onay: sizden istediğimizde; onayınızı istediğiniz zaman geri çekebilirsiniz',
 
-      dataProcessing: 'Verilerinizi Nasıl İşliyoruz',
-      dataProcessingText: 'Verileriniz şu amaçlarla işlenir:',
+      dataProcessing: 'Verilerinizi neden işliyoruz',
+      dataProcessingText: 'Verilerinizi şunlar için kullanırız:',
       dataProcessingList:
-        '• Hizmetlerimizi sağlamak ve sürdürmek\n• Hesabınızı doğrulamak ve güvenliği sağlamak\n• Deneyiminizi kişiselleştirmek (dil, tercihler)\n• Önemli hizmet bildirimleri göndermek\n• Yasal yükümlülüklere uymak',
+        '• Hizmeti sunmak ve sürdürmek\n• Girişinizi yapmak ve hesabınızı korumak\n• Uygulamayı dilinizde ve şehriniz için göstermek\n• Kayıt onayı ve şifre sıfırlama gibi gerekli e-postaları göndermek\n• Yasal yükümlülükleri yerine getirmek',
 
-      thirdParty: 'Üçüncü Taraf Hizmetleri',
-      thirdPartyText: 'Verilerinizi işleyebilecek aşağıdaki üçüncü taraf hizmetleri kullanıyoruz:',
+      thirdParty: 'Hizmet sağlayıcılar ve verilerinizin gittiği yer',
+      thirdPartyText:
+        'Aşağıdaki sağlayıcıları kullanıyoruz. Tarayıcınızın doğrudan bağlandığı harita hizmetleri dışında, verileri bir veri işleme sözleşmesi kapsamında bizim adımıza işlerler.',
       thirdPartyList:
-        '• Supabase (veritabanı ve kimlik doğrulama) - AB bölgesi\n• Hetzner Cloud (barındırma) - Almanya/AB\n• Cloudflare (CDN ve güvenlik) - AB veri merkezleriyle küresel\n• Resend (e-posta hizmeti) - GDPR uyumlu',
-      thirdPartyNote: 'Tüm üçüncü taraf hizmetleri GDPR uyumludur ve verileri AB içinde işler.',
-
-      dataLocation: 'Veri Konumu',
-      dataLocationText: 'Kişisel verileriniz Avrupa Birliği (AB) içinde saklanır ve işlenir:',
-      dataLocationList:
-        '• Uygulama sunucuları: Hetzner Cloud, Almanya\n• Veritabanı: Supabase, AB bölgesi\n• CDN: Cloudflare (AB veri merkezlerini önceliklendirir)',
+        "• Supabase (veritabanı, giriş, dosya depolama): Supabase, Inc., ABD. Verileriniz AB'de saklanır (Frankfurt, Almanya). AB dışındaki Supabase çalışanları veya alt işleyiciler verilere erişebilir; bu aktarımlar Standart Sözleşme Maddelerine (SCC) dayanır. Supabase bir veri ihlalini bize 48 saat içinde bildirmek zorundadır. Bir proje silindiğinde yedekleri 30 gün içinde silinir. Hukuki dayanak: GDPR Madde 6(1)(b).\n" +
+        "• Hetzner Cloud (sunucular): Hetzner Online GmbH, Almanya. Sunucularımız Almanya'dadır; AB dışına aktarım yoktur. Hukuki dayanak: GDPR Madde 6(1)(f).\n" +
+        "• Resend (e-posta): kayıt, giriş ve hizmet e-postalarını gönderen bir ABD şirketi. E-postalar İrlanda üzerinden gönderilir, ancak Resend e-posta meta verilerini, kayıtları ve API kayıtlarını ABD'de saklar. Aktarımlar AB-ABD Veri Gizliliği Çerçevesine (DPF) ve Standart Sözleşme Maddelerine (SCC) dayanır. Açılma ve tıklama takibi kapalıdır. Hukuki dayanak: GDPR Madde 6(1)(b).\n" +
+        "• Cloudflare (içerik dağıtımı, DNS, saldırılara karşı koruma): Cloudflare, Inc., ABD. Ummah Flow'a yapılan her istek Cloudflare üzerinden geçer; Cloudflare IP adresinizi ve istek verilerini görür. Veriler ABD'de ve diğer ülkelerde işlenebilir; yalnızca AB içinde işleme taahhüdü yoktur. Aktarımlar AB-ABD Veri Gizliliği Çerçevesine (DPF), yedek olarak Standart Sözleşme Maddelerine (SCC) dayanır. Hukuki dayanak: GDPR Madde 6(1)(f).\n" +
+        '• Plausible (ziyaretçi istatistikleri): Plausible Insights OÜ, Estonya (AB) veya kendi Plausible kurulumumuz. Plausible çerez kullanmaz, IP adresi saklamaz ve kullanıcı profili oluşturmaz; yalnızca toplam ziyaretleri sayar. Hukuki dayanak: GDPR Madde 6(1)(f).\n' +
+        '• OpenStreetMap haritaları (tile.openstreetmap.de, FOSSGIS e.V., Almanya tarafından işletilir): tarayıcınız harita görüntülerini doğrudan bu sunucudan yükler ve sunucu IP adresinizi alır. Hukuki dayanak: GDPR Madde 6(1)(f).\n' +
+        "• OpenStreetMap araması (nominatim.openstreetmap.org, OpenStreetMap Foundation, Birleşik Krallık tarafından işletilir): bir adres veya şehir aradığınızda tarayıcınız IP adresinizi ve yazdığınız metni bu sunucuya gönderir. Birleşik Krallık için AB'nin bir yeterlilik kararı vardır. Hukuki dayanak: GDPR Madde 6(1)(f).",
 
       userRights: 'Haklarınız',
-      userRightsText: 'GDPR kapsamında aşağıdaki haklara sahipsiniz:',
+      userRightsText: 'Şu haklara sahipsiniz:',
       userRightsList:
-        '• Erişim hakkı: Kişisel verilerinizin bir kopyasını talep edebilirsiniz\n• Düzeltme hakkı: Yanlış verileri düzeltebilirsiniz\n• Silme hakkı: Hesabınızı ve tüm ilişkili verileri silebilirsiniz\n• Taşınabilirlik hakkı: Verilerinizi makine tarafından okunabilir bir formatta dışa aktarabilirsiniz\n• İtiraz hakkı: Belirli işleme faaliyetlerine itiraz edebilirsiniz',
-      userRightsExport:
-        'Veri taşınabilirliği hakkınızı kullanmak için, verilerinizi profil ayarlarınızdan indirebilirsiniz.',
+        '• Verilerinize erişim (GDPR Madde 15)\n• Yanlış verilerin düzeltilmesi (Madde 16)\n• Verilerinizin silinmesi (Madde 17)\n• İşlemenin kısıtlanması (Madde 18)\n• Verilerinizi makinece okunabilir bir formatta alma (Madde 20)\n• Meşru menfaate dayalı işlemeye itiraz (Madde 21)\n• Onayınızı istediğiniz zaman, ileriye dönük olarak geri çekme\n• Bir veri koruma otoritesine şikâyet, örneğin LfDI Baden-Württemberg (Baden-Württemberg Veri Koruma ve Bilgi Edinme Özgürlüğü Komiseri)',
+      userRightsExport: 'Verilerinizi profil ayarlarınızdan indirebilirsiniz.',
 
-      dataRetention: 'Veri Saklama',
-      dataRetentionText: 'Kişisel verilerinizi şu şekilde saklıyoruz:',
+      dataRetention: 'Verileri ne kadar saklıyoruz',
+      dataRetentionText: 'Verilerinizi şu süre saklarız:',
       dataRetentionList:
-        '• Hesabınız aktifken\n• Silme talep edene kadar\n• Hesap silme işleminden sonra en fazla 30 gün (yedekleme amaçları için)\n• Onay kayıtları uyumluluk ve denetim amaçları için saklanır',
+        '• Hesap verileri ve içeriğiniz: hesabınız var olduğu sürece\n• Hesabınızı sildikten sonra: canlı veritabanından hemen kaldırılır; yedeklerin üzerine 30 gün içinde yazılır\n• Onay kayıtları: onayı kanıtlamak için gerektiği sürece\n• Yasanın saklamamızı gerektirdiği veriler: yasal saklama süresi bitene kadar',
 
-      security: 'Güvenlik Önlemleri',
-      securityText: 'Verilerinizi korumak için aşağıdaki güvenlik önlemlerini uyguluyoruz:',
+      security: 'Güvenlik',
+      securityText: 'Verilerinizi şunlarla koruyoruz:',
       securityList:
-        '• Aktarım sırasında şifreleme (HTTPS/TLS)\n• Beklemede şifreleme (veritabanı şifreleme)\n• Satır Düzeyi Güvenlik (RLS) politikaları\n• Düzenli güvenlik denetimleri\n• Erişim kontrolleri ve kimlik doğrulama',
+        '• Aktarım sırasında şifreleme (HTTPS/TLS)\n• Depolamada şifreleme (veritabanı şifreleme)\n• Satır Düzeyi Güvenlik (RLS) politikaları\n• Erişim kontrolleri ve kimlik doğrulama',
 
-      cookies: 'Çerezler',
-      cookiesText: 'Yalnızca temel çerezleri kullanıyoruz:',
+      cookies: 'Çerezler ve yerel depolama',
+      cookiesText: 'Yalnızca giriş için gerekli çerezleri kullanırız:',
       cookiesList:
-        '• Kimlik doğrulama çerezleri (giriş için gerekli)\n\nİzleme çerezleri, analitik çerezler, reklam çerezleri veya tercih çerezleri kullanmıyoruz.',
+        '• Giriş oturumu çerezleri (oturumunuzun açık kalması için gerekli)\n\nİzleme veya reklam çerezi kullanmayız. Plausible çerez kullanmaz. Tarayıcınız dil ve şehir seçiminizi yerel olarak saklar, böylece uygulama bunları hatırlar.',
 
-      changes: 'Bu Politikadaki Değişiklikler',
+      changes: 'Bu politikadaki değişiklikler',
       changesText:
-        'Bu Gizlilik Politikasını zaman zaman güncelleyebiliriz. Önemli değişiklikler hakkında size e-posta veya platformumuz aracılığıyla bildirimde bulunacağız. Üstteki "Son güncelleme" tarihi, bu politikanın son ne zaman gözden geçirildiğini gösterir.',
+        'Hizmetlerimiz veya yasa değiştiğinde bu politikayı güncelleriz. Üstteki tarih en güncel sürümü gösterir. Önemli değişiklikleri e-posta veya uygulama içinden bildiririz.',
 
-      contact: 'Bize Ulaşın',
-      contactText:
-        'Bu Gizlilik Politikası hakkında sorularınız varsa veya haklarınızı kullanmak istiyorsanız, lütfen support@ummahflow.com adresinden bizimle iletişime geçin.',
+      contact: 'İletişim',
+      contactText: `Verilerinizle ilgili sorular veya haklarınızı kullanmak için ${email} adresine yazın.`,
+    },
+    ur: {
+      title: 'رازداری کی پالیسی',
+      lastUpdated: 'آخری تازہ کاری: دسمبر 2026',
+      intro:
+        'یہ پالیسی آسان زبان میں بتاتی ہے کہ Ummah Flow کون سا ذاتی ڈیٹا استعمال کرتا ہے، کیوں، یہ کہاں جاتا ہے اور یورپی یونین کے جنرل ڈیٹا پروٹیکشن ریگولیشن (GDPR) کے تحت آپ کے کیا حقوق ہیں۔',
+
+      dataController: 'ذمہ دار کون ہے',
+      dataControllerText: `ڈیٹا کے ذمہ دار ${name}، ${addr}، جرمنی ہیں۔ ${name} Ummah Flow کو ایک نجی فرد کے طور پر چلاتے ہیں۔ ای میل: ${email}، فون: ${phone}۔`,
+
+      dataCollection: 'ہم کون سا ڈیٹا استعمال کرتے ہیں',
+      dataCollectionText: 'ہم یہ ڈیٹا استعمال کرتے ہیں:',
+      dataCollectionList:
+        '• اکاؤنٹ کا ڈیٹا: ای میل ایڈریس اور نام\n• آپ کا شامل کردہ مواد: فہرستیں، سفارشات، بُک مارکس اور تصاویر\n• زبان اور شہر کی ترجیحات\n• مقام کی تلاش: وہ شہر یا پتہ جو آپ لکھتے ہیں\n• تکنیکی ڈیٹا: IP ایڈریس، براؤزر کی قسم اور ہر درخواست کا وقت (سیکیورٹی اور سروس چلانے کے لیے)',
+
+      legalBasis: 'قانونی بنیاد',
+      legalBasisText: 'ہم GDPR کے آرٹیکل 6(1) کی ان قانونی بنیادوں پر انحصار کرتے ہیں:',
+      legalBasisList:
+        '• (b) معاہدہ: آپ کا اکاؤنٹ چلانے اور سروس فراہم کرنے کے لیے\n• (f) جائز مفاد: سیکیورٹی، غلط استعمال کی روک تھام، مستحکم سروس، نقشے اور بغیر کوکیز کے وزیٹر اعداد و شمار\n• (c) قانونی ذمہ داری: جب قانون ہمیں ڈیٹا رکھنے یا ظاہر کرنے کا پابند کرے\n• (a) رضامندی: جب ہم آپ سے مانگیں؛ آپ اسے کسی بھی وقت واپس لے سکتے ہیں',
+
+      dataProcessing: 'ہم آپ کا ڈیٹا کیوں استعمال کرتے ہیں',
+      dataProcessingText: 'ہم آپ کا ڈیٹا ان کاموں کے لیے استعمال کرتے ہیں:',
+      dataProcessingList:
+        '• سروس فراہم کرنا اور چلانا\n• آپ کو لاگ ان کرنا اور آپ کے اکاؤنٹ کو محفوظ رکھنا\n• ایپ کو آپ کی زبان اور آپ کے شہر کے لیے دکھانا\n• ضروری ای میلز بھیجنا، جیسے سائن اپ کی تصدیق اور پاس ورڈ ری سیٹ\n• قانونی ذمہ داریاں پوری کرنا',
+
+      thirdParty: 'سروس فراہم کنندگان اور آپ کا ڈیٹا کہاں جاتا ہے',
+      thirdPartyText:
+        'ہم درج ذیل فراہم کنندگان استعمال کرتے ہیں۔ وہ ڈیٹا پروسیسنگ معاہدے کے تحت ہماری طرف سے ڈیٹا پروسیس کرتے ہیں، سوائے نقشے کی سروسز کے، جن سے آپ کا براؤزر براہ راست رابطہ کرتا ہے۔',
+      thirdPartyList:
+        '• Supabase (ڈیٹا بیس، لاگ ان، فائل اسٹوریج): Supabase, Inc.، امریکہ۔ آپ کا ڈیٹا یورپی یونین میں (Frankfurt، جرمنی) محفوظ ہوتا ہے۔ یورپی یونین سے باہر Supabase کا عملہ یا ذیلی پروسیسرز اس تک رسائی حاصل کر سکتے ہیں؛ یہ منتقلیاں معیاری معاہداتی شقوں (SCC) پر مبنی ہیں۔ Supabase کو ڈیٹا کی خلاف ورزی کی اطلاع ہمیں 48 گھنٹوں کے اندر دینی ہوتی ہے۔ پروجیکٹ حذف ہونے پر اس کے بیک اپ 30 دن کے اندر حذف ہو جاتے ہیں۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(b)۔\n' +
+        '• Hetzner Cloud (سرورز): Hetzner Online GmbH، جرمنی۔ ہمارے سرورز جرمنی میں ہیں؛ یورپی یونین سے باہر کوئی منتقلی نہیں۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔\n' +
+        '• Resend (ای میل): ایک امریکی کمپنی جو سائن اپ، لاگ ان اور سروس ای میلز بھیجتی ہے۔ ای میلز آئرلینڈ کے راستے بھیجی جاتی ہیں، لیکن Resend ای میل میٹا ڈیٹا، لاگز اور API ریکارڈز امریکہ میں محفوظ کرتی ہے۔ منتقلی EU-US ڈیٹا پرائیویسی فریم ورک (DPF) اور معیاری معاہداتی شقوں (SCC) پر مبنی ہے۔ ای میل کھولنے اور کلک کی ٹریکنگ بند ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(b)۔\n' +
+        '• Cloudflare (مواد کی ترسیل، DNS، حملوں سے تحفظ): Cloudflare, Inc.، امریکہ۔ Ummah Flow کو ہر درخواست Cloudflare سے گزرتی ہے، جو آپ کا IP ایڈریس اور درخواست کا ڈیٹا دیکھتا ہے۔ ڈیٹا امریکہ اور دوسرے ممالک میں پروسیس ہو سکتا ہے؛ صرف یورپی یونین میں پروسیسنگ کا کوئی وعدہ نہیں۔ منتقلی EU-US ڈیٹا پرائیویسی فریم ورک (DPF) پر، اور متبادل کے طور پر معیاری معاہداتی شقوں (SCC) پر مبنی ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔\n' +
+        '• Plausible (وزیٹر کے اعداد و شمار): Plausible Insights OÜ، ایسٹونیا (یورپی یونین)، یا ہماری اپنی Plausible تنصیب۔ Plausible کوئی کوکیز نہیں لگاتا، IP ایڈریس محفوظ نہیں کرتا اور صارف پروفائل نہیں بناتا؛ یہ صرف کل وزٹس گنتا ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔\n' +
+        '• OpenStreetMap نقشے (tile.openstreetmap.de، جسے FOSSGIS e.V.، جرمنی چلاتا ہے): آپ کا براؤزر نقشے کی تصاویر براہ راست اس سرور سے لوڈ کرتا ہے، جسے آپ کا IP ایڈریس ملتا ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔\n' +
+        '• OpenStreetMap تلاش (nominatim.openstreetmap.org، جسے OpenStreetMap Foundation، برطانیہ چلاتی ہے): جب آپ کوئی پتہ یا شہر تلاش کرتے ہیں تو آپ کا براؤزر آپ کا IP ایڈریس اور آپ کا لکھا ہوا متن اس سرور کو بھیجتا ہے۔ برطانیہ کے لیے یورپی یونین کا ایڈیکویسی فیصلہ موجود ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔',
+
+      userRights: 'آپ کے حقوق',
+      userRightsText: 'آپ کو یہ حقوق حاصل ہیں:',
+      userRightsList:
+        '• اپنے ڈیٹا تک رسائی (GDPR آرٹیکل 15)\n• غلط ڈیٹا کی درستگی (آرٹیکل 16)\n• اپنا ڈیٹا حذف کروانا (آرٹیکل 17)\n• پروسیسنگ کو محدود کرنا (آرٹیکل 18)\n• اپنا ڈیٹا مشین سے پڑھنے کے قابل فارمیٹ میں حاصل کرنا (آرٹیکل 20)\n• جائز مفاد پر مبنی پروسیسنگ پر اعتراض (آرٹیکل 21)\n• کسی بھی وقت رضامندی واپس لینا، آئندہ کے لیے\n• کسی ڈیٹا پروٹیکشن اتھارٹی سے شکایت، مثلاً LfDI Baden-Württemberg (ریاست باڈن ورٹمبرگ کے ڈیٹا پروٹیکشن اور معلومات کی آزادی کے کمشنر)',
+      userRightsExport: 'آپ اپنا ڈیٹا پروفائل کی ترتیبات سے ڈاؤن لوڈ کر سکتے ہیں۔',
+
+      dataRetention: 'ہم ڈیٹا کتنی دیر رکھتے ہیں',
+      dataRetentionText: 'ہم آپ کا ڈیٹا رکھتے ہیں:',
+      dataRetentionList:
+        '• اکاؤنٹ کا ڈیٹا اور آپ کا مواد: جب تک آپ کا اکاؤنٹ موجود ہے\n• اکاؤنٹ حذف کرنے کے بعد: لائیو ڈیٹا بیس سے فوراً ہٹا دیا جاتا ہے؛ بیک اپ 30 دن کے اندر اوور رائٹ ہو جاتے ہیں\n• رضامندی کے ریکارڈ: جب تک رضامندی ثابت کرنے کے لیے ضروری ہوں\n• وہ ڈیٹا جو قانون کے تحت رکھنا لازم ہے: قانونی مدت ختم ہونے تک',
+
+      security: 'سیکیورٹی',
+      securityText: 'ہم آپ کے ڈیٹا کی حفاظت ان طریقوں سے کرتے ہیں:',
+      securityList:
+        '• منتقلی کے دوران انکرپشن (HTTPS/TLS)\n• ذخیرہ شدہ ڈیٹا کی انکرپشن (ڈیٹا بیس انکرپشن)\n• Row Level Security (RLS) پالیسیاں\n• رسائی کنٹرول اور تصدیق',
+
+      cookies: 'کوکیز اور مقامی اسٹوریج',
+      cookiesText: 'ہم صرف لاگ ان کے لیے ضروری کوکیز استعمال کرتے ہیں:',
+      cookiesList:
+        '• لاگ ان سیشن کوکیز (لاگ ان رہنے کے لیے ضروری)\n\nہم ٹریکنگ یا اشتہاری کوکیز استعمال نہیں کرتے۔ Plausible کوئی کوکیز نہیں لگاتا۔ آپ کا براؤزر آپ کی زبان اور شہر کا انتخاب مقامی طور پر محفوظ کرتا ہے تاکہ ایپ انہیں یاد رکھے۔',
+
+      changes: 'اس پالیسی میں تبدیلیاں',
+      changesText:
+        'جب ہماری سروسز یا قانون بدلتا ہے تو ہم یہ پالیسی اپ ڈیٹ کرتے ہیں۔ اوپر دی گئی تاریخ تازہ ترین ورژن دکھاتی ہے۔ اہم تبدیلیوں کی اطلاع ہم ای میل یا ایپ میں دیتے ہیں۔',
+
+      contact: 'رابطہ',
+      contactText: `اپنے ڈیٹا کے بارے میں سوالات یا اپنے حقوق استعمال کرنے کے لیے ${email} پر لکھیں۔`,
+    },
+    ps: {
+      title: 'د محرمیت تګلاره',
+      lastUpdated: 'وروستی تازه کول: دسمبر 2026',
+      intro:
+        'دا تګلاره په ساده ژبه تشریح کوي چې Ummah Flow کوم شخصي معلومات کاروي، ولې یې کاروي، چېرته ځي او د اروپايي اتحادیې د معلوماتو د ساتنې د عمومي مقرراتو (GDPR) له مخې ستاسو حقونه کوم دي.',
+
+      dataController: 'څوک مسؤل دی',
+      dataControllerText: `د معلوماتو مسؤل ${name}، ${addr}، آلمان دی. ${name} Ummah Flow د یو شخصي فرد په توګه چلوي. برېښنالیک: ${email}، تلیفون: ${phone}.`,
+
+      dataCollection: 'موږ کوم معلومات کاروو',
+      dataCollectionText: 'موږ دا معلومات کاروو:',
+      dataCollectionList:
+        '• د حساب معلومات: برېښنالیک پته او نوم\n• هغه منځپانګه چې تاسو یې اضافه کوئ: لیستونه، سپارښتنې، نښانې او انځورونه\n• د ژبې او ښار غوره توبونه\n• د ځای لټونونه: هغه ښار یا پته چې تاسو یې لیکئ\n• تخنیکي معلومات: IP پته، د براوزر ډول او د هرې غوښتنې وخت (د امنیت او خدمت د چلولو لپاره)',
+
+      legalBasis: 'قانوني بنسټ',
+      legalBasisText: 'موږ د GDPR د 6(1) مادې پر دې قانوني بنسټونو تکیه کوو:',
+      legalBasisList:
+        '• (b) تړون: ستاسو د حساب چلولو او خدمت وړاندې کولو لپاره\n• (f) مشروع ګټه: امنیت، د ناوړه ګټې اخیستنې مخنیوی، باثباته خدمت، نقشې او له کوکیز پرته د لیدونکو احصایې\n• (c) قانوني مکلفیت: کله چې قانون موږ مکلف کړي چې معلومات وساتو یا یې ښکاره کړو\n• (a) رضایت: کله چې موږ یې له تاسو وغواړو؛ تاسو کولی شئ هر وخت یې بیرته واخلئ',
+
+      dataProcessing: 'موږ ستاسو معلومات ولې کاروو',
+      dataProcessingText: 'موږ ستاسو معلومات د دې لپاره کاروو:',
+      dataProcessingList:
+        '• خدمت وړاندې کول او ساتل\n• تاسو ته ننوتل او ستاسو د حساب خوندي ساتل\n• اپلیکیشن ستاسو په ژبه او ستاسو د ښار لپاره ښودل\n• اړین برېښنالیکونه لېږل، لکه د نوم لیکنې تایید او د پټنوم بیا تنظیمول\n• د قانوني مکلفیتونو پوره کول',
+
+      thirdParty: 'خدمت وړاندې کوونکي او ستاسو معلومات چېرته ځي',
+      thirdPartyText:
+        'موږ لاندې خدمت وړاندې کوونکي کاروو. دوی د معلوماتو د پروسس تړون له مخې زموږ په استازیتوب معلومات پروسس کوي، پرته د نقشې له خدماتو چې ستاسو براوزر ورسره مستقیم اړیکه نیسي.',
+      thirdPartyList:
+        '• Supabase (ډیټابیس، ننوتل، د فایلونو ساتنه): Supabase, Inc.، امریکا. ستاسو معلومات په اروپايي اتحادیه کې (Frankfurt، آلمان) ساتل کېږي. له اروپايي اتحادیې بهر د Supabase کارکوونکي یا فرعي پروسس کوونکي ورته لاسرسی موندلی شي؛ دا لېږدونه د معیاري تړوني بندونو (SCC) پر بنسټ دي. Supabase باید د معلوماتو د سرغړونې په اړه موږ ته په 48 ساعتونو کې خبر راکړي. کله چې یوه پروژه ړنګه شي، د هغې بیک اپونه په 30 ورځو کې ړنګېږي. قانوني بنسټ: د GDPR 6(1)(b) ماده.\n' +
+        '• Hetzner Cloud (سرورونه): Hetzner Online GmbH، آلمان. زموږ سرورونه په آلمان کې دي؛ له اروپايي اتحادیې بهر هېڅ لېږد نشته. قانوني بنسټ: د GDPR 6(1)(f) ماده.\n' +
+        '• Resend (برېښنالیک): یو امریکایي شرکت چې د نوم لیکنې، ننوتلو او خدمت برېښنالیکونه لېږي. برېښنالیکونه د آیرلینډ له لارې لېږل کېږي، خو Resend د برېښنالیک میټاډیټا، لاګونه او د API ریکارډونه په امریکا کې ساتي. لېږد د اروپايي اتحادیې او امریکا د معلوماتو د محرمیت چوکاټ (DPF) او معیاري تړوني بندونو (SCC) پر بنسټ دی. د برېښنالیک پرانیستلو او کلیک تعقیب بند دی. قانوني بنسټ: د GDPR 6(1)(b) ماده.\n' +
+        '• Cloudflare (د منځپانګې رسول، DNS، له بریدونو ساتنه): Cloudflare, Inc.، امریکا. Ummah Flow ته هره غوښتنه له Cloudflare څخه تېرېږي، چې ستاسو IP پته او د غوښتنې معلومات ویني. معلومات کېدای شي په امریکا او نورو هېوادونو کې پروسس شي؛ یوازې په اروپايي اتحادیه کې د پروسس هېڅ ژمنه نشته. لېږد د معلوماتو د محرمیت چوکاټ (DPF) پر بنسټ دی، او د بدیل په توګه د معیاري تړوني بندونو (SCC) پر بنسټ. قانوني بنسټ: د GDPR 6(1)(f) ماده.\n' +
+        '• Plausible (د لیدونکو احصایې): Plausible Insights OÜ، استونیا (اروپايي اتحادیه)، یا زموږ خپل Plausible نصب. Plausible هېڅ کوکیز نه ږدي، IP پتې نه ساتي او د کاروونکو پروفایلونه نه جوړوي؛ یوازې ټول لیدنې شمېري. قانوني بنسټ: د GDPR 6(1)(f) ماده.\n' +
+        '• د OpenStreetMap نقشې (tile.openstreetmap.de، چې FOSSGIS e.V.، آلمان یې چلوي): ستاسو براوزر د نقشې انځورونه مستقیم له دې سرور څخه راوړي، چې ستاسو IP پته ترلاسه کوي. قانوني بنسټ: د GDPR 6(1)(f) ماده.\n' +
+        '• د OpenStreetMap لټون (nominatim.openstreetmap.org، چې OpenStreetMap Foundation، بریتانیا یې چلوي): کله چې تاسو د یوې پتې یا ښار لټون کوئ، ستاسو براوزر ستاسو IP پته او هغه متن چې تاسو یې لیکئ دې سرور ته لېږي. بریتانیا ته د اروپايي اتحادیې د کفایت پرېکړه شته. قانوني بنسټ: د GDPR 6(1)(f) ماده.',
+
+      userRights: 'ستاسو حقونه',
+      userRightsText: 'تاسو دا حقونه لرئ:',
+      userRightsList:
+        '• خپلو معلوماتو ته لاسرسی (د GDPR 15 ماده)\n• د ناسمو معلوماتو سمول (16 ماده)\n• د خپلو معلوماتو ړنګول (17 ماده)\n• د پروسس محدودول (18 ماده)\n• خپل معلومات د ماشین لخوا د لوستلو وړ بڼه کې ترلاسه کول (20 ماده)\n• پر مشروع ګټې ولاړ پروسس باندې اعتراض (21 ماده)\n• هر وخت د راتلونکي لپاره د رضایت بیرته اخیستل\n• د معلوماتو د ساتنې ادارې ته شکایت، د بېلګې په توګه LfDI Baden-Württemberg (د باډن ورټمبرګ ایالت د معلوماتو د ساتنې او د معلوماتو د آزادۍ کمېشنر)',
+      userRightsExport: 'تاسو کولی شئ خپل معلومات د پروفایل له تنظیماتو څخه ډاونلوډ کړئ.',
+
+      dataRetention: 'موږ معلومات څومره وخت ساتو',
+      dataRetentionText: 'موږ ستاسو معلومات ساتو:',
+      dataRetentionList:
+        '• د حساب معلومات او ستاسو منځپانګه: تر هغه چې ستاسو حساب شتون ولري\n• د حساب له ړنګولو وروسته: سمدستي له ژوندي ډیټابیس څخه لرې کېږي؛ بیک اپونه په 30 ورځو کې بیا لیکل کېږي\n• د رضایت ریکارډونه: تر هغه چې د رضایت د ثبوت لپاره اړین وي\n• هغه معلومات چې قانون یې ساتل لازمي کوي: د قانوني مودې تر پایه',
+
+      security: 'امنیت',
+      securityText: 'موږ ستاسو معلومات په دې ډول ساتو:',
+      securityList:
+        '• د لېږد پر مهال کوډ کول (HTTPS/TLS)\n• د ساتنې پر مهال کوډ کول (د ډیټابیس کوډ کول)\n• Row Level Security (RLS) تګلارې\n• د لاسرسي کنټرول او تصدیق',
+
+      cookies: 'کوکیز او محلي ساتنه',
+      cookiesText: 'موږ یوازې هغه کوکیز کاروو چې د ننوتلو لپاره اړین دي:',
+      cookiesList:
+        '• د ننوتلو د ناستې کوکیز (د ننوتلي پاتې کېدو لپاره اړین)\n\nموږ د تعقیب یا اعلاناتو کوکیز نه کاروو. Plausible هېڅ کوکیز نه ږدي. ستاسو براوزر ستاسو د ژبې او ښار انتخاب په محلي ډول ساتي ترڅو اپلیکیشن یې په یاد ولري.',
+
+      changes: 'په دې تګلاره کې بدلونونه',
+      changesText:
+        'کله چې زموږ خدمات یا قانون بدل شي، موږ دا تګلاره تازه کوو. پورته نېټه وروستۍ نسخه ښيي. د مهمو بدلونونو په اړه موږ تاسو ته د برېښنالیک یا اپلیکیشن له لارې خبر درکوو.',
+
+      contact: 'اړیکه',
+      contactText: `د خپلو معلوماتو په اړه د پوښتنو یا د خپلو حقونو د کارولو لپاره ${email} ته ولیکئ.`,
     },
   };
 
@@ -362,21 +481,9 @@ export function PrivacyPolicyContent() {
               {langContent.thirdParty}
             </h2>
             <p className="mb-4 text-base leading-6 text-content">{langContent.thirdPartyText}</p>
-            <ul className="mb-4 list-inside list-disc space-y-2 rounded-lg bg-neutral-muted p-4 text-base text-content">
+            <ul className="mb-6 list-inside list-disc space-y-2 rounded-lg bg-neutral-muted p-4 text-base text-content">
               {renderList(langContent.thirdPartyList)}
             </ul>
-            <p className="mb-6 text-base italic leading-6 text-content-muted">
-              {langContent.thirdPartyNote}
-            </p>
-
-            <h2 className="mb-4 mt-8 text-lg font-semibold text-content-heading">
-              {langContent.dataLocation}
-            </h2>
-            <p className="mb-4 text-base leading-6 text-content">{langContent.dataLocationText}</p>
-            <ul className="mb-6 list-inside list-disc space-y-2 rounded-lg bg-neutral-muted p-4 text-base text-content">
-              {renderList(langContent.dataLocationList)}
-            </ul>
-
             <h2 className="mb-4 mt-8 text-lg font-semibold text-content-heading">
               {langContent.userRights}
             </h2>
