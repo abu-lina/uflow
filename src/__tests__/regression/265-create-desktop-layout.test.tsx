@@ -66,7 +66,7 @@ describe('Plan 265 create desktop layout', () => {
 
     expect(header).toHaveClass('md:static');
     expect(header).toHaveClass('md:!mx-auto');
-    expect(header).toHaveClass('md:pt-[calc(var(--desktop-header-height,256px)_+_16px)]');
+    expect(header).toHaveClass('md:pt-[calc(var(--desktop-header-height)_+_16px)]');
     expect(main).toHaveClass('md:pt-4');
     expect(main).not.toHaveClass('md:items-center');
     expect(main).toHaveClass('md:mx-auto', 'md:w-full', 'md:max-w-2xl');
@@ -75,7 +75,7 @@ describe('Plan 265 create desktop layout', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
   });
 
-  it('leaves shared layout defaults unchanged when the create opt-in is omitted', () => {
+  it('keeps the shared desktop default when the create opt-in is omitted', () => {
     const { container } = render(
       <ScrollablePageLayout>
         <PageHeader title="Other page" />
@@ -87,7 +87,7 @@ describe('Plan 265 create desktop layout', () => {
 
     expect(container.querySelector('header')).not.toHaveClass('md:static');
     expect(container.querySelector('main')).toHaveClass(
-      'md:pt-[calc(env(safe-area-inset-top)+104px)]',
+      'md:pt-[calc(var(--desktop-header-height)+24px)]',
     );
   });
 

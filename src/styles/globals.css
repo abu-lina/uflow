@@ -10,6 +10,17 @@
 @tailwind utilities;
 
 @layer base {
+  /* Desktop header height for first paint; Header.tsx overwrites it with the measured value.
+     Below xl the section tabs wrap to a second row (#1113). */
+  :root {
+    --desktop-header-height: 265px;
+  }
+  @media (min-width: 1280px) {
+    :root {
+      --desktop-header-height: 193px;
+    }
+  }
+
   :root {
     /* ========== Design system: Brand colors ========== */
     --color-primary: 180 24% 48%;

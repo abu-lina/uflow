@@ -200,10 +200,11 @@ export function Header() {
         }`}
       >
         <nav className="flex w-full flex-col items-center gap-4 py-2">
-          {/* Top row: Logo + About + SectionSelector + Auth */}
-          <div className="grid w-full grid-cols-[1fr_800px_1fr] items-center px-12">
+          {/* Top row: Logo + About + SectionSelector + Auth. Below xl the selector
+              drops to its own row; a fixed 800px center column clipped the sides (#1113). */}
+          <div className="grid w-full grid-cols-[1fr_auto] items-center gap-x-6 gap-y-4 px-12 xl:grid-cols-[1fr_minmax(0,800px)_1fr]">
             {/* Left: Logo + About */}
-            <div className="flex h-14 items-center justify-start gap-8">
+            <div className="flex h-14 items-center justify-start gap-8 whitespace-nowrap">
               <Link
                 aria-label="Zur Startseite"
                 className="relative flex flex-shrink-0 items-center justify-center"
@@ -228,7 +229,7 @@ export function Header() {
             </div>
 
             {/* Center: SectionSelector */}
-            <div className="w-[800px]">
+            <div className="col-span-2 row-start-2 mx-auto w-full max-w-[800px] xl:col-span-1 xl:col-start-2 xl:row-start-1">
               <SectionSelector
                 selectedSection={selectedSection}
                 onSectionChange={handleSectionChange}
@@ -236,7 +237,7 @@ export function Header() {
             </div>
 
             {/* Right: Auth */}
-            <div className="flex h-12 items-center justify-end gap-4">
+            <div className="col-start-2 row-start-1 flex h-12 items-center justify-end gap-4 whitespace-nowrap xl:col-start-3">
               <Link
                 aria-label={t('navigation.create')}
                 className="hidden h-10 w-10 items-center justify-center rounded-xl border border-border text-content md:flex"
@@ -245,7 +246,19 @@ export function Header() {
                 <Plus aria-hidden="true" className="h-icon-sm w-icon-sm" />
               </Link>
               {loading ? (
-                <div className="flex h-10 w-24 animate-pulse items-center justify-center rounded-xl bg-neutral-100" />
+                // Sized by the real Login/Register labels so the grid, and the tabs in it,
+                // do not shift when auth resolves (#1113).
+                <div
+                  aria-hidden="true"
+                  className="flex h-10 animate-pulse items-center gap-4 rounded-xl bg-neutral-100 font-inter-tight"
+                >
+                  <span className="invisible border px-5 text-base font-medium">
+                    {t('navigation.login')}
+                  </span>
+                  <span className="invisible px-5 text-base font-medium">
+                    {t('navigation.register')}
+                  </span>
+                </div>
               ) : user ? (
                 <>
                   <div ref={dropdownRef} className="relative">
@@ -258,11 +271,11 @@ export function Header() {
                       <ProfileIcon className="shrink-0" isActive={dropdownOpen} />
                       <ChevronDown
                         aria-hidden="true"
-                        className={`-ml-2 size-6 text-content transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`}
+                        className={`-ms-2 size-6 text-content transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`}
                       />
                     </button>
                     {dropdownOpen && (
-                      <div className="absolute right-0 top-full z-40 mt-1 w-48 rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/5">
+                      <div className="absolute end-0 top-full z-40 mt-1 w-48 rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/5">
                         {isAdmin && (
                           <>
                             <p className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">
@@ -346,7 +359,7 @@ export function Header() {
                   />
                 ) : undefined
               }
-              className="!w-[800px] !shadow-none"
+              className="w-full max-w-[800px] !shadow-none"
               onClearSearch={handleClearSearch}
               onLocationChange={handleLocationChange}
               onSearchSubmit={handleSearchSubmit}

@@ -418,7 +418,7 @@ function SearchBarContent({
 
       {/* Secondary filter chips — desktop only */}
       <div className="hidden flex-col gap-2 md:flex">
-        <div className="flex flex-nowrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* City / Location + Near Me merged chip */}
           <div className="relative flex items-center">
             <button

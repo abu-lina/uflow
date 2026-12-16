@@ -91,7 +91,7 @@ export function EditSubPageLayout({
         <PageHeader title={title} variant="back-and-title" onBack={goBack} />
         <HeaderSpacer />
       </div>
-      <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height,153px)+16px)]">
+      <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height)+16px)]">
         <div className="w-full sm:mx-auto sm:max-w-2xl">{children}</div>
         {showReviewFooter && <BottomSpacer height="subpage-review" />}
       </main>

@@ -194,7 +194,7 @@ export function PageHeader({
       className={cn(
         'fixed left-0 right-0 top-0 z-50 pb-2 pt-[calc(env(safe-area-inset-top)+16px)] sm:pt-[calc(env(safe-area-inset-top)+24px)]',
         createDesktopLayout &&
-          'md:static md:z-auto md:!mx-auto md:w-full md:max-w-2xl md:pb-0 md:pt-[calc(var(--desktop-header-height,256px)_+_16px)]',
+          'md:static md:z-auto md:!mx-auto md:w-full md:max-w-2xl md:pb-0 md:pt-[calc(var(--desktop-header-height)_+_16px)]',
         className,
       )}
       style={{

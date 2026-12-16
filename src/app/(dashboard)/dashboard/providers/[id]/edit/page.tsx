@@ -272,7 +272,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
           <PageHeader title={t('editProvider.title')} variant="back-and-title" onBack="/food" />
           <HeaderSpacer />
         </div>
-        <main className="flex flex-1 items-center justify-center md:pt-[var(--desktop-header-height,153px)]">
+        <main className="flex flex-1 items-center justify-center md:pt-[var(--desktop-header-height)]">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         </main>
       </div>
@@ -286,7 +286,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
           <PageHeader title={t('editProvider.title')} variant="back-and-title" onBack="/food" />
           <HeaderSpacer />
         </div>
-        <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 md:pt-[var(--desktop-header-height,153px)]">
+        <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 md:pt-[var(--desktop-header-height)]">
           <p className="text-center text-gray-500">{error || 'Provider not found'}</p>
           <button
             className="rounded-lg bg-primary px-4 py-2 text-white"
@@ -361,7 +361,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         )}
       </div>
 
-      <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height,153px)+16px)]">
+      <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height)+16px)]">
         <div className="w-full sm:mx-auto sm:max-w-2xl">
           <ProviderEditForm
             cancelUrl={`/p/${providerId}`}
