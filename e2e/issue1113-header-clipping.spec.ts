@@ -292,10 +292,11 @@ test.describe('pages clear the desktop header (#1113)', () => {
     });
   }
 
-  test('legal page titles stay on one line and clear the first paragraph in de, ar, ur and ps', async ({
-    page,
-  }) => {
-    for (const locale of ['de', 'ar', 'ur', 'ps']) {
+  // One test per locale: stacked addInitScript calls on one page run in an undefined order.
+  for (const locale of ['de', 'ar', 'ur', 'ps']) {
+    test(`legal page titles stay on one line and clear the first paragraph (${locale})`, async ({
+      page,
+    }) => {
       for (const path of ['/terms', '/privacy-policy', '/impressum']) {
         await openPage(page, 768, locale, path);
         expect(await pageTextProblems(page), `${locale} ${path}`).toEqual([]);
@@ -307,8 +308,8 @@ test.describe('pages clear the desktop header (#1113)', () => {
           );
         expect(lines, `${locale} ${path} title lines`).toBeLessThan(1.5);
       }
-    }
-  });
+    });
+  }
 
   test('/saved signed out keeps 16px clear of the header and the footer at 1024x600', async ({
     page,
