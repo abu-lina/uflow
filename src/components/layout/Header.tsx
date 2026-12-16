@@ -193,12 +193,13 @@ export function Header() {
 
   return (
     <>
-      {/* globals.css slides it away below xl (#1123); an open menu keeps it shown. */}
+      {/* globals.css slides it away below xl (#1123) and decides when focus or an open menu
+          (aria-expanded) keeps it shown; data-scroll-hidden is only the scroll direction. */}
       <header
         ref={headerRef}
-        className="header-gradient fixed left-0 right-0 top-0 z-50 w-full pt-[calc(env(safe-area-inset-top)+16px)] shadow-sm transition-all duration-300"
+        className="header-gradient fixed left-0 right-0 top-0 z-50 w-full pt-[calc(env(safe-area-inset-top)+16px)] transition-all duration-300"
         data-desktop-header=""
-        data-scroll-hidden={isVisible || dropdownOpen ? undefined : ''}
+        data-scroll-hidden={isVisible ? undefined : ''}
       >
         <nav className="flex w-full flex-col items-center gap-4 py-2">
           {/* Top row: Logo + About + SectionSelector + Auth. Below xl the selector
@@ -264,6 +265,7 @@ export function Header() {
                 <>
                   <div ref={dropdownRef} className="relative">
                     <button
+                      aria-expanded={dropdownOpen}
                       aria-label="Profil Dropdown öffnen"
                       className="flex items-center gap-0 rounded-full focus:outline-none"
                       data-testid="profile-menu-trigger"
