@@ -11,7 +11,7 @@ import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 export function LegalLanguageBar() {
   return (
     <div className="mb-4 flex min-h-11 justify-end">
-      <LanguageSwitcher className="rtl:[&_[role=menu]]:left-0 rtl:[&_[role=menu]]:right-auto" />
+      <LanguageSwitcher className="[&>button]:min-h-11 [&>button]:min-w-11 rtl:[&_[role=menu]]:left-0 rtl:[&_[role=menu]]:right-auto" />
     </div>
   );
 }
