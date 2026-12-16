@@ -34,15 +34,17 @@ async function openPage(page: Page, path: string, width: number, locale = 'en') 
       ),
     )
     .not.toBe('');
-  // React reveals streamed page content a frame or more after the header hydrates. Padding before
-  // that lands in the outer <main>, the page's own <main> then scrolls nothing and the header
-  // never hides (#1141). Hidden S: divs are the streamed segments not yet revealed.
+  // React reveals streamed page content a frame or more after the header hydrates; a spacer added
+  // before that is thrown away (#1141). Hidden S: divs are streamed segments not yet revealed.
   await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0);
   // CI's database can leave /food empty ("No results found"), so pad the innermost <main> to
   // make every page scroll in its own container regardless of seed data.
   await page.evaluate(() => {
     const spacer = document.createElement('div');
     spacer.style.height = '3000px';
+    // /food can mount its own <main> later, leaving the spacer in the outer flex-column <main>,
+    // where it would shrink to fit and nothing would scroll (#1141).
+    spacer.style.flex = 'none';
     spacer.setAttribute('aria-hidden', 'true');
     Array.from(document.querySelectorAll('main')).at(-1)?.appendChild(spacer);
   });
