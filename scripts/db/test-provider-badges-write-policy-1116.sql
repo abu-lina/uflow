@@ -16,6 +16,9 @@ SELECT (:'HOST' IN ('127.0.0.1', 'localhost', '::1') OR :'HOST' LIKE '/%')
 
 BEGIN;
 
+-- Re-running migration 168 on a migrated DB must not error (it is hand-applied on UAT and prod).
+\ir ../../supabase/migrations/168_issue1116_provider_badges_write_policy.sql
+
 -- owner, stranger, metadata admin (auth metadata says admin, public.users says user), moderator, admin.
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('00000000-0000-0000-0000-000000001116', 'owner-1116@example.com', '{}'),

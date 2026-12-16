@@ -1,0 +1,35 @@
+-- #1116: provider_badges writes. Owner decisions 2026-12-16.
+-- Insert: no browser session. Provider creation inserts SELF_DECLARED badges through the service role.
+--   Drops "Authenticated users can insert provider badges" (any signed-in user could badge any listing).
+-- Update: admins only, role read from public.users.role. Replaces "Entity owners can update their badges",
+--   which let owners set their own trust_level and trusted auth.users.raw_user_meta_data->>'role' (user-editable).
+--   Moderators are not admins here (as in 167). The admin verify/unverify routes run as the admin and pass.
+-- Delete: still no policy.
+-- service_role, postgres and SECURITY DEFINER writers bypass RLS and are unchanged.
+-- Safe to re-run. Run as one transaction (SET LOCAL needs one).
+SET LOCAL lock_timeout = '5s';
+
+DROP POLICY IF EXISTS "Authenticated users can insert provider badges" ON public.provider_badges;
+DROP POLICY IF EXISTS "Entity owners can update their badges" ON public.provider_badges;
+DROP POLICY IF EXISTS "Admins can update provider badges" ON public.provider_badges;
+
+-- Inline admin check like 139/160; "Users can view their own profile" lets a user read their own row.
+CREATE POLICY "Admins can update provider badges"
+  ON public.provider_badges
+  FOR UPDATE
+  TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.users u WHERE u.user_id = (SELECT auth.uid()) AND u.role = 'admin'))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.users u WHERE u.user_id = (SELECT auth.uid()) AND u.role = 'admin'));
+
+-- Hand-applied on UAT and prod: stop if a write policy not named here exists (permissive policies are OR'd).
+DO $$
+DECLARE
+  extra text;
+BEGIN
+  SELECT string_agg(format('%s (%s)', policyname, cmd), ', ') INTO extra FROM pg_policies
+   WHERE schemaname = 'public' AND tablename = 'provider_badges'
+     AND policyname NOT IN ('Provider badges are viewable by everyone', 'Admins can update provider badges');
+  IF extra IS NOT NULL THEN
+    RAISE EXCEPTION '#1116: unexpected provider_badges policies: %; review and drop them first', extra;
+  END IF;
+END $$;

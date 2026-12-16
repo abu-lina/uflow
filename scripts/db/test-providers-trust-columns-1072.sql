@@ -144,7 +144,13 @@ BEGIN
     'UPDATE public.providers SET provider_name = %L, muslim_owned = false, recommender_email = NULL WHERE provider_id = %L',
     'Owned null 1072 b', v_null), 1);
 
-  -- Owner badge insert must not flip muslim_owned through the badge-sync trigger.
+  -- Owner badge insert must not flip muslim_owned through the badge-sync trigger. 168 (#1116) removed every
+  -- browser insert policy; if an owner insert policy is ever added, the sync trigger is still rejected.
+  PERFORM set_config('role', 'postgres', true);
+  EXECUTE 'CREATE POLICY "owner insert 1072" ON public.provider_badges FOR INSERT WITH CHECK (EXISTS ('
+          'SELECT 1 FROM public.providers p WHERE p.provider_id = provider_badges.provider_id '
+          'AND p.provider_owner_id = auth.uid()))';
+  PERFORM pg_temp.as_user(v_owner);
   PERFORM pg_temp.expect_rejected(format(
     'INSERT INTO public.provider_badges (provider_id, badge_type_id) '
     'SELECT %L, id FROM public.badge_types WHERE badge_key = %L', v_null, 'MUSLIM_OWNED'));
