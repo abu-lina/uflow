@@ -7,6 +7,8 @@ import { ContentSection } from '@/components/layout/ContentSection';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR } from '@/config/legalOperator';
+import { ltr } from '@/utils/bidi';
 
 export function TermsOfServiceContent() {
   const goBack = useBackOrFallback('/');
@@ -24,13 +26,25 @@ export function TermsOfServiceContent() {
       ));
   };
 
+  const { name, email } = LEGAL_OPERATOR;
+
   // Terms of Service content in all languages
   const content: Record<string, Record<string, string>> = {
     en: {
       title: 'Terms of Service',
-      lastUpdated: 'Last updated: December 2024',
+      lastUpdated: 'Last updated: December 2026',
       intro:
         'Welcome to Ummah Flow. By accessing or using our platform, you agree to be bound by these Terms of Service. Please read them carefully.',
+
+      operator: 'Operator',
+      operatorText: `Ummah Flow is run by ${name} as a private individual, ${LEGAL_ADDRESS_LINE}, Germany. Full details are in the Legal Notice.`,
+
+      halal: 'Halal information',
+      halalText:
+        'Ummah Flow is a directory. Halal status, certificates and other details about listings come from providers, users and public sources. We do not certify, inspect or guarantee that any provider, product or dish is halal. Check with the provider or the certifying body before you rely on it.',
+
+      report: 'Reporting illegal or incorrect content',
+      reportText: `To report illegal or incorrect content, including wrong halal information, email ${email} with the page link and the reason. We review every report and remove or correct content that is illegal or breaks these terms.`,
 
       acceptance: 'Acceptance of Terms',
       acceptanceText:
@@ -59,7 +73,7 @@ export function TermsOfServiceContent() {
 
       intellectualProperty: 'Intellectual Property',
       intellectualPropertyText:
-        'Ummah Flow and its original content, features, and functionality are owned by Ummah Flow and are protected by international copyright, trademark, and other intellectual property laws. You may not reproduce, distribute, or create derivative works without our written permission.',
+        'Ummah Flow and its original content, features, and functionality belong to the operator and are protected by international copyright, trademark, and other intellectual property laws. You may not reproduce, distribute, or create derivative works without our written permission.',
 
       termination: 'Account Termination',
       terminationText: 'We reserve the right to suspend or terminate your account if you:',
@@ -79,14 +93,23 @@ export function TermsOfServiceContent() {
         'These Terms of Service are governed by the laws of Germany and the European Union. Any disputes will be resolved in the courts of Germany.',
 
       contact: 'Contact Us',
-      contactText:
-        'If you have questions about these Terms of Service, please contact us at support@ummahflow.com.',
+      contactText: `If you have questions about these Terms of Service, please contact us at ${email}.`,
     },
     de: {
       title: 'Allgemeine Geschäftsbedingungen',
-      lastUpdated: 'Zuletzt aktualisiert: Dezember 2024',
+      lastUpdated: 'Zuletzt aktualisiert: Dezember 2026',
       intro:
         'Willkommen bei Ummah Flow. Durch den Zugriff auf oder die Nutzung unserer Plattform stimmen Sie diesen Allgemeinen Geschäftsbedingungen zu. Bitte lesen Sie sie sorgfältig.',
+
+      operator: 'Betreiber',
+      operatorText: `Ummah Flow wird von ${name} als Privatperson betrieben, ${LEGAL_ADDRESS_LINE}, Deutschland. Alle Angaben finden Sie im Impressum.`,
+
+      halal: 'Halal-Angaben',
+      halalText:
+        'Ummah Flow ist ein Verzeichnis. Halal-Status, Zertifikate und andere Angaben zu Einträgen stammen von Anbietern, Nutzern und öffentlichen Quellen. Wir zertifizieren, prüfen oder garantieren nicht, dass ein Anbieter, Produkt oder Gericht halal ist. Fragen Sie beim Anbieter oder bei der Zertifizierungsstelle nach, bevor Sie sich darauf verlassen.',
+
+      report: 'Rechtswidrige oder falsche Inhalte melden',
+      reportText: `Um rechtswidrige oder falsche Inhalte zu melden, auch falsche Halal-Angaben, schreiben Sie an ${email} mit dem Link zur Seite und dem Grund. Wir prüfen jede Meldung und entfernen oder korrigieren Inhalte, die rechtswidrig sind oder gegen diese Bedingungen verstoßen.`,
 
       acceptance: 'Annahme der Bedingungen',
       acceptanceText:
@@ -115,7 +138,7 @@ export function TermsOfServiceContent() {
 
       intellectualProperty: 'Geistiges Eigentum',
       intellectualPropertyText:
-        'Ummah Flow und seine ursprünglichen Inhalte, Funktionen und Funktionalität gehören Ummah Flow und sind durch internationale Urheberrechts-, Marken- und andere Gesetze zum geistigen Eigentum geschützt. Sie dürfen keine Vervielfältigungen, Verteilungen oder abgeleitete Werke ohne unsere schriftliche Genehmigung erstellen.',
+        'Ummah Flow und seine ursprünglichen Inhalte, Funktionen und Funktionalität gehören dem Betreiber und sind durch internationale Urheberrechts-, Marken- und andere Gesetze zum geistigen Eigentum geschützt. Sie dürfen keine Vervielfältigungen, Verteilungen oder abgeleitete Werke ohne unsere schriftliche Genehmigung erstellen.',
 
       termination: 'Kontokündigung',
       terminationText:
@@ -136,14 +159,23 @@ export function TermsOfServiceContent() {
         'Diese Allgemeinen Geschäftsbedingungen unterliegen dem Recht Deutschlands und der Europäischen Union. Streitigkeiten werden vor den Gerichten Deutschlands beigelegt.',
 
       contact: 'Kontaktieren Sie uns',
-      contactText:
-        'Wenn Sie Fragen zu diesen Allgemeinen Geschäftsbedingungen haben, kontaktieren Sie uns bitte unter support@ummahflow.com.',
+      contactText: `Wenn Sie Fragen zu diesen Allgemeinen Geschäftsbedingungen haben, kontaktieren Sie uns bitte unter ${email}.`,
     },
     ar: {
       title: 'شروط الخدمة',
-      lastUpdated: 'آخر تحديث: ديسمبر 2024',
+      lastUpdated: 'آخر تحديث: ديسمبر 2026',
       intro:
         'مرحبًا بك في Ummah Flow. من خلال الوصول إلى منصتنا أو استخدامها، فإنك توافق على الالتزام بشروط الخدمة هذه. يرجى قراءتها بعناية.',
+
+      operator: 'المشغّل',
+      operatorText: `يدير ${ltr(name)} منصة Ummah Flow بصفته فردًا، ${ltr(LEGAL_ADDRESS_LINE)}، ألمانيا. التفاصيل الكاملة في صفحة البيانات القانونية.`,
+
+      halal: 'معلومات الحلال',
+      halalText:
+        'Ummah Flow دليل. تأتي حالة الحلال والشهادات والتفاصيل الأخرى عن القوائم من مقدمي الخدمات والمستخدمين والمصادر العامة. نحن لا نصدر شهادات حلال ولا نفحص ولا نضمن أن أي مقدم خدمة أو منتج أو طبق حلال. تحقق من مقدم الخدمة أو جهة الاعتماد قبل الاعتماد على ذلك.',
+
+      report: 'الإبلاغ عن محتوى غير قانوني أو غير صحيح',
+      reportText: `للإبلاغ عن محتوى غير قانوني أو غير صحيح، بما في ذلك معلومات حلال خاطئة، راسلنا على ${ltr(email)} مع رابط الصفحة والسبب. نراجع كل بلاغ ونزيل أو نصحح المحتوى غير القانوني أو المخالف لهذه الشروط.`,
 
       acceptance: 'قبول الشروط',
       acceptanceText:
@@ -172,7 +204,7 @@ export function TermsOfServiceContent() {
 
       intellectualProperty: 'الملكية الفكرية',
       intellectualPropertyText:
-        'Ummah Flow ومحتواه الأصلي وميزاته ووظائفه مملوكة لـ Ummah Flow ومحمية بموجب قوانين حقوق النشر والعلامات التجارية والملكية الفكرية الدولية الأخرى. لا يجوز لك إعادة إنتاج أو توزيع أو إنشاء أعمال مشتقة دون إذننا الكتابي.',
+        'Ummah Flow ومحتواه الأصلي وميزاته ووظائفه مملوكة للمشغّل ومحمية بموجب قوانين حقوق النشر والعلامات التجارية والملكية الفكرية الدولية الأخرى. لا يجوز لك إعادة إنتاج أو توزيع أو إنشاء أعمال مشتقة دون إذننا الكتابي.',
 
       termination: 'إنهاء الحساب',
       terminationText: 'نحتفظ بالحق في تعليق أو إنهاء حسابك إذا كنت:',
@@ -192,14 +224,23 @@ export function TermsOfServiceContent() {
         'تخضع شروط الخدمة هذه لقوانين ألمانيا والاتحاد الأوروبي. سيتم حل أي نزاعات في محاكم ألمانيا.',
 
       contact: 'اتصل بنا',
-      contactText:
-        'إذا كان لديك أسئلة حول شروط الخدمة هذه، يرجى الاتصال بنا على support@ummahflow.com.',
+      contactText: `إذا كان لديك أسئلة حول شروط الخدمة هذه، يرجى الاتصال بنا على ${ltr(email)}.`,
     },
     tr: {
       title: 'Hizmet Şartları',
-      lastUpdated: 'Son güncelleme: Aralık 2024',
+      lastUpdated: 'Son güncelleme: Aralık 2026',
       intro:
         "Ummah Flow'a hoş geldiniz. Platformumuza erişerek veya kullanarak bu Hizmet Şartlarına bağlı kalmayı kabul edersiniz. Lütfen dikkatle okuyun.",
+
+      operator: 'İşletmeci',
+      operatorText: `Ummah Flow, ${name} tarafından bireysel olarak işletilir, ${LEGAL_ADDRESS_LINE}, Almanya. Tüm bilgiler Yasal Bildirim sayfasındadır.`,
+
+      halal: 'Helal bilgileri',
+      halalText:
+        'Ummah Flow bir rehberdir. Kayıtlara ilişkin helal durumu, sertifikalar ve diğer bilgiler sağlayıcılardan, kullanıcılardan ve kamuya açık kaynaklardan gelir. Hiçbir sağlayıcının, ürünün veya yemeğin helal olduğunu sertifikalandırmıyor, denetlemiyor veya garanti etmiyoruz. Bu bilgilere güvenmeden önce sağlayıcıya veya sertifika kuruluşuna danışın.',
+
+      report: 'Yasa dışı veya yanlış içeriği bildirme',
+      reportText: `Yanlış helal bilgileri dahil yasa dışı veya yanlış içeriği bildirmek için sayfa bağlantısı ve nedeniyle birlikte ${email} adresine yazın. Her bildirimi inceler, yasa dışı olan veya bu şartları ihlal eden içeriği kaldırır ya da düzeltiriz.`,
 
       acceptance: 'Şartların Kabulü',
       acceptanceText:
@@ -228,7 +269,7 @@ export function TermsOfServiceContent() {
 
       intellectualProperty: 'Fikri Mülkiyet',
       intellectualPropertyText:
-        "Ummah Flow ve orijinal içeriği, özellikleri ve işlevselliği Ummah Flow'a aittir ve uluslararası telif hakkı, marka ve diğer fikri mülkiyet yasalarıyla korunmaktadır. Yazılı iznimiz olmadan kopyalama, dağıtma veya türev eserler oluşturmayabilirsiniz.",
+        'Ummah Flow ve orijinal içeriği, özellikleri ve işlevselliği işletmeciye aittir ve uluslararası telif hakkı, marka ve diğer fikri mülkiyet yasalarıyla korunmaktadır. Yazılı iznimiz olmadan kopyalama, dağıtma veya türev eserler oluşturmayabilirsiniz.',
 
       termination: 'Hesap Sonlandırma',
       terminationText:
@@ -249,8 +290,137 @@ export function TermsOfServiceContent() {
         'Bu Hizmet Şartları Almanya ve Avrupa Birliği yasalarına tabidir. Herhangi bir anlaşmazlık Almanya mahkemelerinde çözülecektir.',
 
       contact: 'Bize Ulaşın',
-      contactText:
-        'Bu Hizmet Şartları hakkında sorularınız varsa, lütfen support@ummahflow.com adresinden bizimle iletişime geçin.',
+      contactText: `Bu Hizmet Şartları hakkında sorularınız varsa, lütfen ${email} adresinden bizimle iletişime geçin.`,
+    },
+    ur: {
+      title: 'شرائطِ استعمال',
+      lastUpdated: 'آخری تازہ کاری: دسمبر 2026',
+      intro:
+        'Ummah Flow میں خوش آمدید۔ ہمارے پلیٹ فارم تک رسائی یا اسے استعمال کر کے آپ ان شرائطِ استعمال کی پابندی پر رضامند ہوتے ہیں۔ براہ کرم انہیں غور سے پڑھیں۔',
+
+      operator: 'چلانے والا',
+      operatorText: `Ummah Flow کو ${ltr(name)} ایک نجی فرد کے طور پر چلاتے ہیں، ${ltr(LEGAL_ADDRESS_LINE)}، جرمنی۔ مکمل تفصیلات قانونی معلومات کے صفحے پر ہیں۔`,
+
+      halal: 'حلال معلومات',
+      halalText:
+        'Ummah Flow ایک ڈائریکٹری ہے۔ فہرستوں کی حلال حیثیت، سرٹیفکیٹس اور دیگر تفصیلات فراہم کنندگان، صارفین اور عوامی ذرائع سے آتی ہیں۔ ہم کسی فراہم کنندہ، پروڈکٹ یا کھانے کے حلال ہونے کی تصدیق، معائنہ یا ضمانت نہیں دیتے۔ اس پر بھروسہ کرنے سے پہلے فراہم کنندہ یا سرٹیفکیشن ادارے سے تصدیق کریں۔',
+
+      report: 'غیر قانونی یا غلط مواد کی اطلاع',
+      reportText: `غیر قانونی یا غلط مواد کی اطلاع دینے کے لیے، بشمول غلط حلال معلومات، صفحے کے لنک اور وجہ کے ساتھ ${ltr(email)} پر ای میل کریں۔ ہم ہر اطلاع کا جائزہ لیتے ہیں اور غیر قانونی یا ان شرائط کی خلاف ورزی کرنے والا مواد ہٹاتے یا درست کرتے ہیں۔`,
+
+      acceptance: 'شرائط کی قبولیت',
+      acceptanceText:
+        'اکاؤنٹ بنا کر، Ummah Flow تک رسائی حاصل کر کے یا اسے استعمال کر کے آپ تسلیم کرتے ہیں کہ آپ نے یہ شرائطِ استعمال اور ہماری رازداری کی پالیسی پڑھ لی ہیں، سمجھ لی ہیں اور ان کی پابندی پر رضامند ہیں۔ اگر آپ متفق نہیں ہیں تو براہ کرم ہماری سروسز استعمال نہ کریں۔',
+
+      ageRequirement: 'عمر کی شرط',
+      ageRequirementText:
+        'Ummah Flow استعمال کرنے کے لیے آپ کی عمر کم از کم 16 سال ہونی چاہیے۔ ہماری سروسز استعمال کر کے آپ تصدیق کرتے ہیں کہ آپ کی عمر کم از کم 16 سال ہے۔ اگر آپ کی عمر 16 سال سے کم ہے تو آپ ہماری سروسز استعمال نہیں کر سکتے۔',
+
+      account: 'اکاؤنٹ کی ذمہ داریاں',
+      accountText: 'اکاؤنٹ بناتے وقت آپ اس بات پر رضامند ہوتے ہیں کہ آپ:',
+      accountList:
+        '• درست، تازہ اور مکمل معلومات فراہم کریں گے\n• ضرورت کے مطابق اپنی معلومات اپ ڈیٹ رکھیں گے\n• اپنا پاس ورڈ محفوظ اور خفیہ رکھیں گے\n• کسی بھی غیر مجاز استعمال کی فوری اطلاع دیں گے\n• اپنے اکاؤنٹ کے تحت ہونے والی تمام سرگرمیوں کے ذمہ دار ہوں گے',
+
+      acceptableUse: 'قابلِ قبول استعمال کی پالیسی',
+      acceptableUseText:
+        'آپ Ummah Flow کو صرف قانونی مقاصد کے لیے اور اسلامی اقدار کے مطابق استعمال کرنے پر رضامند ہیں۔ آپ یہ کام نہ کرنے پر رضامند ہیں:',
+      acceptableUseList:
+        '• جھوٹی، گمراہ کن یا دھوکہ دہی پر مبنی معلومات شائع کرنا\n• کسی بھی قابلِ اطلاق قانون یا ضابطے کی خلاف ورزی کرنا\n• دانشورانہ املاک کے حقوق کی خلاف ورزی کرنا\n• دوسرے صارفین کو ہراساں کرنا، ان سے بدسلوکی کرنا یا نقصان پہنچانا\n• حرام (اسلام میں ممنوع) مواد شائع کرنا\n• پلیٹ فارم تک رسائی کے لیے خودکار نظام استعمال کرنا\n• پلیٹ فارم کی سیکیورٹی یا کارکردگی میں مداخلت کرنا',
+
+      content: 'صارف کا مواد',
+      contentText:
+        'Ummah Flow پر آپ جو مواد بناتے اور شیئر کرتے ہیں اس کی ملکیت آپ کے پاس رہتی ہے۔ مواد شائع کر کے آپ ہمیں یہ لائسنس دیتے ہیں کہ ہم:',
+      contentList:
+        '• آپ کا مواد پلیٹ فارم پر دکھائیں اور تقسیم کریں\n• آپ کا مواد اپنی سروسز فراہم کرنے اور بہتر بنانے کے لیے استعمال کریں\n• آپ کا مواد محفوظ کریں اور اس کا بیک اپ رکھیں\n\nاپنے مواد کے صرف آپ ذمہ دار ہیں اور آپ کو یقینی بنانا ہوگا کہ یہ ان شرائط کے مطابق ہو۔',
+
+      intellectualProperty: 'دانشورانہ املاک',
+      intellectualPropertyText:
+        'Ummah Flow اور اس کا اصل مواد، خصوصیات اور فعالیت چلانے والے کی ملکیت ہیں اور بین الاقوامی کاپی رائٹ، ٹریڈ مارک اور دیگر دانشورانہ املاک کے قوانین کے تحت محفوظ ہیں۔ ہماری تحریری اجازت کے بغیر آپ نقل، تقسیم یا ماخوذ کام نہیں بنا سکتے۔',
+
+      termination: 'اکاؤنٹ کا خاتمہ',
+      terminationText: 'ہم آپ کا اکاؤنٹ معطل یا ختم کرنے کا حق رکھتے ہیں اگر آپ:',
+      terminationList:
+        '• ان شرائطِ استعمال کی خلاف ورزی کریں\n• دھوکہ دہی یا غیر قانونی سرگرمی میں ملوث ہوں\n• دوسرے صارفین سے بدسلوکی کریں یا انہیں نقصان پہنچائیں\n• ممنوعہ مواد شائع کریں\n\nآپ کسی بھی وقت پروفائل کی ترتیبات سے اپنا اکاؤنٹ حذف بھی کر سکتے ہیں۔ اکاؤنٹ کا حذف ہونا مستقل ہے اور واپس نہیں ہو سکتا۔',
+
+      liability: 'ذمہ داری کی حد',
+      liabilityText:
+        'Ummah Flow کسی بھی قسم کی ضمانت کے بغیر "جیسا ہے" کی بنیاد پر فراہم کیا جاتا ہے۔ ہم ضمانت نہیں دیتے کہ پلیٹ فارم بلا تعطل، محفوظ یا غلطیوں سے پاک ہوگا۔ قانون کی اجازت کی حد تک، ہم پلیٹ فارم کے استعمال سے پیدا ہونے والے کسی بالواسطہ، اتفاقی یا نتیجتاً نقصان کے ذمہ دار نہیں ہیں۔',
+
+      changes: 'شرائط میں تبدیلیاں',
+      changesText:
+        'ہم وقتاً فوقتاً ان شرائطِ استعمال کو اپ ڈیٹ کر سکتے ہیں۔ اہم تبدیلیوں کی اطلاع ہم ای میل یا پلیٹ فارم کے ذریعے دیں گے۔ تبدیلیوں کے بعد ہماری سروسز کا استعمال جاری رکھنا نئی شرائط کی قبولیت ہے۔ "آخری تازہ کاری" کی تاریخ بتاتی ہے کہ یہ شرائط آخری بار کب تبدیل ہوئیں۔',
+
+      governingLaw: 'نافذ قانون',
+      governingLawText:
+        'یہ شرائطِ استعمال جرمنی اور یورپی یونین کے قوانین کے تابع ہیں۔ کسی بھی تنازعے کا فیصلہ جرمنی کی عدالتوں میں ہوگا۔',
+
+      contact: 'رابطہ',
+      contactText: `ان شرائطِ استعمال کے بارے میں سوالات کے لیے ${ltr(email)} پر رابطہ کریں۔`,
+    },
+    ps: {
+      title: 'د کارونې شرایط',
+      lastUpdated: 'وروستی تازه کول: دسمبر 2026',
+      intro:
+        'Ummah Flow ته ښه راغلاست. زموږ پلیټفارم ته په لاسرسي یا د هغه په کارولو سره، تاسو د دې شرایطو پابندي منئ. مهرباني وکړئ په دقت سره یې ولولئ.',
+
+      operator: 'چلوونکی',
+      operatorText: `Ummah Flow د ${ltr(name)} لخوا د یو شخصي فرد په توګه چلول کېږي، ${ltr(LEGAL_ADDRESS_LINE)}، آلمان. بشپړ معلومات د حقوقي معلوماتو په پاڼه کې دي.`,
+
+      halal: 'د حلال معلومات',
+      halalText:
+        'Ummah Flow یو لارښود دی. د لیستونو د حلال حالت، سندونه او نور جزئیات له خدمت وړاندې کوونکو، کاروونکو او عامه سرچینو څخه راځي. موږ دا نه تصدیقوو، نه یې معاینه کوو او نه یې تضمینوو چې کوم خدمت وړاندې کوونکی، محصول یا خواړه حلال دي. مخکې له دې چې پرې باور وکړئ، له خدمت وړاندې کوونکي یا د تصدیق ادارې سره یې وګورئ.',
+
+      report: 'د غیرقانوني یا ناسمې منځپانګې راپور ورکول',
+      reportText: `د غیرقانوني یا ناسمې منځپانګې د راپور لپاره، په شمول د ناسمو حلال معلوماتو، د پاڼې له لینک او دلیل سره ${ltr(email)} ته برېښنالیک ولیکئ. موږ هر راپور ګورو او هغه منځپانګه لرې کوو یا سموو چې غیرقانوني وي یا دا شرایط ماتوي.`,
+
+      acceptance: 'د شرایطو منل',
+      acceptanceText:
+        'د حساب په جوړولو، Ummah Flow ته په لاسرسي یا د هغه په کارولو سره، تاسو منئ چې دا شرایط او زموږ د محرمیت تګلاره مو لوستې، پوه شوي یاست او د هغو پابندي منئ. که موافق نه یاست، مهرباني وکړئ زموږ خدمات مه کاروئ.',
+
+      ageRequirement: 'د عمر شرط',
+      ageRequirementText:
+        'د Ummah Flow د کارولو لپاره باید لږ تر لږه 16 کلن یاست. زموږ د خدماتو په کارولو سره تاسو تاییدوئ چې لږ تر لږه 16 کلن یاست. که له 16 کلونو کم یاست، زموږ خدمات نه شئ کارولی.',
+
+      account: 'د حساب مسؤلیتونه',
+      accountText: 'کله چې حساب جوړوئ، تاسو منئ چې:',
+      accountList:
+        '• سم، تازه او بشپړ معلومات ورکړئ\n• د اړتیا په صورت کې خپل معلومات تازه وساتئ\n• خپل پټنوم خوندي او پټ وساتئ\n• موږ ته د هر غیرمجاز کارونې په اړه سمدستي خبر راکړئ\n• ستاسو د حساب لاندې د ټولو فعالیتونو مسؤل یاست',
+
+      acceptableUse: 'د منلو وړ کارونې تګلاره',
+      acceptableUseText:
+        'تاسو منئ چې Ummah Flow یوازې د قانوني موخو لپاره او د اسلامي ارزښتونو سره سم وکاروئ. تاسو منئ چې دا کارونه به نه کوئ:',
+      acceptableUseList:
+        '• غلط، ګمراه کوونکي یا درغلي معلومات خپرول\n• د هر نافذ قانون یا مقرراتو سرغړونه\n• د فکري ملکیت د حقونو سرغړونه\n• نورو کاروونکو ځورول، ورسره بد چلند یا ورته زیان رسول\n• حرامه (په اسلام کې منع شوې) منځپانګه خپرول\n• پلیټفارم ته د لاسرسي لپاره د اتوماتیک سیسټمونو کارول\n• د پلیټفارم په امنیت یا فعالیت کې لاسوهنه',
+
+      content: 'د کاروونکي منځپانګه',
+      contentText:
+        'هغه منځپانګه چې تاسو یې په Ummah Flow کې جوړوئ او شریکوئ، ملکیت یې ستاسو پاتې کېږي. د منځپانګې په خپرولو سره تاسو موږ ته دا جواز راکوئ چې:',
+      contentList:
+        '• ستاسو منځپانګه په پلیټفارم کې وښیو او ووېشو\n• ستاسو منځپانګه د خپلو خدماتو د وړاندې کولو او ښه کولو لپاره وکاروو\n• ستاسو منځپانګه وساتو او بیک اپ یې واخلو\n\nد خپلې منځپانګې یوازې تاسو مسؤل یاست او باید ډاډ ترلاسه کړئ چې د دې شرایطو سره سمون لري.',
+
+      intellectualProperty: 'فکري ملکیت',
+      intellectualPropertyText:
+        'Ummah Flow او د هغه اصلي منځپانګه، ځانګړتیاوې او فعالیت د چلوونکي ملکیت دي او د نړیوالو کاپي رایټ، سوداګریزې نښې او نورو فکري ملکیت قوانینو لخوا خوندي دي. زموږ له لیکلي اجازې پرته تاسو نشئ کولی کاپي، وېش یا ترې اخیستل شوي کارونه جوړ کړئ.',
+
+      termination: 'د حساب پای ته رسول',
+      terminationText: 'موږ حق لرو چې ستاسو حساب وځنډوو یا یې پای ته ورسوو که تاسو:',
+      terminationList:
+        '• دا شرایط ماتوئ\n• په درغلۍ یا غیرقانوني فعالیت کې ښکیل یاست\n• له نورو کاروونکو سره بد چلند کوئ یا ورته زیان رسوئ\n• منع شوې منځپانګه خپروئ\n\nتاسو کولی شئ هر وخت د پروفایل له تنظیماتو څخه خپل حساب ړنګ کړئ. د حساب ړنګول دایمي دي او بیرته نه راګرځي.',
+
+      liability: 'د مسؤلیت محدودیت',
+      liabilityText:
+        'Ummah Flow پرته له کوم تضمین څخه "لکه څنګه چې دی" وړاندې کېږي. موږ تضمین نه کوو چې پلیټفارم به بې ځنډه، خوندي یا له تېروتنو پاک وي. د قانون تر اجازې حده، موږ د پلیټفارم له کارولو څخه راپیدا شوي هر غیرمستقیم، تصادفي یا پایلوي زیان مسؤل نه یو.',
+
+      changes: 'په شرایطو کې بدلونونه',
+      changesText:
+        'موږ کېدای شي وخت ناوخت دا شرایط تازه کړو. د مهمو بدلونونو په اړه به تاسو ته د برېښنالیک یا پلیټفارم له لارې خبر درکړو. له بدلونونو وروسته زموږ د خدماتو کارول د نویو شرایطو منل دي. د "وروستی تازه کول" نېټه ښيي چې دا شرایط وروستی ځل کله بدل شوي.',
+
+      governingLaw: 'حاکم قانون',
+      governingLawText:
+        'دا شرایط د آلمان او اروپايي اتحادیې د قوانینو تابع دي. هره شخړه به د آلمان په محکمو کې حل کېږي.',
+
+      contact: 'اړیکه',
+      contactText: `د دې شرایطو په اړه د پوښتنو لپاره ${ltr(email)} ته اړیکه ونیسئ.`,
     },
   };
 
@@ -281,6 +451,11 @@ export function TermsOfServiceContent() {
             <p className="mb-6 text-base leading-6 text-content">{langContent.intro}</p>
 
             <h2 className="mb-4 mt-8 text-lg font-semibold text-content-heading">
+              {langContent.operator}
+            </h2>
+            <p className="mb-6 text-base leading-6 text-content">{langContent.operatorText}</p>
+
+            <h2 className="mb-4 mt-8 text-lg font-semibold text-content-heading">
               {langContent.acceptance}
             </h2>
             <p className="mb-6 text-base leading-6 text-content">{langContent.acceptanceText}</p>
@@ -309,12 +484,22 @@ export function TermsOfServiceContent() {
             </ul>
 
             <h2 className="mb-4 mt-8 text-lg font-semibold text-content-heading">
+              {langContent.halal}
+            </h2>
+            <p className="mb-6 text-base leading-6 text-content">{langContent.halalText}</p>
+
+            <h2 className="mb-4 mt-8 text-lg font-semibold text-content-heading">
               {langContent.content}
             </h2>
             <p className="mb-4 text-base leading-6 text-content">{langContent.contentText}</p>
             <ul className="mb-6 list-inside list-disc space-y-2 rounded-lg bg-neutral-muted p-4 text-base text-content">
               {renderList(langContent.contentList)}
             </ul>
+
+            <h2 className="mb-4 mt-8 text-lg font-semibold text-content-heading">
+              {langContent.report}
+            </h2>
+            <p className="mb-6 text-base leading-6 text-content">{langContent.reportText}</p>
 
             <h2 className="mb-4 mt-8 text-lg font-semibold text-content-heading">
               {langContent.intellectualProperty}

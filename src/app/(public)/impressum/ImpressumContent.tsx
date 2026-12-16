@@ -7,80 +7,98 @@ import { ContentSection } from '@/components/layout/ContentSection';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR } from '@/config/legalOperator';
+import { ltrFor } from '@/utils/bidi';
 
 export function ImpressumContent() {
   const goBack = useBackOrFallback('/');
   const { language } = useLanguage();
 
-  // Impressum content in all languages
+  const { name, street, city, email, phone } = LEGAL_OPERATOR;
+  const ltr = ltrFor(language);
+
+  // Impressum labels per language; operator values come from LEGAL_OPERATOR.
   const content: Record<string, Record<string, string>> = {
     en: {
       title: 'Legal Notice',
-      lastUpdated: 'Last updated: December 2024',
-      operator: 'Information according to TMG Section 5',
+      lastUpdated: 'Last updated: December 2026',
+      operator: 'Information according to § 5 DDG (German Digital Services Act)',
       name: 'Name',
-      nameValue: '[PLACEHOLDER_NAME]',
       address: 'Address',
-      addressValue: '[PLACEHOLDER_ADDRESS]',
+      country: 'Germany',
       contact: 'Contact',
       email: 'Email',
-      emailValue: 'support@ummahflow.com',
       phone: 'Phone',
-      phoneValue: '[PLACEHOLDER_PHONE]',
       responsible: 'Responsible for content',
-      responsibleText: 'Responsible for content (§ 55 Abs. 2 RStV):',
-      responsibleValue: '[PLACEHOLDER_NAME]',
+      responsibleText: 'Responsible for content according to § 18 (2) MStV:',
     },
     de: {
       title: 'Impressum',
-      lastUpdated: 'Zuletzt aktualisiert: Dezember 2024',
-      operator: 'Angaben gemäß § 5 TMG',
+      lastUpdated: 'Zuletzt aktualisiert: Dezember 2026',
+      operator: 'Angaben gemäß § 5 DDG',
       name: 'Name',
-      nameValue: '[PLACEHOLDER_NAME]',
       address: 'Adresse',
-      addressValue: '[PLACEHOLDER_ADDRESS]',
+      country: 'Deutschland',
       contact: 'Kontakt',
       email: 'E-Mail',
-      emailValue: 'support@ummahflow.com',
       phone: 'Telefon',
-      phoneValue: '[PLACEHOLDER_PHONE]',
       responsible: 'Verantwortlich für den Inhalt',
-      responsibleText: 'Verantwortlich für den Inhalt (§ 55 Abs. 2 RStV):',
-      responsibleValue: '[PLACEHOLDER_NAME]',
+      responsibleText: 'Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV:',
     },
     ar: {
       title: 'البيانات القانونية',
-      lastUpdated: 'آخر تحديث: ديسمبر 2024',
-      operator: 'المعلومات وفقًا للمادة 5 من قانون الوسائط الألماني',
+      lastUpdated: 'آخر تحديث: ديسمبر 2026',
+      operator: 'المعلومات وفقًا للمادة 5 من قانون الخدمات الرقمية الألماني (§ 5 DDG)',
       name: 'الاسم',
-      nameValue: '[PLACEHOLDER_NAME]',
       address: 'العنوان',
-      addressValue: '[PLACEHOLDER_ADDRESS]',
+      country: 'ألمانيا',
       contact: 'جهة الاتصال',
       email: 'البريد الإلكتروني',
-      emailValue: 'support@ummahflow.com',
       phone: 'الهاتف',
-      phoneValue: '[PLACEHOLDER_PHONE]',
-      responsible: 'مسؤول عن المحتوى',
-      responsibleText: 'مسؤول عن المحتوى (§ 55 Abs. 2 RStV):',
-      responsibleValue: '[PLACEHOLDER_NAME]',
+      responsible: 'المسؤول عن المحتوى',
+      responsibleText:
+        'المسؤول عن المحتوى وفقًا للمادة 18 فقرة 2 من معاهدة الإعلام الألمانية (§ 18 Abs. 2 MStV):',
     },
     tr: {
       title: 'Yasal Bildirim',
-      lastUpdated: 'Son güncelleme: Aralık 2024',
-      operator: "TMG Bölüm 5'e göre bilgiler",
+      lastUpdated: 'Son güncelleme: Aralık 2026',
+      operator: 'Alman Dijital Hizmetler Yasası (§ 5 DDG) uyarınca bilgiler',
       name: 'İsim',
-      nameValue: '[PLACEHOLDER_NAME]',
       address: 'Adres',
-      addressValue: '[PLACEHOLDER_ADDRESS]',
+      country: 'Almanya',
       contact: 'İletişim',
       email: 'E-posta',
-      emailValue: 'support@ummahflow.com',
       phone: 'Telefon',
-      phoneValue: '[PLACEHOLDER_PHONE]',
       responsible: 'İçerikten sorumlu',
-      responsibleText: 'İçerikten sorumlu (§ 55 Abs. 2 RStV):',
-      responsibleValue: '[PLACEHOLDER_NAME]',
+      responsibleText: '§ 18 Abs. 2 MStV uyarınca içerikten sorumlu:',
+    },
+    ur: {
+      title: 'قانونی معلومات',
+      lastUpdated: 'آخری تازہ کاری: دسمبر 2026',
+      operator: 'جرمن ڈیجیٹل سروسز ایکٹ کی دفعہ 5 (§ 5 DDG) کے مطابق معلومات',
+      name: 'نام',
+      address: 'پتہ',
+      country: 'جرمنی',
+      contact: 'رابطہ',
+      email: 'ای میل',
+      phone: 'فون',
+      responsible: 'مواد کا ذمہ دار',
+      responsibleText:
+        'جرمن میڈیا معاہدے کی دفعہ 18 (2) (§ 18 Abs. 2 MStV) کے مطابق مواد کا ذمہ دار:',
+    },
+    ps: {
+      title: 'حقوقي معلومات',
+      lastUpdated: 'وروستی تازه کول: دسمبر 2026',
+      operator: 'د آلمان د ډیجیټل خدماتو قانون د 5مې مادې (§ 5 DDG) سره سم معلومات',
+      name: 'نوم',
+      address: 'پته',
+      country: 'آلمان',
+      contact: 'اړیکه',
+      email: 'برېښنالیک',
+      phone: 'تلیفون',
+      responsible: 'د منځپانګې مسؤل',
+      responsibleText:
+        'د آلمان د رسنیو تړون د 18مې مادې 2 بند (§ 18 Abs. 2 MStV) سره سم د منځپانګې مسؤل:',
     },
   };
 
@@ -117,7 +135,7 @@ export function ImpressumContent() {
                 <p className="mb-1 text-base font-semibold text-content-heading">
                   {langContent.name}
                 </p>
-                <p className="text-base leading-6 text-content">{langContent.nameValue}</p>
+                <p className="text-base leading-6 text-content">{name}</p>
               </div>
 
               <div>
@@ -125,7 +143,7 @@ export function ImpressumContent() {
                   {langContent.address}
                 </p>
                 <p className="whitespace-pre-line text-base leading-6 text-content">
-                  {langContent.addressValue}
+                  {`${ltr(street)}\n${ltr(city)}\n${langContent.country}`}
                 </p>
               </div>
 
@@ -138,14 +156,21 @@ export function ImpressumContent() {
                     <span className="font-medium">{langContent.email}:</span>{' '}
                     <a
                       className="text-primary underline hover:text-primary-dark"
-                      href="mailto:support@ummahflow.com"
+                      dir="ltr"
+                      href={`mailto:${email}`}
                     >
-                      {langContent.emailValue}
+                      {email}
                     </a>
                   </p>
                   <p className="text-base leading-6 text-content">
                     <span className="font-medium">{langContent.phone}:</span>{' '}
-                    {langContent.phoneValue}
+                    <a
+                      className="text-primary underline hover:text-primary-dark"
+                      dir="ltr"
+                      href={`tel:${phone.replace(/\s/g, '')}`}
+                    >
+                      {phone}
+                    </a>
                   </p>
                 </div>
               </div>
@@ -155,8 +180,8 @@ export function ImpressumContent() {
                   {langContent.responsible}
                 </p>
                 <p className="text-base leading-6 text-content">
-                  {langContent.responsibleText}{' '}
-                  <span className="font-medium">{langContent.responsibleValue}</span>
+                  {langContent.responsibleText} <span className="font-medium">{name}</span>,{' '}
+                  {ltr(LEGAL_ADDRESS_LINE)}
                 </p>
               </div>
             </div>
