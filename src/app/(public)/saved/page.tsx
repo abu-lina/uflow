@@ -506,7 +506,7 @@ export default function SavedProvidersPage() {
     <ScrollablePageLayout>
       {/* Desktop: pin the title row under the fixed desktop header; md:pt-20 clears that 80px row. */}
       <PageHeader
-        className="md:top-[var(--desktop-header-height)]"
+        className="md:top-[var(--desktop-header-offset)] md:transition-[top] md:duration-300"
         title={t('saved.title')}
         variant="title-only"
       />
