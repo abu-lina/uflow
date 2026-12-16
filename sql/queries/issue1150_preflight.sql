@@ -1,19 +1,9 @@
 -- #1150 preflight. READ ONLY: run on UAT, then prod, before migration 169. Changes nothing.
+-- Drift (function, grants, triggers, policies): sql/queries/issue1150_drift_check.sql.
 -- Owner = providers.provider_owner_id or providers.user_created_id (same rule as the old owner policy in 083).
 BEGIN READ ONLY;
 
--- 1. Current trigger function, its grants, and the write policies on badge_confirmations (drift check).
-SELECT pg_get_functiondef('public.update_confirmation_count'::regproc) AS functiondef;
-SELECT p.prosecdef AS security_definer, p.proconfig,
-       has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_exec,
-       has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_exec
-  FROM pg_proc p WHERE p.oid = 'public.update_confirmation_count'::regproc;
-SELECT tgrelid::regclass AS tbl, pg_get_triggerdef(oid) AS triggerdef FROM pg_trigger
- WHERE tgrelid IN ('public.badge_confirmations'::regclass, 'public.provider_badges'::regclass) AND NOT tgisinternal;
-SELECT tablename, policyname, cmd, roles, qual, with_check FROM pg_policies
- WHERE schemaname = 'public' AND tablename IN ('badge_confirmations', 'provider_badges') ORDER BY 1, 2;
-
--- 2. Endorsement rows, owner rows, and what the recount would do to each badge.
+-- Endorsement rows, owner rows, and what the recount would do to each badge.
 WITH counted AS (
   SELECT pb.id, pb.trust_level, pb.confirmation_count AS stored,
          count(bc.id) FILTER (WHERE bc.user_id IS DISTINCT FROM p.provider_owner_id

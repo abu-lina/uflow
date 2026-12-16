@@ -1,22 +1,29 @@
+-- RUN AS ONE TRANSACTION: paste `BEGIN;` + this file + `COMMIT;`. SET LOCAL and LOCK need it. The file does not wrap
+-- itself because scripts/db/test-badge-confirmation-count-1150.sql includes it inside its own rolled-back transaction.
+-- Safe to re-run.
+--
 -- #1150: badge endorsements move provider_badges.confirmation_count again. Owner decisions 2026-12-16.
 -- update_confirmation_count was SECURITY INVOKER, so since 168 (admin-only UPDATE on provider_badges) a non-admin
---   endorsement was stored but the count never moved. It is now SECURITY DEFINER with an empty search_path.
+--   endorsement was stored but the count never moved. It is now SECURITY DEFINER with an empty search_path and only
+--   changes confirmation_count and updated_at; update_badge_trust_level still derives trust_level and leaves
+--   UMMAH_FLOW_VERIFIED alone.
 -- The listing owner (providers.provider_owner_id or user_created_id, as in the old owner policy from 083) cannot
---   endorse their own badge: the insert is rejected here, not in RLS, so the check does not depend on what the
---   endorser may read. Deleting an old owner row is allowed and does not lower the count (it never raised it).
--- The function only changes confirmation_count and updated_at; update_badge_trust_level still derives trust_level
---   and leaves UMMAH_FLOW_VERIFIED alone.
--- Only the trigger calls it: EXECUTE revoked from PUBLIC, anon and authenticated (pattern of 157), so no entry in
---   scripts/db/check-definer-grants.sql.
+--   endorse their own badge, whatever the role (service_role included): the insert is rejected here, not in RLS, so
+--   the check does not depend on what the endorser may read. Deleting an old owner row is allowed and does not lower
+--   the count (it never raised it).
+-- Known limit (#1154): ownership is read when the row is deleted, not when it was inserted. Endorse, then claim the
+--   listing, then withdraw: the count stays one too high. A former owner's old row deleted after a transfer lowers a
+--   count it never raised (floored at 0). Re-running the recount below repairs both.
+-- Only the trigger calls the function: EXECUTE revoked from PUBLIC, anon and authenticated (pattern of 157), so no
+--   entry in scripts/db/check-definer-grants.sql.
+-- Beyond the issue: TRUNCATE on badge_confirmations revoked from anon and authenticated (Supabase default grant).
+--   TRUNCATE skips RLS and the row trigger, so the counts would drift. Same as 168 did for provider_badges.
 -- Recount: each badge's count becomes its non-owner endorsement rows. Owner rows stay. Changed rows go through
 --   update_badge_trust_level, so a badge can be promoted or demoted; run sql/queries/issue1150_preflight.sql first.
--- Safe to re-run. Run as one transaction (SET LOCAL needs one).
+--   Lock order: badge_confirmations (SHARE ROW EXCLUSIVE, waits for in-flight endorsements) then provider_badges rows,
+--   the same order as the endorse/withdraw trigger path. A concurrent cascade delete of a badge or listing takes the
+--   opposite order and can deadlock with it; Postgres then aborts one transaction, nothing is half-applied, re-run.
 SET LOCAL lock_timeout = '5s';
-
--- Drift record: the definition before and after (also run sql/queries/issue1150_drift_check.sql after applying).
-DO $$ BEGIN
-  RAISE NOTICE '#1150 before: %', pg_get_functiondef('public.update_confirmation_count()'::regprocedure);
-END $$;
 
 CREATE OR REPLACE FUNCTION public.update_confirmation_count()
 RETURNS trigger
@@ -37,7 +44,9 @@ BEGIN
 
   IF TG_OP = 'INSERT' THEN
     IF v_is_owner THEN
-      RAISE EXCEPTION 'Listing owners cannot endorse their own badge' USING ERRCODE = 'insufficient_privilege';
+      RAISE EXCEPTION 'You cannot endorse a badge on your own listing'
+        USING ERRCODE = 'insufficient_privilege',
+              HINT = 'Endorsements must come from other signed-in users, not the listing owner or creator.';
     END IF;
     UPDATE public.provider_badges
        SET confirmation_count = confirmation_count + 1, updated_at = pg_catalog.now()
@@ -54,11 +63,10 @@ BEGIN
 END;
 $$;
 
-ALTER FUNCTION public.update_confirmation_count() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.update_confirmation_count() FROM PUBLIC, anon, authenticated;
--- TRUNCATE skips RLS and row triggers, so counts would drift (as 168 did for provider_badges).
 REVOKE TRUNCATE ON public.badge_confirmations FROM anon, authenticated;
 
+LOCK TABLE public.badge_confirmations IN SHARE ROW EXCLUSIVE MODE;
 WITH counted AS (
   SELECT pb.id, count(bc.id) FILTER (WHERE bc.user_id IS DISTINCT FROM p.provider_owner_id
                                        AND bc.user_id IS DISTINCT FROM p.user_created_id)::int AS n
@@ -72,20 +80,23 @@ UPDATE public.provider_badges pb
   FROM counted c
  WHERE c.id = pb.id AND pb.confirmation_count IS DISTINCT FROM c.n;
 
--- Hand-applied on UAT and prod: stop if the function is still callable from the API or lost its definer settings.
+-- Hand-applied on UAT and prod: stop on an unexpected badge_confirmations policy (permissive policies are OR'd)
+-- or if the function or TRUNCATE is still open to the API.
 DO $$
+DECLARE
+  extra text;
 BEGIN
+  SELECT string_agg(format('%s (%s)', policyname, cmd), ', ') INTO extra FROM pg_policies
+   WHERE schemaname = 'public' AND tablename = 'badge_confirmations'
+     AND policyname NOT IN ('Authenticated users can insert their own confirmations',
+                            'Badge confirmations are viewable by everyone', 'Users can delete their own confirmations');
+  IF extra IS NOT NULL THEN
+    RAISE EXCEPTION '#1150: unexpected badge_confirmations policies: %; review and drop them first', extra;
+  END IF;
   IF has_function_privilege('anon', 'public.update_confirmation_count()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.update_confirmation_count()', 'EXECUTE') THEN
-    RAISE EXCEPTION '#1150: anon or authenticated can still execute update_confirmation_count';
-  END IF;
-  IF has_table_privilege('anon', 'public.badge_confirmations', 'TRUNCATE')
+     OR has_function_privilege('authenticated', 'public.update_confirmation_count()', 'EXECUTE')
+     OR has_table_privilege('anon', 'public.badge_confirmations', 'TRUNCATE')
      OR has_table_privilege('authenticated', 'public.badge_confirmations', 'TRUNCATE') THEN
-    RAISE EXCEPTION '#1150: anon or authenticated can still TRUNCATE badge_confirmations';
+    RAISE EXCEPTION '#1150: anon or authenticated can still execute update_confirmation_count or TRUNCATE badge_confirmations';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid = 'public.update_confirmation_count()'::regprocedure
-                 AND prosecdef AND proconfig = ARRAY['search_path=""']) THEN
-    RAISE EXCEPTION '#1150: update_confirmation_count is not SECURITY DEFINER with an empty search_path';
-  END IF;
-  RAISE NOTICE '#1150 after: %', pg_get_functiondef('public.update_confirmation_count()'::regprocedure);
 END $$;
