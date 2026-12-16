@@ -27,9 +27,12 @@ set -euo pipefail
 # - TLS is verify-full against the Supabase CA (BACKUP_SSL_ROOT_CERT), which must be owned by root or the
 #   running user and not group- or world-writable. Inherited PG* and RCLONE_* variables are dropped.
 # - pg_dump and rclone each get BACKUP_TIMEOUT seconds (default 3600), then TERM, then KILL 30 s later.
-#   SIGTERM or SIGINT stops the running step and cleans up.
+#   SIGTERM, SIGINT or SIGHUP stops the running step, waits (at most 40 s) until it is gone, then fails.
 # - rclone may remove at most BACKUP_MAX_DELETE files (default 100) per run.
-# - flock on BACKUP_DIR/.lock: a second run is refused. The kernel drops the lock when a run dies.
+# - BACKUP_DIR must be a real directory (no symlink) owned by root or the running user, mode 700 or stricter.
+# - flock on BACKUP_DIR/.lock (no symlink): a second run is refused. The kernel drops the lock when a run
+#   dies, and no child process inherits the lock fd.
+# - The password may hold only plain characters and %XX escapes, no %00.
 # - Refuses GitHub Actions and any BACKUP_DIR inside a git checkout (fails closed on any other git answer).
 # Success prints "BACKUP OK"; then HEARTBEAT_URL (https only) is pinged if set; a failed ping only warns.
 
@@ -39,8 +42,9 @@ SSL_ROOT_CERT="${BACKUP_SSL_ROOT_CERT:-/etc/uflow-backup/supabase-ca.crt}"
 TIMEOUT="${BACKUP_TIMEOUT:-3600}"
 MAX_DELETE="${BACKUP_MAX_DELETE:-100}"
 
+# Every external command after the lock is taken gets 9>&-: no child may hold the lock fd.
 log() {
-  logger -t uflow-backup "$1" 2>/dev/null || true
+  logger -t uflow-backup "$1" 9>&- 2>/dev/null || true
 }
 
 warn() {
@@ -57,20 +61,35 @@ trap 'fail "unexpected error on line $LINENO"' ERR
 
 # Long steps run in the background and are awaited: a trapped signal interrupts `wait` at once, whereas
 # bash would hold the trap until a foreground pipeline ended. timeout runs in its own process group, so
-# the trap signals the step's children itself.
+# the trap signals the step's children (timeout, age) itself; timeout passes TERM on to pg_dump and, with
+# -k 30, KILLs it 30 s later. The script exits only after the step is gone; whatever is left of it after
+# 40 s is KILLed. Repeated signals are ignored meanwhile, so cleanup runs once, on EXIT.
 child=""
 on_signal() {
-  trap - TERM INT
+  trap '' TERM INT HUP
   if [[ -n "$child" ]]; then
-    pkill -TERM -P "$child" 2>/dev/null || true
-    kill -TERM "$child" 2>/dev/null || true
+    pkill -TERM -P "$child" 9>&- 2>/dev/null || true
+    # bash reaps the finished step itself, so kill -0 turns false once it is gone.
+    local tenths=0
+    while kill -0 "$child" 2>/dev/null && ((tenths < 400)); do
+      sleep 0.1 9>&-
+      tenths=$((tenths + 1))
+    done
+    if kill -0 "$child" 2>/dev/null; then
+      pkill -KILL -P "$child" 9>&- 2>/dev/null || true
+      kill -KILL "$child" 2>/dev/null || true
+    fi
+    wait "$child" 2>/dev/null || true
   fi
   fail "interrupted by a signal"
 }
-trap on_signal TERM INT
+trap on_signal TERM INT HUP
 
 run_step() {
-  "$@" &
+  {
+    exec 9>&-
+    "$@"
+  } &
   child=$!
   local rc=0
   wait "$child" || rc=$?
@@ -104,6 +123,11 @@ url_re='^postgres(ql)?://(postgres:([^@/?#]+)@db\.'"$ref"'\.supabase\.co|postgre
 pg_password="${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
 db_url="${supabase_db_url/:"$pg_password"@/@}"
 unset supabase_db_url
+# Only plain characters and %XX escapes; %00 cannot be a password byte. Fail here, not as a login error.
+escape_re='^([^%]|%[0-9A-Fa-f]{2})*$'
+if ! [[ "$pg_password" =~ $escape_re ]] || [[ "$pg_password" == *%00* ]]; then
+  fail "the SUPABASE_DB_URL password has a malformed percent escape or %00 (encode it as Supabase shows)"
+fi
 # Percent-decode. The trailing X keeps command substitution from eating a decoded trailing newline (%0a).
 pg_password="${pg_password//\\/\\\\}"
 pg_password=$(printf '%bX' "${pg_password//%/\\x}")
@@ -131,29 +155,35 @@ elif [[ "$git_out" != *"not a git repository"* ]]; then
   fail "could not confirm BACKUP_DIR is outside a git checkout (git: ${git_out%%$'\n'*})"
 fi
 
+# A real directory, owned by root or the running user, mode 700 or stricter. Refused, never repaired.
+[[ ! -L "$BACKUP_DIR" ]] || fail "BACKUP_DIR must be a real directory, not a symlink ($BACKUP_DIR)"
 umask 077
 mkdir -p "$BACKUP_DIR/storage"
-chmod 700 "$BACKUP_DIR"
+read -r dir_uid dir_mode < <(stat -c '%u %a' "$BACKUP_DIR" 2>/dev/null || stat -f '%u %Lp' "$BACKUP_DIR")
+[[ "$dir_uid" == 0 || "$dir_uid" == "$(id -u)" ]] || fail "BACKUP_DIR must be owned by root or the running user ($BACKUP_DIR)"
+(((8#$dir_mode & 8#077) == 0)) || fail "BACKUP_DIR must be mode 700 or stricter (it is $dir_mode: $BACKUP_DIR)"
 
 lockfile="$BACKUP_DIR/.lock"
-exec 9>>"$lockfile"
+[[ ! -L "$lockfile" ]] || fail "the lock path $lockfile is a symlink"
+{ exec 9>>"$lockfile"; } 2>/dev/null || fail "cannot open the lock file $lockfile"
+# flock locks the open file behind fd 9 and exits; the lock stays with this shell's fd.
 flock -n 9 || fail "another backup run holds the lock ($lockfile)"
 
 partial=""
 cleanup() {
-  if [[ -n "$partial" ]]; then rm -f "$partial" "$partial.rc"; fi
+  if [[ -n "$partial" ]]; then rm -f "$partial" "$partial.rc" 9>&-; fi
 }
 trap cleanup EXIT
 
 # Ciphertext and status files left by a killed run.
-find "$BACKUP_DIR" -maxdepth 1 -type f -name '.db-*.partial*' -mtime +0 -delete
+find "$BACKUP_DIR" -maxdepth 1 -type f -name '.db-*.partial*' -mtime +0 -delete 9>&-
 
 # Explains a non-zero exit from `timeout ... <tool>`: step, status, tool.
 reason() {
   if (($2 == 124)); then echo "$1 timed out after $TIMEOUT s"; else echo "$1 failed ($3 exit $2)"; fi
 }
 
-stamp=$(date -u +%Y%m%dT%H%M%SZ)
+stamp=$(date -u +%Y%m%dT%H%M%SZ 9>&-)
 partial="$BACKUP_DIR/.db-$stamp.partial"
 # Runs as a background subshell; records both exit codes for the parent.
 dump_and_encrypt() {
@@ -165,11 +195,13 @@ dump_and_encrypt() {
   echo "${PIPESTATUS[*]}" >"$partial.rc"
 }
 run_step dump_and_encrypt || true
-read -r dump_rc age_rc <"$partial.rc"
+if [[ ! -f "$partial.rc" ]] || ! read -r dump_rc age_rc <"$partial.rc"; then
+  fail "the dump step ended without recording its exit codes (killed?)"
+fi
 ((dump_rc == 0)) || fail "$(reason "database dump" "$dump_rc" pg_dump)"
 ((age_rc == 0)) || fail "encryption failed (age exit $age_rc)"
-mv "$partial" "$BACKUP_DIR/db-$stamp.dump.age"
-rm -f "$partial.rc"
+mv "$partial" "$BACKUP_DIR/db-$stamp.dump.age" 9>&-
+rm -f "$partial.rc" 9>&-
 partial=""
 
 rclone_rc=0
@@ -183,11 +215,11 @@ dumps=()
 for file in "$BACKUP_DIR"/db-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.dump.age; do
   if [[ -s "$file" ]]; then dumps+=("$file"); fi
 done
-if ((${#dumps[@]} > KEEP)); then rm -f -- "${dumps[@]:0:${#dumps[@]}-KEEP}"; fi
+if ((${#dumps[@]} > KEEP)); then rm -f -- "${dumps[@]:0:${#dumps[@]}-KEEP}" 9>&-; fi
 # rclone only makes a deleted/ folder on nights it moved something, so prune those by age, not count.
 if [[ -d "$BACKUP_DIR/storage/deleted" ]]; then
   find "$BACKUP_DIR/storage/deleted" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*T[0-9]*Z' \
-    -mtime +"$((KEEP - 1))" -exec rm -rf -- {} +
+    -mtime +"$((KEEP - 1))" -exec rm -rf -- {} + 9>&-
 fi
 
 echo "BACKUP OK: db-$stamp.dump.age"
@@ -195,7 +227,7 @@ log "BACKUP OK: db-$stamp.dump.age"
 
 # The URL is a secret: curl gets it on stdin (-q ignores ~/.curlrc), never in argv, env or output.
 if [[ -n "$heartbeat_url" ]]; then
-  if ! printf 'url = "%s"\n' "$heartbeat_url" | curl -q -fsS -m 10 -K - >/dev/null 2>&1; then
+  if ! printf 'url = "%s"\n' "$heartbeat_url" | curl -q -fsS -m 10 -K - >/dev/null 2>&1 9>&-; then
     warn "heartbeat ping failed"
   fi
 fi
