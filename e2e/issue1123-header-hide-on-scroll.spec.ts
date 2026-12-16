@@ -34,6 +34,14 @@ async function openPage(page: Page, path: string, width: number, locale = 'en') 
       ),
     )
     .not.toBe('');
+  // CI's database can leave /food empty ("No results found"), so pad the innermost <main> to
+  // make every page scroll in its own container regardless of seed data.
+  await page.evaluate(() => {
+    const spacer = document.createElement('div');
+    spacer.style.height = '3000px';
+    spacer.setAttribute('aria-hidden', 'true');
+    Array.from(document.querySelectorAll('main')).at(-1)?.appendChild(spacer);
+  });
   return header;
 }
 
