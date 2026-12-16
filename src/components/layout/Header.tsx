@@ -271,11 +271,11 @@ export function Header() {
                       <ProfileIcon className="shrink-0" isActive={dropdownOpen} />
                       <ChevronDown
                         aria-hidden="true"
-                        className={`-ml-2 size-6 text-content transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`}
+                        className={`-ms-2 size-6 text-content transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`}
                       />
                     </button>
                     {dropdownOpen && (
-                      <div className="absolute right-0 top-full z-40 mt-1 w-48 rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/5">
+                      <div className="absolute end-0 top-full z-40 mt-1 w-48 rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/5">
                         {isAdmin && (
                           <>
                             <p className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">
