@@ -23,6 +23,11 @@ import {
 
 import { logSupabaseError } from '@/utils/errorUtils';
 
+// Shared by the chip row and the Suspense fallback's reserve for it, so the header keeps its
+// height when the bar streams in (#1141).
+const CHIP_ROW = 'hidden flex-col gap-2 md:flex';
+const CHIP_HEIGHT = 'h-8';
+
 interface SearchBarProps {
   className?: string;
   // Custom cities to use instead of fetching from database
@@ -417,14 +422,14 @@ function SearchBarContent({
       </div>
 
       {/* Secondary filter chips — desktop only */}
-      <div className="hidden flex-col gap-2 md:flex">
+      <div className={CHIP_ROW}>
         <div className="flex flex-wrap items-center gap-2">
           {/* City / Location + Near Me merged chip */}
           <div className="relative flex items-center">
             <button
               aria-expanded={isLocationOpen}
               aria-haspopup="listbox"
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 font-inter-tight text-sm font-semibold uppercase tracking-wide transition-colors ${
+              className={`inline-flex ${CHIP_HEIGHT} shrink-0 items-center gap-1.5 rounded-md px-3 font-inter-tight text-sm font-semibold uppercase tracking-wide transition-colors ${
                 nearMeChipActive || selectedLocation !== LOCATION_ALL
                   ? 'bg-primary text-white'
                   : 'border border-gray-200 bg-white text-content-muted shadow-sm hover:border-gray-300 hover:text-content'
@@ -509,7 +514,7 @@ function SearchBarContent({
           {/* Open Now chip — syncs open_now param to URL */}
           <button
             aria-pressed={openNowActive}
-            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 font-inter-tight text-sm font-semibold uppercase tracking-wide transition-colors ${
+            className={`inline-flex ${CHIP_HEIGHT} shrink-0 items-center gap-1.5 rounded-md px-3 font-inter-tight text-sm font-semibold uppercase tracking-wide transition-colors ${
               openNowActive
                 ? 'bg-primary text-white'
                 : 'border border-gray-200 bg-white text-content-muted shadow-sm hover:border-gray-300 hover:text-content'
@@ -530,7 +535,7 @@ function SearchBarContent({
                   : 'Filter by halal tier'
               }
               aria-pressed={Boolean(activeTier)}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 font-inter-tight text-sm font-semibold uppercase tracking-wide transition-colors ${
+              className={`inline-flex ${CHIP_HEIGHT} shrink-0 items-center gap-1.5 rounded-md px-3 font-inter-tight text-sm font-semibold uppercase tracking-wide transition-colors ${
                 activeTier
                   ? 'bg-primary text-white'
                   : 'border border-gray-200 bg-white text-content-muted shadow-sm hover:border-gray-300 hover:text-content'
@@ -550,7 +555,7 @@ function SearchBarContent({
                 <button
                   aria-expanded={isFilterOpen}
                   aria-haspopup="listbox"
-                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 font-inter-tight text-sm font-semibold uppercase tracking-wide transition-colors ${
+                  className={`inline-flex ${CHIP_HEIGHT} shrink-0 items-center gap-1.5 font-inter-tight text-sm font-semibold uppercase tracking-wide transition-colors ${
                     selectedFilters.length > 0
                       ? 'rounded-l-md bg-primary pl-3 pr-1.5 text-white'
                       : 'rounded-md border border-gray-200 bg-white px-3 text-content-muted shadow-sm hover:border-gray-300 hover:text-content'
@@ -579,7 +584,7 @@ function SearchBarContent({
                 {selectedFilters.length > 0 && (
                   <button
                     aria-label={t('suchen.clearAll')}
-                    className="inline-flex h-8 items-center rounded-r-md bg-primary pl-0.5 pr-2 text-white transition-opacity hover:opacity-80"
+                    className={`inline-flex ${CHIP_HEIGHT} items-center rounded-r-md bg-primary pl-0.5 pr-2 text-white transition-opacity hover:opacity-80`}
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -674,18 +679,21 @@ export function SearchBar(props: SearchBarProps) {
   return (
     <Suspense
       fallback={
-        <div className={`flex flex-col gap-2 ${props.className}`}>
+        <div className={`flex flex-col gap-2 ${props.className ?? ''}`}>
           <div className="flex h-12 w-full items-center gap-0 rounded-xl border border-gray-200 bg-white px-4 shadow-sm">
             <input
               disabled
+              aria-label={t('search.placeholder')}
               className="min-w-0 flex-1 appearance-none border-0 bg-transparent text-sm font-normal text-gray-400 shadow-none outline-none ring-0 placeholder:text-gray-400 focus:outline-none focus:ring-0"
               placeholder={t('search.placeholder')}
               type="text"
             />
             <Search className="h-5 w-5 shrink-0 text-gray-500" />
           </div>
-          {/* Holds the chip row's height so the header does not grow when the bar streams in (#1141). */}
-          <div aria-hidden="true" className="hidden h-8 md:block" />
+          {/* Holds one chip row so the header does not grow when the bar streams in (#1141). */}
+          <div aria-hidden="true" className={CHIP_ROW}>
+            <div className={CHIP_HEIGHT} />
+          </div>
         </div>
       }
     >
