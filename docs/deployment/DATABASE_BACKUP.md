@@ -6,7 +6,9 @@ What one run does:
 
 1. `pg_dump` (custom format) of schemas `public`, `auth` (accounts) and `storage` (bucket and object rows), piped straight into `age`. The plaintext dump never touches disk. Output: `db-<UTC stamp>.dump.age`.
 2. `rclone sync` of the `provider-images` bucket files to `storage/current/`. Files removed since the last run move to `storage/deleted/<stamp>/`.
-3. Keeps the newest 14 dumps and 14 `deleted/` folders, deletes older ones. Runs only if steps 1 and 2 succeeded, so a broken night never eats good backups.
+3. Keeps the newest 14 dumps and deletes `deleted/` folders older than 14 days. Runs only if steps 1 and 2 succeeded, so a broken night never eats good backups.
+
+A lock folder (`BACKUP_DIR/.lock`) stops a second run from racing the first. If a run was killed, the next one fails with `another run holds ...`; remove the folder once you're sure no backup is running.
 
 It refuses any `SUPABASE_DB_URL` that isn't the production project on port 5432 (direct host or session pooler), refuses the UAT ref, and refuses a query string (same anchored check as `scripts/db/run-all.sh`, #1007). It never prints the URL.
 
@@ -43,12 +45,14 @@ It refuses any `SUPABASE_DB_URL` that isn't the production project on port 5432 
 4. Create `/etc/uflow-backup.env`, owner root, mode 600:
 
    ```bash
-   SUPABASE_DB_URL=postgresql://postgres:<password>@db.<prod-ref>.supabase.co:5432/postgres
-   BACKUP_PROJECT_REF=<prod-ref>
-   BACKUP_AGE_RECIPIENT=age1...
-   BACKUP_DIR=/var/backups/uflow
-   BACKUP_STORAGE_REMOTE=supabase-s3:provider-images
+   SUPABASE_DB_URL='postgresql://postgres:<password>@db.<prod-ref>.supabase.co:5432/postgres'
+   BACKUP_PROJECT_REF='<prod-ref>'
+   BACKUP_AGE_RECIPIENT='age1...'
+   BACKUP_DIR='/var/backups/uflow'
+   BACKUP_STORAGE_REMOTE='supabase-s3:provider-images'
    ```
+
+   Keep the single quotes: the file is read by the shell, so an unquoted `$` or backtick in the password would be expanded. Special characters in the password must be percent-encoded in the URL (`@` is `%40`), as in the string Supabase shows; the script decodes it and passes it to `pg_dump` in `PGPASSWORD`, never on the command line.
 
    Use the direct host if the server has IPv6 (Hetzner Cloud does by default). Without IPv6, use the session pooler string from Supabase > Connect (`postgres.<prod-ref>:<password>@aws-N-<region>.pooler.supabase.com:5432`). The transaction pooler (port 6543) is refused.
 
@@ -70,10 +74,10 @@ MAILTO=<owner email>
 ```
 
 - Success: one `BACKUP OK: db-<stamp>.dump.age` line in `/var/log/uflow-backup.log` and in syslog. No mail.
-- Failure: `BACKUP FAILED: <step>` goes to stderr, which cron mails to `MAILTO` (needs a working mail setup on the server), and to syslog.
+- Failure, including unexpected errors: `BACKUP FAILED: <step>` goes to stderr, which cron mails to `MAILTO` (needs a working mail setup on the server), and to syslog.
 - Check any time, mail or not: `journalctl -t uflow-backup --since "2 days ago"`. No line for today means cron didn't run.
 
-Optional copy to your Mac: `rsync -a root@<server>:/var/backups/uflow/ ~/Backups/uflow/`. The dumps are encrypted; `storage/current` holds the image files as they are.
+Optional copy to your Mac: `rsync -a --delete root@<server>:/var/backups/uflow/ ~/Backups/uflow/`. Keep `--delete`, or the Mac keeps backups past the 14 days the privacy policy promises. The dumps are encrypted; `storage/current` holds the image files as they are.
 
 ## Restore
 
@@ -109,7 +113,10 @@ Expected noise: 6 `permission denied to change default privileges` errors (Supab
    age -d -i uflow-backup.key db-<stamp>.dump.age | pg_restore --no-owner -n public -d "$NEW_URL"
    ```
 
-   If the new project's auth tables have different columns than the dump, the first step fails; restore `auth` into a scratch database and copy the rows with matching columns.
+   Known gaps, to be settled by a rehearsal (#1135):
+   - The first step will hit duplicate keys on rows the new project already has: `auth.schema_migrations`, `storage.migrations` and any bucket you created. Leave those tables out with a `pg_restore -l` list edited down and passed as `-L`.
+   - If the new project's auth tables have different columns than the dump, the first step fails; restore `auth` into a scratch database and copy the rows with matching columns.
+   - The dump is read from a pipe, so `pg_restore` can't seek. Selective restores (`-n`, `-L`) from a pipe can fail with `could not find block ID`. If that happens, decrypt to a file on an encrypted disk, restore, and delete the file.
 2. Files: configure an rclone remote for the new project and run `rclone copy /var/backups/uflow/storage/current <new-remote>:provider-images`.
 3. Point the app's env vars at the new project, then redo Auth settings (URLs, SMTP, providers) by hand; they are not in the dump.
 
@@ -119,7 +126,7 @@ One table deleted by mistake: restore the dump into a scratch database as above 
 
 | Date | Dump | Target | Result |
 | --- | --- | --- | --- |
-| 2026-12-16 | local Supabase (PG 17.6), real `pg_dump \| age` with a throwaway key | scratch DB on the same server | Counts equal on both sides: 45 providers, 169 offers, 29 users, 4 buckets, 96 policies, 61 public functions. 7 errors: 6 default-privileges (harmless), 1 FK on `offers.created_by` caused by orphan rows in the local seed data. |
+| 2026-12-16 | local Supabase (PG 17.6), real `pg_dump \| age` with a throwaway key | scratch DB on the same server | Counts equal on both sides: 45 providers, 169 offers, 29 users, 4 buckets, 96 policies, 61 public functions. 7 errors: 6 default-privileges (harmless) and 1 failed FK: 8 local seed `offers` rows point at a user that doesn't exist, so `offers_created_by_fkey` was not created in the restored DB. |
 | pending | first production dump | local scratch DB | Owner runs this after the first nightly run and fills in this row. If `offers_created_by_fkey` fails here too, prod has orphan rows: file an issue. |
 
 ## Retention and privacy
