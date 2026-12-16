@@ -1,0 +1,137 @@
+import type { Locator, Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
+
+// #1123: between 768 and 1279px the desktop header hides on scroll down and returns on scroll up.
+// Pages scroll inside <main> (/food) or an inner div (/terms), never the window, so this needs a
+// real browser and real wheel scrolling.
+const PATHS = ['/food', '/terms'];
+const RTL_LOCALES = ['ar', 'ur', 'ps'];
+
+function desktopHeader(page: Page): Locator {
+  return page
+    .locator('header:not([data-testid="discovery-header"])')
+    .filter({ has: page.getByRole('tablist', { name: 'Browse sections' }) });
+}
+
+async function openPage(page: Page, path: string, width: number, locale = 'en') {
+  await page.addInitScript((lang) => localStorage.setItem('preferred-language', lang), locale);
+  await page.setViewportSize({ width, height: 700 });
+  await page.goto(path);
+  await expect(page.locator('html')).toHaveAttribute('lang', locale);
+  await expect(page.locator('html')).toHaveAttribute(
+    'dir',
+    RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr',
+  );
+  const header = desktopHeader(page);
+  await expect(header).toBeVisible();
+  await expect(header.locator('.animate-pulse')).toHaveCount(0);
+  // Header.tsx publishes its height from an effect, so this proves it hydrated.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--desktop-header-height'),
+      ),
+    )
+    .not.toBe('');
+  return header;
+}
+
+// Wheel over the page content, below the header, so the page's own scroller moves.
+async function wheel(page: Page, deltaY: number) {
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height - 150);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, deltaY / 4);
+}
+
+const bottom = (header: Locator) => header.evaluate((h) => h.getBoundingClientRect().bottom);
+const top = (header: Locator) => header.evaluate((h) => h.getBoundingClientRect().top);
+
+async function expectHidden(header: Locator) {
+  await expect
+    .poll(() => bottom(header), { message: 'header slid out of view' })
+    .toBeLessThanOrEqual(1);
+}
+
+async function expectShown(header: Locator) {
+  await expect.poll(() => top(header), { message: 'header fully shown' }).toBeGreaterThanOrEqual(0);
+  expect(await top(header)).toBeLessThanOrEqual(1);
+}
+
+test.describe('desktop header hides on scroll between 768 and 1279px (#1123)', () => {
+  for (const path of PATHS) {
+    test(`when I scroll down at 768x700 on ${path}, the header slides away; scrolling up brings it back in full`, async ({
+      page,
+    }) => {
+      const header = await openPage(page, path, 768);
+      await wheel(page, 600);
+      await expectHidden(header);
+      await wheel(page, -200);
+      await expectShown(header);
+      const clipped = await header.locator('a, button, [role="tab"]').evaluateAll((els) =>
+        els
+          .filter((el) => (el as HTMLElement).offsetParent !== null)
+          .filter((el) => el.scrollWidth > el.clientWidth + 1)
+          .map((el) => (el.textContent || '').trim()),
+      );
+      expect(clipped).toEqual([]);
+    });
+  }
+
+  test('when I Tab into the header while it is hidden, it appears', async ({ page }) => {
+    const header = await openPage(page, '/terms', 768);
+    await wheel(page, 600);
+    await expectHidden(header);
+    await header.getByRole('link', { name: 'Zur Startseite' }).focus();
+    await expectShown(header);
+  });
+
+  test('at 1279px the header also hides on scroll down', async ({ page }) => {
+    const header = await openPage(page, '/food', 1279);
+    await wheel(page, 600);
+    await expectHidden(header);
+  });
+
+  for (const path of PATHS) {
+    test(`at 1280px on ${path} the header stays visible while I scroll`, async ({ page }) => {
+      const header = await openPage(page, path, 1280);
+      await wheel(page, 600);
+      await page.waitForTimeout(500);
+      await expectShown(header);
+    });
+  }
+
+  test('at 375px the desktop header is not shown', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.goto('/food');
+    await expect(desktopHeader(page)).toBeHidden();
+  });
+
+  test('under reduced motion the header does not slide but still hides and shows', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const header = await openPage(page, '/terms', 768);
+    expect(await header.evaluate((h) => getComputedStyle(h).transitionDuration)).toMatch(
+      /^0s(, 0s)*$/,
+    );
+    await wheel(page, 600);
+    await expectHidden(header);
+    await wheel(page, -200);
+    await expectShown(header);
+  });
+
+  test('in Arabic at 768px the header hides and returns with no horizontal shift', async ({
+    page,
+  }) => {
+    const header = await openPage(page, '/terms', 768, 'ar');
+    const left = () => header.evaluate((h) => h.getBoundingClientRect().left);
+    const before = await left();
+    await wheel(page, 600);
+    await expectHidden(header);
+    expect(await left()).toBe(before);
+    await wheel(page, -200);
+    await expectShown(header);
+    expect(await left()).toBe(before);
+  });
+});
