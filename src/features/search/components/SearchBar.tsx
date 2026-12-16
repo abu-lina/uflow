@@ -674,16 +674,18 @@ export function SearchBar(props: SearchBarProps) {
   return (
     <Suspense
       fallback={
-        <div
-          className={`flex h-12 w-full items-center gap-0 rounded-xl border border-gray-200 bg-white px-4 shadow-sm ${props.className} `}
-        >
-          <input
-            disabled
-            className="min-w-0 flex-1 appearance-none border-0 bg-transparent text-sm font-normal text-gray-400 shadow-none outline-none ring-0 placeholder:text-gray-400 focus:outline-none focus:ring-0"
-            placeholder={t('search.placeholder')}
-            type="text"
-          />
-          <Search className="h-5 w-5 shrink-0 text-gray-500" />
+        <div className={`flex flex-col gap-2 ${props.className}`}>
+          <div className="flex h-12 w-full items-center gap-0 rounded-xl border border-gray-200 bg-white px-4 shadow-sm">
+            <input
+              disabled
+              className="min-w-0 flex-1 appearance-none border-0 bg-transparent text-sm font-normal text-gray-400 shadow-none outline-none ring-0 placeholder:text-gray-400 focus:outline-none focus:ring-0"
+              placeholder={t('search.placeholder')}
+              type="text"
+            />
+            <Search className="h-5 w-5 shrink-0 text-gray-500" />
+          </div>
+          {/* Holds the chip row's height so the header does not grow when the bar streams in (#1141). */}
+          <div aria-hidden="true" className="hidden h-8 md:block" />
         </div>
       }
     >
