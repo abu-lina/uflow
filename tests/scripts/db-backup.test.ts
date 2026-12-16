@@ -159,7 +159,8 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       expect(result.log).toMatch(/^age -r age1examplepublickey/m);
       const [dump] = dumps(fx.backupDir);
       expect(readFileSync(join(fx.backupDir, dump), 'utf8')).toMatch(/^age-encryption\.org\/v1\n/);
-      for (const file of allFiles(fx.root)) {
+      // bin/ holds the stub sources, which contain the marker by design.
+      for (const file of allFiles(fx.root).filter((path) => !path.startsWith(fx.bin))) {
         expect(readFileSync(file, 'utf8'), file).not.toContain(PLAINTEXT);
       }
     });

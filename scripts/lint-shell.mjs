@@ -6,7 +6,7 @@ import process from 'node:process';
 
 const files = process.argv.slice(2).length
   ? process.argv.slice(2)
-  : ['scripts/lane.sh', 'scripts/lane'];
+  : ['scripts/lane.sh', 'scripts/lane', 'scripts/db/backup.sh'];
 const specialVariables = new Set(['path', 'status', 'cdpath', 'fpath', 'manpath']);
 const readOptionsWithValues = new Set(['-d', '-i', '-k', '-n', '-N', '-p', '-t', '-u']);
 let failed = false;
