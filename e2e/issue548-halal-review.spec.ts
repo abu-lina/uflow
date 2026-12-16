@@ -33,7 +33,7 @@ let env: SupabaseEnv;
 // /api/auth/set, which is what AuthSyncer calls after UI login.
 //
 // The cookies are also placed explicitly: `npm run start` (production, what
-// CI's E2E Smoke job runs) marks them `Secure`, and Playwright's request
+// CI's Playwright smoke suite runs) marks them `Secure`, and Playwright's request
 // context will not forward a Secure cookie over plain http — while Chromium
 // exempts loopback and sends it anyway. That asymmetry made page.request
 // calls 401 only in production mode. A non-Secure copy keeps both clients
