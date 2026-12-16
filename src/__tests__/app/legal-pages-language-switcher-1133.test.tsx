@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentType } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/',
+}));
+vi.mock('@/components/layout/PageHeader', () => ({
+  PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
+}));
+
+import { ImpressumContent } from '@/app/(public)/impressum/ImpressumContent';
+import { PrivacyPolicyContent } from '@/app/(public)/privacy-policy/PrivacyPolicyContent';
+import { TermsOfServiceContent } from '@/app/(public)/terms/TermsOfServiceContent';
+import { LanguageProvider } from '@/providers/LanguageProvider';
+
+// Titles are typed out here, not read from the page files, so a page that falls back
+// to English or German cannot pass.
+const PAGES: { route: string; Page: ComponentType; en: string; ar: string }[] = [
+  { route: '/impressum', Page: ImpressumContent, en: 'Legal Notice', ar: 'البيانات القانونية' },
+  {
+    route: '/privacy-policy',
+    Page: PrivacyPolicyContent,
+    en: 'Privacy Policy',
+    ar: 'سياسة الخصوصية',
+  },
+  { route: '/terms', Page: TermsOfServiceContent, en: 'Terms of Service', ar: 'شروط الخدمة' },
+];
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem('preferred-language', 'en');
+});
+afterEach(() => cleanup());
+
+const trigger = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="true"]');
+
+describe.each(PAGES)('#1133 $route', ({ Page, en, ar }) => {
+  const renderPage = () =>
+    render(
+      <LanguageProvider>
+        <Page />
+      </LanguageProvider>,
+    );
+
+  it('shows the language switcher', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: en });
+    expect(trigger()).not.toBeNull();
+  });
+
+  it('switching to Arabic shows the page in real Arabic, not a fallback', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: en });
+    fireEvent.click(trigger()!);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Arabic' }));
+
+    // ar is a lazy catalogue: wait for the real Arabic title, never assert on the fallback.
+    expect(await screen.findByRole('heading', { name: ar })).toBeTruthy();
+    expect(document.body.textContent).toMatch(/آخر تحديث/);
+    expect(document.body.textContent).not.toMatch(/Last updated|Zuletzt aktualisiert/);
+    expect(localStorage.getItem('preferred-language')).toBe('ar');
+  });
+});
