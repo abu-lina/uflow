@@ -52,7 +52,7 @@ export function Header() {
   const router = useRouter();
   const pathname = usePathname();
   const { selectedSection, setSelectedSection } = useSearch();
-  const { isVisible } = useScrollDirection();
+  const { isVisible } = useScrollDirection(pathname);
   const { t } = useLanguage();
   const { isAdmin } = useIsAdmin();
 

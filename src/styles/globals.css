@@ -21,16 +21,20 @@
     }
   }
 
-  /* Below xl the two-row header slides away on scroll down (#1123); focus inside it keeps it
-     shown. Rows pinned under it use --desktop-header-offset so they move up with it. */
+  /* Below xl the two-row header slides away on scroll down (#1123). Keyboard focus or an open
+     dropdown inside it keeps it shown. Rows pinned under it use --desktop-header-offset so they
+     move up with it. */
   :root {
     --desktop-header-offset: var(--desktop-header-height);
   }
   @media (max-width: 1279.98px) {
-    [data-desktop-header][data-scroll-hidden]:not(:focus-within) {
+    [data-desktop-header][data-scroll-hidden]:not(:has(:focus-visible, [aria-expanded='true'])) {
       transform: translateY(-100%);
     }
-    html:has([data-desktop-header][data-scroll-hidden]:not(:focus-within)) {
+    /* :has() cannot nest, so the header rule above is split into two checks on html. */
+    html:has([data-desktop-header][data-scroll-hidden]):not(
+        :has([data-desktop-header] :focus-visible, [data-desktop-header] [aria-expanded='true'])
+      ) {
       --desktop-header-offset: 0px;
     }
   }
