@@ -358,6 +358,34 @@ test.describe('pages clear the desktop header (#1113)', () => {
     });
   }
 
+  test('signed in, the /saved title sits below the header and clears the logo at 768-1440px (de)', async ({
+    page,
+  }) => {
+    await login(page);
+    await openPage(page, 768, 'de', '/saved');
+    const title = page.locator('h1', { hasText: 'Gespeichert' });
+    const logo = desktopHeader(page).getByRole('link', { name: 'Zur Startseite' });
+    for (const width of [768, 900, 1024, 1279, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(
+          async () => {
+            const [t, l, headerBottom] = await Promise.all([
+              title.boundingBox(),
+              logo.boundingBox(),
+              desktopHeader(page).evaluate((h) => h.getBoundingClientRect().bottom),
+            ]);
+            if (!t || !l) return 'missing title or logo';
+            if (t.y < headerBottom)
+              return `title top ${Math.round(t.y)} above header bottom ${Math.round(headerBottom)}`;
+            return pageTextProblems(page);
+          },
+          { message: `${width}px` },
+        )
+        .toEqual([]);
+    }
+  });
+
   test('/saved signed out keeps 16px clear of the header and the footer at 1024x600', async ({
     page,
   }) => {
