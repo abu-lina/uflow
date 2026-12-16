@@ -158,14 +158,13 @@ BEGIN
     RAISE EXCEPTION '#1116 check failed: a rejected update changed the badge';
   END IF;
 
-  -- Known side effect, fixed in #1150: update_confirmation_count is SECURITY INVOKER, so a non-admin endorsement
-  -- is stored but no longer bumps confirmation_count (before 168 the owner's own endorsement did).
-  PERFORM pg_temp.as_user(v_owner);
+  -- #1150: the 168 update policy does not block endorsements; a non-owner endorsement still bumps the count.
+  PERFORM pg_temp.as_user(v_stranger);
   PERFORM pg_temp.expect_rows(format(
-    'INSERT INTO public.badge_confirmations (provider_badge_id, user_id) VALUES (%L, %L)', v_badge, v_owner), 1);
+    'INSERT INTO public.badge_confirmations (provider_badge_id, user_id) VALUES (%L, %L)', v_badge, v_stranger), 1);
   PERFORM set_config('role', 'postgres', true);
-  IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_badge AND confirmation_count = 0) THEN
-    RAISE EXCEPTION '#1116 check failed: a non-admin endorsement bumped confirmation_count (see #1150)';
+  IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_badge AND confirmation_count = 1) THEN
+    RAISE EXCEPTION '#1116 check failed: a non-owner endorsement did not bump confirmation_count (#1150)';
   END IF;
 
   -- TRUNCATE skips RLS: API roles must not hold it on either table.
