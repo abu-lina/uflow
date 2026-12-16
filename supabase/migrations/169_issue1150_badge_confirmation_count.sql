@@ -13,6 +13,11 @@
 -- Safe to re-run. Run as one transaction (SET LOCAL needs one).
 SET LOCAL lock_timeout = '5s';
 
+-- Drift record: the definition before and after (also run sql/queries/issue1150_drift_check.sql after applying).
+DO $$ BEGIN
+  RAISE NOTICE '#1150 before: %', pg_get_functiondef('public.update_confirmation_count()'::regprocedure);
+END $$;
+
 CREATE OR REPLACE FUNCTION public.update_confirmation_count()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -82,4 +87,5 @@ BEGIN
                  AND prosecdef AND proconfig = ARRAY['search_path=""']) THEN
     RAISE EXCEPTION '#1150: update_confirmation_count is not SECURITY DEFINER with an empty search_path';
   END IF;
+  RAISE NOTICE '#1150 after: %', pg_get_functiondef('public.update_confirmation_count()'::regprocedure);
 END $$;
