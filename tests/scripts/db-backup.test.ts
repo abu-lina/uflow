@@ -1,5 +1,6 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -27,13 +28,18 @@ const PLAINTEXT = 'PLAINTEXT-DUMP-MARKER';
 const HEARTBEAT = 'https://hc-ping.example/secret-uuid-1131';
 const OLD = new Date('2000-01-01');
 
+// Each non-pg_dump tool logs which secrets reached its environment; only pg_dump may see PGPASSWORD.
+const envLine = (tool: string) =>
+  `printf '${tool}-env PGPASSWORD=%s HEARTBEAT_URL=%s RCLONE_CONFIG=%s RCLONE_STRAY=%s\\n' "$PGPASSWORD" "$HEARTBEAT_URL" "$RCLONE_CONFIG" "$RCLONE_STRAY" >> "$STUB_LOG"`;
+
 // Stubs log their argv (and the env they care about) to $STUB_LOG so tests see what ran.
-// Hangs use exec so the timeout kills the sleeping process itself and the pipe closes.
+// Hangs use exec so the process that gets signalled is the sleep itself.
 const stubs: Record<string, string> = {
   pg_dump: `#!/bin/sh
 printf 'pg_dump %s\\n' "$*" >> "$STUB_LOG"
 printf 'pg_dump-env PGPASSWORD=%s PGSSLMODE=%s PGSSLROOTCERT=%s PGCONNECT_TIMEOUT=%s PGSSLKEY=%s SUPABASE_DB_URL=%s\\n' \\
   "$PGPASSWORD" "$PGSSLMODE" "$PGSSLROOTCERT" "$PGCONNECT_TIMEOUT" "$PGSSLKEY" "$SUPABASE_DB_URL" >> "$STUB_LOG"
+printf 'pg_dump-pid %s\\n' "$$" >> "$STUB_LOG"
 if [ -n "$STUB_DUMP_HANG" ]; then exec sleep 30; fi
 if [ -n "$STUB_DUMP_FAIL" ]; then echo 'pg_dump: error: connection failed' >&2; exit 1; fi
 printf '${PLAINTEXT}\\n'
@@ -41,12 +47,21 @@ printf '${PLAINTEXT}\\n'
   // Fake encryption: a header plus base64, so the plaintext marker cannot appear in the output.
   age: `#!/bin/sh
 printf 'age %s\\n' "$*" >> "$STUB_LOG"
+${envLine('age')}
 if [ -n "$AGE_FAIL" ]; then cat > /dev/null; exit 1; fi
 printf 'age-encryption.org/v1\\n'
 base64
 `,
+  // Honours --max-delete like rclone: more removals than the cap is a fatal error (exit 7).
   rclone: `#!/bin/sh
 printf 'rclone %s\\n' "$*" >> "$STUB_LOG"
+${envLine('rclone')}
+max=-1; prev=
+for arg in "$@"; do [ "$prev" = --max-delete ] && max=$arg; prev=$arg; done
+if [ -n "$RCLONE_WOULD_DELETE" ] && [ "$max" -ge 0 ] && [ "$RCLONE_WOULD_DELETE" -gt "$max" ]; then
+  echo 'ERROR : Fatal error received - not deleting any more files: max delete limit reached' >&2
+  exit 7
+fi
 if [ -n "$RCLONE_HANG" ]; then exec sleep 30; fi
 if [ -n "$RCLONE_FAIL" ]; then exit 1; fi
 `,
@@ -55,21 +70,34 @@ printf 'logger %s\\n' "$*" >> "$STUB_LOG"
 `,
   curl: `#!/bin/sh
 printf 'curl %s\\n' "$*" >> "$STUB_LOG"
+${envLine('curl')}
 printf 'curl-stdin %s\\n' "$(cat)" >> "$STUB_LOG"
 [ -z "$CURL_FAIL" ]
 `,
-};
-
-// macOS has no GNU timeout; CI (Linux) uses the real one. Same contract: exit 124 on expiry.
-const timeoutShim = `#!/usr/bin/perl
+  // A stand-in for GNU timeout on every OS so tests can see its argv. Same contract: forwards TERM
+  // to the command, exit 124 on expiry. (-k is accepted; the kill-after grace is not simulated.)
+  timeout: `#!/usr/bin/perl
+open(my $log, '>>', $ENV{STUB_LOG}); print $log "timeout @ARGV\\n"; close $log;
+if ($ARGV[0] eq '-k') { shift; shift; }
 my $t = shift; my $pid = fork();
 if ($pid == 0) { exec @ARGV or exit 127; }
-local $SIG{ALRM} = sub { kill 'TERM', $pid; waitpid($pid, 0); exit 124; };
+$SIG{TERM} = sub { kill 'TERM', $pid; waitpid($pid, 0); exit 143; };
+$SIG{ALRM} = sub { kill 'TERM', $pid; waitpid($pid, 0); exit 124; };
 alarm $t; waitpid($pid, 0); alarm 0;
 exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
+`,
+};
+
+// macOS has no flock(1); CI (Linux) uses util-linux flock. The shim takes a real flock(2) lock on the
+// inherited fd: the lock belongs to the open file, which the script keeps, so it holds after perl exits.
+const flockShim = `#!/usr/bin/perl
+use Fcntl ':flock';
+my ($opt, $fd) = @ARGV;
+open(my $fh, '>&=', $fd) or exit 1;
+exit(flock($fh, LOCK_EX | LOCK_NB) ? 0 : 1);
 `;
-const hasTimeout =
-  spawnSync('sh', ['-c', 'command -v timeout'], {
+const hasFlock =
+  spawnSync('sh', ['-c', 'command -v flock'], {
     env: { NODE_ENV: 'test', PATH: '/usr/bin:/bin' },
   }).status === 0;
 
@@ -91,19 +119,17 @@ const setup = (extraStubs: Record<string, string> = {}) => {
   for (const [name, body] of Object.entries({ ...stubs, ...extraStubs })) {
     writeFileSync(join(bin, name), body, { mode: 0o755 });
   }
-  if (!hasTimeout) writeFileSync(join(bin, 'timeout'), timeoutShim, { mode: 0o755 });
+  if (!hasFlock) writeFileSync(join(bin, 'flock'), flockShim, { mode: 0o755 });
   const ca = join(root, 'supabase-ca.crt');
   writeFileSync(ca, 'dummy CA');
+  chmodSync(ca, 0o644);
   return { root, bin, ca, backupDir: join(root, 'backups'), log: join(root, 'stub.log') };
 };
 
 type Fixture = ReturnType<typeof setup>;
+type Env = Record<string, string | undefined>;
 
-const run = (
-  fx: Fixture,
-  env: Record<string, string | undefined> = {},
-  bashArgs: string[] = [],
-) => {
+const buildEnv = (fx: Fixture, env: Env): NodeJS.ProcessEnv => {
   const fullEnv: NodeJS.ProcessEnv = {
     NODE_ENV: 'test',
     PATH: `${fx.bin}:/usr/bin:/bin`,
@@ -120,13 +146,48 @@ const run = (
     if (value === undefined) delete fullEnv[key];
     else fullEnv[key] = value;
   }
+  return fullEnv;
+};
+
+const readLog = (fx: Fixture) => (existsSync(fx.log) ? readFileSync(fx.log, 'utf8') : '');
+
+const run = (fx: Fixture, env: Env = {}, bashArgs: string[] = []) => {
   const result = spawnSync('bash', [...bashArgs, script], {
     cwd: fx.root,
-    env: fullEnv,
+    env: buildEnv(fx, env),
     encoding: 'utf8',
   });
-  const log = existsSync(fx.log) ? readFileSync(fx.log, 'utf8') : '';
-  return { ...result, output: `${result.stdout}${result.stderr}`, log };
+  return { ...result, output: `${result.stdout}${result.stderr}`, log: readLog(fx) };
+};
+
+// For tests that act on a run while it is still going (signals, a held lock).
+const start = (fx: Fixture, env: Env = {}) => {
+  const child = spawn('bash', [script], { cwd: fx.root, env: buildEnv(fx, env) });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk) => (stdout += chunk));
+  child.stderr.on('data', (chunk) => (stderr += chunk));
+  const done = new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) =>
+    child.on('close', (status) => resolve({ status, stdout, stderr })),
+  );
+  return { child, done };
+};
+
+const waitFor = async (check: () => boolean, ms = 10_000) => {
+  const until = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > until) throw new Error('waitFor timed out');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+};
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 const dumps = (dir: string) =>
@@ -224,9 +285,22 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       ],
       [
         'a timeout that is not whole seconds',
-        { BACKUP_DUMP_TIMEOUT: '1h' },
-        'BACKUP_DUMP_TIMEOUT must be whole seconds',
+        { BACKUP_TIMEOUT: '1h' },
+        'BACKUP_TIMEOUT must be whole seconds',
       ],
+      [
+        'a heartbeat URL that is not https',
+        { HEARTBEAT_URL: 'http://hc-ping.example/x' },
+        'HEARTBEAT_URL must start with https://',
+      ],
+      ...['"', '\\', ' ', '\n'].map(
+        (bad) =>
+          [
+            `a heartbeat URL containing ${JSON.stringify(bad)}`,
+            { HEARTBEAT_URL: `https://hc-ping.example/a${bad}b` },
+            'HEARTBEAT_URL must start with https://',
+          ] as const,
+      ),
     ])('refuses %s with a clear reason and never runs pg_dump', (_label, env, reason) => {
       const fx = setup();
       const result = run(fx, env);
@@ -234,6 +308,20 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       expect(result.stderr).toContain(`BACKUP FAILED: ${reason}`);
       expect(result.log).not.toContain('pg_dump');
       expect(dumps(fx.backupDir)).toHaveLength(0);
+    });
+
+    it.each([
+      ['group-writable', 0o664],
+      ['world-writable', 0o646],
+    ])('refuses a %s CA file', (_label, mode) => {
+      const fx = setup();
+      chmodSync(fx.ca, mode);
+      const result = run(fx);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(
+        'BACKUP FAILED: CA certificate must be owned by root or the running user and not group- or world-writable',
+      );
+      expect(result.log).not.toContain('pg_dump');
     });
 
     it('never logs the connection URL or password, on refusal or on pg_dump failure', () => {
@@ -274,6 +362,13 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       expect(result.log).toContain('pg_dump-env PGPASSWORD=p@ss$w0rd ');
     });
 
+    it('keeps a trailing newline in a percent-encoded password (%0a)', () => {
+      const fx = setup();
+      const result = run(fx, { SUPABASE_DB_URL: DIRECT_URL.replace(PASSWORD, 'pw%0a') });
+      expect(result.status, result.output).toBe(0);
+      expect(result.log).toContain('pg_dump-env PGPASSWORD=pw\n PGSSLMODE=');
+    });
+
     it('gives pg_dump only its own libpq settings: verify-full TLS, no inherited PG* or URL', () => {
       const fx = setup();
       const result = run(fx, { PGSSLKEY: '/tmp/attacker.key', PGSSLMODE: 'disable' });
@@ -286,16 +381,62 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       expect(env).toMatch(/SUPABASE_DB_URL=$/);
     });
 
+    it('gives PGPASSWORD to pg_dump only, HEARTBEAT_URL to no tool, and a clean rclone env', () => {
+      const fx = setup();
+      const result = run(fx, {
+        HEARTBEAT_URL: HEARTBEAT,
+        RCLONE_STRAY: 'from-caller',
+        RCLONE_CONFIG: '/tmp/caller-rclone.conf',
+      });
+      expect(result.status, result.output).toBe(0);
+      expect(logLine(result.log, 'pg_dump-env ')).toContain(`PGPASSWORD=${PASSWORD} `);
+      for (const tool of ['age', 'rclone', 'curl']) {
+        const env = logLine(result.log, `${tool}-env `);
+        expect(env, tool).toContain('PGPASSWORD= ');
+        expect(env, tool).toContain('HEARTBEAT_URL= ');
+      }
+      expect(logLine(result.log, 'rclone-env ')).toContain(
+        `RCLONE_CONFIG=${fx.root}/.config/rclone/rclone.conf RCLONE_STRAY=`,
+      );
+    });
+
+    it('runs pg_dump and rclone under one timeout with a kill-after grace', () => {
+      const fx = setup();
+      const result = run(fx, { BACKUP_TIMEOUT: '120' });
+      expect(result.status, result.output).toBe(0);
+      expect(result.log).toMatch(/^timeout -k 30 120 pg_dump /m);
+      expect(result.log).toMatch(/^timeout -k 30 120 rclone sync /m);
+    });
+
     it('stops a hanging pg_dump at the timeout and keeps no dump', () => {
       const fx = setup();
       seed(fx);
       const started = Date.now();
-      const result = run(fx, { STUB_DUMP_HANG: '1', BACKUP_DUMP_TIMEOUT: '1' });
+      const result = run(fx, { STUB_DUMP_HANG: '1', BACKUP_TIMEOUT: '1' });
       expect(Date.now() - started).toBeLessThan(20_000);
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain('BACKUP FAILED: database dump timed out after 1 s');
       expect(dumps(fx.backupDir)).toHaveLength(16);
     });
+
+    it.each(['SIGTERM', 'SIGINT'] as const)(
+      'on %s stops the running pg_dump, cleans up and logs BACKUP FAILED',
+      async (signal) => {
+        const fx = setup();
+        const { child, done } = start(fx, { STUB_DUMP_HANG: '1', BACKUP_TIMEOUT: '600' });
+        await waitFor(() => readLog(fx).includes('pg_dump-pid '));
+        const pid = Number(/^pg_dump-pid (\d+)$/m.exec(readLog(fx))?.[1]);
+        const started = Date.now();
+        child.kill(signal);
+        const result = await done;
+        expect(Date.now() - started).toBeLessThan(10_000);
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toContain('BACKUP FAILED: interrupted by a signal');
+        await waitFor(() => !alive(pid), 5_000);
+        expect(readdirSync(fx.backupDir).filter((name) => name.includes('partial'))).toEqual([]);
+        expect(dumps(fx.backupDir)).toHaveLength(0);
+      },
+    );
   });
 
   describe('encrypts the dump with age before it is written anywhere', () => {
@@ -347,6 +488,22 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       expect(logLine(result.log, 'rclone ')).toContain(flag);
     });
 
+    it('a tripped delete cap fails the run, keeps tonight’s dump and prunes nothing', () => {
+      const fx = setup();
+      seed(fx);
+      const result = run(fx, { RCLONE_WOULD_DELETE: '150' });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('BACKUP FAILED: storage copy failed (rclone exit 7)');
+      expect(dumps(fx.backupDir)).toHaveLength(17);
+      expect(readdirSync(join(fx.backupDir, 'storage', 'deleted'))).toHaveLength(16);
+    });
+
+    it('a raised BACKUP_MAX_DELETE lets an intended clean-up through', () => {
+      const fx = setup();
+      const result = run(fx, { RCLONE_WOULD_DELETE: '150', BACKUP_MAX_DELETE: '200' });
+      expect(result.status, result.output).toBe(0);
+    });
+
     it('fails on an rclone error: keeps the new dump, prunes nothing', () => {
       const fx = setup();
       seed(fx);
@@ -360,7 +517,7 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
     it('stops a hanging rclone at the timeout', () => {
       const fx = setup();
       const started = Date.now();
-      const result = run(fx, { RCLONE_HANG: '1', BACKUP_STORAGE_TIMEOUT: '1' });
+      const result = run(fx, { RCLONE_HANG: '1', BACKUP_TIMEOUT: '1' });
       expect(Date.now() - started).toBeLessThan(20_000);
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain('BACKUP FAILED: storage copy timed out after 1 s');
@@ -410,33 +567,34 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       expect(existsSync(stale)).toBe(false);
     });
 
-    it('refuses to start while another run holds the lock, and leaves its lock alone', () => {
+    it('refuses a second run while another holds the lock, and deletes nothing', async () => {
       const fx = setup();
       seed(fx);
-      mkdirSync(join(fx.backupDir, '.lock'));
-      const result = run(fx);
-      expect(result.status).not.toBe(0);
-      expect(result.stderr).toMatch(/BACKUP FAILED: another run holds/);
-      expect(result.log).not.toContain('pg_dump');
-      expect(dumps(fx.backupDir)).toHaveLength(16);
-      expect(existsSync(join(fx.backupDir, '.lock'))).toBe(true);
+      // Another process holds flock(2) on the lock file, as a running backup would.
+      const holder = spawn('perl', [
+        '-e',
+        'use Fcntl ":flock"; $| = 1; open(my $f, ">>", $ARGV[0]) or die; flock($f, LOCK_EX) or die; print "locked\\n"; sleep 30',
+        join(fx.backupDir, '.lock'),
+      ]);
+      try {
+        await new Promise<void>((resolve) => holder.stdout.once('data', () => resolve()));
+        const result = run(fx);
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toContain('BACKUP FAILED: another backup run holds the lock');
+        expect(result.log).not.toContain('pg_dump');
+        expect(dumps(fx.backupDir)).toHaveLength(16);
+      } finally {
+        holder.kill();
+      }
     });
 
-    it('takes over a lock older than the stale limit, says so, and releases it', () => {
+    it('is not blocked by a lock file left behind by a dead run', () => {
       const fx = setup();
-      mkdirSync(join(fx.backupDir, '.lock'), { recursive: true });
+      mkdirSync(fx.backupDir);
+      writeFileSync(join(fx.backupDir, '.lock'), '');
       utimesSync(join(fx.backupDir, '.lock'), OLD, OLD);
       const result = run(fx);
       expect(result.status, result.output).toBe(0);
-      expect(result.stderr).toContain('BACKUP WARNING: removed a stale lock');
-      expect(result.log).toMatch(/^logger .*stale lock/m);
-      expect(existsSync(join(fx.backupDir, '.lock'))).toBe(false);
-    });
-
-    it('releases the lock after a run', () => {
-      const fx = setup();
-      expect(run(fx).status).toBe(0);
-      expect(existsSync(join(fx.backupDir, '.lock'))).toBe(false);
     });
 
     it('deletes nothing when the dump fails, and leaves no partial file', () => {
@@ -528,8 +686,7 @@ exit 128
       const fx = setup();
       const result = run(fx, { HEARTBEAT_URL: HEARTBEAT });
       expect(result.status, result.output).toBe(0);
-      expect(logLine(result.log, 'curl ')).toMatch(/-fsS -m 10 -K -/);
-      expect(logLine(result.log, 'curl ')).not.toContain('hc-ping');
+      expect(logLine(result.log, 'curl ')).toMatch(/^curl -q -fsS -m 10 -K -$/);
       expect(logLine(result.log, 'curl-stdin ')).toContain(HEARTBEAT);
       expect(result.output).not.toContain('secret-uuid');
     });
