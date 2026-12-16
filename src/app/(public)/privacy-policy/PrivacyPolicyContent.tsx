@@ -76,7 +76,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'How long we keep data',
       dataRetentionText: 'We keep your data:',
       dataRetentionList:
-        '• Account data and your content: as long as your account exists\n• After you delete your account: removed from the live database at once\n• Consent records: as long as we need them to prove consent\n• Data the law requires us to keep: until the legal retention period ends',
+        '• Account data and your content: as long as your account exists\n• After you delete your account: removed from the live database at once\n• Consent records: as long as we need them to prove consent\n• Data the law requires us to keep: until the legal retention period ends\n• Backups: Every night we back up the database and the photos of listed places to our own server at Hetzner in Nuremberg, Germany. We keep each backup for 14 days, then delete it\n• Database backups are encrypted before they are saved. The key to read them is kept offline, not on the server\n• Deleted data in backups: after you delete your account or ask us to delete data, it disappears from backups once the last backup that contains it is deleted, normally after 14 days. Photos removed from the service stay in the backup for another 14 days, then are deleted',
 
       security: 'Security',
       securityText: 'We protect your data with:',
@@ -141,7 +141,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'Wie lange wir Daten speichern',
       dataRetentionText: 'Wir speichern Ihre Daten:',
       dataRetentionList:
-        '• Kontodaten und Ihre Inhalte: solange Ihr Konto besteht\n• Nach Löschung Ihres Kontos: sofort aus der Live-Datenbank entfernt\n• Einwilligungsnachweise: solange wir sie als Nachweis brauchen\n• Gesetzlich aufzubewahrende Daten: bis zum Ende der gesetzlichen Frist',
+        '• Kontodaten und Ihre Inhalte: solange Ihr Konto besteht\n• Nach Löschung Ihres Kontos: sofort aus der Live-Datenbank entfernt\n• Einwilligungsnachweise: solange wir sie als Nachweis brauchen\n• Gesetzlich aufzubewahrende Daten: bis zum Ende der gesetzlichen Frist\n• Sicherungen: Jede Nacht sichern wir die Datenbank und die Fotos der eingetragenen Orte auf unserem eigenen Server bei Hetzner in Nürnberg, Deutschland. Jede Sicherung bewahren wir 14 Tage auf und löschen sie dann\n• Datenbanksicherungen werden verschlüsselt, bevor sie gespeichert werden. Der Schlüssel zum Lesen wird offline aufbewahrt, nicht auf dem Server\n• Gelöschte Daten in Sicherungen: Nachdem Sie Ihr Konto gelöscht oder die Löschung von Daten verlangt haben, verschwinden diese aus den Sicherungen, sobald die letzte Sicherung gelöscht ist, die sie enthält, in der Regel nach 14 Tagen. Vom Dienst entfernte Fotos bleiben noch 14 Tage in der Sicherung und werden dann gelöscht',
 
       security: 'Sicherheit',
       securityText: 'Wir schützen Ihre Daten durch:',
@@ -206,7 +206,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'مدة الاحتفاظ بالبيانات',
       dataRetentionText: 'نحتفظ ببياناتك:',
       dataRetentionList:
-        '• بيانات الحساب ومحتواك: طالما أن حسابك موجود\n• بعد حذف حسابك: تُزال فورًا من قاعدة البيانات الحية\n• سجلات الموافقة: طالما احتجنا إليها لإثبات الموافقة\n• البيانات التي يلزمنا القانون بحفظها: حتى انتهاء مدة الحفظ القانونية',
+        '• بيانات الحساب ومحتواك: طالما أن حسابك موجود\n• بعد حذف حسابك: تُزال فورًا من قاعدة البيانات الحية\n• سجلات الموافقة: طالما احتجنا إليها لإثبات الموافقة\n• البيانات التي يلزمنا القانون بحفظها: حتى انتهاء مدة الحفظ القانونية\n• النسخ الاحتياطية: كل ليلة ننسخ قاعدة البيانات وصور الأماكن المدرجة احتياطيًا على خادمنا الخاص لدى Hetzner في نورنبرغ، ألمانيا. نحتفظ بكل نسخة احتياطية 14 يومًا ثم نحذفها\n• تُشفَّر النسخ الاحتياطية لقاعدة البيانات قبل حفظها. يُحفظ مفتاح قراءتها دون اتصال بالإنترنت، وليس على الخادم\n• البيانات المحذوفة في النسخ الاحتياطية: بعد حذف حسابك أو طلب حذف بياناتك، تختفي من النسخ الاحتياطية عند حذف آخر نسخة تحتويها، عادةً بعد 14 يومًا. الصور التي أُزيلت من الخدمة تبقى في النسخة الاحتياطية 14 يومًا أخرى ثم تُحذف',
 
       security: 'الأمان',
       securityText: 'نحمي بياناتك من خلال:',
@@ -271,7 +271,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'Verileri ne kadar saklıyoruz',
       dataRetentionText: 'Verilerinizi şu süre saklarız:',
       dataRetentionList:
-        '• Hesap verileri ve içeriğiniz: hesabınız var olduğu sürece\n• Hesabınızı sildikten sonra: canlı veritabanından hemen kaldırılır\n• Onay kayıtları: onayı kanıtlamak için gerektiği sürece\n• Yasanın saklamamızı gerektirdiği veriler: yasal saklama süresi bitene kadar',
+        "• Hesap verileri ve içeriğiniz: hesabınız var olduğu sürece\n• Hesabınızı sildikten sonra: canlı veritabanından hemen kaldırılır\n• Onay kayıtları: onayı kanıtlamak için gerektiği sürece\n• Yasanın saklamamızı gerektirdiği veriler: yasal saklama süresi bitene kadar\n• Yedekler: Her gece veritabanını ve listelenen mekanların fotoğraflarını Almanya'nın Nürnberg kentinde, Hetzner'deki kendi sunucumuza yedekleriz. Her yedeği 14 gün saklar, sonra sileriz\n• Veritabanı yedekleri kaydedilmeden önce şifrelenir. Onları okumak için gereken anahtar sunucuda değil, çevrimdışı saklanır\n• Yedeklerdeki silinmiş veriler: Hesabınızı sildikten veya verilerin silinmesini istedikten sonra veriler, onları içeren son yedek silindiğinde, genellikle 14 gün sonra yedeklerden kaybolur. Hizmetten kaldırılan fotoğraflar 14 gün daha yedekte kalır, sonra silinir",
 
       security: 'Güvenlik',
       securityText: 'Verilerinizi şunlarla koruyoruz:',
@@ -336,7 +336,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'ہم ڈیٹا کتنی دیر رکھتے ہیں',
       dataRetentionText: 'ہم آپ کا ڈیٹا رکھتے ہیں:',
       dataRetentionList:
-        '• اکاؤنٹ کا ڈیٹا اور آپ کا مواد: جب تک آپ کا اکاؤنٹ موجود ہے\n• اکاؤنٹ حذف کرنے کے بعد: لائیو ڈیٹا بیس سے فوراً ہٹا دیا جاتا ہے\n• رضامندی کے ریکارڈ: جب تک رضامندی ثابت کرنے کے لیے ضروری ہوں\n• وہ ڈیٹا جو قانون کے تحت رکھنا لازم ہے: قانونی مدت ختم ہونے تک',
+        '• اکاؤنٹ کا ڈیٹا اور آپ کا مواد: جب تک آپ کا اکاؤنٹ موجود ہے\n• اکاؤنٹ حذف کرنے کے بعد: لائیو ڈیٹا بیس سے فوراً ہٹا دیا جاتا ہے\n• رضامندی کے ریکارڈ: جب تک رضامندی ثابت کرنے کے لیے ضروری ہوں\n• وہ ڈیٹا جو قانون کے تحت رکھنا لازم ہے: قانونی مدت ختم ہونے تک\n• بیک اپ: ہم ہر رات ڈیٹا بیس اور درج مقامات کی تصاویر کا بیک اپ جرمنی کے شہر نیورمبرگ میں Hetzner پر اپنے سرور پر لیتے ہیں۔ ہر بیک اپ 14 دن رکھا جاتا ہے، پھر حذف کر دیا جاتا ہے\n• ڈیٹا بیس کے بیک اپ محفوظ کرنے سے پہلے انکرپٹ کیے جاتے ہیں۔ انہیں پڑھنے کی کلید آف لائن رکھی جاتی ہے، سرور پر نہیں\n• بیک اپ میں حذف شدہ ڈیٹا: اکاؤنٹ حذف کرنے یا ڈیٹا حذف کرنے کی درخواست کے بعد، ڈیٹا بیک اپ سے اس وقت ختم ہو جاتا ہے جب اسے رکھنے والا آخری بیک اپ حذف ہو جائے، عام طور پر 14 دن بعد۔ سروس سے ہٹائی گئی تصاویر مزید 14 دن بیک اپ میں رہتی ہیں، پھر حذف کر دی جاتی ہیں',
 
       security: 'سیکیورٹی',
       securityText: 'ہم آپ کے ڈیٹا کی حفاظت ان طریقوں سے کرتے ہیں:',
@@ -401,7 +401,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'موږ معلومات څومره وخت ساتو',
       dataRetentionText: 'موږ ستاسو معلومات ساتو:',
       dataRetentionList:
-        '• د حساب معلومات او ستاسو منځپانګه: تر هغه چې ستاسو حساب شتون ولري\n• د حساب له ړنګولو وروسته: سمدستي له ژوندي ډیټابیس څخه لرې کېږي\n• د رضایت ریکارډونه: تر هغه چې د رضایت د ثبوت لپاره اړین وي\n• هغه معلومات چې قانون یې ساتل لازمي کوي: د قانوني مودې تر پایه',
+        '• د حساب معلومات او ستاسو منځپانګه: تر هغه چې ستاسو حساب شتون ولري\n• د حساب له ړنګولو وروسته: سمدستي له ژوندي ډیټابیس څخه لرې کېږي\n• د رضایت ریکارډونه: تر هغه چې د رضایت د ثبوت لپاره اړین وي\n• هغه معلومات چې قانون یې ساتل لازمي کوي: د قانوني مودې تر پایه\n• بیک اپونه: هره شپه موږ ډیټابیس او د لیست شویو ځایونو انځورونه په آلمان کې د نورنبرګ ښار کې د Hetzner پر خپل سرور بیک اپ کوو. هر بیک اپ 14 ورځې ساتو، بیا یې ړنګوو\n• د ډیټابیس بیک اپونه له ساتلو مخکې کوډ کېږي. د لوستلو کیلي یې آفلاین ساتل کېږي، نه پر سرور\n• په بیک اپونو کې ړنګ شوي معلومات: وروسته له دې چې خپل حساب ړنګ کړئ یا د معلوماتو د ړنګولو غوښتنه وکړئ، معلومات له بیک اپونو څخه هغه وخت ورکېږي چې هغه وروستی بیک اپ ړنګ شي چې دا پکې دي، معمولاً 14 ورځې وروسته. له خدمت څخه لرې شوي انځورونه نور 14 ورځې په بیک اپ کې پاتې کېږي، بیا ړنګېږي',
 
       security: 'امنیت',
       securityText: 'موږ ستاسو معلومات په دې ډول ساتو:',
