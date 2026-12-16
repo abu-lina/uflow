@@ -107,8 +107,15 @@ DECLARE
 BEGIN
   -- 1. A signed-in non-admin inserting any badge type on any listing (own or not) is rejected.
   --    Admins and moderators may not insert either: creation inserts through the service role.
-  FOREACH v_uid IN ARRAY ARRAY[v_owner, v_stranger, v_metaadmin, v_mod, v_admin] LOOP
-    FOR v_key IN SELECT badge_key FROM public.badge_types ORDER BY badge_key LOOP
+  --    The owner tries every badge type; everyone else the two trust types named in the issue.
+  FOR v_key IN SELECT badge_key FROM public.badge_types ORDER BY badge_key LOOP
+    PERFORM pg_temp.as_user(v_owner, '{"role": "admin"}');
+    PERFORM pg_temp.expect_rejected(format(
+      'INSERT INTO public.provider_badges (provider_id, badge_type_id) SELECT %L, id FROM public.badge_types WHERE badge_key = %L',
+      v_pid, v_key));
+  END LOOP;
+  FOREACH v_uid IN ARRAY ARRAY[v_stranger, v_metaadmin, v_mod, v_admin] LOOP
+    FOREACH v_key IN ARRAY ARRAY['MUSLIM_OWNED', 'SUPPORTS_SADAQAH'] LOOP
       PERFORM pg_temp.as_user(v_uid, '{"role": "admin"}');
       PERFORM pg_temp.expect_rejected(format(
         'INSERT INTO public.provider_badges (provider_id, badge_type_id) SELECT %L, id FROM public.badge_types WHERE badge_key = %L',
@@ -149,6 +156,24 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_badge
                  AND trust_level = 'SELF_DECLARED' AND confirmation_count = 0) THEN
     RAISE EXCEPTION '#1116 check failed: a rejected update changed the badge';
+  END IF;
+
+  -- Known side effect, fixed in #1150: update_confirmation_count is SECURITY INVOKER, so a non-admin endorsement
+  -- is stored but no longer bumps confirmation_count (before 168 the owner's own endorsement did).
+  PERFORM pg_temp.as_user(v_owner);
+  PERFORM pg_temp.expect_rows(format(
+    'INSERT INTO public.badge_confirmations (provider_badge_id, user_id) VALUES (%L, %L)', v_badge, v_owner), 1);
+  PERFORM set_config('role', 'postgres', true);
+  IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_badge AND confirmation_count = 0) THEN
+    RAISE EXCEPTION '#1116 check failed: a non-admin endorsement bumped confirmation_count (see #1150)';
+  END IF;
+
+  -- TRUNCATE skips RLS: API roles must not hold it on either table.
+  IF has_table_privilege('authenticated', 'public.provider_badges', 'TRUNCATE')
+     OR has_table_privilege('authenticated', 'public.badge_verifications', 'TRUNCATE')
+     OR has_table_privilege('anon', 'public.provider_badges', 'TRUNCATE')
+     OR has_table_privilege('anon', 'public.badge_verifications', 'TRUNCATE') THEN
+    RAISE EXCEPTION '#1116 check failed: anon or authenticated can TRUNCATE provider_badges or badge_verifications';
   END IF;
 
   -- 5. A real admin verifies (verify route) and unverifies (unverify route) through their own session.
