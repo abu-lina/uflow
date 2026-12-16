@@ -9,16 +9,16 @@ const root = process.cwd();
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
 const ci = parse(read('.github/workflows/ci.yml')) as { jobs: Record<string, { name?: string }> };
 const playwrightJob = ci.jobs['e2e-smoke']?.name;
+if (!playwrightJob) throw new Error('ci.yml has no named job "e2e-smoke"');
 
 // History may still name the old file.
-const historyPaths = ['agent-output/', 'docs/archive/', 'docs/ai/learnings/', 'CHANGELOG.md'];
+const historyPaths = ['agent-output/', 'docs/archive/', 'docs/ai/learnings/'];
 
 describe('#1107 stale e2e.yml references', () => {
   it('setup-decisions.md describes the Playwright job as part of ci.yml, with no mention of e2e.yml', () => {
     const doc = read('docs/agents/setup-decisions.md');
     expect(doc).not.toContain('e2e.yml');
     const ciLine = doc.split('\n').find((line) => line.includes('.github/workflows/ci.yml'));
-    expect(playwrightJob).toBeTruthy();
     expect(ciLine).toContain(`\`${playwrightJob}\``);
   });
 
@@ -30,7 +30,10 @@ describe('#1107 stale e2e.yml references', () => {
       .split('\n')
       .filter(Boolean)
       .filter((hit) => !historyPaths.some((p) => hit.startsWith(p)))
-      .filter((hit) => !hit.includes('moved from e2e.yml'))
+      .filter(
+        (hit) =>
+          !(hit.startsWith('.github/workflows/ci.yml:') && hit.includes('moved from e2e.yml')),
+      )
       .filter((hit) => !hit.startsWith('src/__tests__/safety/no-stale-e2e-yml-refs.test.ts'));
     expect(hits).toEqual([]);
   });
