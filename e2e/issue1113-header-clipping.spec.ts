@@ -71,9 +71,11 @@ async function login(page: Page): Promise<void> {
 
 // Holds back the JS chunks so the server-rendered header stays on screen, measures it once fonts
 // have loaded, then lets the app hydrate and measures again.
-// React reveals streamed Suspense content on the next animation frame, so the server render can
-// show a fallback for a frame or longer. Holding frames until the release measures that state
-// every time instead of only on slow runners (#1141).
+// Next's vendored React (19.x canary, not package.json's 18.3.1) reveals streamed Suspense
+// content on the next animation frame, so the server render can show a fallback for a frame or
+// longer. Holding frames until the release measures that state every time instead of only on
+// slow runners (#1141).
+const framesHeld = new WeakSet<Page>();
 async function measureAcrossHydration(page: Page, width: number) {
   let releaseChunks = () => {};
   const gate = new Promise<void>((resolve) => (releaseChunks = resolve));
@@ -81,14 +83,22 @@ async function measureAcrossHydration(page: Page, width: number) {
     await gate;
     await route.continue();
   });
+  // Init scripts run on every later navigation too, so one hold per page.
+  if (framesHeld.has(page)) throw new Error('measureAcrossHydration runs once per page');
+  framesHeld.add(page);
   await page.addInitScript(() => {
     const raf = window.requestAnimationFrame.bind(window);
-    const held: FrameRequestCallback[] = [];
-    window.requestAnimationFrame = (cb) => (held.push(cb), 0);
+    const caf = window.cancelAnimationFrame.bind(window);
+    const held = new Map<number, FrameRequestCallback>();
+    let nextId = 1;
+    window.requestAnimationFrame = (cb) => (held.set(nextId, cb), nextId++);
+    window.cancelAnimationFrame = (id) => void held.delete(id);
     Object.assign(window, {
       __releaseFrames: () => {
         window.requestAnimationFrame = raf;
-        held.splice(0).forEach((cb) => raf(cb));
+        window.cancelAnimationFrame = caf;
+        held.forEach((cb) => raf(cb));
+        held.clear();
       },
     });
   });
