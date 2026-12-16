@@ -146,8 +146,8 @@ test.describe('header and section tabs do not clip (#1113)', () => {
         const h = Array.from(document.querySelectorAll('header')).find(
           (el) => el.dataset.testid !== 'discovery-header' && el.querySelector('[role="tablist"]'),
         );
-        if (!h?.querySelector('.animate-pulse')) return;
-        const t = h.querySelector('[role="tablist"]')!.getBoundingClientRect();
+        const t = h?.querySelector('[role="tablist"]')?.getBoundingClientRect();
+        if (!h?.querySelector('.animate-pulse') || !t) return;
         (window as unknown as { __skeleton: number[] }).__skeleton = [
           h.getBoundingClientRect().height,
           t.left,
@@ -160,7 +160,7 @@ test.describe('header and section tabs do not clip (#1113)', () => {
       const header = await openPage(page, width, 'de');
       await expect(header.locator('.animate-pulse')).toHaveCount(0);
       const [before, after] = await header.evaluate((h) => {
-        const t = h.querySelector('[role="tablist"]')!.getBoundingClientRect();
+        const t = h.querySelector('[role="tablist"]')?.getBoundingClientRect() ?? new DOMRect();
         return [
           (window as unknown as { __skeleton?: number[] }).__skeleton,
           [h.getBoundingClientRect().height, t.left, t.width],
@@ -169,7 +169,7 @@ test.describe('header and section tabs do not clip (#1113)', () => {
       expect(before, `${width}px: skeleton was never rendered`).toBeDefined();
       after.forEach((v, i) =>
         expect(
-          Math.abs(v - before![i]),
+          Math.abs(v - (before?.[i] ?? Number.NaN)),
           `${width}px [height, tabs left, tabs width][${i}]`,
         ).toBeLessThanOrEqual(1),
       );
@@ -209,7 +209,11 @@ test.describe('header and section tabs do not clip (#1113)', () => {
   }) => {
     const header = await openPage(page, 1279, 'ar');
     await expect(header.locator('.animate-pulse')).toHaveCount(0);
-    const box = async (l: Locator) => (await l.boundingBox())!;
+    const box = async (l: Locator) => {
+      const b = await l.boundingBox();
+      if (!b) throw new Error('element has no box');
+      return b;
+    };
     const logo = header.getByRole('link', { name: 'Zur Startseite' });
     const register = header.locator('nav > div').first().getByRole('button').last();
     const tabs = header.getByRole('tablist', { name: 'Browse sections' });
