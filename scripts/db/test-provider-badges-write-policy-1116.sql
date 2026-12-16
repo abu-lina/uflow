@@ -2,6 +2,7 @@
 --   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-provider-badges-write-policy-1116.sql
 -- No browser session inserts or deletes badges; only admins (public.users.role = 'admin') update them.
 -- Owners, moderators and users with role 'admin' only in their user metadata are rejected. Reads are unchanged.
+-- badge_verifications: only an admin records a verification, in their own name (the verify route's second write).
 \set ON_ERROR_STOP on
 
 -- Refuse anything but the local stack before touching the DB (same check as test-providers-trust-columns-1072.sql).
@@ -58,12 +59,13 @@ BEGIN
   PERFORM set_config('role', 'anon', true);
 END $f$;
 
--- RLS rejects a write with insufficient_privilege (42501).
+-- RLS rejects an insert with this message (42501); a table-grant denial would not count.
 CREATE FUNCTION pg_temp.expect_rejected(p_sql text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
   BEGIN
     EXECUTE p_sql;
   EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM NOT LIKE 'new row violates row-level security policy%' THEN RAISE; END IF;
     RETURN;
   END;
   RAISE EXCEPTION '#1116 check failed: not rejected: % (as %)', p_sql, current_setting('request.jwt.claims', true);
@@ -138,6 +140,7 @@ BEGIN
   PERFORM pg_temp.expect_rows(v_delete, 0);
 
   -- 7. Anyone reads badges as before.
+  PERFORM pg_temp.as_anon();
   PERFORM pg_temp.expect_rows(v_read, 1);
   PERFORM pg_temp.as_user(v_stranger);
   PERFORM pg_temp.expect_rows(v_read, 1);
@@ -151,6 +154,20 @@ BEGIN
   -- 5. A real admin verifies (verify route) and unverifies (unverify route) through their own session.
   PERFORM pg_temp.as_user(v_admin);
   PERFORM pg_temp.expect_rows(v_update_trust, 1);
+  -- The verify route then records the verification as the admin.
+  PERFORM pg_temp.expect_rows(format(
+    'INSERT INTO public.badge_verifications (provider_badge_id, verified_by_user_id, reason) VALUES (%L, %L, %L)',
+    v_badge, v_admin, 'checked'), 1);
+  -- Nobody else may record a verification, not even in their own name; metadata admin and moderator included.
+  FOREACH v_uid IN ARRAY ARRAY[v_owner, v_metaadmin, v_mod] LOOP
+    PERFORM pg_temp.as_user(v_uid, '{"role": "admin"}');
+    PERFORM pg_temp.expect_rejected(format(
+      'INSERT INTO public.badge_verifications (provider_badge_id, verified_by_user_id) VALUES (%L, %L)', v_badge, v_uid));
+  END LOOP;
+  -- An admin may not record a verification in another user's name.
+  PERFORM pg_temp.as_user(v_admin);
+  PERFORM pg_temp.expect_rejected(format(
+    'INSERT INTO public.badge_verifications (provider_badge_id, verified_by_user_id) VALUES (%L, %L)', v_badge, v_owner));
   PERFORM set_config('role', 'postgres', true);
   IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_badge AND trust_level = 'UMMAH_FLOW_VERIFIED') THEN
     RAISE EXCEPTION '#1116 check failed: admin verify did not land';

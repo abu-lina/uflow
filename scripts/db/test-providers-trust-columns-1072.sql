@@ -145,7 +145,7 @@ BEGIN
     'Owned null 1072 b', v_null), 1);
 
   -- Owner badge insert must not flip muslim_owned through the badge-sync trigger. 168 (#1116) removed every
-  -- browser insert policy; if an owner insert policy is ever added, the sync trigger is still rejected.
+  -- browser insert policy; if an owner insert policy is ever added, the 167 guard still rejects the insert.
   PERFORM set_config('role', 'postgres', true);
   EXECUTE 'CREATE POLICY "owner insert 1072" ON public.provider_badges FOR INSERT WITH CHECK (EXISTS ('
           'SELECT 1 FROM public.providers p WHERE p.provider_id = provider_badges.provider_id '
