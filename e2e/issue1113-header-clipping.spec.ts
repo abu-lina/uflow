@@ -1,16 +1,23 @@
-import { randomUUID } from 'node:crypto';
-
 import type { Locator, Page } from '@playwright/test';
-import { createClient } from '@supabase/supabase-js';
 
-import { expect, resolveSupabaseEnv, test, TEST_EMAIL, TEST_PASSWORD } from './fixtures';
+import { expect, test, TEST_EMAIL, TEST_PASSWORD } from './fixtures';
 
 // #1113: the desktop header clipped nav items, Register and the section tabs at 768 and 1280px.
 // Layout overflow only exists in a real browser, so this is an e2e spec, not a unit test.
 // Two layout regimes: below xl the tabs sit on row 2, from xl (1280) everything is one row.
+// Nothing here writes to Supabase: the admin case fakes the role read in the browser.
 const WIDTHS = [768, 1279, 1280, 1440];
 const LOCALES = ['en', 'de', 'ar', 'ur'];
-const ADMIN_EMAIL = `e2e-1113-admin-${randomUUID()}@uflow.test`;
+const RTL_LOCALES = ['ar', 'ur', 'ps'];
+// search.placeholder per locale. ar, ur and ps load lazily and fall back to German until they
+// arrive, so waiting on lang alone can measure German text.
+const PLACEHOLDER: Record<string, string> = {
+  en: 'Search in your Ummah',
+  de: 'In deiner Ummah suchen',
+  ar: 'ابحث في أمتك',
+  ur: 'اپنی امت میں تلاش کریں',
+  ps: 'په خپل امت کې لټون وکړئ',
+};
 
 // The mobile discovery header (md:hidden) also holds a tablist; exclude it.
 function desktopHeader(page: Page): Locator {
@@ -19,22 +26,89 @@ function desktopHeader(page: Page): Locator {
     .filter({ has: page.getByRole('tablist', { name: 'Browse sections' }) });
 }
 
-async function openPage(page: Page, width: number, locale: string, path = '/food') {
+// Init scripts stack and run in an undefined order, so each page gets exactly one locale.
+const pageLocales = new WeakMap<Page, string>();
+async function setLocale(page: Page, locale: string): Promise<void> {
+  const current = pageLocales.get(page);
+  if (current === locale) return;
+  if (current) throw new Error(`page already uses ${current}; use one locale per test`);
+  pageLocales.set(page, locale);
   await page.addInitScript((lang) => localStorage.setItem('preferred-language', lang), locale);
+}
+
+async function waitForLocale(page: Page, locale: string): Promise<void> {
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('lang', locale);
+  await expect(html).toHaveAttribute('dir', RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr');
+  await expect(page.locator(`input[placeholder="${PLACEHOLDER[locale]}"]`).first()).toBeAttached();
+}
+
+async function openPage(page: Page, width: number, locale: string, path = '/food') {
+  await setLocale(page, locale);
   await page.setViewportSize({ width, height: 900 });
   await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('lang', locale);
+  await waitForLocale(page, locale);
   return desktopHeader(page);
 }
 
-async function login(page: Page, email: string): Promise<void> {
+async function login(page: Page): Promise<void> {
   await page.goto('/login', { waitUntil: 'load' });
-  await page.locator('input[type="email"]:visible').fill(email);
+  await page.locator('input[type="email"]:visible').fill(TEST_EMAIL);
   await page.locator('input[type="password"]:visible').fill(TEST_PASSWORD);
+  // The server reads the session cookie that /api/auth/set writes after sign-in (#1103);
+  // without it the next server render is signed out. Same wait as e2e/auth.spec.ts.
+  const authSet = page.waitForResponse(
+    (r) => r.url().endsWith('/api/auth/set') && r.request().method() === 'POST',
+    { timeout: 20_000 },
+  );
+  authSet.catch(() => {});
   await page.locator('button[type="submit"]:visible').click();
   await expect(page.locator('[data-testid="profile-menu-trigger"]:visible')).toBeVisible({
     timeout: 20_000,
   });
+  expect((await authSet).ok()).toBe(true);
+}
+
+// Holds back the JS chunks so the server-rendered header stays on screen, measures it once fonts
+// have loaded, then lets the app hydrate and measures again.
+async function measureAcrossHydration(page: Page, width: number) {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/_next/static/chunks/**', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  // de is the server-rendered language, so the text is the same before and after hydration.
+  await setLocale(page, 'de');
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/food', { waitUntil: 'domcontentloaded' });
+  const header = desktopHeader(page);
+  const snapshot = () =>
+    header.evaluate(async (h) => {
+      await document.fonts.ready;
+      const tabs = h.querySelector('[role="tablist"]')?.getBoundingClientRect() ?? new DOMRect();
+      const about = h.querySelector<HTMLElement>('a[href="/about"]');
+      return {
+        height: h.getBoundingClientRect().height,
+        tabsLeft: tabs.left,
+        tabsWidth: tabs.width,
+        aboutShown: !!about && about.offsetParent !== null,
+        skeleton: !!h.querySelector('.animate-pulse'),
+      };
+    });
+  const before = await snapshot();
+  release();
+  // Header.tsx publishes its measured height from an effect, so this proves it hydrated.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--desktop-header-height'),
+      ),
+    )
+    .not.toBe('');
+  await waitForLocale(page, 'de');
+  await expect(header.locator('.animate-pulse')).toHaveCount(0);
+  return { before, after: await snapshot() };
 }
 
 // Every control and header row in `root` must sit inside the viewport, not overflow its own box
@@ -140,41 +214,24 @@ test.describe('header and section tabs do not clip (#1113)', () => {
     }
   });
 
-  test('the header does not move when the signed-out auth skeleton resolves', async ({ page }) => {
-    await page.addInitScript(() => {
-      const snap = () => {
-        const h = Array.from(document.querySelectorAll('header')).find(
-          (el) => el.dataset.testid !== 'discovery-header' && el.querySelector('[role="tablist"]'),
-        );
-        const t = h?.querySelector('[role="tablist"]')?.getBoundingClientRect();
-        if (!h?.querySelector('.animate-pulse') || !t) return;
-        (window as unknown as { __skeleton: number[] }).__skeleton = [
-          h.getBoundingClientRect().height,
-          t.left,
-          t.width,
-        ];
-      };
-      new MutationObserver(snap).observe(document, { subtree: true, childList: true });
+  for (const width of [1279, 1280]) {
+    test(`signed out, the header does not move when the auth skeleton resolves at ${width}px`, async ({
+      page,
+    }) => {
+      const { before, after } = await measureAcrossHydration(page, width);
+      expect(before.skeleton, 'the server render shows the auth skeleton').toBe(true);
+      expect(after).toEqual({ ...before, skeleton: false });
     });
-    for (const width of [1279, 1280, 1440]) {
-      const header = await openPage(page, width, 'de');
-      await expect(header.locator('.animate-pulse')).toHaveCount(0);
-      const [before, after] = await header.evaluate((h) => {
-        const t = h.querySelector('[role="tablist"]')?.getBoundingClientRect() ?? new DOMRect();
-        return [
-          (window as unknown as { __skeleton?: number[] }).__skeleton,
-          [h.getBoundingClientRect().height, t.left, t.width],
-        ];
-      });
-      expect(before, `${width}px: skeleton was never rendered`).toBeDefined();
-      after.forEach((v, i) =>
-        expect(
-          Math.abs(v - (before?.[i] ?? Number.NaN)),
-          `${width}px [height, tabs left, tabs width][${i}]`,
-        ).toBeLessThanOrEqual(1),
-      );
-    }
-  });
+
+    test(`signed in, the header does not move when auth resolves at ${width}px`, async ({
+      page,
+    }) => {
+      await login(page);
+      const { before, after } = await measureAcrossHydration(page, width);
+      expect(after).toEqual(before);
+      expect(before.aboutShown, 'About is hidden for signed-in users').toBe(false);
+    });
+  }
 
   test('at 1024px keyboard focus goes logo, About, the three tabs, then Create, Login, Register', async ({
     page,
@@ -225,59 +282,49 @@ test.describe('header and section tabs do not clip (#1113)', () => {
     expect((await box(register)).x + (await box(register)).width).toBeLessThan((await box(tabs)).x);
   });
 
-  test('signed in, the header and the open avatar menu show in full at 768 and 1280px', async ({
-    page,
-  }) => {
-    await login(page, TEST_EMAIL);
-    const header = await openPage(page, 768, 'en');
-    for (const width of [768, 1280]) {
-      await page.setViewportSize({ width, height: 900 });
-      await expect.poll(() => clippedControls(header), { message: `${width}px` }).toEqual([]);
-      await header.getByTestId('profile-menu-trigger').click();
-      // The open menu overlays the tabs by design; check only its own items.
-      const menu = header.getByTestId('logout-button').locator('..');
-      await expect
-        .poll(() => clippedControls(menu), { message: `${width}px menu open` })
-        .toEqual([]);
-      await header.getByTestId('profile-menu-trigger').click();
-    }
-  });
+  for (const locale of ['en', 'ar']) {
+    test(`signed in, the header and the open avatar menu show in full at 768 and 1280px (${locale})`, async ({
+      page,
+    }) => {
+      await login(page);
+      const header = await openPage(page, 768, locale);
+      for (const width of [768, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect.poll(() => clippedControls(header), { message: `${width}px` }).toEqual([]);
+        await header.getByTestId('profile-menu-trigger').click();
+        // The open menu overlays the tabs by design; check only its own items.
+        const menu = header.getByTestId('logout-button').locator('..');
+        await expect
+          .poll(() => clippedControls(menu), { message: `${width}px menu open` })
+          .toEqual([]);
+        await header.getByTestId('profile-menu-trigger').click();
+      }
+    });
+  }
 
   test('signed in as admin, the search bar status filter shows in full at 768 and 1280px', async ({
     page,
   }) => {
-    // Creates a real auth user; local Supabase only, like e2e/issue548-halal-review.spec.ts.
-    const { apiUrl, serviceRoleKey } = resolveSupabaseEnv();
-    const admin = createClient(apiUrl, serviceRoleKey, { auth: { persistSession: false } });
-    const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email: ADMIN_EMAIL,
-      password: TEST_PASSWORD,
-      email_confirm: true,
-    });
-    if (createError) throw createError;
-    const adminUserId = created.user.id;
-    try {
-      const { error: roleError } = await admin
-        .from('users')
-        .upsert(
-          { user_id: adminUserId, email: ADMIN_EMAIL, role: 'admin' },
-          { onConflict: 'user_id' },
-        );
-      if (roleError) throw roleError;
-
-      await login(page, ADMIN_EMAIL);
-      const header = await openPage(page, 768, 'en');
-      const statusFilter = header.getByRole('tablist', {
-        name: 'Filter providers by review status',
+    // Fakes only the browser's role read (AuthProvider); nothing is written and the server still
+    // treats the smoke user as a normal user.
+    await page.route('**/rest/v1/users?*', async (route) => {
+      if (!route.request().url().includes('select=role')) return route.continue();
+      const single = (route.request().headers()['accept'] ?? '').includes('vnd.pgrst.object');
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(single ? { role: 'admin' } : [{ role: 'admin' }]),
       });
-      await expect(statusFilter.getByRole('tab').first()).toBeVisible();
-      for (const width of [768, 1280]) {
-        await page.setViewportSize({ width, height: 900 });
-        await expect.poll(() => clippedControls(header), { message: `${width}px` }).toEqual([]);
-      }
-    } finally {
-      await admin.from('users').delete().eq('user_id', adminUserId);
-      await admin.auth.admin.deleteUser(adminUserId);
+    });
+    await login(page);
+    const header = await openPage(page, 768, 'en');
+    const statusFilter = header.getByRole('tablist', {
+      name: 'Filter providers by review status',
+    });
+    await expect(statusFilter.getByRole('tab').first()).toBeVisible();
+    for (const width of [768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => clippedControls(header), { message: `${width}px` }).toEqual([]);
     }
   });
 });
@@ -292,7 +339,7 @@ test.describe('pages clear the desktop header (#1113)', () => {
     });
   }
 
-  // One test per locale: stacked addInitScript calls on one page run in an undefined order.
+  // One test per locale: a page keeps one locale (see setLocale).
   for (const locale of ['de', 'ar', 'ur', 'ps']) {
     test(`legal page titles stay on one line and clear the first paragraph (${locale})`, async ({
       page,
