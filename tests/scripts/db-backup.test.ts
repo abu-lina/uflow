@@ -7,6 +7,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,6 +29,7 @@ const PLAINTEXT = 'PLAINTEXT-DUMP-MARKER';
 const stubs: Record<string, string> = {
   pg_dump: `#!/bin/sh
 printf 'pg_dump %s\\n' "$*" >> "$STUB_LOG"
+printf 'pg_dump-env PGPASSWORD=%s\\n' "$PGPASSWORD" >> "$STUB_LOG"
 if [ -n "$PG_DUMP_FAIL" ]; then echo 'pg_dump: error: connection failed' >&2; exit 1; fi
 printf '${PLAINTEXT}\\n'
 `,
@@ -147,8 +149,23 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       for (const result of [refused, failed]) {
         expect(result.status).not.toBe(0);
         expect(result.output).not.toContain(PASSWORD);
-        expect(result.log.replace(/^pg_dump .*$/gm, '')).not.toContain(PASSWORD);
+        expect(result.log.replace(/^pg_dump.*$/gm, '')).not.toContain(PASSWORD);
       }
+    });
+
+    it.each([
+      ['direct connection', DIRECT_URL],
+      ['session pooler', POOLER_URL],
+    ])('keeps the password out of the pg_dump command line (%s)', (_label, url) => {
+      // Percent-encoded in the URL, as Supabase's connection strings require for special characters.
+      const fx = setup();
+      const result = run(fx, { SUPABASE_DB_URL: url.replace(PASSWORD, 'p%40ss%24w0rd') });
+      expect(result.status, result.output).toBe(0);
+      const argv = result.log.split('\n').find((line) => line.startsWith('pg_dump '));
+      expect(argv).toBeDefined();
+      expect(argv).not.toContain('p%40ss');
+      expect(argv).toContain(`${PROD_REF}`);
+      expect(result.log).toContain('pg_dump-env PGPASSWORD=p@ss$w0rd\n');
     });
   });
 
@@ -201,13 +218,17 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       for (let day = 1; day <= count; day += 1) {
         const stamp = `200001${String(day).padStart(2, '0')}T030000Z`;
         writeFileSync(join(fx.backupDir, `db-${stamp}.dump.age`), 'old');
-        mkdirSync(join(fx.backupDir, 'storage', 'deleted', stamp));
+        const deleted = join(fx.backupDir, 'storage', 'deleted', stamp);
+        mkdirSync(deleted);
+        utimesSync(deleted, new Date('2000-01-01'), new Date('2000-01-01'));
       }
     };
 
-    it('deletes the oldest dumps and removed-file folders beyond 14', () => {
+    it('deletes the oldest dumps beyond 14 and removed-file folders older than 14 days', () => {
       const fx = setup();
       seed(fx, 16);
+      const recent = join(fx.backupDir, 'storage', 'deleted', '20991231T030000Z');
+      mkdirSync(recent);
       const result = run(fx);
       expect(result.status, result.output).toBe(0);
       const left = dumps(fx.backupDir);
@@ -215,7 +236,25 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       expect(left).not.toContain('db-20000101T030000Z.dump.age');
       expect(left).not.toContain('db-20000103T030000Z.dump.age');
       expect(left).toContain('db-20000104T030000Z.dump.age');
-      expect(readdirSync(join(fx.backupDir, 'storage', 'deleted'))).toHaveLength(14);
+      expect(readdirSync(join(fx.backupDir, 'storage', 'deleted'))).toEqual(['20991231T030000Z']);
+    });
+
+    it('refuses to start while another run holds the lock, and deletes nothing', () => {
+      const fx = setup();
+      seed(fx, 16);
+      mkdirSync(join(fx.backupDir, '.lock'));
+      const result = run(fx);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toMatch(/BACKUP FAILED: .*another run/);
+      expect(result.log).not.toContain('pg_dump');
+      expect(dumps(fx.backupDir)).toHaveLength(16);
+      expect(existsSync(join(fx.backupDir, '.lock'))).toBe(true);
+    });
+
+    it('releases the lock after a run', () => {
+      const fx = setup();
+      expect(run(fx).status).toBe(0);
+      expect(existsSync(join(fx.backupDir, '.lock'))).toBe(false);
     });
 
     it('deletes nothing when the dump fails, and leaves no partial file', () => {
@@ -235,6 +274,21 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       const result = run(fx, { BACKUP_DIR: repoDir });
       expect(result.status).not.toBe(0);
       expect(existsSync(repoDir)).toBe(false);
+    });
+
+    it('refuses a BACKUP_DIR inside a git checkout even when GIT_DIR points elsewhere', () => {
+      const fx = setup();
+      const repoDir = new URL('../../tmp-backup-test', import.meta.url).pathname;
+      const result = run(fx, { BACKUP_DIR: repoDir, GIT_DIR: join(fx.root, 'nope') });
+      expect(result.status).not.toBe(0);
+      expect(existsSync(repoDir)).toBe(false);
+    });
+
+    it('makes an existing BACKUP_DIR private (mode 700)', () => {
+      const fx = setup();
+      mkdirSync(fx.backupDir, { mode: 0o755 });
+      expect(run(fx).status).toBe(0);
+      expect(statSync(fx.backupDir).mode & 0o777).toBe(0o700);
     });
 
     it('refuses to run inside GitHub Actions', () => {
@@ -258,6 +312,14 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       const result = run(fx, { PG_DUMP_FAIL: '1' });
       expect(result.stderr).toMatch(/BACKUP FAILED/);
       expect(result.log).toMatch(/^logger .*BACKUP FAILED/m);
+    });
+
+    it('logs BACKUP FAILED on an unexpected error too', () => {
+      const fx = setup();
+      writeFileSync(fx.backupDir, 'a file where the folder should be');
+      const result = run(fx);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toMatch(/BACKUP FAILED/);
     });
   });
 });
