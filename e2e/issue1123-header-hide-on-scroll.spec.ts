@@ -38,9 +38,9 @@ async function openPage(page: Page, path: string, width: number, locale = 'en') 
 }
 
 // Wheel over the page content, below the header, so the page's own scroller moves.
-async function wheel(page: Page, deltaY: number) {
+async function wheel(page: Page, deltaY: number, x?: number) {
   const { width, height } = page.viewportSize()!;
-  await page.mouse.move(width / 2, height - 150);
+  await page.mouse.move(x ?? width / 2, height - 150);
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, deltaY / 4);
 }
 
@@ -82,8 +82,36 @@ test.describe('desktop header hides on scroll between 768 and 1279px (#1123)', (
     const header = await openPage(page, '/terms', 768);
     await wheel(page, 600);
     await expectHidden(header);
-    await header.getByRole('link', { name: 'Zur Startseite' }).focus();
+    // A real Tab press, so the focused control matches :focus-visible.
+    for (let i = 0; i < 15; i++) {
+      await page.keyboard.press('Tab');
+      if (await header.evaluate((h) => h.contains(document.activeElement))) break;
+    }
+    expect(await header.evaluate((h) => h.contains(document.activeElement))).toBe(true);
     await expectShown(header);
+  });
+
+  test('while a search bar dropdown is open, the header stays shown when I scroll', async ({
+    page,
+  }) => {
+    const header = await openPage(page, '/food', 768);
+    const trigger = header.locator('button[aria-expanded]').first();
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await wheel(page, 600, page.viewportSize()!.width - 40);
+    await page.waitForTimeout(500);
+    await expectShown(header);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('after I click a header control with the mouse, scrolling down still hides it', async ({
+    page,
+  }) => {
+    const header = await openPage(page, '/food', 768);
+    await header.getByRole('tab').nth(1).click();
+    await header.getByRole('tab').first().click();
+    await wheel(page, 600);
+    await expectHidden(header);
   });
 
   test('on /terms the pinned title row moves up with the header and back down under it', async ({
