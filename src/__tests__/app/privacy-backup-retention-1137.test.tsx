@@ -158,7 +158,13 @@ function backupBullets(locale: Locale) {
     backups: byLabel(p.backupsLabel),
     encryption: byLabel(p.encryptionLabel),
     deleted: byLabel(p.deletedLabel),
+    allRetentionItems: items,
   };
+}
+
+function bulletText(locale: Locale) {
+  const { backups, encryption, deleted } = backupBullets(locale);
+  return [backups, encryption, deleted].join('\n');
 }
 
 afterEach(() => cleanup());
@@ -215,17 +221,17 @@ describe('#1137 Backup bullets sit in the retention section and state what the s
   it.each(LOCALES.filter((l) => l !== 'en'))(
     '%s: the backup bullets are not English fallback',
     (locale) => {
-      const en = Object.values(backupBullets('en'));
+      const { backups, encryption, deleted } = backupBullets('en');
       cleanup();
-      const own = Object.values(backupBullets(locale)).join('\n');
-      for (const bullet of en) expect(own).not.toContain(bullet);
+      const own = backupBullets(locale).allRetentionItems.join('\n');
+      for (const bullet of [backups, encryption, deleted]) expect(own).not.toContain(bullet);
     },
   );
 });
 
 describe('#1137 Backup bullets claim nothing the script does not do', () => {
   it.each(LOCALES)('%s: no 30-day retention and no "offline" key claim', (locale) => {
-    const all = Object.values(backupBullets(locale)).join('\n');
+    const all = bulletText(locale);
     expect(all).not.toMatch(/\b30\b/);
     expect(all).not.toMatch(/offline|çevrimdışı|دون اتصال|آف لائن|آفلاین/i);
   });
@@ -234,7 +240,7 @@ describe('#1137 Backup bullets claim nothing the script does not do', () => {
   it.each(['en', 'de', 'tr'] as const)(
     '%s: names no backup tool and no scraping provider',
     (locale) => {
-      const all = Object.values(backupBullets(locale)).join('\n');
+      const all = bulletText(locale);
       expect(all).not.toMatch(/pg_dump|rclone|\bage\b|Apify|Supabase/i);
     },
   );
