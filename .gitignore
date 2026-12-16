@@ -160,6 +160,9 @@ imports/lottie/.temp-gif-frames/.flowbaby/
 .lane-signal
 .lane-signal-sent
 .lane-signal-fallback
+# Reviewer output written into lane worktrees (findings, finish-review captures)
+.review-results/
+.impeccable/review/
 .env.local.localdb
 .env.local.remote-backup
 supabase/seed-multi-location-example.sql

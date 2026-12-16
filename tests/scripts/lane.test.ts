@@ -28,6 +28,7 @@ import { spawnTestTimeoutMs } from './helpers/timeout';
 const ciWorkflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 const laneGuide = readFileSync(new URL('../../docs/agents/lane.md', import.meta.url), 'utf8');
 const foremanGuide = readFileSync(new URL('../../docs/agents/foreman.md', import.meta.url), 'utf8');
+const repoGitignore = readFileSync(new URL('../../.gitignore', import.meta.url), 'utf8');
 
 const createLintStubs = (fixture: string) => {
   const bin = join(fixture, 'bin');
@@ -794,6 +795,43 @@ esac
     it('refuses to clean up a lane whose PR is not merged', () => {
       withFixture('lane-done-open-', (fixture) => {
         const { dir, result } = runLaneDone(fixture, () => {}, { prState: 'OPEN' });
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("PR for fix/636-fixture is 'OPEN', not MERGED");
+        expect(existsSync(dir)).toBe(true);
+      });
+    });
+
+    // Loads this repo's real .gitignore into the fixture, then writes reviewer output into the lane.
+    const writeReviewOutput = ({ root, dir: lane }: { root: string; dir: string }) => {
+      writeFileSync(join(root, '.git', 'info', 'exclude'), repoGitignore);
+      mkdirSync(join(lane, '.review-results'));
+      writeFileSync(join(lane, '.review-results', 'code-review.md'), 'findings\n');
+      mkdirSync(join(lane, '.impeccable', 'review'), { recursive: true });
+      writeFileSync(join(lane, '.impeccable', 'review', 'capture.png'), 'png\n');
+    };
+
+    it('when reviewers write to .review-results/ or .impeccable/review/, git status shows no untracked files', () => {
+      withFixture('lane-review-ignored-', (fixture) => {
+        // OPEN keeps the worktree in place so its status can be read.
+        const { dir } = runLaneDone(fixture, writeReviewOutput, { prState: 'OPEN' });
+
+        expect(git(dir, 'status', '--porcelain', '--untracked-files=all')).toBe('');
+      });
+    });
+
+    it('when a PR is merged, lane done succeeds without --force despite reviewer output', () => {
+      withFixture('lane-review-merged-', (fixture) => {
+        const { dir, result } = runLaneDone(fixture, writeReviewOutput);
+
+        expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
+        expect(existsSync(dir)).toBe(false);
+      });
+    });
+
+    it('when a PR is not merged, lane done still refuses without --force despite reviewer output', () => {
+      withFixture('lane-review-open-', (fixture) => {
+        const { dir, result } = runLaneDone(fixture, writeReviewOutput, { prState: 'OPEN' });
 
         expect(result.status).toBe(1);
         expect(result.stderr).toContain("PR for fix/636-fixture is 'OPEN', not MERGED");
