@@ -352,7 +352,7 @@ export default function SavedProvidersPage() {
       <PageLayout hasBackground={false}>
         <PageContentWrapper
           centerVertically={true}
-          contentClassName="gap-10 md:pt-[var(--desktop-header-height,153px)]"
+          contentClassName="gap-10 md:pb-6 md:pt-[calc(var(--desktop-header-height)+24px)]"
         >
           <TitleSection>
             <TitleAndText
