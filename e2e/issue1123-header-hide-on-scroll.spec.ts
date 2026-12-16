@@ -138,6 +138,45 @@ test.describe('desktop header hides on scroll between 768 and 1279px (#1123)', (
       .toBeLessThanOrEqual(1);
   });
 
+  test('the /terms title row always sits on the header edge: hidden, shown, kept open by focus', async ({
+    page,
+  }) => {
+    const header = await openPage(page, '/terms', 768);
+    const titleRow = page.locator('header', { has: page.locator('h1:visible') }).last();
+    // The row sits at the header's visible bottom edge, or at 0 while the header is hidden.
+    const gap = async () => {
+      const [row, edge] = await Promise.all([
+        titleRow.evaluate((h) => h.getBoundingClientRect().top),
+        bottom(header),
+      ]);
+      return Math.abs(row - Math.max(edge, 0));
+    };
+    await wheel(page, 600);
+    await expectHidden(header);
+    await expect.poll(gap, { message: 'hidden' }).toBeLessThanOrEqual(1);
+    for (let i = 0; i < 15; i++) {
+      await page.keyboard.press('Tab');
+      if (await header.evaluate((h) => h.contains(document.activeElement))) break;
+    }
+    await expectShown(header);
+    await expect.poll(gap, { message: 'kept open by keyboard focus' }).toBeLessThanOrEqual(1);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expectHidden(header);
+    await expect.poll(gap, { message: 'hidden again after blur' }).toBeLessThanOrEqual(1);
+    await wheel(page, -200);
+    await expectShown(header);
+    await expect.poll(gap, { message: 'shown' }).toBeLessThanOrEqual(1);
+  });
+
+  test('a hidden header leaves no shadow line at the top of the page', async ({ page }) => {
+    const header = await openPage(page, '/terms', 768);
+    const shadow = () => header.evaluate((h) => getComputedStyle(h).boxShadow);
+    expect(await shadow()).not.toBe('none');
+    await wheel(page, 600);
+    await expectHidden(header);
+    await expect.poll(shadow).toBe('none');
+  });
+
   test('at 1279px the header also hides on scroll down', async ({ page }) => {
     const header = await openPage(page, '/food', 1279);
     await wheel(page, 600);
