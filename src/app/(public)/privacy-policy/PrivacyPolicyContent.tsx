@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { ScrollablePageLayout } from '@/components/layout/ScrollablePageLayout';
 import { PageContent } from '@/components/layout/PageContent';
 import { ContentSection } from '@/components/layout/ContentSection';
+import { LegalLanguageBar } from '@/components/shared/LegalLanguageBar';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
@@ -442,6 +443,7 @@ export function PrivacyPolicyContent() {
         paddingBottom="pb-12"
         paddingX="px-6 sm:px-0"
       >
+        <LegalLanguageBar />
         <ContentSection>
           <div className="prose prose-sm max-w-none">
             <p className="mb-6 text-sm text-content-muted">{langContent.lastUpdated}</p>
