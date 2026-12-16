@@ -7,7 +7,7 @@ import { ContentSection } from '@/components/layout/ContentSection';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
-import { LEGAL_OPERATOR } from '@/config/legalOperator';
+import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR } from '@/config/legalOperator';
 
 export function ImpressumContent() {
   const goBack = useBackOrFallback('/');
@@ -154,6 +154,7 @@ export function ImpressumContent() {
                     <span className="font-medium">{langContent.email}:</span>{' '}
                     <a
                       className="text-primary underline hover:text-primary-dark"
+                      dir="ltr"
                       href={`mailto:${email}`}
                     >
                       {email}
@@ -178,7 +179,7 @@ export function ImpressumContent() {
                 </p>
                 <p className="text-base leading-6 text-content">
                   {langContent.responsibleText} <span className="font-medium">{name}</span>,{' '}
-                  {street}, {city}
+                  {LEGAL_ADDRESS_LINE}
                 </p>
               </div>
             </div>

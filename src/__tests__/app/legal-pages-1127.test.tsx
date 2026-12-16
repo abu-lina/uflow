@@ -136,6 +136,21 @@ describe('#1127 Privacy policy: real controller and every service with purpose, 
     expect(text).toMatch(/text you type/i);
   });
 
+  it.each(LOCALES)('%s: lists web push notifications and their browser push services', (locale) => {
+    expect(renderIn(locale, PrivacyPolicyContent).text).toMatch(/Mozilla/);
+  });
+
+  it('en: says the waitlist email is stored in the browser', () => {
+    expect(renderIn('en', PrivacyPolicyContent).text).toMatch(/email if you join the waitlist/);
+  });
+
+  it.each(['ar', 'ur', 'ps'])(
+    '%s: isolates the phone number so it stays in order inside RTL text',
+    (locale) => {
+      expect(renderIn(locale, PrivacyPolicyContent).text).toContain('\u2066+49 152 04053264\u2069');
+    },
+  );
+
   it.each(LOCALES)('%s: does not mention Turnstile', (locale) => {
     expect(renderIn(locale, PrivacyPolicyContent).text).not.toMatch(/Turnstile/i);
   });

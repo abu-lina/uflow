@@ -7,7 +7,7 @@ import { ContentSection } from '@/components/layout/ContentSection';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
-import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR } from '@/config/legalOperator';
+import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR, ltr } from '@/config/legalOperator';
 
 export function TermsOfServiceContent() {
   const goBack = useBackOrFallback('/');
@@ -26,7 +26,6 @@ export function TermsOfServiceContent() {
   };
 
   const { name, email } = LEGAL_OPERATOR;
-  const addr = LEGAL_ADDRESS_LINE;
 
   // Terms of Service content in all languages
   const content: Record<string, Record<string, string>> = {
@@ -37,14 +36,14 @@ export function TermsOfServiceContent() {
         'Welcome to Ummah Flow. By accessing or using our platform, you agree to be bound by these Terms of Service. Please read them carefully.',
 
       operator: 'Operator',
-      operatorText: `Ummah Flow is run by ${name} as a private individual, ${addr}, Germany. Full details are in the Legal Notice.`,
+      operatorText: `Ummah Flow is run by ${ltr(name)} as a private individual, ${ltr(LEGAL_ADDRESS_LINE)}, Germany. Full details are in the Legal Notice.`,
 
       halal: 'Halal information',
       halalText:
         'Ummah Flow is a directory. Halal status, certificates and other details about listings come from providers, users and public sources. We do not certify, inspect or guarantee that any provider, product or dish is halal. Check with the provider or the certifying body before you rely on it.',
 
       report: 'Reporting illegal or incorrect content',
-      reportText: `To report illegal or incorrect content, including wrong halal information, email ${email} with the page link and the reason. We review every report and remove or correct content that is illegal or breaks these terms.`,
+      reportText: `To report illegal or incorrect content, including wrong halal information, email ${ltr(email)} with the page link and the reason. We review every report and remove or correct content that is illegal or breaks these terms.`,
 
       acceptance: 'Acceptance of Terms',
       acceptanceText:
@@ -103,14 +102,14 @@ export function TermsOfServiceContent() {
         'Willkommen bei Ummah Flow. Durch den Zugriff auf oder die Nutzung unserer Plattform stimmen Sie diesen Allgemeinen Geschäftsbedingungen zu. Bitte lesen Sie sie sorgfältig.',
 
       operator: 'Betreiber',
-      operatorText: `Ummah Flow wird von ${name} als Privatperson betrieben, ${addr}, Deutschland. Alle Angaben finden Sie im Impressum.`,
+      operatorText: `Ummah Flow wird von ${ltr(name)} als Privatperson betrieben, ${ltr(LEGAL_ADDRESS_LINE)}, Deutschland. Alle Angaben finden Sie im Impressum.`,
 
       halal: 'Halal-Angaben',
       halalText:
         'Ummah Flow ist ein Verzeichnis. Halal-Status, Zertifikate und andere Angaben zu Einträgen stammen von Anbietern, Nutzern und öffentlichen Quellen. Wir zertifizieren, prüfen oder garantieren nicht, dass ein Anbieter, Produkt oder Gericht halal ist. Fragen Sie beim Anbieter oder bei der Zertifizierungsstelle nach, bevor Sie sich darauf verlassen.',
 
       report: 'Rechtswidrige oder falsche Inhalte melden',
-      reportText: `Um rechtswidrige oder falsche Inhalte zu melden, auch falsche Halal-Angaben, schreiben Sie an ${email} mit dem Link zur Seite und dem Grund. Wir prüfen jede Meldung und entfernen oder korrigieren Inhalte, die rechtswidrig sind oder gegen diese Bedingungen verstoßen.`,
+      reportText: `Um rechtswidrige oder falsche Inhalte zu melden, auch falsche Halal-Angaben, schreiben Sie an ${ltr(email)} mit dem Link zur Seite und dem Grund. Wir prüfen jede Meldung und entfernen oder korrigieren Inhalte, die rechtswidrig sind oder gegen diese Bedingungen verstoßen.`,
 
       acceptance: 'Annahme der Bedingungen',
       acceptanceText:
@@ -170,14 +169,14 @@ export function TermsOfServiceContent() {
         'مرحبًا بك في Ummah Flow. من خلال الوصول إلى منصتنا أو استخدامها، فإنك توافق على الالتزام بشروط الخدمة هذه. يرجى قراءتها بعناية.',
 
       operator: 'المشغّل',
-      operatorText: `يدير ${name} منصة Ummah Flow بصفته فردًا، ${addr}، ألمانيا. التفاصيل الكاملة في صفحة البيانات القانونية.`,
+      operatorText: `يدير ${ltr(name)} منصة Ummah Flow بصفته فردًا، ${ltr(LEGAL_ADDRESS_LINE)}، ألمانيا. التفاصيل الكاملة في صفحة البيانات القانونية.`,
 
       halal: 'معلومات الحلال',
       halalText:
         'Ummah Flow دليل. تأتي حالة الحلال والشهادات والتفاصيل الأخرى عن القوائم من مقدمي الخدمات والمستخدمين والمصادر العامة. نحن لا نصدر شهادات حلال ولا نفحص ولا نضمن أن أي مقدم خدمة أو منتج أو طبق حلال. تحقق من مقدم الخدمة أو جهة الاعتماد قبل الاعتماد على ذلك.',
 
       report: 'الإبلاغ عن محتوى غير قانوني أو غير صحيح',
-      reportText: `للإبلاغ عن محتوى غير قانوني أو غير صحيح، بما في ذلك معلومات حلال خاطئة، راسلنا على ${email} مع رابط الصفحة والسبب. نراجع كل بلاغ ونزيل أو نصحح المحتوى غير القانوني أو المخالف لهذه الشروط.`,
+      reportText: `للإبلاغ عن محتوى غير قانوني أو غير صحيح، بما في ذلك معلومات حلال خاطئة، راسلنا على ${ltr(email)} مع رابط الصفحة والسبب. نراجع كل بلاغ ونزيل أو نصحح المحتوى غير القانوني أو المخالف لهذه الشروط.`,
 
       acceptance: 'قبول الشروط',
       acceptanceText:
@@ -236,14 +235,14 @@ export function TermsOfServiceContent() {
         "Ummah Flow'a hoş geldiniz. Platformumuza erişerek veya kullanarak bu Hizmet Şartlarına bağlı kalmayı kabul edersiniz. Lütfen dikkatle okuyun.",
 
       operator: 'İşletmeci',
-      operatorText: `Ummah Flow, ${name} tarafından bireysel olarak işletilir, ${addr}, Almanya. Tüm bilgiler Yasal Bildirim sayfasındadır.`,
+      operatorText: `Ummah Flow, ${ltr(name)} tarafından bireysel olarak işletilir, ${ltr(LEGAL_ADDRESS_LINE)}, Almanya. Tüm bilgiler Yasal Bildirim sayfasındadır.`,
 
       halal: 'Helal bilgileri',
       halalText:
         'Ummah Flow bir rehberdir. Kayıtlara ilişkin helal durumu, sertifikalar ve diğer bilgiler sağlayıcılardan, kullanıcılardan ve kamuya açık kaynaklardan gelir. Hiçbir sağlayıcının, ürünün veya yemeğin helal olduğunu sertifikalandırmıyor, denetlemiyor veya garanti etmiyoruz. Bu bilgilere güvenmeden önce sağlayıcıya veya sertifika kuruluşuna danışın.',
 
       report: 'Yasa dışı veya yanlış içeriği bildirme',
-      reportText: `Yanlış helal bilgileri dahil yasa dışı veya yanlış içeriği bildirmek için sayfa bağlantısı ve nedeniyle birlikte ${email} adresine yazın. Her bildirimi inceler, yasa dışı olan veya bu şartları ihlal eden içeriği kaldırır ya da düzeltiriz.`,
+      reportText: `Yanlış helal bilgileri dahil yasa dışı veya yanlış içeriği bildirmek için sayfa bağlantısı ve nedeniyle birlikte ${ltr(email)} adresine yazın. Her bildirimi inceler, yasa dışı olan veya bu şartları ihlal eden içeriği kaldırır ya da düzeltiriz.`,
 
       acceptance: 'Şartların Kabulü',
       acceptanceText:
@@ -303,14 +302,14 @@ export function TermsOfServiceContent() {
         'Ummah Flow میں خوش آمدید۔ ہمارے پلیٹ فارم تک رسائی یا اسے استعمال کر کے آپ ان شرائطِ استعمال کی پابندی پر رضامند ہوتے ہیں۔ براہ کرم انہیں غور سے پڑھیں۔',
 
       operator: 'چلانے والا',
-      operatorText: `Ummah Flow کو ${name} ایک نجی فرد کے طور پر چلاتے ہیں، ${addr}، جرمنی۔ مکمل تفصیلات قانونی معلومات کے صفحے پر ہیں۔`,
+      operatorText: `Ummah Flow کو ${ltr(name)} ایک نجی فرد کے طور پر چلاتے ہیں، ${ltr(LEGAL_ADDRESS_LINE)}، جرمنی۔ مکمل تفصیلات قانونی معلومات کے صفحے پر ہیں۔`,
 
       halal: 'حلال معلومات',
       halalText:
         'Ummah Flow ایک ڈائریکٹری ہے۔ فہرستوں کی حلال حیثیت، سرٹیفکیٹس اور دیگر تفصیلات فراہم کنندگان، صارفین اور عوامی ذرائع سے آتی ہیں۔ ہم کسی فراہم کنندہ، پروڈکٹ یا کھانے کے حلال ہونے کی تصدیق، معائنہ یا ضمانت نہیں دیتے۔ اس پر بھروسہ کرنے سے پہلے فراہم کنندہ یا سرٹیفکیشن ادارے سے تصدیق کریں۔',
 
       report: 'غیر قانونی یا غلط مواد کی اطلاع',
-      reportText: `غیر قانونی یا غلط مواد کی اطلاع دینے کے لیے، بشمول غلط حلال معلومات، صفحے کے لنک اور وجہ کے ساتھ ${email} پر ای میل کریں۔ ہم ہر اطلاع کا جائزہ لیتے ہیں اور غیر قانونی یا ان شرائط کی خلاف ورزی کرنے والا مواد ہٹاتے یا درست کرتے ہیں۔`,
+      reportText: `غیر قانونی یا غلط مواد کی اطلاع دینے کے لیے، بشمول غلط حلال معلومات، صفحے کے لنک اور وجہ کے ساتھ ${ltr(email)} پر ای میل کریں۔ ہم ہر اطلاع کا جائزہ لیتے ہیں اور غیر قانونی یا ان شرائط کی خلاف ورزی کرنے والا مواد ہٹاتے یا درست کرتے ہیں۔`,
 
       acceptance: 'شرائط کی قبولیت',
       acceptanceText:
@@ -359,7 +358,7 @@ export function TermsOfServiceContent() {
         'یہ شرائطِ استعمال جرمنی اور یورپی یونین کے قوانین کے تابع ہیں۔ کسی بھی تنازعے کا فیصلہ جرمنی کی عدالتوں میں ہوگا۔',
 
       contact: 'رابطہ',
-      contactText: `ان شرائطِ استعمال کے بارے میں سوالات کے لیے ${email} پر رابطہ کریں۔`,
+      contactText: `ان شرائطِ استعمال کے بارے میں سوالات کے لیے ${ltr(email)} پر رابطہ کریں۔`,
     },
     ps: {
       title: 'د کارونې شرایط',
@@ -368,14 +367,14 @@ export function TermsOfServiceContent() {
         'Ummah Flow ته ښه راغلاست. زموږ پلیټفارم ته په لاسرسي یا د هغه په کارولو سره، تاسو د دې شرایطو پابندي منئ. مهرباني وکړئ په دقت سره یې ولولئ.',
 
       operator: 'چلوونکی',
-      operatorText: `Ummah Flow د ${name} لخوا د یو شخصي فرد په توګه چلول کېږي، ${addr}، آلمان. بشپړ معلومات د حقوقي معلوماتو په پاڼه کې دي.`,
+      operatorText: `Ummah Flow د ${ltr(name)} لخوا د یو شخصي فرد په توګه چلول کېږي، ${ltr(LEGAL_ADDRESS_LINE)}، آلمان. بشپړ معلومات د حقوقي معلوماتو په پاڼه کې دي.`,
 
       halal: 'د حلال معلومات',
       halalText:
         'Ummah Flow یو لارښود دی. د لیستونو د حلال حالت، سندونه او نور جزئیات له خدمت وړاندې کوونکو، کاروونکو او عامه سرچینو څخه راځي. موږ دا نه تصدیقوو، نه یې معاینه کوو او نه یې تضمینوو چې کوم خدمت وړاندې کوونکی، محصول یا خواړه حلال دي. مخکې له دې چې پرې باور وکړئ، له خدمت وړاندې کوونکي یا د تصدیق ادارې سره یې وګورئ.',
 
       report: 'د غیرقانوني یا ناسمې منځپانګې راپور ورکول',
-      reportText: `د غیرقانوني یا ناسمې منځپانګې د راپور لپاره، په شمول د ناسمو حلال معلوماتو، د پاڼې له لینک او دلیل سره ${email} ته برېښنالیک ولیکئ. موږ هر راپور ګورو او هغه منځپانګه لرې کوو یا سموو چې غیرقانوني وي یا دا شرایط ماتوي.`,
+      reportText: `د غیرقانوني یا ناسمې منځپانګې د راپور لپاره، په شمول د ناسمو حلال معلوماتو، د پاڼې له لینک او دلیل سره ${ltr(email)} ته برېښنالیک ولیکئ. موږ هر راپور ګورو او هغه منځپانګه لرې کوو یا سموو چې غیرقانوني وي یا دا شرایط ماتوي.`,
 
       acceptance: 'د شرایطو منل',
       acceptanceText:
@@ -424,7 +423,7 @@ export function TermsOfServiceContent() {
         'دا شرایط د آلمان او اروپايي اتحادیې د قوانینو تابع دي. هره شخړه به د آلمان په محکمو کې حل کېږي.',
 
       contact: 'اړیکه',
-      contactText: `د دې شرایطو په اړه د پوښتنو لپاره ${email} ته اړیکه ونیسئ.`,
+      contactText: `د دې شرایطو په اړه د پوښتنو لپاره ${ltr(email)} ته اړیکه ونیسئ.`,
     },
   };
 
