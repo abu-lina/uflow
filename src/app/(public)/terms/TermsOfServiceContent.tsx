@@ -7,7 +7,8 @@ import { ContentSection } from '@/components/layout/ContentSection';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
-import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR, ltr } from '@/config/legalOperator';
+import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR } from '@/config/legalOperator';
+import { ltr } from '@/utils/bidi';
 
 export function TermsOfServiceContent() {
   const goBack = useBackOrFallback('/');

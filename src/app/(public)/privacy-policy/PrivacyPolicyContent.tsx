@@ -7,7 +7,8 @@ import { ContentSection } from '@/components/layout/ContentSection';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
-import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR, ltr } from '@/config/legalOperator';
+import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR } from '@/config/legalOperator';
+import { ltr } from '@/utils/bidi';
 
 export function PrivacyPolicyContent() {
   const goBack = useBackOrFallback('/');
@@ -57,8 +58,8 @@ export function PrivacyPolicyContent() {
       thirdPartyText:
         'We use the following providers. They process data on our behalf under a data processing agreement, except the map services, which your browser contacts directly.',
       thirdPartyList:
-        '• Supabase (database, login, file storage): Supabase, Inc., USA. Your data is stored in the EU (Frankfurt, Germany). Supabase staff or sub-processors outside the EU may access it; these transfers rely on Standard Contractual Clauses (SCCs). Supabase must tell us about a data breach within 48 hours. When a project is deleted, its backups are deleted within 30 days. Legal basis: Art. 6(1)(b) GDPR.\n' +
-        '• Hetzner Cloud (servers): Hetzner Online GmbH, Germany. Our servers are in Germany; no transfer outside the EU. Legal basis: Art. 6(1)(f) GDPR.\n' +
+        '• Supabase (database, login, file storage): Supabase, Inc., USA. Your data is stored in the EU (Frankfurt, Germany). Supabase staff or sub-processors outside the EU may access it; these transfers rely on Standard Contractual Clauses (SCCs). Supabase must tell us about a data breach within 48 hours. Legal basis: Art. 6(1)(b) GDPR.\n' +
+        '• Hetzner Cloud (servers): Hetzner Online GmbH, Germany. Our application servers are in Germany. Legal basis: Art. 6(1)(f) GDPR.\n' +
         '• Resend (email): a US company that sends sign-up, login and service emails. Emails are sent through Ireland, but Resend stores email metadata, logs and API records in the United States. Transfers rely on the EU-US Data Privacy Framework (DPF) and Standard Contractual Clauses (SCCs). Open and click tracking is off. Legal basis: Art. 6(1)(b) GDPR.\n' +
         '• Cloudflare (content delivery, DNS, protection against attacks): Cloudflare, Inc., USA. Every request to Ummah Flow passes through Cloudflare, which sees your IP address and request data. Data can be processed in the USA and other countries; there is no EU-only commitment. Transfers rely on the EU-US Data Privacy Framework (DPF), with Standard Contractual Clauses (SCCs) as a fallback. Legal basis: Art. 6(1)(f) GDPR.\n' +
         '• Plausible (visitor statistics): Plausible Insights OÜ, Estonia (EU), or our own Plausible installation. Plausible sets no cookies, stores no IP addresses and builds no user profiles; it only counts visits in total. Legal basis: Art. 6(1)(f) GDPR.\n' +
@@ -75,7 +76,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'How long we keep data',
       dataRetentionText: 'We keep your data:',
       dataRetentionList:
-        '• Account data and your content: as long as your account exists\n• After you delete your account: removed from the live database at once; backups are overwritten within 30 days\n• Consent records: as long as we need them to prove consent\n• Data the law requires us to keep: until the legal retention period ends',
+        '• Account data and your content: as long as your account exists\n• After you delete your account: removed from the live database at once\n• Consent records: as long as we need them to prove consent\n• Data the law requires us to keep: until the legal retention period ends',
 
       security: 'Security',
       securityText: 'We protect your data with:',
@@ -122,8 +123,8 @@ export function PrivacyPolicyContent() {
       thirdPartyText:
         'Wir nutzen folgende Dienstleister. Sie verarbeiten Daten in unserem Auftrag auf Grundlage eines Auftragsverarbeitungsvertrags, außer den Kartendiensten, die Ihr Browser direkt aufruft.',
       thirdPartyList:
-        '• Supabase (Datenbank, Anmeldung, Dateispeicher): Supabase, Inc., USA. Ihre Daten werden in der EU gespeichert (Frankfurt, Deutschland). Mitarbeitende oder Unterauftragnehmer von Supabase außerhalb der EU können darauf zugreifen; diese Übermittlungen stützen sich auf Standardvertragsklauseln (SCC). Supabase muss uns eine Datenpanne innerhalb von 48 Stunden melden. Wird ein Projekt gelöscht, werden seine Backups innerhalb von 30 Tagen gelöscht. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.\n' +
-        '• Hetzner Cloud (Server): Hetzner Online GmbH, Deutschland. Unsere Server stehen in Deutschland; keine Übermittlung außerhalb der EU. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.\n' +
+        '• Supabase (Datenbank, Anmeldung, Dateispeicher): Supabase, Inc., USA. Ihre Daten werden in der EU gespeichert (Frankfurt, Deutschland). Mitarbeitende oder Unterauftragnehmer von Supabase außerhalb der EU können darauf zugreifen; diese Übermittlungen stützen sich auf Standardvertragsklauseln (SCC). Supabase muss uns eine Datenpanne innerhalb von 48 Stunden melden. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.\n' +
+        '• Hetzner Cloud (Server): Hetzner Online GmbH, Deutschland. Unsere Anwendungsserver stehen in Deutschland. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.\n' +
         '• Resend (E-Mail): ein US-Unternehmen, das Registrierungs-, Anmelde- und Service-E-Mails versendet. E-Mails werden über Irland versendet, aber Resend speichert E-Mail-Metadaten, Protokolle und API-Daten in den USA. Die Übermittlung stützt sich auf das EU-US Data Privacy Framework (DPF) und Standardvertragsklauseln (SCC). Öffnungs- und Klick-Tracking ist ausgeschaltet. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.\n' +
         '• Cloudflare (Auslieferung von Inhalten, DNS, Schutz vor Angriffen): Cloudflare, Inc., USA. Jede Anfrage an Ummah Flow läuft über Cloudflare, das Ihre IP-Adresse und Anfragedaten sieht. Daten können in den USA und anderen Ländern verarbeitet werden; eine reine EU-Verarbeitung ist nicht zugesagt. Die Übermittlung stützt sich auf das EU-US Data Privacy Framework (DPF), ergänzend auf Standardvertragsklauseln (SCC). Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.\n' +
         '• Plausible (Besucherstatistik): Plausible Insights OÜ, Estland (EU), oder unsere eigene Plausible-Installation. Plausible setzt keine Cookies, speichert keine IP-Adressen und bildet keine Nutzerprofile; es zählt nur Besuche insgesamt. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO.\n' +
@@ -140,7 +141,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'Wie lange wir Daten speichern',
       dataRetentionText: 'Wir speichern Ihre Daten:',
       dataRetentionList:
-        '• Kontodaten und Ihre Inhalte: solange Ihr Konto besteht\n• Nach Löschung Ihres Kontos: sofort aus der Live-Datenbank entfernt; Backups werden innerhalb von 30 Tagen überschrieben\n• Einwilligungsnachweise: solange wir sie als Nachweis brauchen\n• Gesetzlich aufzubewahrende Daten: bis zum Ende der gesetzlichen Frist',
+        '• Kontodaten und Ihre Inhalte: solange Ihr Konto besteht\n• Nach Löschung Ihres Kontos: sofort aus der Live-Datenbank entfernt\n• Einwilligungsnachweise: solange wir sie als Nachweis brauchen\n• Gesetzlich aufzubewahrende Daten: bis zum Ende der gesetzlichen Frist',
 
       security: 'Sicherheit',
       securityText: 'Wir schützen Ihre Daten durch:',
@@ -187,8 +188,8 @@ export function PrivacyPolicyContent() {
       thirdPartyText:
         'نستخدم مقدمي الخدمات التاليين. يعالجون البيانات نيابةً عنا بموجب اتفاقية معالجة بيانات، باستثناء خدمات الخرائط التي يتصل بها متصفحك مباشرة.',
       thirdPartyList:
-        '• Supabase (قاعدة البيانات وتسجيل الدخول وتخزين الملفات): Supabase, Inc.، الولايات المتحدة. تُخزَّن بياناتك في الاتحاد الأوروبي (Frankfurt، ألمانيا). قد يصل إليها موظفو Supabase أو معالجون فرعيون خارج الاتحاد الأوروبي؛ وتستند هذه النقلات إلى البنود التعاقدية القياسية (SCC). يجب على Supabase إبلاغنا بأي خرق للبيانات خلال 48 ساعة. عند حذف مشروع، تُحذف نسخه الاحتياطية خلال 30 يومًا. الأساس القانوني: المادة 6(1)(b) من GDPR.\n' +
-        '• Hetzner Cloud (الخوادم): Hetzner Online GmbH، ألمانيا. خوادمنا في ألمانيا؛ لا يوجد نقل خارج الاتحاد الأوروبي. الأساس القانوني: المادة 6(1)(f) من GDPR.\n' +
+        '• Supabase (قاعدة البيانات وتسجيل الدخول وتخزين الملفات): Supabase, Inc.، الولايات المتحدة. تُخزَّن بياناتك في الاتحاد الأوروبي (Frankfurt، ألمانيا). قد يصل إليها موظفو Supabase أو معالجون فرعيون خارج الاتحاد الأوروبي؛ وتستند هذه النقلات إلى البنود التعاقدية القياسية (SCC). يجب على Supabase إبلاغنا بأي خرق للبيانات خلال 48 ساعة. الأساس القانوني: المادة 6(1)(b) من GDPR.\n' +
+        '• Hetzner Cloud (الخوادم): Hetzner Online GmbH، ألمانيا. خوادم التطبيق لدينا في ألمانيا. الأساس القانوني: المادة 6(1)(f) من GDPR.\n' +
         '• Resend (البريد الإلكتروني): شركة أمريكية ترسل رسائل التسجيل وتسجيل الدخول والخدمة. تُرسل الرسائل عبر أيرلندا، لكن Resend تخزن بيانات الرسائل الوصفية والسجلات وسجلات API في الولايات المتحدة. يستند النقل إلى إطار خصوصية البيانات بين الاتحاد الأوروبي والولايات المتحدة (DPF) والبنود التعاقدية القياسية (SCC). تتبع فتح الرسائل والنقرات معطّل. الأساس القانوني: المادة 6(1)(b) من GDPR.\n' +
         '• Cloudflare (توصيل المحتوى وDNS والحماية من الهجمات): Cloudflare, Inc.، الولايات المتحدة. يمر كل طلب إلى Ummah Flow عبر Cloudflare، التي ترى عنوان IP الخاص بك وبيانات الطلب. قد تُعالج البيانات في الولايات المتحدة ودول أخرى؛ ولا يوجد التزام بالمعالجة داخل الاتحاد الأوروبي فقط. يستند النقل إلى إطار خصوصية البيانات (DPF)، مع البنود التعاقدية القياسية (SCC) كبديل. الأساس القانوني: المادة 6(1)(f) من GDPR.\n' +
         '• Plausible (إحصاءات الزوار): Plausible Insights OÜ، إستونيا (الاتحاد الأوروبي)، أو نسخة Plausible الخاصة بنا. لا يضع Plausible ملفات تعريف ارتباط، ولا يخزن عناوين IP، ولا ينشئ ملفات تعريف للمستخدمين؛ بل يحسب الزيارات بشكل إجمالي فقط. الأساس القانوني: المادة 6(1)(f) من GDPR.\n' +
@@ -205,7 +206,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'مدة الاحتفاظ بالبيانات',
       dataRetentionText: 'نحتفظ ببياناتك:',
       dataRetentionList:
-        '• بيانات الحساب ومحتواك: طالما أن حسابك موجود\n• بعد حذف حسابك: تُزال فورًا من قاعدة البيانات الحية؛ وتُستبدل النسخ الاحتياطية خلال 30 يومًا\n• سجلات الموافقة: طالما احتجنا إليها لإثبات الموافقة\n• البيانات التي يلزمنا القانون بحفظها: حتى انتهاء مدة الحفظ القانونية',
+        '• بيانات الحساب ومحتواك: طالما أن حسابك موجود\n• بعد حذف حسابك: تُزال فورًا من قاعدة البيانات الحية\n• سجلات الموافقة: طالما احتجنا إليها لإثبات الموافقة\n• البيانات التي يلزمنا القانون بحفظها: حتى انتهاء مدة الحفظ القانونية',
 
       security: 'الأمان',
       securityText: 'نحمي بياناتك من خلال:',
@@ -252,8 +253,8 @@ export function PrivacyPolicyContent() {
       thirdPartyText:
         'Aşağıdaki sağlayıcıları kullanıyoruz. Tarayıcınızın doğrudan bağlandığı harita hizmetleri dışında, verileri bir veri işleme sözleşmesi kapsamında bizim adımıza işlerler.',
       thirdPartyList:
-        "• Supabase (veritabanı, giriş, dosya depolama): Supabase, Inc., ABD. Verileriniz AB'de saklanır (Frankfurt, Almanya). AB dışındaki Supabase çalışanları veya alt işleyiciler verilere erişebilir; bu aktarımlar Standart Sözleşme Maddelerine (SCC) dayanır. Supabase bir veri ihlalini bize 48 saat içinde bildirmek zorundadır. Bir proje silindiğinde yedekleri 30 gün içinde silinir. Hukuki dayanak: GDPR Madde 6(1)(b).\n" +
-        "• Hetzner Cloud (sunucular): Hetzner Online GmbH, Almanya. Sunucularımız Almanya'dadır; AB dışına aktarım yoktur. Hukuki dayanak: GDPR Madde 6(1)(f).\n" +
+        "• Supabase (veritabanı, giriş, dosya depolama): Supabase, Inc., ABD. Verileriniz AB'de saklanır (Frankfurt, Almanya). AB dışındaki Supabase çalışanları veya alt işleyiciler verilere erişebilir; bu aktarımlar Standart Sözleşme Maddelerine (SCC) dayanır. Supabase bir veri ihlalini bize 48 saat içinde bildirmek zorundadır. Hukuki dayanak: GDPR Madde 6(1)(b).\n" +
+        "• Hetzner Cloud (sunucular): Hetzner Online GmbH, Almanya. Uygulama sunucularımız Almanya'dadır. Hukuki dayanak: GDPR Madde 6(1)(f).\n" +
         "• Resend (e-posta): kayıt, giriş ve hizmet e-postalarını gönderen bir ABD şirketi. E-postalar İrlanda üzerinden gönderilir, ancak Resend e-posta meta verilerini, kayıtları ve API kayıtlarını ABD'de saklar. Aktarımlar AB-ABD Veri Gizliliği Çerçevesine (DPF) ve Standart Sözleşme Maddelerine (SCC) dayanır. Açılma ve tıklama takibi kapalıdır. Hukuki dayanak: GDPR Madde 6(1)(b).\n" +
         "• Cloudflare (içerik dağıtımı, DNS, saldırılara karşı koruma): Cloudflare, Inc., ABD. Ummah Flow'a yapılan her istek Cloudflare üzerinden geçer; Cloudflare IP adresinizi ve istek verilerini görür. Veriler ABD'de ve diğer ülkelerde işlenebilir; yalnızca AB içinde işleme taahhüdü yoktur. Aktarımlar AB-ABD Veri Gizliliği Çerçevesine (DPF), yedek olarak Standart Sözleşme Maddelerine (SCC) dayanır. Hukuki dayanak: GDPR Madde 6(1)(f).\n" +
         '• Plausible (ziyaretçi istatistikleri): Plausible Insights OÜ, Estonya (AB) veya kendi Plausible kurulumumuz. Plausible çerez kullanmaz, IP adresi saklamaz ve kullanıcı profili oluşturmaz; yalnızca toplam ziyaretleri sayar. Hukuki dayanak: GDPR Madde 6(1)(f).\n' +
@@ -270,7 +271,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'Verileri ne kadar saklıyoruz',
       dataRetentionText: 'Verilerinizi şu süre saklarız:',
       dataRetentionList:
-        '• Hesap verileri ve içeriğiniz: hesabınız var olduğu sürece\n• Hesabınızı sildikten sonra: canlı veritabanından hemen kaldırılır; yedeklerin üzerine 30 gün içinde yazılır\n• Onay kayıtları: onayı kanıtlamak için gerektiği sürece\n• Yasanın saklamamızı gerektirdiği veriler: yasal saklama süresi bitene kadar',
+        '• Hesap verileri ve içeriğiniz: hesabınız var olduğu sürece\n• Hesabınızı sildikten sonra: canlı veritabanından hemen kaldırılır\n• Onay kayıtları: onayı kanıtlamak için gerektiği sürece\n• Yasanın saklamamızı gerektirdiği veriler: yasal saklama süresi bitene kadar',
 
       security: 'Güvenlik',
       securityText: 'Verilerinizi şunlarla koruyoruz:',
@@ -317,8 +318,8 @@ export function PrivacyPolicyContent() {
       thirdPartyText:
         'ہم درج ذیل فراہم کنندگان استعمال کرتے ہیں۔ وہ ڈیٹا پروسیسنگ معاہدے کے تحت ہماری طرف سے ڈیٹا پروسیس کرتے ہیں، سوائے نقشے کی سروسز کے، جن سے آپ کا براؤزر براہ راست رابطہ کرتا ہے۔',
       thirdPartyList:
-        '• Supabase (ڈیٹا بیس، لاگ ان، فائل اسٹوریج): Supabase, Inc.، امریکہ۔ آپ کا ڈیٹا یورپی یونین میں (Frankfurt، جرمنی) محفوظ ہوتا ہے۔ یورپی یونین سے باہر Supabase کا عملہ یا ذیلی پروسیسرز اس تک رسائی حاصل کر سکتے ہیں؛ یہ منتقلیاں معیاری معاہداتی شقوں (SCC) پر مبنی ہیں۔ Supabase کو ڈیٹا کی خلاف ورزی کی اطلاع ہمیں 48 گھنٹوں کے اندر دینی ہوتی ہے۔ پروجیکٹ حذف ہونے پر اس کے بیک اپ 30 دن کے اندر حذف ہو جاتے ہیں۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(b)۔\n' +
-        '• Hetzner Cloud (سرورز): Hetzner Online GmbH، جرمنی۔ ہمارے سرورز جرمنی میں ہیں؛ یورپی یونین سے باہر کوئی منتقلی نہیں۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔\n' +
+        '• Supabase (ڈیٹا بیس، لاگ ان، فائل اسٹوریج): Supabase, Inc.، امریکہ۔ آپ کا ڈیٹا یورپی یونین میں (Frankfurt، جرمنی) محفوظ ہوتا ہے۔ یورپی یونین سے باہر Supabase کا عملہ یا ذیلی پروسیسرز اس تک رسائی حاصل کر سکتے ہیں؛ یہ منتقلیاں معیاری معاہداتی شقوں (SCC) پر مبنی ہیں۔ Supabase کو ڈیٹا کی خلاف ورزی کی اطلاع ہمیں 48 گھنٹوں کے اندر دینی ہوتی ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(b)۔\n' +
+        '• Hetzner Cloud (سرورز): Hetzner Online GmbH، جرمنی۔ ہمارے ایپلیکیشن سرورز جرمنی میں ہیں۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔\n' +
         '• Resend (ای میل): ایک امریکی کمپنی جو سائن اپ، لاگ ان اور سروس ای میلز بھیجتی ہے۔ ای میلز آئرلینڈ کے راستے بھیجی جاتی ہیں، لیکن Resend ای میل میٹا ڈیٹا، لاگز اور API ریکارڈز امریکہ میں محفوظ کرتی ہے۔ منتقلی EU-US ڈیٹا پرائیویسی فریم ورک (DPF) اور معیاری معاہداتی شقوں (SCC) پر مبنی ہے۔ ای میل کھولنے اور کلک کی ٹریکنگ بند ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(b)۔\n' +
         '• Cloudflare (مواد کی ترسیل، DNS، حملوں سے تحفظ): Cloudflare, Inc.، امریکہ۔ Ummah Flow کو ہر درخواست Cloudflare سے گزرتی ہے، جو آپ کا IP ایڈریس اور درخواست کا ڈیٹا دیکھتا ہے۔ ڈیٹا امریکہ اور دوسرے ممالک میں پروسیس ہو سکتا ہے؛ صرف یورپی یونین میں پروسیسنگ کا کوئی وعدہ نہیں۔ منتقلی EU-US ڈیٹا پرائیویسی فریم ورک (DPF) پر، اور متبادل کے طور پر معیاری معاہداتی شقوں (SCC) پر مبنی ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔\n' +
         '• Plausible (وزیٹر کے اعداد و شمار): Plausible Insights OÜ، ایسٹونیا (یورپی یونین)، یا ہماری اپنی Plausible تنصیب۔ Plausible کوئی کوکیز نہیں لگاتا، IP ایڈریس محفوظ نہیں کرتا اور صارف پروفائل نہیں بناتا؛ یہ صرف کل وزٹس گنتا ہے۔ قانونی بنیاد: GDPR آرٹیکل 6(1)(f)۔\n' +
@@ -335,7 +336,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'ہم ڈیٹا کتنی دیر رکھتے ہیں',
       dataRetentionText: 'ہم آپ کا ڈیٹا رکھتے ہیں:',
       dataRetentionList:
-        '• اکاؤنٹ کا ڈیٹا اور آپ کا مواد: جب تک آپ کا اکاؤنٹ موجود ہے\n• اکاؤنٹ حذف کرنے کے بعد: لائیو ڈیٹا بیس سے فوراً ہٹا دیا جاتا ہے؛ بیک اپ 30 دن کے اندر اوور رائٹ ہو جاتے ہیں\n• رضامندی کے ریکارڈ: جب تک رضامندی ثابت کرنے کے لیے ضروری ہوں\n• وہ ڈیٹا جو قانون کے تحت رکھنا لازم ہے: قانونی مدت ختم ہونے تک',
+        '• اکاؤنٹ کا ڈیٹا اور آپ کا مواد: جب تک آپ کا اکاؤنٹ موجود ہے\n• اکاؤنٹ حذف کرنے کے بعد: لائیو ڈیٹا بیس سے فوراً ہٹا دیا جاتا ہے\n• رضامندی کے ریکارڈ: جب تک رضامندی ثابت کرنے کے لیے ضروری ہوں\n• وہ ڈیٹا جو قانون کے تحت رکھنا لازم ہے: قانونی مدت ختم ہونے تک',
 
       security: 'سیکیورٹی',
       securityText: 'ہم آپ کے ڈیٹا کی حفاظت ان طریقوں سے کرتے ہیں:',
@@ -382,8 +383,8 @@ export function PrivacyPolicyContent() {
       thirdPartyText:
         'موږ لاندې خدمت وړاندې کوونکي کاروو. دوی د معلوماتو د پروسس تړون له مخې زموږ په استازیتوب معلومات پروسس کوي، پرته د نقشې له خدماتو چې ستاسو براوزر ورسره مستقیم اړیکه نیسي.',
       thirdPartyList:
-        '• Supabase (ډیټابیس، ننوتل، د فایلونو ساتنه): Supabase, Inc.، امریکا. ستاسو معلومات په اروپايي اتحادیه کې (Frankfurt، آلمان) ساتل کېږي. له اروپايي اتحادیې بهر د Supabase کارکوونکي یا فرعي پروسس کوونکي ورته لاسرسی موندلی شي؛ دا لېږدونه د معیاري تړوني بندونو (SCC) پر بنسټ دي. Supabase باید د معلوماتو د سرغړونې په اړه موږ ته په 48 ساعتونو کې خبر راکړي. کله چې یوه پروژه ړنګه شي، د هغې بیک اپونه په 30 ورځو کې ړنګېږي. قانوني بنسټ: د GDPR 6(1)(b) ماده.\n' +
-        '• Hetzner Cloud (سرورونه): Hetzner Online GmbH، آلمان. زموږ سرورونه په آلمان کې دي؛ له اروپايي اتحادیې بهر هېڅ لېږد نشته. قانوني بنسټ: د GDPR 6(1)(f) ماده.\n' +
+        '• Supabase (ډیټابیس، ننوتل، د فایلونو ساتنه): Supabase, Inc.، امریکا. ستاسو معلومات په اروپايي اتحادیه کې (Frankfurt، آلمان) ساتل کېږي. له اروپايي اتحادیې بهر د Supabase کارکوونکي یا فرعي پروسس کوونکي ورته لاسرسی موندلی شي؛ دا لېږدونه د معیاري تړوني بندونو (SCC) پر بنسټ دي. Supabase باید د معلوماتو د سرغړونې په اړه موږ ته په 48 ساعتونو کې خبر راکړي. قانوني بنسټ: د GDPR 6(1)(b) ماده.\n' +
+        '• Hetzner Cloud (سرورونه): Hetzner Online GmbH، آلمان. زموږ د اپلیکیشن سرورونه په آلمان کې دي. قانوني بنسټ: د GDPR 6(1)(f) ماده.\n' +
         '• Resend (برېښنالیک): یو امریکایي شرکت چې د نوم لیکنې، ننوتلو او خدمت برېښنالیکونه لېږي. برېښنالیکونه د آیرلینډ له لارې لېږل کېږي، خو Resend د برېښنالیک میټاډیټا، لاګونه او د API ریکارډونه په امریکا کې ساتي. لېږد د اروپايي اتحادیې او امریکا د معلوماتو د محرمیت چوکاټ (DPF) او معیاري تړوني بندونو (SCC) پر بنسټ دی. د برېښنالیک پرانیستلو او کلیک تعقیب بند دی. قانوني بنسټ: د GDPR 6(1)(b) ماده.\n' +
         '• Cloudflare (د منځپانګې رسول، DNS، له بریدونو ساتنه): Cloudflare, Inc.، امریکا. Ummah Flow ته هره غوښتنه له Cloudflare څخه تېرېږي، چې ستاسو IP پته او د غوښتنې معلومات ویني. معلومات کېدای شي په امریکا او نورو هېوادونو کې پروسس شي؛ یوازې په اروپايي اتحادیه کې د پروسس هېڅ ژمنه نشته. لېږد د معلوماتو د محرمیت چوکاټ (DPF) پر بنسټ دی، او د بدیل په توګه د معیاري تړوني بندونو (SCC) پر بنسټ. قانوني بنسټ: د GDPR 6(1)(f) ماده.\n' +
         '• Plausible (د لیدونکو احصایې): Plausible Insights OÜ، استونیا (اروپايي اتحادیه)، یا زموږ خپل Plausible نصب. Plausible هېڅ کوکیز نه ږدي، IP پتې نه ساتي او د کاروونکو پروفایلونه نه جوړوي؛ یوازې ټول لیدنې شمېري. قانوني بنسټ: د GDPR 6(1)(f) ماده.\n' +
@@ -400,7 +401,7 @@ export function PrivacyPolicyContent() {
       dataRetention: 'موږ معلومات څومره وخت ساتو',
       dataRetentionText: 'موږ ستاسو معلومات ساتو:',
       dataRetentionList:
-        '• د حساب معلومات او ستاسو منځپانګه: تر هغه چې ستاسو حساب شتون ولري\n• د حساب له ړنګولو وروسته: سمدستي له ژوندي ډیټابیس څخه لرې کېږي؛ بیک اپونه په 30 ورځو کې بیا لیکل کېږي\n• د رضایت ریکارډونه: تر هغه چې د رضایت د ثبوت لپاره اړین وي\n• هغه معلومات چې قانون یې ساتل لازمي کوي: د قانوني مودې تر پایه',
+        '• د حساب معلومات او ستاسو منځپانګه: تر هغه چې ستاسو حساب شتون ولري\n• د حساب له ړنګولو وروسته: سمدستي له ژوندي ډیټابیس څخه لرې کېږي\n• د رضایت ریکارډونه: تر هغه چې د رضایت د ثبوت لپاره اړین وي\n• هغه معلومات چې قانون یې ساتل لازمي کوي: د قانوني مودې تر پایه',
 
       security: 'امنیت',
       securityText: 'موږ ستاسو معلومات په دې ډول ساتو:',

@@ -8,6 +8,7 @@ import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 import { LEGAL_ADDRESS_LINE, LEGAL_OPERATOR } from '@/config/legalOperator';
+import { ltr } from '@/utils/bidi';
 
 export function ImpressumContent() {
   const goBack = useBackOrFallback('/');
@@ -141,7 +142,7 @@ export function ImpressumContent() {
                   {langContent.address}
                 </p>
                 <p className="whitespace-pre-line text-base leading-6 text-content">
-                  {`${street}\n${city}\n${langContent.country}`}
+                  {`${ltr(street)}\n${ltr(city)}\n${langContent.country}`}
                 </p>
               </div>
 
@@ -179,7 +180,7 @@ export function ImpressumContent() {
                 </p>
                 <p className="text-base leading-6 text-content">
                   {langContent.responsibleText} <span className="font-medium">{name}</span>,{' '}
-                  {LEGAL_ADDRESS_LINE}
+                  {ltr(LEGAL_ADDRESS_LINE)}
                 </p>
               </div>
             </div>
