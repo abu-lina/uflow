@@ -27,8 +27,8 @@ import { spawnTestTimeoutMs } from './helpers/timeout';
 
 const ciWorkflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 const laneGuide = readFileSync(new URL('../../docs/agents/lane.md', import.meta.url), 'utf8');
-const repoGitignore = readFileSync(new URL('../../.gitignore', import.meta.url), 'utf8');
 const foremanGuide = readFileSync(new URL('../../docs/agents/foreman.md', import.meta.url), 'utf8');
+const repoGitignore = readFileSync(new URL('../../.gitignore', import.meta.url), 'utf8');
 
 const createLintStubs = (fixture: string) => {
   const bin = join(fixture, 'bin');
@@ -813,6 +813,7 @@ esac
 
     it('when reviewers write to .review-results/ or .impeccable/review/, git status shows no untracked files', () => {
       withFixture('lane-review-ignored-', (fixture) => {
+        // OPEN keeps the worktree in place so its status can be read.
         const { dir } = runLaneDone(fixture, writeReviewOutput, { prState: 'OPEN' });
 
         expect(git(dir, 'status', '--porcelain', '--untracked-files=all')).toBe('');
