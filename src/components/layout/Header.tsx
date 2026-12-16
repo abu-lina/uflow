@@ -246,7 +246,19 @@ export function Header() {
                 <Plus aria-hidden="true" className="h-icon-sm w-icon-sm" />
               </Link>
               {loading ? (
-                <div className="flex h-10 w-24 animate-pulse items-center justify-center rounded-xl bg-neutral-100" />
+                // Sized by the real Login/Register labels so the grid, and the tabs in it,
+                // do not shift when auth resolves (#1113).
+                <div
+                  aria-hidden="true"
+                  className="flex h-10 animate-pulse items-center gap-4 rounded-xl bg-neutral-100 font-inter-tight"
+                >
+                  <span className="invisible border px-5 text-base font-medium">
+                    {t('navigation.login')}
+                  </span>
+                  <span className="invisible px-5 text-base font-medium">
+                    {t('navigation.register')}
+                  </span>
+                </div>
               ) : user ? (
                 <>
                   <div ref={dropdownRef} className="relative">
@@ -347,7 +359,7 @@ export function Header() {
                   />
                 ) : undefined
               }
-              className="!w-[800px] !shadow-none"
+              className="w-full max-w-[800px] !shadow-none"
               onClearSearch={handleClearSearch}
               onLocationChange={handleLocationChange}
               onSearchSubmit={handleSearchSubmit}
