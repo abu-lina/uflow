@@ -133,12 +133,14 @@ BEGIN
   -- The owner can still delete an old endorsement row, and it does not lower a count it never raised.
   PERFORM set_config('role', 'postgres', true);
   ALTER TABLE public.badge_confirmations DISABLE TRIGGER trigger_update_confirmation_count;
-  INSERT INTO public.badge_confirmations (provider_badge_id, user_id) VALUES (v_badge, pg_temp.u(1));
+  INSERT INTO public.badge_confirmations (provider_badge_id, user_id) VALUES (v_badge, pg_temp.u(1)), (v_badge, pg_temp.u(2));
   ALTER TABLE public.badge_confirmations ENABLE TRIGGER trigger_update_confirmation_count;
   PERFORM pg_temp.as_user(pg_temp.u(4));
   PERFORM pg_temp.expect_rows(format(v_endorse, v_badge, pg_temp.u(4)), 1);
-  PERFORM pg_temp.as_user(pg_temp.u(1));
-  PERFORM pg_temp.expect_rows(format(v_withdraw, v_badge, pg_temp.u(1)), 1);
+  FOREACH n IN ARRAY ARRAY[1, 2] LOOP
+    PERFORM pg_temp.as_user(pg_temp.u(n));
+    PERFORM pg_temp.expect_rows(format(v_withdraw, v_badge, pg_temp.u(n)), 1);
+  END LOOP;
   PERFORM pg_temp.expect_badge(1, 'SELF_DECLARED', 'owner deletes old row');
   PERFORM pg_temp.as_user(pg_temp.u(4));
   PERFORM pg_temp.expect_rows(format(v_withdraw, v_badge, pg_temp.u(4)), 1);
@@ -190,6 +192,11 @@ BEGIN
   IF has_function_privilege('anon', 'public.update_confirmation_count()', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.update_confirmation_count()', 'EXECUTE') THEN
     RAISE EXCEPTION '#1150 check failed: anon or authenticated can execute update_confirmation_count';
+  END IF;
+  -- TRUNCATE skips RLS and the count trigger.
+  IF has_table_privilege('anon', 'public.badge_confirmations', 'TRUNCATE')
+     OR has_table_privilege('authenticated', 'public.badge_confirmations', 'TRUNCATE') THEN
+    RAISE EXCEPTION '#1150 check failed: anon or authenticated can TRUNCATE badge_confirmations';
   END IF;
 
   RAISE NOTICE '#1150 endorsement checks: all passed';
