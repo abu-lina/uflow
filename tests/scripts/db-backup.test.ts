@@ -34,8 +34,8 @@ const stubs: Record<string, string> = {
 printf 'pg_dump %s\\n' "$*" >> "$STUB_LOG"
 printf 'pg_dump-env PGPASSWORD=%s PGSSLMODE=%s PGSSLROOTCERT=%s PGCONNECT_TIMEOUT=%s PGSSLKEY=%s SUPABASE_DB_URL=%s\\n' \\
   "$PGPASSWORD" "$PGSSLMODE" "$PGSSLROOTCERT" "$PGCONNECT_TIMEOUT" "$PGSSLKEY" "$SUPABASE_DB_URL" >> "$STUB_LOG"
-if [ -n "$PG_DUMP_HANG" ]; then exec sleep 30; fi
-if [ -n "$PG_DUMP_FAIL" ]; then echo 'pg_dump: error: connection failed' >&2; exit 1; fi
+if [ -n "$STUB_DUMP_HANG" ]; then exec sleep 30; fi
+if [ -n "$STUB_DUMP_FAIL" ]; then echo 'pg_dump: error: connection failed' >&2; exit 1; fi
 printf '${PLAINTEXT}\\n'
 `,
   // Fake encryption: a header plus base64, so the plaintext marker cannot appear in the output.
@@ -69,7 +69,9 @@ alarm $t; waitpid($pid, 0); alarm 0;
 exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
 `;
 const hasTimeout =
-  spawnSync('sh', ['-c', 'command -v timeout'], { env: { PATH: '/usr/bin:/bin' } }).status === 0;
+  spawnSync('sh', ['-c', 'command -v timeout'], {
+    env: { NODE_ENV: 'test', PATH: '/usr/bin:/bin' },
+  }).status === 0;
 
 const fixtures: string[] = [];
 afterEach(() => {
@@ -236,7 +238,7 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
 
     it('never logs the connection URL or password, on refusal or on pg_dump failure', () => {
       const refused = run(setup(), { SUPABASE_DB_URL: `${DIRECT_URL}?host=x` });
-      const failed = run(setup(), { PG_DUMP_FAIL: '1' });
+      const failed = run(setup(), { STUB_DUMP_FAIL: '1' });
       for (const result of [refused, failed]) {
         expect(result.status).not.toBe(0);
         expect(result.output).not.toContain(PASSWORD);
@@ -288,7 +290,7 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
       const fx = setup();
       seed(fx);
       const started = Date.now();
-      const result = run(fx, { PG_DUMP_HANG: '1', BACKUP_DUMP_TIMEOUT: '1' });
+      const result = run(fx, { STUB_DUMP_HANG: '1', BACKUP_DUMP_TIMEOUT: '1' });
       expect(Date.now() - started).toBeLessThan(20_000);
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain('BACKUP FAILED: database dump timed out after 1 s');
@@ -440,7 +442,7 @@ describe('db backup script (#1131)', { timeout: spawnTestTimeoutMs }, () => {
     it('deletes nothing when the dump fails, and leaves no partial file', () => {
       const fx = setup();
       seed(fx);
-      const result = run(fx, { PG_DUMP_FAIL: '1' });
+      const result = run(fx, { STUB_DUMP_FAIL: '1' });
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain('BACKUP FAILED: database dump failed (pg_dump exit 1)');
       expect(dumps(fx.backupDir)).toHaveLength(16);
@@ -507,7 +509,7 @@ exit 128
 
     it('logs BACKUP FAILED to stderr and syslog on failure', () => {
       const fx = setup();
-      const result = run(fx, { PG_DUMP_FAIL: '1' });
+      const result = run(fx, { STUB_DUMP_FAIL: '1' });
       expect(result.stderr).toMatch(/BACKUP FAILED/);
       expect(result.log).toMatch(/^logger .*BACKUP FAILED/m);
     });
@@ -541,7 +543,7 @@ exit 128
     });
 
     it('does not ping after a failed run or when unset', () => {
-      const failed = run(setup(), { HEARTBEAT_URL: HEARTBEAT, PG_DUMP_FAIL: '1' });
+      const failed = run(setup(), { HEARTBEAT_URL: HEARTBEAT, STUB_DUMP_FAIL: '1' });
       const unset = run(setup());
       expect(failed.log).not.toContain('curl ');
       expect(unset.status, unset.output).toBe(0);
