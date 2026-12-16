@@ -39,7 +39,7 @@ async function openPage(page: Page, path: string, width: number, locale = 'en') 
 
 // Wheel over the page content, below the header, so the page's own scroller moves.
 async function wheel(page: Page, deltaY: number, x?: number) {
-  const { width, height } = page.viewportSize()!;
+  const { width, height } = page.viewportSize() ?? { width: 768, height: 700 };
   await page.mouse.move(x ?? width / 2, height - 150);
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, deltaY / 4);
 }
@@ -98,7 +98,7 @@ test.describe('desktop header hides on scroll between 768 and 1279px (#1123)', (
     const trigger = header.locator('button[aria-expanded]').first();
     await trigger.click();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await wheel(page, 600, page.viewportSize()!.width - 40);
+    await wheel(page, 600, (page.viewportSize()?.width ?? 768) - 40);
     await page.waitForTimeout(500);
     await expectShown(header);
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
