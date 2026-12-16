@@ -64,7 +64,8 @@ const setup = () => {
 type Fixture = ReturnType<typeof setup>;
 
 const run = (fx: Fixture, env: Record<string, string | undefined> = {}) => {
-  const fullEnv: Record<string, string> = {
+  const fullEnv: NodeJS.ProcessEnv = {
+    NODE_ENV: 'test',
     PATH: `${fx.bin}:/usr/bin:/bin`,
     HOME: fx.root,
     STUB_LOG: fx.log,
