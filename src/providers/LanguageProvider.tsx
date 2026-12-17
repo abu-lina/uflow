@@ -123,7 +123,8 @@ interface LanguageContextType {
   setLanguage: (lang: Language) => void;
   /** True while a picked lazy catalogue (ar, tr, ur, ps) is loading. */
   isLoading: boolean;
-  /** The last picked language whose catalogue failed to load; cleared on the next pick. */
+  /** The last language picked in the UI whose catalogue failed to load (never set by
+   *  page-load failures); cleared on the next language change. */
   failedLanguage: Language | null;
   t: (key: string, variables?: Record<string, string | number>) => string;
 }
@@ -143,14 +144,23 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   const tRef = useRef<LanguageContextType['t']>((key) => key);
 
   // Shows `lang` only once its catalogue is loaded; until then the current language stays.
-  // `manual` = a pick from the UI: persist on success, toast on failure.
-  const applyLanguage = useCallback((lang: Language, manual: boolean) => {
+  // `source`: 'pick' = from the UI (loading flag, persist, toast on failure); 'detected' =
+  // from the browser (persist once loaded); 'saved' = already stored (a failure keeps it
+  // saved so the next visit tries again).
+  const applyLanguage = useCallback((lang: Language, source: 'pick' | 'detected' | 'saved') => {
     const request = ++requestRef.current;
+    const manual = source === 'pick';
     setFailedLanguage(null);
     const show = () => {
       setLanguageState(lang);
+      if (source === 'saved') return;
       // localStorage only (no cookies), so no cookie consent is needed under GDPR.
-      if (manual) localStorage.setItem('preferred-language', lang);
+      try {
+        localStorage.setItem('preferred-language', lang);
+      } catch (error) {
+        // Private mode or a full quota: the language still applies for this visit.
+        console.warn('Could not save the language preference:', error);
+      }
     };
 
     if (getTranslations(lang) !== undefined) {
@@ -160,22 +170,32 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     }
 
     setIsLoading(manual);
-    loadTranslations(lang)
-      .then(() => {
+    // Two-argument then: an error inside show() is not a load failure.
+    loadTranslations(lang).then(
+      () => {
         if (request !== requestRef.current) return;
         setIsLoading(false);
         show();
-      })
-      .catch((error) => {
+      },
+      (error) => {
         console.warn(`Failed to load "${lang}" translations:`, error);
         if (request !== requestRef.current) return;
         setIsLoading(false);
-        // A failed page-load language stays saved so the next visit tries again.
         if (!manual) return;
         setFailedLanguage(lang);
-        toast.error(tRef.current('language.loadFailed'));
-      });
+        // Stable id: repeated failures replace the toast instead of stacking.
+        toast.error(tRef.current('language.loadFailed'), { id: 'language-load-failed' });
+      },
+    );
   }, []);
+
+  // Results that arrive after unmount are dropped like any stale request.
+  useEffect(
+    () => () => {
+      requestRef.current += 1;
+    },
+    [],
+  );
 
   const setLanguage = useCallback(
     (lang: Language) => {
@@ -183,7 +203,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
         console.warn(`Invalid language code: ${lang}. Falling back to 'de'.`);
         lang = 'de';
       }
-      applyLanguage(lang, true);
+      applyLanguage(lang, 'pick');
     },
     [applyLanguage],
   );
@@ -197,13 +217,11 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     const savedLanguage = localStorage.getItem('preferred-language');
 
     if (isValidLanguage(savedLanguage)) {
-      applyLanguage(savedLanguage, false);
+      applyLanguage(savedLanguage, 'saved');
       return;
     }
 
-    const detectedLang = detectLanguage();
-    localStorage.setItem('preferred-language', detectedLang);
-    applyLanguage(detectedLang, false);
+    applyLanguage(detectLanguage(), 'detected');
   }, [applyLanguage]);
 
   useEffect(() => {

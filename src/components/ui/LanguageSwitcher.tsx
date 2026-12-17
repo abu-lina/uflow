@@ -88,21 +88,30 @@ export function LanguageSwitcher({ className = '', variant = 'dropdown' }: Langu
       <div className={`relative ${className}`}>
         <button
           ref={buttonRef}
+          aria-busy={busy}
           aria-expanded={isOpen}
           aria-haspopup="true"
           aria-label={`${t('language.switchTo')} ${currentLanguage?.name || language}`}
-          className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 transition-colors hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/50"
+          className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 transition-colors hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/50 disabled:opacity-50"
           disabled={busy}
           onClick={() => setIsOpen(!isOpen)}
         >
           <span aria-hidden="true" className="text-xs font-medium uppercase text-white">
             {currentLanguage?.iso}
           </span>
-          <Icon
-            aria-hidden="true"
-            className={`h-3.5 w-3.5 text-white transition-transform ${isOpen ? 'rotate-180' : ''}`}
-            icon="lucide:chevron-down"
-          />
+          {busy ? (
+            <Icon
+              aria-hidden="true"
+              className="h-3.5 w-3.5 animate-spin text-white"
+              icon="lucide:loader-2"
+            />
+          ) : (
+            <Icon
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 text-white transition-transform ${isOpen ? 'rotate-180' : ''}`}
+              icon="lucide:chevron-down"
+            />
+          )}
         </button>
 
         {isOpen && (
@@ -150,6 +159,7 @@ export function LanguageSwitcher({ className = '', variant = 'dropdown' }: Langu
 
     return (
       <button
+        aria-busy={busy}
         aria-label={`${t('language.switchTo')} ${nextLanguage.name}`}
         className={`flex items-center gap-2 rounded-lg bg-neutral-100 px-3 py-2 transition-colors hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-primary/50 ${className}`}
         disabled={busy}
@@ -171,6 +181,7 @@ export function LanguageSwitcher({ className = '', variant = 'dropdown' }: Langu
     >
       <button
         ref={buttonRef}
+        aria-busy={busy}
         aria-expanded={isOpen}
         aria-haspopup="true"
         aria-label={`${t('language.switchTo')} ${currentLanguage?.name || language}`}

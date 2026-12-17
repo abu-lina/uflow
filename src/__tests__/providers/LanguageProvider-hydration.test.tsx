@@ -79,7 +79,7 @@ describe('LanguageProvider hydration — language settled before paint (#966)', 
     spy.mockRestore();
   });
 
-  it('settles detected navigator language on first render', async () => {
+  it('applies a detected lazy navigator language once its catalogue has loaded', async () => {
     vi.stubGlobal('navigator', {
       ...navigator,
       languages: ['tr-TR', 'tr'],
