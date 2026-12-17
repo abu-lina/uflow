@@ -292,6 +292,8 @@ export async function updateProviderFields(
 
   // #1121: admin_update_provider (migration 139) writes 'online' when the method key is missing,
   // which resets a stored 'onsite' on any extension edit. Carry the stored method instead.
+  // Any type other than food reads the store key; buildExtensionFieldsPayload emits no block for
+  // types other than food/store, so `ext` is undefined there and nothing is read.
   const extKey = editData.listingType === 'food' ? 'food_providers' : 'store_providers';
   const ext = rpcPayload[extKey] as Record<string, unknown> | undefined;
   if (ext && !ext.verification_method) {

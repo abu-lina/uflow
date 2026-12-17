@@ -31,6 +31,7 @@ const rpc = vi.fn();
 let dbRole: string;
 let listingType: string;
 let methods: Record<'food_providers' | 'store_providers', string | null>;
+let extReadError: { message: string } | null;
 
 vi.mock('@/lib/supabase/admin', () => ({
   getSupabaseAdmin: () => ({
@@ -51,7 +52,10 @@ vi.mock('@/lib/supabase/admin', () => ({
         }
         return { verification_method: methods[table as keyof typeof methods] };
       };
-      c.maybeSingle = async () => ({ data: row(), error: null });
+      c.maybeSingle = async () =>
+        table in methods && extReadError
+          ? { data: null, error: extReadError }
+          : { data: row(), error: null };
       c.single = async () => ({ data: row(), error: null });
       // getUserRole awaits the builder itself and reads rows.
       c.then = (resolve: (v: unknown) => void) => resolve({ data: [row()], error: null });
@@ -87,6 +91,7 @@ beforeEach(() => {
   dbRole = 'moderator';
   listingType = 'food';
   methods = { food_providers: 'onsite', store_providers: 'onsite' };
+  extReadError = null;
   rpc.mockResolvedValue({
     data: { provider_id: providerId, provider_name: 'P', review_status: 'approved' },
     error: null,
@@ -109,6 +114,22 @@ describe('edit-provider keeps a stored verification method the request leaves ou
     expect(res.status).toBe(200);
     expect(sentMethod()).toBe('onsite');
   });
+
+  it('admin who leaves the method out keeps the stored onsite', async () => {
+    dbRole = 'admin';
+    expect((await edit({ listingType: 'food', noAlcohol: true })).status).toBe(200);
+    expect(sentMethod()).toBe('onsite');
+  });
+
+  it.each(['food', 'store'])(
+    'a failing stored-method read on a %s listing returns 500 before the RPC',
+    async (type) => {
+      listingType = type;
+      extReadError = { message: 'connection reset' };
+      expect((await edit({ listingType: type, noAlcohol: true })).status).toBe(500);
+      expect(rpc).not.toHaveBeenCalled();
+    },
+  );
 
   it('stored null with the method left out still gets the system default', async () => {
     methods.food_providers = null;
