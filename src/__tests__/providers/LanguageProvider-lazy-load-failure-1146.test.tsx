@@ -33,11 +33,15 @@ const GERMAN_IN = {
   ps: 'الماني',
 };
 const LOAD_FAILED_EN = 'This language could not be loaded. Please try again.';
+const LOAD_FAILED_AR = 'تعذّر تحميل هذه اللغة. يرجى المحاولة مرة أخرى.';
+const TOAST_OPTIONS = { id: 'language-load-failed' };
 
 beforeEach(async () => {
   vi.resetModules();
   real.module = await vi.importActual<Translations>('@/translations');
-  loadSpy.mockClear();
+  // mockReset drops unused mockImplementationOnce entries, then restore the real loader.
+  loadSpy.mockReset();
+  loadSpy.mockImplementation((lang: Language) => real.module.loadTranslations(lang));
   toastError.mockReset();
   localStorage.clear();
   document.documentElement.dir = 'ltr';
@@ -46,9 +50,11 @@ beforeEach(async () => {
 afterEach(() => cleanup());
 
 function Probe() {
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, isLoading, failedLanguage, t } = useLanguage();
   return (
     <>
+      <output data-testid="loading">{String(isLoading)}</output>
+      <output data-testid="failed">{failedLanguage ?? ''}</output>
       <output data-testid="visible">{t('language.german')}</output>
       <output data-testid="language">{language}</output>
       <button type="button" onClick={() => setLanguage('ar')}>
@@ -61,10 +67,10 @@ function Probe() {
   );
 }
 
-function renderApp() {
+function renderApp(variant?: 'dropdown' | 'compact') {
   return render(
     <LanguageProvider>
-      <LanguageSwitcher />
+      <LanguageSwitcher variant={variant} />
       <Probe />
     </LanguageProvider>,
   );
@@ -88,6 +94,21 @@ async function pickFromSwitcher(name: string) {
 
 function failNextLoad() {
   loadSpy.mockImplementationOnce(() => Promise.reject(new Error('chunk failed')));
+}
+
+// The next load waits until the returned function is called; reject=true makes it fail.
+function stallNextLoad() {
+  let finish!: (reject?: boolean) => void;
+  loadSpy.mockImplementationOnce(
+    (lang) =>
+      new Promise<void>((resolve, rejectLoad) => {
+        finish = (reject = false) =>
+          reject
+            ? rejectLoad(new Error('chunk failed'))
+            : void real.module.loadTranslations(lang).then(resolve);
+      }),
+  );
+  return (reject?: boolean) => finish(reject);
 }
 
 async function settle() {
@@ -116,7 +137,7 @@ describe('#1146 lazy language catalogue fails to load', () => {
     failNextLoad();
     await pickFromSwitcher('Arabic');
 
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith(LOAD_FAILED_EN));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(LOAD_FAILED_EN, TOAST_OPTIONS));
   });
 
   it('a failed pick saves nothing, so a reload gets the previous language', async () => {
@@ -190,6 +211,7 @@ describe('#1146 lazy language catalogue fails to load', () => {
     expect(document.documentElement.dir).toBe('ltr');
     expect(localStorage.getItem('preferred-language')).toBe('tr');
   });
+
   it('picking German while a saved lazy language fails on page load saves German', async () => {
     localStorage.setItem('preferred-language', 'tr');
     failNextLoad();
@@ -222,5 +244,142 @@ describe('#1146 lazy language catalogue fails to load', () => {
 
     expect(visible()).toBe(GERMAN_IN.de);
     expect(localStorage.getItem('preferred-language')).toBe('de');
+  });
+  it('a failed pick while another language is showing toasts in that language', async () => {
+    localStorage.setItem('preferred-language', 'ar');
+    renderApp();
+    await waitFor(() => expect(visible()).toBe(GERMAN_IN.ar));
+    failNextLoad();
+
+    fireEvent.click(screen.getByRole('button', { name: 'pick-tr' }));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(LOAD_FAILED_AR, TOAST_OPTIONS));
+  });
+
+  it('repeated failed picks reuse one toast id so toasts do not stack', async () => {
+    await startInEnglish();
+    failNextLoad();
+    await pickFromSwitcher('Arabic');
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+    failNextLoad();
+    await pickFromSwitcher('Arabic');
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(2));
+
+    expect(toastError.mock.calls[0][1]).toEqual(TOAST_OPTIONS);
+    expect(toastError.mock.calls[1][1]).toEqual(TOAST_OPTIONS);
+  });
+
+  it('a storage error after a successful load applies the language without a failure toast', async () => {
+    await startInEnglish();
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+    try {
+      await pickFromSwitcher('Urdu');
+      await waitFor(() => expect(visible()).toBe(GERMAN_IN.ur));
+      await settle();
+
+      expect(toastError).not.toHaveBeenCalled();
+      expect(screen.getByTestId('failed').textContent).toBe('');
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it('a detected lazy language that fails shows German and saves nothing', async () => {
+    vi.stubGlobal('navigator', { ...navigator, languages: ['tr-TR'], language: 'tr-TR' });
+    try {
+      failNextLoad();
+      renderApp();
+      await settle();
+
+      expect(visible()).toBe(GERMAN_IN.de);
+      expect(localStorage.getItem('preferred-language')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a detected lazy language is saved once it has loaded', async () => {
+    vi.stubGlobal('navigator', { ...navigator, languages: ['tr-TR'], language: 'tr-TR' });
+    try {
+      renderApp();
+      await waitFor(() => expect(visible()).toBe(GERMAN_IN.tr));
+
+      expect(localStorage.getItem('preferred-language')).toBe('tr');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('unmounting mid-load ignores the late result', async () => {
+    await startInEnglish();
+    const finish = stallNextLoad();
+    await pickFromSwitcher('Arabic');
+    cleanup();
+
+    await act(async () => {
+      finish();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(localStorage.getItem('preferred-language')).toBe('en');
+    expect(toastError).not.toHaveBeenCalled();
+  });
+});
+
+describe.each(['dropdown', 'compact'] as const)('#1146 %s switcher loading state', (variant) => {
+  const spinner = () => trigger().querySelector('.animate-spin');
+
+  async function startLoadingArabic() {
+    localStorage.setItem('preferred-language', 'en');
+    renderApp(variant);
+    await waitFor(() => expect(visible()).toBe(GERMAN_IN.en));
+    const finish = stallNextLoad();
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Arabic' }));
+    // Past the 300 ms isChanging timer, so only the provider's real loading flag is left.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 350));
+    });
+    return finish;
+  }
+
+  it('the trigger is disabled, busy and shows the spinner while a lazy load is pending', async () => {
+    await startLoadingArabic();
+
+    expect(screen.getByTestId('loading').textContent).toBe('true');
+    expect(trigger()).toBeDisabled();
+    expect(trigger()).toHaveAttribute('aria-busy', 'true');
+    expect(trigger().className).toContain('disabled:opacity-50');
+    expect(spinner()).not.toBeNull();
+    expect(trigger().textContent).toContain('EN');
+  });
+
+  it('the trigger is enabled again after the load succeeds', async () => {
+    const finish = await startLoadingArabic();
+    await act(async () => {
+      finish();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('false'));
+    expect(trigger()).not.toBeDisabled();
+    expect(trigger()).not.toHaveAttribute('aria-busy', 'true');
+    expect(spinner()).toBeNull();
+    expect(trigger().textContent).toContain('AR');
+  });
+
+  it('the trigger is enabled again after the load fails', async () => {
+    const finish = await startLoadingArabic();
+    await act(async () => {
+      finish(true);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('false'));
+    expect(trigger()).not.toBeDisabled();
+    expect(spinner()).toBeNull();
+    expect(trigger().textContent).toContain('EN');
   });
 });
