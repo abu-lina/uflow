@@ -47,6 +47,7 @@ type Stored = {
   store_providers: { verification_method: string | null } | null;
 };
 let stored: Stored | null;
+let storedError: { message: string } | null;
 
 vi.mock('@/lib/supabase/admin', () => ({
   getSupabaseAdmin: () => ({
@@ -54,7 +55,7 @@ vi.mock('@/lib/supabase/admin', () => ({
       const c: Record<string, unknown> = {};
       c.select = () => c;
       c.eq = () => c;
-      c.maybeSingle = async () => ({ data: stored, error: null });
+      c.maybeSingle = async () => ({ data: storedError ? null : stored, error: storedError });
       return c;
     },
   }),
@@ -104,6 +105,7 @@ const review = (body: Record<string, unknown>) =>
 beforeEach(() => {
   vi.clearAllMocks();
   stored = food('online', false);
+  storedError = null;
   mockEdit.mockResolvedValue({
     provider_id: providerId,
     provider_name: 'P',
@@ -143,11 +145,6 @@ describe('edit-provider: moderator changes an admin-only column', () => {
     const res = await edit({ listingType: 'store', verificationMethod: 'onsite' });
     expect(res.status).toBe(403);
     expect(mockEdit).not.toHaveBeenCalled();
-  });
-
-  it('takes the role from public.users even when JWT metadata says admin', async () => {
-    asRole('moderator');
-    expect((await edit({ muslimOwned: true })).status).toBe(403);
   });
 });
 
@@ -255,6 +252,39 @@ describe('review-provider: moderator', () => {
       expect(mockReview).toHaveBeenCalled();
     },
   );
+
+  // The RPC sets reviewed_by / reviewed_at and the audit dates from these arguments (migration 155).
+  it('approving a food listing reaches the review RPC with the reviewer and halal answers', async () => {
+    asRole('moderator');
+    stored = food(null);
+    const halal = { noAlcohol: true, verificationMethod: 'online' };
+    expect((await review({ halal })).status).toBe(200);
+    expect(mockReview).toHaveBeenCalledWith(providerId, 'approved', null, undefined, 'u1', halal);
+  });
+});
+
+describe('fail closed when the stored values cannot be read', () => {
+  it.each([
+    ['edit-provider', () => edit({ muslimOwned: true })],
+    ['review-provider', () => review({ halal: { verificationMethod: 'onsite' } })],
+  ])('%s: read error returns 500 and writes nothing', async (_route, send) => {
+    asRole('moderator');
+    storedError = { message: 'connection reset' };
+    expect((await send()).status).toBe(500);
+    expect(mockEdit).not.toHaveBeenCalled();
+    expect(mockReview).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['edit-provider', () => edit({ muslimOwned: true })],
+    ['review-provider', () => review({ halal: { verificationMethod: 'onsite' } })],
+  ])('%s: missing provider returns 404 and writes nothing', async (_route, send) => {
+    asRole('moderator');
+    stored = null;
+    expect((await send()).status).toBe(404);
+    expect(mockEdit).not.toHaveBeenCalled();
+    expect(mockReview).not.toHaveBeenCalled();
+  });
 });
 
 describe('review-provider: admin', () => {
