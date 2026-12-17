@@ -82,7 +82,11 @@ export async function PATCH(request: Request) {
 
     const { providerId, ...editFields } = validatedData;
 
-    const blocked = await adminOnlyChanges(user.id, providerId, editFields);
+    // admin_update_provider never writes a null method, so a null is not a change here.
+    const blocked = await adminOnlyChanges(user.id, providerId, {
+      ...editFields,
+      verificationMethod: editFields.verificationMethod ?? undefined,
+    });
     if (blocked.length > 0) {
       return NextResponse.json(
         { error: `Forbidden - only admins can change: ${blocked.join(', ')}` },

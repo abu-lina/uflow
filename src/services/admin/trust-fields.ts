@@ -49,10 +49,10 @@ export async function adminOnlyChanges(
   if (sent.muslimOwned !== undefined && sent.muslimOwned !== (data.muslim_owned ?? false)) {
     changed.push('muslimOwned');
   }
-  if (sent.verificationMethod !== undefined) {
-    const type = sent.listingType !== undefined ? sent.listingType : data.listing_type;
-    const ext =
-      type === 'food' ? data.food_providers : type === 'store' ? data.store_providers : null;
+  const type = sent.listingType !== undefined ? sent.listingType : data.listing_type;
+  // Only food and store listings have a verification_method; for other types nothing is written.
+  if (sent.verificationMethod !== undefined && (type === 'food' || type === 'store')) {
+    const ext = type === 'food' ? data.food_providers : data.store_providers;
     const stored = [ext].flat()[0]?.verification_method ?? null;
     const isDefault = stored === null && sent.verificationMethod === 'online';
     if (sent.verificationMethod !== stored && !isDefault) changed.push('verificationMethod');

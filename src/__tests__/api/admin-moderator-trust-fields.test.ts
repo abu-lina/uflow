@@ -179,6 +179,20 @@ describe('edit-provider: moderator edits other fields or re-sends unchanged valu
     stored = food('online', from);
     expect((await edit({ muslimOwned: to })).status).toBe(403);
   });
+
+  // The form always re-sends the old method; edit-provider writes none for ummah or for null.
+  it('succeeds when changing an onsite food listing to ummah', async () => {
+    asRole('moderator');
+    stored = food('onsite');
+    const res = await edit({ listingType: 'ummah', verificationMethod: 'onsite' });
+    expect(res.status).toBe(200);
+  });
+
+  it('succeeds when a null method is sent over a stored one', async () => {
+    asRole('moderator');
+    stored = food('online');
+    expect((await edit({ listingType: 'food', verificationMethod: null })).status).toBe(200);
+  });
 });
 
 describe('edit-provider: admin', () => {
@@ -218,6 +232,18 @@ describe('review-provider: moderator', () => {
     stored = row;
     expect((await review({ halal: { verificationMethod: method } })).status).toBe(200);
     expect(mockReview).toHaveBeenCalled();
+  });
+
+  it('compares a store listing against the store table', async () => {
+    asRole('moderator');
+    stored = {
+      listing_type: 'store',
+      muslim_owned: false,
+      food_providers: { verification_method: 'online' },
+      store_providers: { verification_method: 'onsite' },
+    };
+    expect((await review({ halal: { verificationMethod: 'onsite' } })).status).toBe(200);
+    expect((await review({ halal: { verificationMethod: 'online' } })).status).toBe(403);
   });
 
   it.each(['approved', 'rejected', 'needs_revision'])(
