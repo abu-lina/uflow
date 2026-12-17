@@ -8,8 +8,10 @@ import {
   useLayoutEffect,
   useCallback,
   useMemo,
+  useRef,
   ReactNode,
 } from 'react';
+import { toast } from 'sonner';
 import { getTranslations, loadTranslations, LANGUAGES, type Language } from '@/translations';
 
 // Supported languages mapping
@@ -116,8 +118,13 @@ function detectLanguage(): Language {
 }
 
 interface LanguageContextType {
+  /** The language whose catalogue is showing. */
   language: Language;
   setLanguage: (lang: Language) => void;
+  /** True while a picked lazy catalogue (ar, tr, ur, ps) is loading. */
+  isLoading: boolean;
+  /** The last picked language whose catalogue failed to load; cleared on the next pick. */
+  failedLanguage: Language | null;
   t: (key: string, variables?: Record<string, string | number>) => string;
 }
 
@@ -129,45 +136,57 @@ interface LanguageProviderProps {
 
 export function LanguageProvider({ children }: LanguageProviderProps) {
   const [language, setLanguageState] = useState<Language>('de'); // Always start with German to prevent hydration issues
-  const [bundleTick, setBundleTick] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [failedLanguage, setFailedLanguage] = useState<Language | null>(null);
+  // Last request wins: a late load for an earlier pick never overrides a newer one.
+  const requestRef = useRef(0);
+  const tRef = useRef<LanguageContextType['t']>((key) => key);
 
-  // The gated locales load on demand; until the bundle arrives t() falls back
-  // to the eagerly-bundled 'de' strings.
-  useEffect(() => {
-    if (getTranslations(language) !== undefined) {
+  // Shows `lang` only once its catalogue is loaded; until then the current language stays.
+  // `manual` = a pick from the UI: persist on success, toast on failure.
+  const applyLanguage = useCallback((lang: Language, manual: boolean) => {
+    const request = ++requestRef.current;
+    setFailedLanguage(null);
+    const show = () => {
+      setLanguageState(lang);
+      // localStorage only (no cookies), so no cookie consent is needed under GDPR.
+      if (manual) localStorage.setItem('preferred-language', lang);
+    };
+
+    if (getTranslations(lang) !== undefined) {
+      setIsLoading(false);
+      show();
       return;
     }
-    let active = true;
-    loadTranslations(language)
+
+    setIsLoading(manual);
+    loadTranslations(lang)
       .then(() => {
-        if (active) {
-          setBundleTick((v) => v + 1);
-        }
+        if (request !== requestRef.current) return;
+        setIsLoading(false);
+        show();
       })
       .catch((error) => {
-        console.warn(`Failed to load "${language}" translations:`, error);
+        console.warn(`Failed to load "${lang}" translations:`, error);
+        if (request !== requestRef.current) return;
+        setIsLoading(false);
+        // A failed page-load language stays saved so the next visit tries again.
+        if (!manual) return;
+        setFailedLanguage(lang);
+        toast.error(tRef.current('language.loadFailed'));
       });
-    return () => {
-      active = false;
-    };
-  }, [language]);
-
-  // Save language preference to localStorage only
-  // This represents an explicit user choice, so it will always take precedence over auto-detection
-  // Note: We use localStorage only (no cookies) to avoid requiring cookie consent under GDPR
-  const setLanguage = useCallback((lang: Language) => {
-    if (!isValidLanguage(lang)) {
-      console.warn(`Invalid language code: ${lang}. Falling back to 'de'.`);
-      lang = 'de';
-    }
-
-    setLanguageState(lang);
-    if (typeof window !== 'undefined') {
-      // Save to localStorage for client-side persistence
-      // This marks it as a user-selected preference (not auto-detected)
-      localStorage.setItem('preferred-language', lang);
-    }
   }, []);
+
+  const setLanguage = useCallback(
+    (lang: Language) => {
+      if (!isValidLanguage(lang)) {
+        console.warn(`Invalid language code: ${lang}. Falling back to 'de'.`);
+        lang = 'de';
+      }
+      applyLanguage(lang, true);
+    },
+    [applyLanguage],
+  );
 
   // Detect language before paint so children never see the stale SSR default.
   useLayoutEffect(() => {
@@ -178,14 +197,14 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     const savedLanguage = localStorage.getItem('preferred-language');
 
     if (isValidLanguage(savedLanguage)) {
-      setLanguageState(savedLanguage);
+      applyLanguage(savedLanguage, false);
       return;
     }
 
     const detectedLang = detectLanguage();
-    setLanguageState(detectedLang);
     localStorage.setItem('preferred-language', detectedLang);
-  }, []);
+    applyLanguage(detectedLang, false);
+  }, [applyLanguage]);
 
   useEffect(() => {
     if (typeof document === 'undefined') {
@@ -239,19 +258,22 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
 
       return result;
     },
-    // bundleTick re-creates t when a lazy translation bundle finishes loading.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [language, bundleTick],
+    [language],
   );
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   // Memoize context value to prevent unnecessary re-renders
   const contextValue = useMemo(
     () => ({
       language,
       setLanguage,
+      isLoading,
+      failedLanguage,
       t,
     }),
-    [language, setLanguage, t],
+    [language, setLanguage, isLoading, failedLanguage, t],
   );
 
   return <LanguageContext.Provider value={contextValue}>{children}</LanguageContext.Provider>;

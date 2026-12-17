@@ -142,6 +142,7 @@ export const ar = {
     turkish: 'التركية',
     urdu: 'الأردية',
     pashtu: 'البشتوية',
+    loadFailed: 'تعذّر تحميل هذه اللغة. يرجى المحاولة مرة أخرى.',
   },
   home: {
     searchPlaceholder: 'ابدأ البحث',

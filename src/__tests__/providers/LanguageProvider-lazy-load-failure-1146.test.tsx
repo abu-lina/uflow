@@ -6,19 +6,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast: { error: toastError } }));
 
-// Real catalogues, but loadTranslations is a spy so a test can make one load fail or stall.
-vi.mock('@/translations', async (importActual) => {
-  const actual = await importActual<typeof import('@/translations')>();
-  return { ...actual, loadTranslations: vi.fn(actual.loadTranslations) };
-});
+// Real catalogues behind a spy, so a test can make one load fail or stall. The calls go
+// to a fresh copy of the real module per test: vi.resetModules() does not reset mocked
+// modules, and the real module caches every catalogue it has loaded.
+type Translations = typeof import('@/translations');
+const real = vi.hoisted(() => ({ module: null as unknown as Translations }));
+vi.mock('@/translations', async (importActual) => ({
+  ...(await importActual<Translations>()),
+  getTranslations: (lang: Language) => real.module.getTranslations(lang),
+  loadTranslations: vi.fn((lang: Language) => real.module.loadTranslations(lang)),
+}));
 
-type Mod = {
-  LanguageProvider: typeof import('@/providers/LanguageProvider').LanguageProvider;
-  useLanguage: typeof import('@/providers/LanguageProvider').useLanguage;
-  LanguageSwitcher: typeof import('@/components/ui/LanguageSwitcher').LanguageSwitcher;
-  loadTranslations: ReturnType<typeof vi.fn>;
-};
-let m: Mod;
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { LanguageProvider, useLanguage } from '@/providers/LanguageProvider';
+import { loadTranslations, type Language } from '@/translations';
+
+const loadSpy = vi.mocked(loadTranslations);
 
 // Typed out, not read from the catalogues, so a German fallback cannot pass.
 const GERMAN_IN = {
@@ -32,26 +35,18 @@ const GERMAN_IN = {
 const LOAD_FAILED_EN = 'This language could not be loaded. Please try again.';
 
 beforeEach(async () => {
-  // Fresh module state per test: the translations module caches loaded catalogues.
   vi.resetModules();
+  real.module = await vi.importActual<Translations>('@/translations');
+  loadSpy.mockClear();
   toastError.mockReset();
   localStorage.clear();
   document.documentElement.dir = 'ltr';
   document.documentElement.lang = 'de';
-  const provider = await import('@/providers/LanguageProvider');
-  const switcher = await import('@/components/ui/LanguageSwitcher');
-  const translations = await import('@/translations');
-  m = {
-    LanguageProvider: provider.LanguageProvider,
-    useLanguage: provider.useLanguage,
-    LanguageSwitcher: switcher.LanguageSwitcher,
-    loadTranslations: translations.loadTranslations as unknown as ReturnType<typeof vi.fn>,
-  };
 });
 afterEach(() => cleanup());
 
 function Probe() {
-  const { language, setLanguage, t } = m.useLanguage();
+  const { language, setLanguage, t } = useLanguage();
   return (
     <>
       <output data-testid="visible">{t('language.german')}</output>
@@ -67,7 +62,6 @@ function Probe() {
 }
 
 function renderApp() {
-  const { LanguageProvider, LanguageSwitcher } = m;
   return render(
     <LanguageProvider>
       <LanguageSwitcher />
@@ -92,7 +86,7 @@ async function pickFromSwitcher(name: string) {
 }
 
 function failNextLoad() {
-  m.loadTranslations.mockImplementationOnce(() => Promise.reject(new Error('chunk failed')));
+  loadSpy.mockImplementationOnce(() => Promise.reject(new Error('chunk failed')));
 }
 
 async function settle() {
@@ -142,7 +136,7 @@ describe('#1146 lazy language catalogue fails to load', () => {
     await pickFromSwitcher('Arabic');
 
     await waitFor(() => expect(visible()).toBe(GERMAN_IN.ar));
-    expect(m.loadTranslations).toHaveBeenCalledTimes(2);
+    expect(loadSpy).toHaveBeenCalledTimes(2);
     expect(document.documentElement.dir).toBe('rtl');
   });
 
@@ -174,11 +168,10 @@ describe('#1146 lazy language catalogue fails to load', () => {
   it('picking Arabic then Turkish quickly applies Turkish even if Arabic loads later', async () => {
     await startInEnglish();
     let finishArabic!: () => void;
-    const actual = await vi.importActual<typeof import('@/translations')>('@/translations');
-    m.loadTranslations.mockImplementationOnce(
+    loadSpy.mockImplementationOnce(
       (lang: 'ar') =>
         new Promise<void>((resolve) => {
-          finishArabic = () => void actual.loadTranslations(lang).then(resolve);
+          finishArabic = () => void real.module.loadTranslations(lang).then(resolve);
         }),
     );
 

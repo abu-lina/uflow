@@ -144,6 +144,7 @@ export const ur = {
     turkish: 'ترکی',
     urdu: 'اردو',
     pashtu: 'پشتو',
+    loadFailed: 'یہ زبان لوڈ نہیں ہو سکی۔ براہ کرم دوبارہ کوشش کریں۔',
   },
   home: {
     searchPlaceholder: 'تلاش شروع کریں',

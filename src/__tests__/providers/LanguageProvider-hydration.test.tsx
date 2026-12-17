@@ -31,7 +31,7 @@ vi.mock('react', async () => {
   };
 });
 
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { LanguageProvider, useLanguage } from '@/providers/LanguageProvider';
 
 function LangDisplay() {
@@ -94,7 +94,8 @@ describe('LanguageProvider hydration — language settled before paint (#966)', 
       );
     });
 
-    expect(screen.getByTestId('lang').textContent).toBe('tr');
+    // tr is a lazy catalogue: since #1146 it is applied once its catalogue has loaded.
+    await waitFor(() => expect(screen.getByTestId('lang').textContent).toBe('tr'));
 
     vi.unstubAllGlobals();
   });

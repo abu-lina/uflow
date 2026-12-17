@@ -10,9 +10,11 @@ interface LanguageSwitcherProps {
 }
 
 export function LanguageSwitcher({ className = '', variant = 'dropdown' }: LanguageSwitcherProps) {
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, isLoading, t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [isChanging, setIsChanging] = useState(false);
+  // isLoading is the provider's real catalogue load; the 300 ms isChanging timer goes in #1147.
+  const busy = isChanging || isLoading;
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -61,7 +63,7 @@ export function LanguageSwitcher({ className = '', variant = 'dropdown' }: Langu
 
   // Handle language change with visual feedback
   const handleLanguageChange = (langCode: typeof language) => {
-    if (langCode === language || isChanging) return;
+    if (langCode === language || busy) return;
 
     setIsChanging(true);
     setLanguage(langCode);
@@ -83,7 +85,7 @@ export function LanguageSwitcher({ className = '', variant = 'dropdown' }: Langu
           aria-haspopup="true"
           aria-label={`${t('language.switchTo')} ${currentLanguage?.name || language}`}
           className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 transition-colors hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/50"
-          disabled={isChanging}
+          disabled={busy}
           onClick={() => setIsOpen(!isOpen)}
         >
           <span aria-hidden="true" className="text-xs font-medium uppercase text-white">
@@ -143,11 +145,11 @@ export function LanguageSwitcher({ className = '', variant = 'dropdown' }: Langu
       <button
         aria-label={`${t('language.switchTo')} ${nextLanguage.name}`}
         className={`flex items-center gap-2 rounded-lg bg-neutral-100 px-3 py-2 transition-colors hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-primary/50 ${className}`}
-        disabled={isChanging}
+        disabled={busy}
         onClick={() => handleLanguageChange(nextLanguage.code)}
       >
         <span className="text-xs font-medium uppercase">{currentLanguage?.iso}</span>
-        {isChanging && (
+        {busy && (
           <Icon aria-hidden="true" className="h-4 w-4 animate-spin" icon="lucide:loader-2" />
         )}
       </button>
@@ -166,11 +168,11 @@ export function LanguageSwitcher({ className = '', variant = 'dropdown' }: Langu
         aria-haspopup="true"
         aria-label={`${t('language.switchTo')} ${currentLanguage?.name || language}`}
         className="flex items-center gap-1 rounded-lg bg-neutral-100 px-3 py-2 transition-colors hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50"
-        disabled={isChanging}
+        disabled={busy}
         onClick={() => setIsOpen(!isOpen)}
       >
         <span className="text-xs font-medium uppercase">{currentLanguage?.iso}</span>
-        {isChanging ? (
+        {busy ? (
           <Icon aria-hidden="true" className="h-4 w-4 animate-spin" icon="lucide:loader-2" />
         ) : (
           <Icon
