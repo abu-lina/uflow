@@ -63,7 +63,14 @@ export function LanguageSwitcher({ className = '', variant = 'dropdown' }: Langu
 
   // Handle language change with visual feedback
   const handleLanguageChange = (langCode: typeof language) => {
-    if (langCode === language || busy) return;
+    if (busy) return;
+    // Still sent when langCode is already showing: the saved language may be a lazy one
+    // that is loading or failed on page load, and this pick must win and be saved.
+    if (langCode === language) {
+      setLanguage(langCode);
+      setIsOpen(false);
+      return;
+    }
 
     setIsChanging(true);
     setLanguage(langCode);
