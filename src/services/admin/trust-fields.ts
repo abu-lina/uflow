@@ -16,7 +16,7 @@ export interface TrustFieldsSent {
 type Ext = { verification_method: string | null } | null;
 
 /**
- * Returns the admin-only fields this user would change; empty means the write may go ahead.
+ * Returns readable names of the admin-only fields this user would change; empty means the write may go ahead.
  * Unchanged re-sends pass, and so does the system default 'online' over a stored null.
  * Throws NOT_FOUND: for a missing provider (both routes map it to 404).
  */
@@ -47,7 +47,7 @@ export async function adminOnlyChanges(
   const changed: string[] = [];
   // The forms send `muslim_owned ?? false`, so a stored null reads as false.
   if (sent.muslimOwned !== undefined && sent.muslimOwned !== (data.muslim_owned ?? false)) {
-    changed.push('muslimOwned');
+    changed.push('Muslim-owned');
   }
   const type = sent.listingType !== undefined ? sent.listingType : data.listing_type;
   // Only food and store listings have a verification_method; for other types nothing is written.
@@ -55,7 +55,7 @@ export async function adminOnlyChanges(
     const ext = type === 'food' ? data.food_providers : data.store_providers;
     const stored = [ext].flat()[0]?.verification_method ?? null;
     const isDefault = stored === null && sent.verificationMethod === 'online';
-    if (sent.verificationMethod !== stored && !isDefault) changed.push('verificationMethod');
+    if (sent.verificationMethod !== stored && !isDefault) changed.push('verification method');
   }
   return changed;
 }
