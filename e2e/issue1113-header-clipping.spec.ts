@@ -71,13 +71,41 @@ async function login(page: Page): Promise<void> {
 
 // Holds back the JS chunks so the server-rendered header stays on screen, measures it once fonts
 // have loaded, then lets the app hydrate and measures again.
+// Next's vendored React (19.x canary, not package.json's 18.3.1) reveals streamed Suspense
+// content on the next animation frame, so the server render can show a fallback for a frame or
+// longer. Holding frames until the release measures that state every time instead of only on
+// slow runners (#1141).
+const framesHeld = new WeakSet<Page>();
 async function measureAcrossHydration(page: Page, width: number) {
-  let release = () => {};
-  const gate = new Promise<void>((resolve) => (release = resolve));
+  let releaseChunks = () => {};
+  const gate = new Promise<void>((resolve) => (releaseChunks = resolve));
   await page.route('**/_next/static/chunks/**', async (route) => {
     await gate;
     await route.continue();
   });
+  // Init scripts run on every later navigation too, so one hold per page.
+  if (framesHeld.has(page)) throw new Error('measureAcrossHydration runs once per page');
+  framesHeld.add(page);
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    const caf = window.cancelAnimationFrame.bind(window);
+    const held = new Map<number, FrameRequestCallback>();
+    let nextId = 1;
+    window.requestAnimationFrame = (cb) => (held.set(nextId, cb), nextId++);
+    window.cancelAnimationFrame = (id) => void held.delete(id);
+    Object.assign(window, {
+      __releaseFrames: () => {
+        window.requestAnimationFrame = raf;
+        window.cancelAnimationFrame = caf;
+        held.forEach((cb) => raf(cb));
+        held.clear();
+      },
+    });
+  });
+  const release = async () => {
+    await page.evaluate(() => (window as unknown as { __releaseFrames(): void }).__releaseFrames());
+    releaseChunks();
+  };
   // de is the server-rendered language, so the text is the same before and after hydration.
   await setLocale(page, 'de');
   await page.setViewportSize({ width, height: 900 });
@@ -97,7 +125,7 @@ async function measureAcrossHydration(page: Page, width: number) {
       };
     });
   const before = await snapshot();
-  release();
+  await release();
   // Header.tsx publishes its measured height from an effect, so this proves it hydrated.
   await expect
     .poll(() =>
