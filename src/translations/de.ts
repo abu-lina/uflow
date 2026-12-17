@@ -145,6 +145,7 @@ export const de = {
     turkish: 'Türkisch',
     urdu: 'Urdu',
     pashtu: 'Paschtu',
+    loadFailed: 'Diese Sprache konnte nicht geladen werden. Bitte versuche es erneut.',
   },
   home: {
     searchPlaceholder: 'Suche starten',

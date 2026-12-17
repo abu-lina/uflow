@@ -142,6 +142,7 @@ export const ps = {
     turkish: 'ترکي',
     urdu: 'اردو',
     pashtu: 'پښتو',
+    loadFailed: 'دا ژبه پورته نه شوه. مهرباني وکړئ بیا هڅه وکړئ.',
   },
   home: {
     searchPlaceholder: 'لټون پیل کړئ',

@@ -143,6 +143,7 @@ export const en = {
     turkish: 'Turkish',
     urdu: 'Urdu',
     pashtu: 'Pashtu',
+    loadFailed: 'This language could not be loaded. Please try again.',
   },
   home: {
     searchPlaceholder: 'Start searching',

@@ -142,6 +142,7 @@ export const tr = {
     turkish: 'Türkçe',
     urdu: 'Urduca',
     pashtu: 'Peştuca',
+    loadFailed: 'Bu dil yüklenemedi. Lütfen tekrar deneyin.',
   },
   home: {
     searchPlaceholder: 'Aramaya başla',
