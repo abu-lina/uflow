@@ -7,6 +7,7 @@ import { updateProviderFields } from '@/services/admin/providerEdit';
 import { checkHalalAttestation } from '@/services/admin/halal-gate';
 import { updateProviderReview, REVIEW_RPC_UNAVAILABLE_MESSAGE } from '@/services/admin/providers';
 import { rateLimiters, getClientIdentifier } from '@/lib/rate-limit';
+import { adminOnlyChanges } from '@/services/admin/trust-fields';
 
 /**
  * PATCH /api/admin/edit-provider
@@ -80,6 +81,14 @@ export async function PATCH(request: Request) {
     }
 
     const { providerId, ...editFields } = validatedData;
+
+    const blocked = await adminOnlyChanges(user.id, providerId, editFields);
+    if (blocked.length > 0) {
+      return NextResponse.json(
+        { error: `Forbidden - only admins can change: ${blocked.join(', ')}` },
+        { status: 403 },
+      );
+    }
 
     // Snapshot attestation state BEFORE the edit so we can detect changes
     const halalFieldsEdited =
