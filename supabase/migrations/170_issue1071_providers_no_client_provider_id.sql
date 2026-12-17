@@ -14,10 +14,11 @@
 -- Rollback:
 --   REVOKE INSERT ON public.providers FROM anon, authenticated;
 --   GRANT INSERT ON public.providers TO anon, authenticated;
---   GRANT EXECUTE ON FUNCTION public.upsert_joinhalal_providers(jsonb) TO PUBLIC, anon, authenticated;
+--   GRANT EXECUTE ON FUNCTION public.upsert_joinhalal_providers(jsonb) TO anon, authenticated;  -- never PUBLIC (157)
 --
 -- Safe to re-run: revoking the table privilege also revokes the column privileges before they are re-granted.
 BEGIN;
+-- REVOKE/GRANT on providers take a lock that queues behind open writes: fail fast, don't block clients.
 SET LOCAL lock_timeout = '5s';
 
 DO $$
