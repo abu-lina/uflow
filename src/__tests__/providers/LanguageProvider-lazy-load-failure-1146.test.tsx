@@ -70,7 +70,8 @@ function renderApp() {
   );
 }
 
-const trigger = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="true"]')!;
+// The closed switcher trigger is the only button with aria-expanded="false".
+const trigger = () => screen.getByRole('button', { expanded: false });
 const visible = () => screen.getByTestId('visible').textContent;
 
 async function startInEnglish() {
@@ -169,7 +170,7 @@ describe('#1146 lazy language catalogue fails to load', () => {
     await startInEnglish();
     let finishArabic!: () => void;
     loadSpy.mockImplementationOnce(
-      (lang: 'ar') =>
+      (lang) =>
         new Promise<void>((resolve) => {
           finishArabic = () => void real.module.loadTranslations(lang).then(resolve);
         }),
