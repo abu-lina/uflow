@@ -67,6 +67,11 @@ async function renderIn(lang: Language, ui: React.ReactNode = <LanguageSwitcher 
 
 // The only control with a popup; found by role so a wrong label cannot hide it.
 const trigger = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
+// RTL interpolation adds invisible bidi isolates around the name (#548).
+const label = () =>
+  trigger()
+    .getAttribute('aria-label')!
+    .replace(/[\u2066-\u2069]/g, '');
 const items = () => screen.getAllByRole('menuitem');
 const focused = () => document.activeElement as HTMLElement;
 const key = (k: string) => fireEvent.keyDown(focused(), { key: k });
@@ -180,9 +185,9 @@ describe('#1147 keyboard pattern', () => {
 describe('#1147 trigger label names the current language', () => {
   it.each(Object.entries(LABEL_IN) as [Language, string][])(
     'in %s the trigger reads %j and never offers the active language',
-    async (lang, label) => {
+    async (lang, expected) => {
       await renderIn(lang);
-      expect(trigger()).toHaveAccessibleName(label);
+      expect(label()).toBe(expected);
     },
   );
 });
@@ -232,7 +237,7 @@ describe('#1147 busy state follows the real catalogue load', () => {
     const finish = await pickArabicSlowly();
     await finish();
 
-    await waitFor(() => expect(trigger()).toHaveAccessibleName(LABEL_IN.ar));
+    await waitFor(() => expect(label()).toBe(LABEL_IN.ar));
     expect(trigger()).not.toHaveAttribute('aria-busy', 'true');
     expect(focused()).toBe(trigger());
   });
@@ -242,7 +247,7 @@ describe('#1147 busy state follows the real catalogue load', () => {
     await finish(true);
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(LOAD_FAILED_EN, expect.anything()));
-    expect(trigger()).toHaveAccessibleName(LABEL_IN.en);
+    expect(label()).toBe(LABEL_IN.en);
     expect(trigger()).not.toHaveAttribute('aria-busy', 'true');
     expect(focused()).toBe(trigger());
   });
@@ -265,7 +270,7 @@ describe('#1147 busy state follows the real catalogue load', () => {
     fireEvent.click(trigger());
     fireEvent.click(screen.getByRole('menuitem', { name: 'Arabic' }));
 
-    await waitFor(() => expect(trigger()).toHaveAccessibleName(LABEL_IN.ar));
+    await waitFor(() => expect(label()).toBe(LABEL_IN.ar));
     expect(toastDismiss).toHaveBeenCalledWith('language-load-failed');
   });
 });

@@ -153,6 +153,8 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     setFailedLanguage(null);
     const show = () => {
       setLanguageState(lang);
+      // A pick that worked makes an earlier failure toast stale.
+      if (manual) toast.dismiss('language-load-failed');
       if (source === 'saved') return;
       // localStorage only (no cookies), so no cookie consent is needed under GDPR.
       try {

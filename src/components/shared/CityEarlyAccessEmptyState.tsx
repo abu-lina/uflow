@@ -120,7 +120,7 @@ export function CityEarlyAccessEmptyState({
         </button>
 
         {/* Language Selector - Top Right */}
-        <LanguageSwitcher variant="dropdown" />
+        <LanguageSwitcher />
       </header>
 
       {/* Body - Centered content */}

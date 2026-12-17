@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const toastError = vi.hoisted(() => vi.fn());
-vi.mock('sonner', () => ({ toast: { error: toastError } }));
+vi.mock('sonner', () => ({ toast: { error: toastError, dismiss: vi.fn() } }));
 
 // Real catalogues behind a spy, so a test can make one load fail or stall. The calls go
 // to a fresh copy of the real module per test: vi.resetModules() does not reset mocked
@@ -67,10 +67,10 @@ function Probe() {
   );
 }
 
-function renderApp(variant?: 'dropdown' | 'compact') {
+function renderApp() {
   return render(
     <LanguageProvider>
-      <LanguageSwitcher variant={variant} />
+      <LanguageSwitcher />
       <Probe />
     </LanguageProvider>,
   );
@@ -328,12 +328,12 @@ describe('#1146 lazy language catalogue fails to load', () => {
   });
 });
 
-describe.each(['dropdown', 'compact'] as const)('#1146 %s switcher loading state', (variant) => {
+describe('#1146 switcher loading state', () => {
   const spinner = () => trigger().querySelector('.animate-spin');
 
   async function startLoadingArabic() {
     localStorage.setItem('preferred-language', 'en');
-    renderApp(variant);
+    renderApp();
     await waitFor(() => expect(visible()).toBe(GERMAN_IN.en));
     const finish = stallNextLoad();
     fireEvent.click(trigger());
@@ -345,18 +345,18 @@ describe.each(['dropdown', 'compact'] as const)('#1146 %s switcher loading state
     return finish;
   }
 
-  it('the trigger is disabled, busy and shows the spinner while a lazy load is pending', async () => {
+  // #1147: busy, not disabled, so keyboard focus stays on the trigger.
+  it('the trigger is busy and shows the spinner while a lazy load is pending', async () => {
     await startLoadingArabic();
 
     expect(screen.getByTestId('loading').textContent).toBe('true');
-    expect(trigger()).toBeDisabled();
+    expect(trigger()).not.toBeDisabled();
     expect(trigger()).toHaveAttribute('aria-busy', 'true');
-    expect(trigger().className).toContain('disabled:opacity-50');
     expect(spinner()).not.toBeNull();
     expect(trigger().textContent).toContain('EN');
   });
 
-  it('the trigger is enabled again after the load succeeds', async () => {
+  it('the trigger is no longer busy after the load succeeds', async () => {
     const finish = await startLoadingArabic();
     await act(async () => {
       finish();
@@ -370,7 +370,7 @@ describe.each(['dropdown', 'compact'] as const)('#1146 %s switcher loading state
     expect(trigger().textContent).toContain('AR');
   });
 
-  it('the trigger is enabled again after the load fails', async () => {
+  it('the trigger is no longer busy after the load fails', async () => {
     const finish = await startLoadingArabic();
     await act(async () => {
       finish(true);

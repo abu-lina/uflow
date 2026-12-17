@@ -581,16 +581,16 @@ export function ProvidersContent({
   };
 
   // Info icon portal - render at document root to avoid clipping (only for Stage 2)
-  // Positioned directly below the LanguageSwitcher on the right side (no gap), right-aligned
+  // Positioned just below the 44 px LanguageSwitcher (top-2 + 44 px = 56 px = top-14), end-aligned
   // z-index lower than LanguageSwitcher to ensure dropdown appears above it
   const infoIconPortal =
     showGreeting && isMounted && typeof document !== 'undefined' && document.body
       ? createPortal(
           <div
-            className="fixed right-2 top-10 z-[9998] md:hidden"
+            className="fixed end-2 top-14 z-[9998] md:hidden"
             style={{
               paddingTop: 'max(env(safe-area-inset-top), 0.25rem)',
-              paddingRight: 'max(env(safe-area-inset-right), 0.25rem)',
+              paddingInlineEnd: 'max(env(safe-area-inset-right), 0.25rem)',
             }}
           >
             <button
@@ -611,13 +611,13 @@ export function ProvidersContent({
     showGreeting && isMounted && typeof document !== 'undefined' && document.body
       ? createPortal(
           <div
-            className="fixed right-2 top-2 z-[9999] md:hidden"
+            className="fixed end-2 top-2 z-[9999] md:hidden"
             style={{
               paddingTop: 'max(env(safe-area-inset-top), 0.25rem)',
-              paddingRight: 'max(env(safe-area-inset-right), 0.25rem)',
+              paddingInlineEnd: 'max(env(safe-area-inset-right), 0.25rem)',
             }}
           >
-            <LanguageSwitcher variant="dropdown" />
+            <LanguageSwitcher />
           </div>,
           document.body,
         )

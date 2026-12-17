@@ -75,4 +75,19 @@ describe('AboutPageContent desktop layout (#958)', () => {
       (ctaButton as HTMLElement).closest('[class*="max-w-"]') !== null;
     expect(hasDesktopWidthConstraint).toBe(true);
   });
+
+  it('puts the language switcher in the page header instead of floating over it (#1147)', () => {
+    const { container } = render(<AboutPageContent />);
+
+    const switchers = document.querySelectorAll('[data-testid="language-switcher"]');
+    expect(switchers).toHaveLength(1);
+    expect(container.querySelector('header')!.contains(switchers[0])).toBe(true);
+  });
+
+  it('floats the language switcher only in splash mode, which has no header (#1147)', () => {
+    render(<AboutPageContent showSplashHeader />);
+
+    expect(document.querySelector('header')).toBeNull();
+    expect(document.querySelector('.fixed [data-testid="language-switcher"]')).toBeTruthy();
+  });
 });

@@ -6,8 +6,7 @@ import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 export function LegalLanguageBar() {
   return (
     <div className="flex h-11 justify-end">
-      {/* The shared menu is hard-coded to right-0, so RTL flips it here until #1147 fixes it there. */}
-      <LanguageSwitcher className="[&>button]:min-h-11 rtl:[&_[role=menu]]:left-0 rtl:[&_[role=menu]]:right-auto" />
+      <LanguageSwitcher />
     </div>
   );
 }

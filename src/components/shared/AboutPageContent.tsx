@@ -88,18 +88,19 @@ export function AboutPageContent({ onComplete, showSplashHeader = false }: About
     }
   }, [isTransitioning]);
 
-  // Language switcher portal - render at document root to avoid clipping
+  // Splash/onboarding mode has no header, so the switcher floats there; otherwise it sits
+  // in the header (mobile below; desktop in the root Header) so it covers nothing (#1147).
   const languageSwitcherPortal =
-    isMounted && typeof document !== 'undefined' && document.body
+    showSplashHeader && isMounted && typeof document !== 'undefined' && document.body
       ? createPortal(
           <div
-            className="fixed right-2 top-2 z-[9999] md:right-3 md:top-3"
+            className="fixed end-2 top-2 z-[9999] md:end-3 md:top-3"
             style={{
               paddingTop: 'max(env(safe-area-inset-top), 0.25rem)',
-              paddingRight: 'max(env(safe-area-inset-right), 0.25rem)',
+              paddingInlineEnd: 'max(env(safe-area-inset-right), 0.25rem)',
             }}
           >
-            <LanguageSwitcher variant="dropdown" />
+            <LanguageSwitcher />
           </div>,
           document.body,
         )
@@ -112,18 +113,21 @@ export function AboutPageContent({ onComplete, showSplashHeader = false }: About
         {/* HEADER SECTION - Only render when NOT in splash/onboarding mode
           In splash mode (showSplashHeader=true), no header is rendered to avoid
           the frosted/blurred overlay covering the map illustration (Plan 022).
-          The language switcher is already rendered via portal above. */}
+          The language switcher floats via the portal above in that mode. */}
         {!showSplashHeader && (
           <div className="md:hidden">
             <PageHeader
               rightIcon={
-                <Image
-                  alt="UFlow Logo"
-                  className="h-12 w-12 rounded-full"
-                  height={48}
-                  src="/icons/icon-round-512.png"
-                  width={48}
-                />
+                <div className="flex items-center gap-2">
+                  <LanguageSwitcher />
+                  <Image
+                    alt="UFlow Logo"
+                    className="h-12 w-12 rounded-full"
+                    height={48}
+                    src="/icons/icon-round-512.png"
+                    width={48}
+                  />
+                </div>
               }
               title={t('about.title')}
               variant="back-title-icon"
