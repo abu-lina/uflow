@@ -190,4 +190,37 @@ describe('#1146 lazy language catalogue fails to load', () => {
     expect(document.documentElement.dir).toBe('ltr');
     expect(localStorage.getItem('preferred-language')).toBe('tr');
   });
+  it('picking German while a saved lazy language fails on page load saves German', async () => {
+    localStorage.setItem('preferred-language', 'tr');
+    failNextLoad();
+    renderApp();
+    await settle();
+
+    await pickFromSwitcher('Deutsch');
+    await settle();
+
+    expect(visible()).toBe(GERMAN_IN.de);
+    expect(localStorage.getItem('preferred-language')).toBe('de');
+  });
+
+  it('picking German while a saved lazy language is still loading keeps German', async () => {
+    localStorage.setItem('preferred-language', 'tr');
+    let finishTurkish!: () => void;
+    loadSpy.mockImplementationOnce(
+      (lang) =>
+        new Promise<void>((resolve) => {
+          finishTurkish = () => void real.module.loadTranslations(lang).then(resolve);
+        }),
+    );
+    renderApp();
+
+    await pickFromSwitcher('Deutsch');
+    await act(async () => {
+      finishTurkish();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(visible()).toBe(GERMAN_IN.de);
+    expect(localStorage.getItem('preferred-language')).toBe('de');
+  });
 });
