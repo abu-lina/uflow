@@ -72,10 +72,14 @@ export function LanguageSwitcher({ className = '' }: LanguageSwitcherProps) {
     if (target !== undefined) {
       event.preventDefault();
       itemRefs.current[target]?.focus();
-    } else if (event.key === 'Enter' || event.key === ' ') {
+    } else if (event.key === 'Enter') {
       // preventDefault stops the native click, so the pick runs once.
       event.preventDefault();
       if (index >= 0) pick(languages[index].code);
+    } else if (event.key === ' ') {
+      // Space picks on keyup (below): Firefox would turn the keyup into a click on the
+      // trigger once focus has moved back to it, reopening the menu.
+      event.preventDefault();
     } else if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault();
       close();
@@ -93,7 +97,8 @@ export function LanguageSwitcher({ className = '' }: LanguageSwitcherProps) {
         aria-busy={busy}
         aria-expanded={isOpen}
         aria-haspopup="true"
-        aria-label={t('language.label', { language: currentLanguage?.name ?? language })}
+        // Ends with the visible code so voice control can say it (WCAG 2.5.3).
+        aria-label={`${t('language.label', { language: currentLanguage?.name ?? language })} (${currentLanguage?.iso})`}
         className={`flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg bg-neutral-100 px-3 transition-colors hover:bg-neutral-200 motion-reduce:transition-none ${FOCUS_RING}`}
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -120,6 +125,12 @@ export function LanguageSwitcher({ className = '' }: LanguageSwitcherProps) {
           className="absolute end-0 top-full z-20 mt-1 w-48 rounded-lg border border-border bg-background py-1 shadow-lg"
           role="menu"
           onKeyDown={handleMenuKeyDown}
+          onKeyUp={(event) => {
+            const index = itemRefs.current.indexOf(document.activeElement as HTMLButtonElement);
+            if (event.key === ' ' && index >= 0) pick(languages[index].code);
+          }}
+          // A press on the menu padding must not blur the item, or the keys stop working.
+          onMouseDown={(event) => event.preventDefault()}
         >
           {languages.map((lang, i) => (
             <button

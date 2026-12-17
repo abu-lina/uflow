@@ -25,12 +25,12 @@ const loadSpy = vi.mocked(loadTranslations);
 
 // Typed out, not read from the catalogues, so a German fallback cannot pass.
 const LABEL_IN: Record<Language, string> = {
-  en: 'Language: English',
-  de: 'Sprache: Deutsch',
-  ar: 'اللغة: العربية',
-  tr: 'Dil: Türkçe',
-  ur: 'زبان: اردو',
-  ps: 'ژبه: پښتو',
+  en: 'Language: English (EN)',
+  de: 'Sprache: Deutsch (DE)',
+  ar: 'اللغة: العربية (AR)',
+  tr: 'Dil: Türkçe (TR)',
+  ur: 'زبان: اردو (UR)',
+  ps: 'ژبه: پښتو (PS)',
 };
 // Menu order in English (sorted by name): Arabic, English, German, Pashtu, Turkish, Urdu.
 const EN_MENU = ['Arabic', 'English', 'German', 'Pashtu', 'Turkish', 'Urdu'];
@@ -162,7 +162,9 @@ describe('#1147 keyboard pattern', () => {
       await renderIn('en');
       openWithKeyboard();
       key('ArrowDown'); // German, an eager catalogue
-      key(k);
+      const item = focused();
+      fireEvent.keyDown(item, { key: k });
+      fireEvent.keyUp(item, { key: k });
 
       await waitFor(() => expect(screen.getByTestId('language').textContent).toBe('de'));
       expect(screen.queryByRole('menu')).toBeNull();
