@@ -52,8 +52,19 @@ BEGIN
   BEGIN
     EXECUTE p_sql;
   EXCEPTION WHEN insufficient_privilege THEN
-    -- 'permission denied': since #1071 (170) browsers have no INSERT on provider_id at all.
-    IF SQLERRM NOT IN ('not allowed', 'permission denied for table providers') THEN RAISE; END IF;
+    IF SQLERRM <> 'not allowed' THEN RAISE; END IF;
+    RETURN;
+  END;
+  RAISE EXCEPTION 'providers guard check failed: not rejected: %', p_sql;
+END $f$;
+
+-- #1071 (170): browsers have no INSERT on provider_id, so an insert naming it fails on the grant, before the guard.
+CREATE FUNCTION pg_temp.expect_id_rejected(p_sql text) RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM <> 'permission denied for table providers' THEN RAISE; END IF;
     RETURN;
   END;
   RAISE EXCEPTION 'providers guard check failed: not rejected: %', p_sql;
@@ -69,7 +80,8 @@ BEGIN
   END IF;
 END $f$;
 
-GRANT EXECUTE ON FUNCTION pg_temp.as_user(uuid), pg_temp.expect_rejected(text), pg_temp.expect_rows(text, int)
+GRANT EXECUTE ON FUNCTION pg_temp.as_user(uuid), pg_temp.expect_rejected(text), pg_temp.expect_id_rejected(text),
+  pg_temp.expect_rows(text, int)
   TO anon, authenticated, service_role;
 
 DO $$
@@ -96,12 +108,13 @@ BEGIN
     format('UPDATE public.providers SET provider_owner_id = NULL WHERE provider_id = %L', v_pid),
     format('UPDATE public.providers SET review_status = %L WHERE provider_id = %L', 'approved', v_pid),
     format('UPDATE public.providers SET reviewed_by = %L WHERE provider_id = %L', v_owner, v_pid),
-    format('UPDATE public.providers SET reviewed_at = now() WHERE provider_id = %L', v_pid),
-    format('INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id) VALUES (%L, %L, %L, %L) '
-           'ON CONFLICT (provider_id) DO UPDATE SET user_created_id = %L', v_pid, 'x', 'food', v_owner, v_victim)
+    format('UPDATE public.providers SET reviewed_at = now() WHERE provider_id = %L', v_pid)
   ] LOOP
     PERFORM pg_temp.expect_rejected(v_sql);
   END LOOP;
+  PERFORM pg_temp.expect_id_rejected(format(
+    'INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id) VALUES (%L, %L, %L, %L) '
+    'ON CONFLICT (provider_id) DO UPDATE SET user_created_id = %L', v_pid, 'x', 'food', v_owner, v_victim));
 
   -- Owner: re-sending unchanged protected values with a normal edit succeeds; so does a plain edit.
   PERFORM pg_temp.expect_rows(format(
@@ -153,12 +166,12 @@ BEGIN
   PERFORM pg_temp.expect_rows(format(
     'UPDATE public.providers SET provider_id = %L WHERE provider_id = %L', '20000000-0000-0000-0000-000000002045', v_unclaimed), 1);
 
-  -- Insert: provider_id equal to a user id is rejected for authenticated and anon.
+  -- Insert: provider_id equal to a user id is rejected for authenticated and anon (since #1071 by the grant).
   PERFORM pg_temp.as_user(v_owner);
-  PERFORM pg_temp.expect_rejected(format(
+  PERFORM pg_temp.expect_id_rejected(format(
     'INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id) VALUES (%L, %L, %L, %L)',
     v_victim, 'Spoof 1045', 'food', v_owner));
-  PERFORM pg_temp.expect_rejected(format(
+  PERFORM pg_temp.expect_id_rejected(format(
     'INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id) VALUES (%L, %L, %L, %L)',
     v_owner, 'Spoof 1045', 'food', v_owner));
   -- Insert: anything but a plain pending submission is rejected.
@@ -182,22 +195,23 @@ BEGIN
     'INSERT INTO public.providers (provider_name, listing_type, user_created_id) VALUES (%L, %L, %L)',
     'Normal 1045', 'food', v_owner), 1);
   -- #1071: the same insert with a chosen provider_id is rejected.
-  PERFORM pg_temp.expect_rejected(format(
+  PERFORM pg_temp.expect_id_rejected(format(
     'INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id) VALUES (%L, %L, %L, %L)',
     '30000000-0000-0000-0000-000000001045', 'Normal 1045', 'food', v_owner));
 
   PERFORM set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
   PERFORM set_config('role', 'anon', true);
-  PERFORM pg_temp.expect_rejected(format(
+  PERFORM pg_temp.expect_id_rejected(format(
     'INSERT INTO public.providers (provider_id, provider_name, listing_type) VALUES (%L, %L, %L)',
-    v_victim, 'Spoof anon 1045', 'food'));  -- RLS has no anon insert path today; the guard runs before it.
+    v_victim, 'Spoof anon 1045', 'food'));  -- since #1071 the grant rejects it before RLS or the guard.
   PERFORM pg_temp.expect_rejected(format(
     'INSERT INTO public.providers (provider_name, listing_type, review_status) VALUES (%L, %L, %L)',
     'Approved anon 1045', 'food', 'approved'));
 
-  -- Admin in a browser session: since #1071 no chosen provider_id at all. Service role is not blocked.
+  -- Admin in a browser session: since #1071 no chosen provider_id on INSERT (UPDATE stays allowed by 166).
+  -- Service role is not blocked.
   PERFORM pg_temp.as_user(v_admin);
-  PERFORM pg_temp.expect_rejected(format(
+  PERFORM pg_temp.expect_id_rejected(format(
     'INSERT INTO public.providers (provider_id, provider_name, listing_type) VALUES (%L, %L, %L)',
     v_victim, 'Admin 1045', 'food'));
   PERFORM set_config('role', 'service_role', true);

@@ -6,7 +6,10 @@
 -- default id from a chosen one. Without INSERT on provider_id, Postgres rejects any statement that names the
 -- column (plain insert or upsert) with 42501 before RLS or triggers run. This applies to browser-session admins
 -- and moderators too (they are the authenticated role); admin routes, imports and scripts use service_role.
--- A column added to providers later needs its own GRANT INSERT (col) TO anon, authenticated if browsers insert it.
+-- INSERT only: a browser-session admin/moderator can still UPDATE provider_id (166 exempts them); out of scope here.
+-- A new providers column, or a later broad GRANT INSERT ON providers to anon/authenticated, interacts with these
+-- column grants (the first is not insertable by browsers, the second reopens provider_id). CI's db:test
+-- (ci.yml, scripts/db/test-providers-id-reuse-1071.sql) is the guard: run it after any providers column migration.
 --
 -- Also: upsert_joinhalal_providers(jsonb) is only called by scripts/import-joinhalal.ts as service_role;
 -- revoke it from API roles per the migration 157 rule (abort if it exists under another signature).
@@ -18,7 +21,7 @@
 --
 -- Safe to re-run: revoking the table privilege also revokes the column privileges before they are re-granted.
 BEGIN;
--- REVOKE/GRANT on providers take a lock that queues behind open writes: fail fast, don't block clients.
+-- GRANT/REVOKE only update catalog rows (no lock on providers seen in pg_locks); the timeout is a cheap backstop.
 SET LOCAL lock_timeout = '5s';
 
 DO $$

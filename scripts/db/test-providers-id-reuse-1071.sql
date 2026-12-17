@@ -1,5 +1,8 @@
 -- #1071: browsers (anon, authenticated) cannot choose provider_id on insert; upsert_joinhalal_providers is
 -- service_role only. LOCAL DB ONLY, always rolls back. Needs migration 170.
+-- INSERT only: browser-session admin/moderator UPDATE of provider_id is still allowed by 166, out of scope here.
+-- Not tested: 170's abort on a different upsert_joinhalal_providers signature. The block sits in a migration
+-- with its own COMMIT, so running it here could commit fixture changes; it is the 157 pattern, reviewed by hand.
 --   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-providers-id-reuse-1071.sql
 BEGIN;
 
@@ -118,6 +121,23 @@ BEGIN
     'INSERT INTO public.providers (provider_id, provider_name, listing_type) VALUES (%L, %L, %L)',
     v_pid, 'Postgres 1071', 'food'), 1);
 
+  -- No table-level INSERT for browsers or PUBLIC (a PUBLIC grant would reopen provider_id for everyone),
+  -- and no PUBLIC column grant either.
+  IF has_table_privilege('anon', 'public.providers', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.providers', 'INSERT') THEN
+    RAISE EXCEPTION '#1071 check failed: anon or authenticated has table-level INSERT on providers';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_class c, aclexplode(c.relacl) a
+              WHERE c.oid = 'public.providers'::regclass AND a.grantee = 0 AND a.privilege_type = 'INSERT')
+     OR EXISTS (SELECT 1 FROM pg_attribute t, aclexplode(t.attacl) a
+                 WHERE t.attrelid = 'public.providers'::regclass AND a.grantee = 0 AND a.privilege_type = 'INSERT') THEN
+    RAISE EXCEPTION '#1071 check failed: PUBLIC has INSERT on providers';
+  END IF;
+  IF NOT has_any_column_privilege('authenticated', 'public.providers', 'INSERT')
+     OR has_column_privilege('anon', 'public.providers', 'provider_id', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.providers', 'provider_id', 'INSERT') THEN
+    RAISE EXCEPTION '#1071 check failed: browser INSERT grants on providers are not "every column but provider_id"';
+  END IF;
   -- Every other column stays insertable by browsers: the grant only drops provider_id.
   IF EXISTS (
     SELECT 1 FROM information_schema.columns c, unnest(ARRAY['anon', 'authenticated']) AS r(role)
