@@ -1,5 +1,5 @@
 -- #1045: providers protected-column guard checks. LOCAL DB ONLY, always rolls back.
--- Needs migrations 162 (halal guard) and 164 applied.
+-- Needs migrations 162 (halal guard), 164 and 170 applied.
 --   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-providers-immutable-columns.sql
 BEGIN;
 
@@ -52,7 +52,8 @@ BEGIN
   BEGIN
     EXECUTE p_sql;
   EXCEPTION WHEN insufficient_privilege THEN
-    IF SQLERRM <> 'not allowed' THEN RAISE; END IF;
+    -- 'permission denied': since #1071 (170) browsers have no INSERT on provider_id at all.
+    IF SQLERRM NOT IN ('not allowed', 'permission denied for table providers') THEN RAISE; END IF;
     RETURN;
   END;
   RAISE EXCEPTION 'providers guard check failed: not rejected: %', p_sql;
@@ -178,8 +179,12 @@ BEGIN
     'INSERT INTO public.providers (provider_name, listing_type, user_created_id, provider_owner_id) VALUES (%L, %L, %L, %L)',
     'Own 1045', 'food', v_owner, v_owner), 1);
   PERFORM pg_temp.expect_rows(format(
+    'INSERT INTO public.providers (provider_name, listing_type, user_created_id) VALUES (%L, %L, %L)',
+    'Normal 1045', 'food', v_owner), 1);
+  -- #1071: the same insert with a chosen provider_id is rejected.
+  PERFORM pg_temp.expect_rejected(format(
     'INSERT INTO public.providers (provider_id, provider_name, listing_type, user_created_id) VALUES (%L, %L, %L, %L)',
-    '30000000-0000-0000-0000-000000001045', 'Normal 1045', 'food', v_owner), 1);
+    '30000000-0000-0000-0000-000000001045', 'Normal 1045', 'food', v_owner));
 
   PERFORM set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
   PERFORM set_config('role', 'anon', true);
@@ -190,11 +195,11 @@ BEGIN
     'INSERT INTO public.providers (provider_name, listing_type, review_status) VALUES (%L, %L, %L)',
     'Approved anon 1045', 'food', 'approved'));
 
-  -- Admin and service role: insert with a user id as provider_id is not blocked by the guard.
+  -- Admin in a browser session: since #1071 no chosen provider_id at all. Service role is not blocked.
   PERFORM pg_temp.as_user(v_admin);
-  PERFORM pg_temp.expect_rows(format(
+  PERFORM pg_temp.expect_rejected(format(
     'INSERT INTO public.providers (provider_id, provider_name, listing_type) VALUES (%L, %L, %L)',
-    v_victim, 'Admin 1045', 'food'), 1);
+    v_victim, 'Admin 1045', 'food'));
   PERFORM set_config('role', 'service_role', true);
   PERFORM pg_temp.expect_rows(format(
     'INSERT INTO public.providers (provider_id, provider_name, listing_type) VALUES (%L, %L, %L)',
