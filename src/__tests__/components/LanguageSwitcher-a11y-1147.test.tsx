@@ -17,7 +17,6 @@ vi.mock('@/translations', async (importActual) => ({
 }));
 
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { LegalLanguageBar } from '@/components/shared/LegalLanguageBar';
 import { LanguageProvider, useLanguage } from '@/providers/LanguageProvider';
 import { loadTranslations, type Language } from '@/translations';
 
@@ -116,12 +115,6 @@ describe('#1147 menu opens inside the viewport in Arabic, Urdu and Pashto', () =
       for (const item of items()) expect(item.className).not.toContain('text-left');
     },
   );
-
-  it('the legal pages bar needs no RTL override of the menu', async () => {
-    await renderIn('ar', <LegalLanguageBar />);
-    const wrapperClasses = trigger().parentElement!.className;
-    expect(wrapperClasses).not.toContain('[role=menu]');
-  });
 });
 
 describe('#1147 keyboard pattern', () => {

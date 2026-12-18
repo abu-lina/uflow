@@ -33,7 +33,7 @@ function SplashLayout({
     isMounted && typeof document !== 'undefined' && document.body
       ? createPortal(
           <div
-            className="fixed end-2 top-2 z-[9999] md:end-3 md:top-3"
+            className="fixed end-2 top-2 z-[9999] md:hidden"
             style={{
               paddingTop: 'max(env(safe-area-inset-top), 0.25rem)',
               paddingInlineEnd: 'max(env(safe-area-inset-right), 0.25rem)',

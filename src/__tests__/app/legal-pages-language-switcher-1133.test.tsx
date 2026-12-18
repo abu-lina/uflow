@@ -8,7 +8,13 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
 }));
 vi.mock('@/components/layout/PageHeader', () => ({
-  PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
+  // Renders the right slot too: the switcher lives in the page's top bar (#1147).
+  PageHeader: ({ title, rightContent }: { title: string; rightContent?: React.ReactNode }) => (
+    <header>
+      <h1>{title}</h1>
+      {rightContent}
+    </header>
+  ),
 }));
 
 import { ImpressumContent } from '@/app/(public)/impressum/ImpressumContent';
@@ -49,6 +55,7 @@ describe.each(PAGES)('#1133 $route', ({ Page, en, ar }) => {
     renderPage();
     await screen.findByRole('heading', { name: en });
     expect(trigger()).not.toBeNull();
+    expect(trigger()!.closest('header')).not.toBeNull();
   });
 
   it('switching to Arabic shows the page in real Arabic, not a fallback', async () => {

@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { ScrollablePageLayout } from '@/components/layout/ScrollablePageLayout';
 import { PageContent } from '@/components/layout/PageContent';
 import { ContentSection } from '@/components/layout/ContentSection';
-import { LegalLanguageBar } from '@/components/shared/LegalLanguageBar';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
@@ -429,10 +429,12 @@ export function TermsOfServiceContent() {
 
   return (
     <ScrollablePageLayout>
+      {/* Phone only: on desktop the switcher is in the site header (#1147). */}
       <PageHeader
         className={cn(
           'md:top-[var(--desktop-header-offset)] md:z-[100] md:transition-[top] md:duration-300 [&>div]:md:max-w-full [&>div]:md:px-0',
         )}
+        rightContent={<LanguageSwitcher className="md:hidden" />}
         title={langContent.title}
         variant="back-and-title"
         onBack={goBack}
@@ -445,7 +447,6 @@ export function TermsOfServiceContent() {
         paddingBottom="pb-12"
         paddingX="px-6 sm:px-0"
       >
-        <LegalLanguageBar />
         <ContentSection>
           <div className="prose prose-sm max-w-none">
             <p className="mb-6 text-sm text-content-muted">{langContent.lastUpdated}</p>

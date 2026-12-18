@@ -241,8 +241,8 @@ export function Header() {
 
             {/* Right: Auth */}
             <div className="col-start-2 row-start-1 flex h-12 items-center justify-end gap-4 whitespace-nowrap xl:col-start-3">
-              {/* /about has no other switcher on desktop (#1147). */}
-              {pathname === '/about' && <LanguageSwitcher />}
+              {/* The one desktop position for the switcher, on every page (#1147). */}
+              <LanguageSwitcher />
               <Link
                 aria-label={t('navigation.create')}
                 className="hidden h-10 w-10 items-center justify-center rounded-xl border border-border text-content md:flex"
