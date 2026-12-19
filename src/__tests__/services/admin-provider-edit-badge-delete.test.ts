@@ -22,8 +22,14 @@ vi.mock('@/lib/supabase/admin', () => ({
         eq: (...a: unknown[]) => (call.args.push(['eq', ...a]), c),
         in: (...a: unknown[]) => (call.args.push(['in', ...a]), c),
         maybeSingle: async () => ({ data: null, error: null }),
-        then: (resolve: (v: unknown) => unknown) =>
-          resolve(table === 'badge_types' ? results.badgeTypes : results.del),
+        then: (resolve: (v: unknown) => unknown) => {
+          if (table !== 'badge_types') return resolve(results.del);
+          // Like the real query: only the requested badge keys come back.
+          const wanted = (call.args.find((a) => a[0] === 'in' && a[1] === 'badge_key')?.[2] ??
+            []) as string[];
+          const all = results.badgeTypes as { data: Array<{ badge_key: string }>; error: null };
+          return resolve({ ...all, data: all.data.filter((r) => wanted.includes(r.badge_key)) });
+        },
       };
       return c;
     },
