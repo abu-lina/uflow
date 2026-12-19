@@ -87,14 +87,14 @@ return <div>{t('mySection.newKey')}</div>;
 
 ### Language Switcher Component
 
-The `LanguageSwitcher` component can be used in two variants:
+`LanguageSwitcher` is one dropdown (the `toggle` and `compact` variants were removed in #1147). Phones show it top right of the page's top bar; desktop shows it once, in `DesktopFooter`:
 
 ```tsx
-// Dropdown variant (default)
-<LanguageSwitcher />
+// Phone top bar (filled pill, menu opens downward)
+<LanguageSwitcher className="md:hidden" />
 
-// Toggle variant
-<LanguageSwitcher variant="toggle" />
+// Desktop footer (globe + language name, menu opens upward)
+<LanguageSwitcher placement="footer" />
 ```
 
 ## Translation Keys

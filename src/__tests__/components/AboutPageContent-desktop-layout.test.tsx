@@ -81,7 +81,7 @@ describe('AboutPageContent desktop layout (#958)', () => {
 
     const switchers = document.querySelectorAll('[data-testid="language-switcher"]');
     expect(switchers).toHaveLength(1);
-    expect(container.querySelector('header')!.contains(switchers[0])).toBe(true);
+    expect(container.querySelector('header')?.contains(switchers[0])).toBe(true);
   });
 
   it('floats the language switcher only in splash mode, which has no header (#1147)', () => {

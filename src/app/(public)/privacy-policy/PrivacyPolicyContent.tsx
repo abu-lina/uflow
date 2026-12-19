@@ -427,7 +427,7 @@ export function PrivacyPolicyContent() {
 
   return (
     <ScrollablePageLayout>
-      {/* Phone only: on desktop the switcher is in the site header (#1147). */}
+      {/* Phone only: on desktop it is in the footer (DesktopFooter, #1147). */}
       <PageHeader
         className={cn(
           'md:top-[var(--desktop-header-offset)] md:z-[100] md:transition-[top] md:duration-300 [&>div]:md:max-w-full [&>div]:md:px-0',

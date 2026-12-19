@@ -89,7 +89,7 @@ export function AboutPageContent({ onComplete, showSplashHeader = false }: About
   }, [isTransitioning]);
 
   // Splash/onboarding mode has no header, so the switcher floats there; otherwise it sits
-  // in the header (mobile below; desktop in the root Header) so it covers nothing (#1147).
+  // in the phone header below and, on desktop, in the footer (DesktopFooter), so it covers nothing (#1147).
   const languageSwitcherPortal =
     showSplashHeader && isMounted && typeof document !== 'undefined' && document.body
       ? createPortal(
@@ -97,7 +97,9 @@ export function AboutPageContent({ onComplete, showSplashHeader = false }: About
             className="fixed end-2 top-2 z-[9999] md:hidden"
             style={{
               paddingTop: 'max(env(safe-area-inset-top), 0.25rem)',
-              paddingInlineEnd: 'max(env(safe-area-inset-right), 0.25rem)',
+              // Both insets: the end side is the left one in RTL.
+              paddingInlineEnd:
+                'max(env(safe-area-inset-left), env(safe-area-inset-right), 0.25rem)',
             }}
           >
             <LanguageSwitcher />

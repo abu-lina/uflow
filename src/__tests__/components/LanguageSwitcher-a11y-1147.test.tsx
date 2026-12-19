@@ -17,6 +17,7 @@ vi.mock('@/translations', async (importActual) => ({
 }));
 
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { DesktopFooter } from '@/components/layout/DesktopFooter';
 import { LanguageProvider, useLanguage } from '@/providers/LanguageProvider';
 import { loadTranslations, type Language } from '@/translations';
 
@@ -82,13 +83,14 @@ async function renderIn(lang: Language, ui: React.ReactNode = <LanguageSwitcher 
 }
 
 // The only control with a popup; found by role so a wrong label cannot hide it.
-const trigger = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
+function trigger(): HTMLButtonElement {
+  const el = document.querySelector<HTMLButtonElement>('button[aria-haspopup]');
+  if (!el) throw new Error('no language switcher trigger');
+  return el;
+}
 // RTL interpolation adds invisible bidi isolates around the name (#548).
-const label = () =>
-  trigger()
-    .getAttribute('aria-label')!
-    .replace(/[\u2066-\u2069]/g, '');
-const items = () => screen.getAllByRole('menuitem');
+const label = () => (trigger().getAttribute('aria-label') ?? '').replace(/[\u2066-\u2069]/g, '');
+const items = () => screen.getAllByRole('menuitemradio');
 const focused = () => document.activeElement as HTMLElement;
 const key = (k: string) => fireEvent.keyDown(focused(), { key: k });
 
@@ -138,7 +140,7 @@ describe('#1147 keyboard pattern', () => {
   it('opening the menu moves focus to the current language', async () => {
     await renderIn('en');
     openWithKeyboard();
-    expect(focused()).toBe(screen.getByRole('menuitem', { name: 'English' }));
+    expect(focused()).toBe(screen.getByRole('menuitemradio', { name: 'English' }));
   });
 
   it('Down and Up move through the items and wrap at both ends', async () => {
@@ -178,6 +180,30 @@ describe('#1147 keyboard pattern', () => {
     },
   );
 
+  it('a held Enter that repeats onto the menu does not pick or close it', async () => {
+    await renderIn('en');
+    openWithKeyboard();
+    key('ArrowDown');
+    fireEvent.keyDown(focused(), { key: 'Enter', repeat: true });
+
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(screen.getByTestId('language').textContent).toBe('en');
+  });
+
+  it('the current language is the checked item, every other item is unchecked', async () => {
+    await renderIn('ar');
+    fireEvent.click(trigger());
+    expect(items().map((i) => i.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'false',
+      'false',
+      'true',
+      'false',
+      'false',
+    ]);
+    expect(screen.getByRole('menuitemradio', { checked: true })).toHaveAccessibleName('العربية');
+  });
+
   it.each(['Escape', 'Tab'])('%s closes the menu and returns focus to the trigger', async (k) => {
     await renderIn('en');
     openWithKeyboard();
@@ -200,8 +226,8 @@ describe('#1147 menu items name each language in its own script', () => {
       await renderIn(lang);
       fireEvent.click(trigger());
 
-      expect(items().map((i) => i.querySelector('[lang]')!.textContent)).toEqual(NATIVE);
-      expect(items().map((i) => i.querySelector('[lang]')!.getAttribute('lang'))).toEqual([
+      expect(items().map((i) => i.querySelector('[lang]')?.textContent)).toEqual(NATIVE);
+      expect(items().map((i) => i.querySelector('[lang]')?.getAttribute('lang'))).toEqual([
         'en',
         'de',
         'tr',
@@ -256,6 +282,8 @@ describe('#1147 focus ring', () => {
       // The darker token: about 4.5:1 on the grey page, not 3.00:1.
       expect(el.className).toContain('focus-visible:ring-primary-dark');
     }
+    // Items use an inset ring with no offset; an offset pushed it behind a white band.
+    for (const item of items()) expect(item.className).not.toContain('ring-offset-2');
   });
 
   it('the trigger is at least 44 px high', async () => {
@@ -286,7 +314,7 @@ describe('#1147 busy state follows the real catalogue load', () => {
     expect(focused()).toBe(trigger());
     const spinner = trigger().querySelector('.animate-spin');
     expect(spinner).not.toBeNull();
-    expect(spinner!.getAttribute('class')).toContain('motion-reduce:animate-none');
+    expect(spinner?.getAttribute('class')).toContain('motion-reduce:animate-none');
   });
 
   it('busy ends as soon as the catalogue has loaded, with focus still on the trigger', async () => {
@@ -312,7 +340,7 @@ describe('#1147 busy state follows the real catalogue load', () => {
     await pickArabicSlowly(); // never finished
 
     fireEvent.click(trigger());
-    fireEvent.click(screen.getByRole('menuitem', { name: /, German$/ }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /, German$/ }));
 
     await waitFor(() => expect(screen.getByTestId('language').textContent).toBe('de'));
     expect(trigger()).not.toHaveAttribute('aria-busy', 'true');
@@ -324,7 +352,7 @@ describe('#1147 busy state follows the real catalogue load', () => {
     await waitFor(() => expect(toastError).toHaveBeenCalled());
 
     fireEvent.click(trigger());
-    fireEvent.click(screen.getByRole('menuitem', { name: /, Arabic$/ }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /, Arabic$/ }));
 
     await waitFor(() => expect(label()).toBe(LABEL_IN.ar));
     expect(toastDismiss).toHaveBeenCalledWith('language-load-failed');
@@ -336,5 +364,31 @@ describe('#1147 unused variants are gone', () => {
     // @ts-expect-error variant was removed in #1147
     const el = <LanguageSwitcher variant="compact" />;
     expect(el).toBeTruthy();
+  });
+});
+
+describe('#1147 desktop footer carries the switcher', () => {
+  it('DesktopFooter renders the footer switcher: globe, own-script name, upward menu', async () => {
+    await renderIn('en', <DesktopFooter />);
+    const footer = screen.getByRole('contentinfo');
+    expect(footer.contains(trigger())).toBe(true);
+    expect(trigger().querySelector('[data-icon="lucide:globe"]')).not.toBeNull();
+    expect(trigger().querySelector('[lang="en"]')?.textContent).toBe('English');
+
+    fireEvent.click(trigger());
+    expect(screen.getByRole('menu').className).toMatch(/(^|\s)bottom-full(\s|$)/);
+  });
+
+  it('while busy the spinner takes the globe slot, so the trigger content does not grow', async () => {
+    await renderIn('en', <LanguageSwitcher placement="footer" />);
+    const before = trigger().children.length;
+    stallNextLoad();
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /, Arabic$/ }));
+
+    await waitFor(() => expect(trigger()).toHaveAttribute('aria-busy', 'true'));
+    expect(trigger().children.length).toBe(before);
+    expect(trigger().querySelector('[data-icon="lucide:globe"]')).toBeNull();
+    expect(trigger().querySelector('.animate-spin')).not.toBeNull();
   });
 });

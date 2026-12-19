@@ -41,7 +41,11 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-const trigger = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="true"]');
+function trigger(): HTMLButtonElement {
+  const el = document.querySelector<HTMLButtonElement>('button[aria-haspopup="true"]');
+  if (!el) throw new Error('no language switcher trigger');
+  return el;
+}
 
 describe.each(PAGES)('#1133 $route', ({ Page, en, ar }) => {
   const renderPage = () =>
@@ -54,15 +58,14 @@ describe.each(PAGES)('#1133 $route', ({ Page, en, ar }) => {
   it('shows the language switcher', async () => {
     renderPage();
     await screen.findByRole('heading', { name: en });
-    expect(trigger()).not.toBeNull();
-    expect(trigger()!.closest('header')).not.toBeNull();
+    expect(trigger().closest('header')).not.toBeNull();
   });
 
   it('switching to Arabic shows the page in real Arabic, not a fallback', async () => {
     renderPage();
     await screen.findByRole('heading', { name: en });
-    fireEvent.click(trigger()!);
-    fireEvent.click(screen.getByRole('menuitem', { name: /, Arabic$/ }));
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /, Arabic$/ }));
 
     // ar is a lazy catalogue: wait for the real Arabic title, never assert on the fallback.
     expect(await screen.findByRole('heading', { name: ar })).toBeTruthy();

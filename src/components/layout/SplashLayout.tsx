@@ -36,7 +36,9 @@ function SplashLayout({
             className="fixed end-2 top-2 z-[9999] md:hidden"
             style={{
               paddingTop: 'max(env(safe-area-inset-top), 0.25rem)',
-              paddingInlineEnd: 'max(env(safe-area-inset-right), 0.25rem)',
+              // Both insets: the end side is the left one in RTL.
+              paddingInlineEnd:
+                'max(env(safe-area-inset-left), env(safe-area-inset-right), 0.25rem)',
             }}
           >
             <LanguageSwitcher />

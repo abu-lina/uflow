@@ -11,8 +11,8 @@ interface LanguageSwitcherProps {
 }
 
 // primary-dark, not primary: about 4.5:1 on the grey page instead of 3.00:1 (#1147).
-const FOCUS_RING =
-  'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+const FOCUS_RING = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark';
+const TRIGGER_RING = `${FOCUS_RING} focus-visible:ring-offset-2 focus-visible:ring-offset-background`;
 
 // Each language in its own script, so a reader finds theirs whatever the page language is.
 const LANGUAGES = [
@@ -31,10 +31,16 @@ export function LanguageSwitcher({ className = '', placement = 'top' }: Language
   const buttonRef = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const languages = LANGUAGES;
   const footer = placement === 'footer';
-  const currentIndex = languages.findIndex((lang) => lang.code === language);
-  const currentLanguage = languages[currentIndex];
+  const spinner = (
+    <Icon
+      aria-hidden="true"
+      className="h-4 w-4 animate-spin motion-reduce:animate-none"
+      icon="lucide:loader-2"
+    />
+  );
+  const currentIndex = LANGUAGES.findIndex((lang) => lang.code === language);
+  const currentLanguage = LANGUAGES[currentIndex];
 
   // Close on outside click
   useEffect(() => {
@@ -67,7 +73,7 @@ export function LanguageSwitcher({ className = '', placement = 'top' }: Language
   };
 
   const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const count = languages.length;
+    const count = LANGUAGES.length;
     const index = itemRefs.current.indexOf(document.activeElement as HTMLButtonElement);
     const target = {
       ArrowDown: (index + 1) % count,
@@ -79,9 +85,10 @@ export function LanguageSwitcher({ className = '', placement = 'top' }: Language
       event.preventDefault();
       itemRefs.current[target]?.focus();
     } else if (event.key === 'Enter') {
-      // preventDefault stops the native click, so the pick runs once.
+      // preventDefault stops the native click, so the pick runs once. A held Enter that
+      // opened the menu repeats onto the focused item; repeats never pick.
       event.preventDefault();
-      if (index >= 0) pick(languages[index].code);
+      if (index >= 0 && !event.repeat) pick(LANGUAGES[index].code);
     } else if (event.key === ' ') {
       // Space picks on keyup (below): Firefox would turn the keyup into a click on the
       // trigger once focus has moved back to it, reopening the menu.
@@ -106,7 +113,7 @@ export function LanguageSwitcher({ className = '', placement = 'top' }: Language
         // Ends with the visible code so voice control can say it (WCAG 2.5.3).
         aria-label={`${t('language.label', { language: currentLanguage?.native ?? language })} (${currentLanguage?.iso})`}
         // Footer: styled like the footer links (no fill, no chevron); the globe marks it.
-        className={`flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-3 transition-colors motion-reduce:transition-none ${FOCUS_RING} ${
+        className={`flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-3 transition-colors motion-reduce:transition-none ${TRIGGER_RING} ${
           footer
             ? 'text-sm text-content-muted hover:text-primary'
             : 'bg-neutral-100 hover:bg-neutral-200'
@@ -116,26 +123,23 @@ export function LanguageSwitcher({ className = '', placement = 'top' }: Language
       >
         {footer ? (
           <>
-            <Icon aria-hidden="true" className="h-4 w-4" icon="lucide:globe" />
-            <span>{currentLanguage?.native}</span>
+            {/* The spinner takes the globe's place, so busy does not shift the footer. */}
+            {busy ? spinner : <Icon aria-hidden="true" className="h-4 w-4" icon="lucide:globe" />}
+            <span lang={currentLanguage?.code}>{currentLanguage?.native}</span>
           </>
         ) : (
-          <span className="text-xs font-medium uppercase">{currentLanguage?.iso}</span>
-        )}
-        {busy ? (
-          <Icon
-            aria-hidden="true"
-            className="h-4 w-4 animate-spin motion-reduce:animate-none"
-            icon="lucide:loader-2"
-          />
-        ) : (
-          !footer && (
-            <Icon
-              aria-hidden="true"
-              className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`}
-              icon="lucide:chevron-down"
-            />
-          )
+          <>
+            <span className="text-xs font-medium uppercase">{currentLanguage?.iso}</span>
+            {busy ? (
+              spinner
+            ) : (
+              <Icon
+                aria-hidden="true"
+                className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`}
+                icon="lucide:chevron-down"
+              />
+            )}
+          </>
         )}
       </button>
 
@@ -147,21 +151,22 @@ export function LanguageSwitcher({ className = '', placement = 'top' }: Language
           onKeyDown={handleMenuKeyDown}
           onKeyUp={(event) => {
             const index = itemRefs.current.indexOf(document.activeElement as HTMLButtonElement);
-            if (event.key === ' ' && index >= 0) pick(languages[index].code);
+            if (event.key === ' ' && index >= 0) pick(LANGUAGES[index].code);
           }}
           // A press on the menu padding must not blur the item, or the keys stop working.
           onMouseDown={(event) => event.preventDefault()}
         >
-          {languages.map((lang, i) => (
+          {LANGUAGES.map((lang, i) => (
             <button
               key={lang.code}
               ref={(el) => {
                 itemRefs.current[i] = el;
               }}
-              className={`flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-neutral-50 focus:bg-neutral-50 motion-reduce:transition-none ${FOCUS_RING} focus-visible:ring-inset focus-visible:ring-offset-0 ${
+              aria-checked={language === lang.code}
+              className={`flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-neutral-50 focus:bg-neutral-50 motion-reduce:transition-none ${FOCUS_RING} focus-visible:ring-inset ${
                 language === lang.code ? 'bg-primary/10 font-medium text-primary' : 'text-content'
               }`}
-              role="menuitem"
+              role="menuitemradio"
               tabIndex={-1}
               type="button"
               onClick={() => pick(lang.code)}

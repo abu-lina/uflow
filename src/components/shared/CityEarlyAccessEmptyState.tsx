@@ -119,7 +119,7 @@ export function CityEarlyAccessEmptyState({
           <Icon className="h-5 w-5 text-content-heading" icon="lucide:info" />
         </button>
 
-        {/* Language Selector - Top Right; on desktop it is in the site header (#1147) */}
+        {/* Language Selector - Top Right on phones; on desktop it is in the footer (DesktopFooter, #1147) */}
         <LanguageSwitcher className="md:hidden" />
       </header>
 
