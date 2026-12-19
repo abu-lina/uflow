@@ -459,17 +459,31 @@ describe('sign-in prompt (PO checkpoint finding)', () => {
   });
 });
 
-describe('look of the "+" control (PO checkpoint finding)', () => {
-  it('is a soft, rounded control in the icon-tile tint, not a solid block with sharp corners', async () => {
+describe('look of the "+" control (PO checkpoint findings)', () => {
+  // A class that applies in the default state, as opposed to hover:/focus-visible:/active: variants.
+  const hasBase = (el: HTMLElement, cls: string) => el.className.split(/\s+/).includes(cls);
+
+  it('is a plain teal plus by default: no fill, no tile', async () => {
+    auth.value = signedIn();
+    render(ui());
+    const button = await plus('Prayer space');
+    expect(hasBase(button, 'bg-transparent')).toBe(true);
+    expect(hasBase(button, 'bg-icon-surface')).toBe(false);
+    expect(hasBase(button, 'bg-primary')).toBe(false);
+    expect(button.querySelector('svg')?.getAttribute('class')).toMatch(/text-primary/);
+  });
+
+  it('shows the soft rounded tint only on hover, press and keyboard focus', async () => {
     auth.value = signedIn();
     render(ui());
     const button = await plus('Prayer space');
     expect(button.className).toMatch(/rounded-xl/);
-    expect(button.className).toMatch(/bg-icon-surface/);
-    expect(button.className).not.toMatch(/bg-primary(?![-/])/);
+    for (const state of ['hover', 'active', 'focus-visible']) {
+      expect(button.className).toContain(`${state}:bg-icon-surface`);
+    }
   });
 
-  it('keeps a 44px touch target around the modest 32px shape', async () => {
+  it('keeps a 44px touch target around the 32px shape', async () => {
     auth.value = signedIn();
     render(ui());
     const button = await plus('Prayer space');
@@ -478,14 +492,15 @@ describe('look of the "+" control (PO checkpoint finding)', () => {
     expect(button.className).toMatch(/after:-inset-1\.5/);
   });
 
-  it('looks clearly different once confirmed: solid primary with a check', async () => {
+  it('reads as "yours" once confirmed: a check on the tile tint, clearly unlike the plain plus', async () => {
     auth.value = signedIn();
     mine.value = { data: new Set(['b1']), isLoading: false };
     render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 1)] }));
     const button = await plus('Prayer space', true);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(button.className).toMatch(/rounded-xl/);
-    expect(button.className).toMatch(/bg-primary/);
-    expect(button.className).not.toMatch(/bg-icon-surface/);
+    expect(hasBase(button, 'bg-icon-surface')).toBe(true);
+    expect(hasBase(button, 'bg-transparent')).toBe(false);
   });
 
   it('gives the modal buttons the same rounded corners as the Button primitive', async () => {
