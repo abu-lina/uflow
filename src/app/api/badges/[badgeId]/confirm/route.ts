@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { confirmBadge } from '@/services/badges';
+import { badgeError, badgeErrorFromThrown } from '@/lib/badges/route-errors';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 
 /**
@@ -21,10 +22,7 @@ export async function POST(
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json(
-        { error: 'Unauthorized - Please log in to confirm badges' },
-        { status: 401 },
-      );
+      return badgeError('UNAUTHENTICATED', 'Please log in first');
     }
 
     // 2. Rate limiting (50 confirmations per hour)
@@ -32,19 +30,14 @@ export async function POST(
     const isAllowed = checkRateLimit(identifier, 50, 60 * 60 * 1000, 'badge_confirm');
 
     if (!isAllowed) {
-      return NextResponse.json(
-        {
-          error: 'Rate limit exceeded. Please try again later.',
-        },
-        { status: 429 },
-      );
+      return badgeError('RATE_LIMITED', 'Too many requests. Please try again later.');
     }
 
     // 3. Validate badge ID
     const { badgeId } = await params;
 
     if (!badgeId || badgeId.trim() === '') {
-      return NextResponse.json({ error: 'Badge ID is required' }, { status: 400 });
+      return badgeError('BAD_REQUEST', 'Badge ID is required');
     }
 
     // 4. Confirm badge (pass server client for proper authentication context)
@@ -63,19 +56,6 @@ export async function POST(
   } catch (error) {
     console.error('[BADGE CONFIRM API] Error:', error);
 
-    // Handle specific error cases
-    if (error instanceof Error) {
-      // Badge not found
-      if (error.message.includes('not found')) {
-        return NextResponse.json({ error: 'Badge not found' }, { status: 404 });
-      }
-
-      // Foreign key constraint violation
-      if (error.message.includes('foreign key')) {
-        return NextResponse.json({ error: 'Invalid badge ID' }, { status: 400 });
-      }
-    }
-
-    return NextResponse.json({ error: 'Failed to confirm badge' }, { status: 500 });
+    return badgeErrorFromThrown(error);
   }
 }
