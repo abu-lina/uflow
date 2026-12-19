@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { BadgeLabel } from '@/components/ui/BadgeLabel';
+import { BadgeLabel, TRUST_LEVEL_KEY } from '@/components/ui/BadgeLabel';
+import { Skeleton } from '@/components/ui/skeleton/Skeleton';
 import { useLanguage } from '@/providers/LanguageProvider';
 import type { BadgeWithConfirmationStatus, ProviderBadgeWithType } from '@/types/badges';
 import { TrustLevel } from '@/types/badges';
@@ -30,19 +31,16 @@ export function TrustBadgesSection({
   isLoading,
   renderEndorsement,
 }: TrustBadgesSectionProps) {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
 
   // Loading state
   if (isLoading) {
     return (
       <div className="rounded-2xl bg-white p-4 shadow-sm lg:p-6" data-testid="trust-badges-loading">
-        <div className="animate-pulse">
-          <div className="mb-4 h-6 w-48 rounded bg-gray-200" />
-          <div className="flex flex-wrap gap-2">
-            <div className="h-8 w-20 rounded bg-gray-200" />
-            <div className="h-8 w-24 rounded bg-gray-200" />
-            <div className="h-8 w-20 rounded bg-gray-200" />
-          </div>
+        <Skeleton className="mb-4 h-6 w-48" />
+        <div className="space-y-3">
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
         </div>
       </div>
     );
@@ -67,27 +65,34 @@ export function TrustBadgesSection({
   return (
     <div className="rounded-2xl bg-white p-4 shadow-sm lg:p-6">
       <h3 className="font-inter-tight text-lg font-semibold text-content-heading lg:text-2xl">
-        {language === 'en' ? 'Trust & Verification' : 'Vertrauen & Verifizierung'}
+        {t('badgeTrust.sectionTitle')}
       </h3>
 
       <div className="mt-3 space-y-3 lg:mt-4">
         {sortedBadges.map((badge) => (
-          <div key={badge.id} className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+          <div
+            key={badge.id}
+            data-badge-row
+            className="flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between md:gap-3"
+          >
+            <div className="flex flex-col items-start gap-1 md:flex-row md:items-center md:gap-3">
               <BadgeLabel badge={badge} language={language === 'de' ? 'de' : 'en'} size="md" />
-              {/* Aggregate confirmation count — privacy safe (no user identities) */}
-              {badge.confirmation_count > 0 && (
-                <span className="text-sm text-gray-500">
-                  {badge.confirmation_count}{' '}
-                  {badge.confirmation_count === 1
-                    ? language === 'en'
-                      ? 'confirmation'
-                      : 'Bestätigung'
-                    : language === 'en'
-                      ? 'confirmations'
-                      : 'Bestätigungen'}
+              <div className="flex flex-wrap items-center gap-x-2 text-sm text-content-muted">
+                <span>
+                  {t(TRUST_LEVEL_KEY[badge.trust_level] ?? TRUST_LEVEL_KEY.SELF_DECLARED)}
                 </span>
-              )}
+                {/* Aggregate count only; never who confirmed (privacy F1 gate) */}
+                {badge.confirmation_count > 0 && (
+                  <span>
+                    {t(
+                      badge.confirmation_count === 1
+                        ? 'badgeTrust.confirmationsOne'
+                        : 'badgeTrust.confirmationsOther',
+                      { count: badge.confirmation_count },
+                    )}
+                  </span>
+                )}
+              </div>
             </div>
             {renderEndorsement && renderEndorsement(badge)}
           </div>

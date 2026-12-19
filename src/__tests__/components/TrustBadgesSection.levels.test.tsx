@@ -88,7 +88,8 @@ describe('TrustBadgesSection levels (#1148)', () => {
   it('loads with shared Skeleton rows, not the hand-rolled animate-pulse', () => {
     const { container } = render(<TrustBadgesSection badges={[]} isLoading />);
     const loading = screen.getByTestId('trust-badges-loading');
-    expect(within(loading).getAllByRole('status').length).toBeGreaterThan(0);
+    // setup.ts swaps the shared Skeleton for a data-testid="skeleton" div
+    expect(within(loading).getAllByTestId('skeleton').length).toBeGreaterThan(0);
     expect(container.querySelector('.animate-pulse')).toBeNull();
   });
 });
