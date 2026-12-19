@@ -27,6 +27,14 @@
 --   half-applied, re-run); the claimant's own endorsement in flight during their own claim can leave the count one
 --   too high, and their own withdrawal in flight during the claim one too low (it blocks on the lock, then runs
 --   count - 1 on the recounted value), until the next recount (the repair recount below fixes both).
+--   Lazy create (the badge row appears on the first confirmation, inserted by the service role while the provider
+--   boolean is already true) and admin untick (boolean false, then the row is deleted; confirmations cascade): the
+--   create locks only its new row, then the providers row through the sync trigger; the untick locks the providers
+--   row, then the badge row and its confirmations. Nobody holds a badge row while waiting for providers, and rows
+--   another transaction has not committed are invisible to both, so there is no cycle. A confirmation racing an
+--   untick fails its FK check once the delete commits (23503). Known limit: a first confirmation that passed its
+--   boolean check just before an untick can re-insert the row, and the INSERT sync trigger then sets the boolean
+--   true again; closing it needs a definer function that locks the providers row first.
 --   Auth user delete: badge_confirmations rows cascade, providers.provider_owner_id cascades (the listing goes with the
 --   user) and user_created_id is SET NULL. The SET NULL is an UPDATE of user_created_id, so the recount runs; whichever
 --   of the SET NULL and the row cascade happens first, the count ends equal to the non-owner rows.

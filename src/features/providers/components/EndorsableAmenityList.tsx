@@ -1,0 +1,254 @@
+'use client';
+
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
+import { useQueryClient } from '@tanstack/react-query';
+import { Check, Plus } from 'lucide-react';
+
+import { Button } from '@/components/ui/Button';
+import { TrustLevelIcon } from '@/components/ui/icons/TrustLevelIcon';
+import { DetailListItem } from '@/features/providers/components/DetailListItem';
+import { EndorseConfirmModal } from '@/features/providers/components/EndorseConfirmModal';
+import { BadgeApiError, useConfirmBadge, useRevokeBadge } from '@/hooks/useBadges';
+import { useMyBadgeConfirmations } from '@/hooks/useMyBadgeConfirmations';
+import type { EndorsableBadgeKey } from '@/lib/badges/endorsable';
+import { getEndorseEligibility } from '@/lib/badges/endorse-eligibility';
+import { useAuth } from '@/providers/auth-provider';
+import { useLanguage } from '@/providers/LanguageProvider';
+import { TrustLevel } from '@/types/badges';
+
+const LoginModal = dynamic(
+  () =>
+    import('@/features/auth/components/LoginModal').then((mod) => ({ default: mod.LoginModal })),
+  { ssr: false },
+);
+
+export interface AmenityRowItem {
+  label: string;
+  icon: ReactNode;
+  /** Set for the five endorsable items only. */
+  badgeKey?: EndorsableBadgeKey;
+}
+
+interface BadgeLike {
+  id: string;
+  trust_level: string;
+  confirmation_count: number;
+  badge_type?: { badge_key?: string } | null;
+}
+
+interface Props {
+  providerId: string;
+  /** Existing badge rows; an item without a row is self-declared with no confirmations. */
+  badges: BadgeLike[];
+  items: AmenityRowItem[];
+  /** provider_owner_id and user_created_id: the same two columns the database treats as the owner. */
+  ownerIds: Array<string | null | undefined>;
+}
+
+interface View {
+  id: string | null;
+  count: number;
+  trustLevel: string;
+  confirmed: boolean;
+}
+
+const LEVEL_KEY: Record<string, string> = {
+  [TrustLevel.SELF_DECLARED]: 'badgeTrust.selfDeclared',
+  [TrustLevel.COMMUNITY_CONFIRMED]: 'badgeTrust.communityConfirmed',
+  [TrustLevel.UMMAH_FLOW_VERIFIED]: 'badgeTrust.verified',
+};
+
+const NO_CHANGES: Record<string, View> = {};
+
+/**
+ * The Values & Amenities rows. The five endorsable items get a quiet "+" (and a count once someone
+ * confirmed); a confirm modal does the work. Counts and levels after a change come from the server response.
+ */
+export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: Props) {
+  const { t } = useLanguage();
+  const { user, isLoading: isAuthLoading } = useAuth();
+  const queryClient = useQueryClient();
+  const { confirmBadge } = useConfirmBadge();
+  const { revokeBadge } = useRevokeBadge();
+  const userId = user?.id ?? null;
+
+  // Keyed by viewer: another user signing in on the same page must not inherit these.
+  const [overlay, setOverlay] = useState<{ userId: string | null; byKey: Record<string, View> }>({
+    userId,
+    byKey: {},
+  });
+  const changes = overlay.userId === userId ? overlay.byKey : NO_CHANGES;
+  const [activeKey, setActiveKey] = useState<EndorsableBadgeKey | null>(null);
+  const [showLogin, setShowLogin] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const inFlight = useRef(false);
+
+  const badgeIds = useMemo(() => badges.map((b) => b.id), [badges]);
+  const mine = useMyBadgeConfirmations(userId, badgeIds);
+  const eligibility = useMemo(() => getEndorseEligibility(user), [user]);
+  const isOwner = userId !== null && ownerIds.includes(userId);
+
+  const viewOf = useCallback(
+    (key: EndorsableBadgeKey | undefined): View => {
+      const base = key ? badges.find((b) => b.badge_type?.badge_key === key) : undefined;
+      const changed = key ? changes[key] : undefined;
+      return (
+        changed ?? {
+          id: base?.id ?? null,
+          count: base?.confirmation_count ?? 0,
+          trustLevel: base?.trust_level ?? TrustLevel.SELF_DECLARED,
+          confirmed: base ? mine.data.has(base.id) : false,
+        }
+      );
+    },
+    [badges, changes, mine.data],
+  );
+
+  const active = activeKey ? items.find((i) => i.badgeKey === activeKey) : undefined;
+  const activeView = viewOf(activeKey ?? undefined);
+
+  const close = useCallback(() => {
+    if (inFlight.current) return;
+    setActiveKey(null);
+    setErrorCode(null);
+  }, []);
+
+  const run = useCallback(async () => {
+    if (!activeKey || inFlight.current) return;
+    const view = viewOf(activeKey);
+    inFlight.current = true;
+    setBusy(true);
+    setErrorCode(null);
+    try {
+      const data =
+        view.confirmed && view.id
+          ? await revokeBadge(view.id)
+          : await confirmBadge(providerId, activeKey);
+      setOverlay({
+        userId,
+        byKey: {
+          ...changes,
+          [activeKey]: {
+            id: data.id ?? view.id,
+            count: data.confirmation_count,
+            trustLevel: data.trust_level,
+            confirmed: Boolean(data.confirmed),
+          },
+        },
+      });
+      void queryClient.invalidateQueries({ queryKey: ['my-badge-confirmations', userId] });
+      setActiveKey(null);
+    } catch (error) {
+      const code = error instanceof BadgeApiError ? error.code : 'UNKNOWN';
+      setErrorCode(code);
+      if (code === 'UNAUTHENTICATED') setShowLogin(true);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }, [activeKey, changes, confirmBadge, providerId, queryClient, revokeBadge, userId, viewOf]);
+
+  const openFor = (key: EndorsableBadgeKey) => {
+    if (!userId) return setShowLogin(true);
+    setErrorCode(null);
+    setActiveKey(key);
+  };
+
+  const levelText = (trustLevel: string) => t(LEVEL_KEY[trustLevel] ?? 'badgeTrust.selfDeclared');
+
+  return (
+    <>
+      {items.map((item) => {
+        const view = viewOf(item.badgeKey);
+        const shielded =
+          view.trustLevel === TrustLevel.COMMUNITY_CONFIRMED ||
+          view.trustLevel === TrustLevel.UMMAH_FLOW_VERIFIED;
+        const trailing = item.badgeKey ? (
+          isAuthLoading ? (
+            // Same footprint as the button, so the row does not jump when auth resolves.
+            <span aria-hidden="true" className="size-11" />
+          ) : (
+            <>
+              {view.count > 0 && (
+                <>
+                  <span aria-hidden="true" className="text-sm tabular-nums text-content-muted">
+                    {view.count}
+                  </span>
+                  <span className="sr-only">
+                    {t(
+                      view.count === 1
+                        ? 'badgeTrust.confirmationsOne'
+                        : 'badgeTrust.confirmationsOther',
+                      { count: view.count },
+                    )}
+                  </span>
+                </>
+              )}
+              {!isOwner && (
+                <Button
+                  aria-label={t(
+                    view.confirmed ? 'badgeTrust.ariaConfirmed' : 'badgeTrust.ariaAdd',
+                    {
+                      item: item.label,
+                    },
+                  )}
+                  aria-pressed={view.confirmed}
+                  className="min-h-11 min-w-11 text-content-muted"
+                  size="icon"
+                  type="button"
+                  variant="ghost"
+                  onClick={() => openFor(item.badgeKey as EndorsableBadgeKey)}
+                >
+                  {view.confirmed ? (
+                    <Check aria-hidden="true" className="size-5 text-primary" />
+                  ) : (
+                    <Plus aria-hidden="true" className="size-5" />
+                  )}
+                </Button>
+              )}
+            </>
+          )
+        ) : undefined;
+
+        return (
+          <DetailListItem
+            key={item.label}
+            icon={item.icon}
+            label={item.label}
+            labelSuffix={
+              <>
+                {shielded && (
+                  <span className="inline-flex shrink-0" data-shield="">
+                    <TrustLevelIcon
+                      aria-hidden="true"
+                      className="h-5 w-5"
+                      trustLevel={view.trustLevel as TrustLevel}
+                    />
+                  </span>
+                )}
+                {/* Always available to screen readers; never drawn on the row. */}
+                <span className="sr-only">{levelText(view.trustLevel)}</span>
+              </>
+            }
+            trailing={trailing}
+          />
+        );
+      })}
+
+      <EndorseConfirmModal
+        busy={busy}
+        eligibility={eligibility}
+        errorCode={errorCode}
+        isConfirmed={activeView.confirmed}
+        isOpen={activeKey !== null}
+        itemLabel={active?.label ?? ''}
+        levelLabel={levelText(activeView.trustLevel)}
+        onClose={close}
+        onConfirm={() => void run()}
+      />
+      {showLogin && <LoginModal onClose={() => setShowLogin(false)} />}
+    </>
+  );
+}

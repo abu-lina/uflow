@@ -277,7 +277,10 @@ describe('ineligible and failing', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(text);
     expect(!!within(alert).queryByRole('button', { name: 'Try again' })).toBe(retry);
-    const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
+    // The open modal repeats the label, so find the row itself.
+    const row = Array.from(document.querySelectorAll<HTMLElement>('[data-amenity-row]')).find((r) =>
+      r.textContent?.includes('Prayer space'),
+    ) as HTMLElement;
     expect(within(row).getByText('3')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Confirm: Prayer space', hidden: true }),

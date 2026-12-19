@@ -17,7 +17,7 @@ describe('useConfirmBadge / useRevokeBadge with the typed error shape', () => {
     const { result } = renderHook(() => useConfirmBadge());
     let caught: unknown;
     await act(async () => {
-      caught = await result.current.confirmBadge('b1').catch((e: unknown) => e);
+      caught = await result.current.confirmBadge('p1', 'PRAYER_FRIENDLY').catch((e: unknown) => e);
     });
     expect(caught).toBeInstanceOf(BadgeApiError);
     expect((caught as BadgeApiError).code).toBe('OWNER_CANNOT_ENDORSE');
@@ -39,7 +39,7 @@ describe('useConfirmBadge / useRevokeBadge with the typed error shape', () => {
     const { result } = renderHook(() => useConfirmBadge());
     let caught: unknown;
     await act(async () => {
-      caught = await result.current.confirmBadge('b1').catch((e: unknown) => e);
+      caught = await result.current.confirmBadge('p1', 'PRAYER_FRIENDLY').catch((e: unknown) => e);
     });
     expect((caught as BadgeApiError).code).toBe('UNKNOWN');
   });
@@ -57,7 +57,7 @@ describe('useConfirmBadge / useRevokeBadge with the typed error shape', () => {
     const { result } = renderHook(() => useConfirmBadge());
     let data: unknown;
     await act(async () => {
-      data = await result.current.confirmBadge('b1');
+      data = await result.current.confirmBadge('p1', 'PRAYER_FRIENDLY');
     });
     expect(data).toMatchObject({ confirmation_count: 5, confirmed: true });
   });

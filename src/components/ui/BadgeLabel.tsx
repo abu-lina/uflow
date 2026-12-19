@@ -4,7 +4,6 @@ import { BadgeKey, TrustLevel } from '@/types/badges';
 import type { BadgeWithConfirmationStatus, ProviderBadgeWithType } from '@/types/badges';
 import { TrustLevelIcon } from '@/components/ui/icons/TrustLevelIcon';
 import { cn } from '@/lib/utils';
-import { useLanguage } from '@/providers/LanguageProvider';
 
 interface BadgeLabelProps {
   badge: BadgeWithConfirmationStatus | ProviderBadgeWithType;
@@ -19,8 +18,7 @@ interface BadgeLabelProps {
  *
  * Displays a badge label with text and optional trust level icon.
  * Shows trust level icons for COMMUNITY_CONFIRMED and UMMAH_FLOW_VERIFIED.
- * SELF_DECLARED is an outline pill with no shield, so it never reads as verified at a glance.
- * The trust level is always in the aria-label; colour and icon never carry the meaning alone.
+ * Hides icon for SELF_DECLARED trust level.
  *
  * @example
  * ```tsx
@@ -34,7 +32,6 @@ export function BadgeLabel({
   showIcon = true,
   size = 'md',
 }: BadgeLabelProps) {
-  const { t } = useLanguage();
   // Get badge type and trust level
   const badgeType = badge.badge_type;
   const trustLevel = badge.trust_level;
@@ -78,8 +75,7 @@ export function BadgeLabel({
       trustLevel === TrustLevel.UMMAH_FLOW_VERIFIED);
 
   // Generate ARIA label
-  const ariaLabel = `${labelText}, ${t(TRUST_LEVEL_KEY[trustLevel] ?? TRUST_LEVEL_KEY[TrustLevel.SELF_DECLARED])}`;
-  const isSelfDeclared = trustLevel === TrustLevel.SELF_DECLARED;
+  const ariaLabel = `${labelText}${shouldShowIcon ? `, ${getTrustLevelLabel(trustLevel)}` : ''}`;
 
   return (
     <span
@@ -87,8 +83,7 @@ export function BadgeLabel({
       className={cn(
         'inline-flex flex-row items-center justify-center',
         size === 'sm' ? 'h-6 px-1.5' : 'h-8 px-2',
-        'rounded-[3.7px] border border-neutral',
-        isSelfDeclared ? 'bg-transparent' : 'bg-neutral-muted',
+        'rounded-[3.7px] border border-neutral bg-neutral-muted',
         size === 'sm'
           ? 'font-inter-tight text-sm font-medium text-content-heading'
           : 'font-inter-tight text-base font-medium text-content-heading',
@@ -109,8 +104,17 @@ export function BadgeLabel({
   );
 }
 
-export const TRUST_LEVEL_KEY: Record<string, string> = {
-  [TrustLevel.SELF_DECLARED]: 'badgeTrust.selfDeclared',
-  [TrustLevel.COMMUNITY_CONFIRMED]: 'badgeTrust.communityConfirmed',
-  [TrustLevel.UMMAH_FLOW_VERIFIED]: 'badgeTrust.verified',
-};
+/**
+ * Helper function to get human-readable trust level label for ARIA
+ */
+function getTrustLevelLabel(trustLevel: TrustLevel): string {
+  switch (trustLevel) {
+    case TrustLevel.COMMUNITY_CONFIRMED:
+      return 'Community confirmed';
+    case TrustLevel.UMMAH_FLOW_VERIFIED:
+      return 'Verified';
+    case TrustLevel.SELF_DECLARED:
+    default:
+      return '';
+  }
+}

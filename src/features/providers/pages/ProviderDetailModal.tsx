@@ -630,7 +630,6 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
               )}
               <ProviderDetailSections
                 badges={provider.badges ?? []}
-                isLoadingBadges={false}
                 locations={locations}
                 provider={provider}
                 selectedLocationId={selectedLocationId}

@@ -43,7 +43,9 @@ SELECT b.id, b.pid, t.id
        b(id, pid, k)
   JOIN public.badge_types t ON t.badge_key = b.k;
 DO $$ BEGIN
-  IF (SELECT count(*) FROM public.provider_badges WHERE provider_id::text LIKE '10000000-0000-0000-0000-00000000%152') <> 3 THEN
+  IF (SELECT count(*) FROM public.provider_badges WHERE id IN
+        ('20000000-0000-0000-0000-00000000a152', '20000000-0000-0000-0000-00000000b152',
+         '20000000-0000-0000-0000-0000000b2152')) <> 3 THEN
     RAISE EXCEPTION '#1152 test setup failed: badge_types HALAL and FAMILY_FRIENDLY must exist';
   END IF;
 END $$;
@@ -280,6 +282,61 @@ BEGIN
   PERFORM pg_temp.expect_badge(3, 'SELF_DECLARED', 'unrelated update', v_b, 4);
 
   RAISE NOTICE '#1152 claim recount checks: all passed';
+END $$;
+
+-- Replacement brief: the badge row is created on the first confirmation and removed when an admin unticks the item.
+-- Listing C starts with no badge rows. Types come from badge_types.provider_column_name.
+DO $$
+DECLARE
+  v_c constant uuid := '10000000-0000-0000-0000-00000000c152';
+  v_c1 constant uuid := '20000000-0000-0000-0000-0000000c1152';
+  v_c2 constant uuid := '20000000-0000-0000-0000-0000000c2152';
+  v_type uuid;
+  v_endorse constant text := 'INSERT INTO public.badge_confirmations (provider_badge_id, user_id) VALUES (%L, %L)';
+BEGIN
+  PERFORM pg_temp.as_postgres();
+  SELECT id INTO v_type FROM public.badge_types WHERE badge_key = 'HAS_PARKING' AND provider_column_name = 'has_parking';
+  IF v_type IS NULL THEN RAISE EXCEPTION '#1152 test setup failed: HAS_PARKING must map to has_parking'; END IF;
+  UPDATE public.providers SET has_parking = true WHERE provider_id = v_c;
+
+  -- First confirmation: the empty (self-declared, count 0) row is created, the boolean stays true.
+  INSERT INTO public.provider_badges (id, provider_id, badge_type_id) VALUES (v_c1, v_c, v_type);
+  PERFORM pg_temp.expect_badge(0, 'SELF_DECLARED', 'lazy create', v_c1, 0);
+  IF NOT (SELECT has_parking FROM public.providers WHERE provider_id = v_c) THEN
+    RAISE EXCEPTION '#1152 check failed: creating the badge row cleared the boolean';
+  END IF;
+  -- Two first confirmations at once: the loser of the unique index gets 23505 and reads the winner's row.
+  PERFORM pg_temp.expect_error(format('INSERT INTO public.provider_badges (provider_id, badge_type_id) VALUES (%L, %L)', v_c, v_type), '23505');
+
+  PERFORM pg_temp.as_user(pg_temp.u(4));
+  PERFORM pg_temp.expect_rows(format(v_endorse, v_c1, pg_temp.u(4)), 1);
+  PERFORM pg_temp.as_user(pg_temp.u(5));
+  PERFORM pg_temp.expect_rows(format(v_endorse, v_c1, pg_temp.u(5)), 1);
+  PERFORM pg_temp.expect_badge(2, 'SELF_DECLARED', 'two confirmations', v_c1, 2);
+
+  -- Admin unticks (boolean false, then the badge row goes): confirmations cascade, the boolean stays false.
+  PERFORM pg_temp.as_postgres();
+  UPDATE public.providers SET has_parking = false WHERE provider_id = v_c;
+  DELETE FROM public.provider_badges WHERE id = v_c1;
+  IF EXISTS (SELECT 1 FROM public.badge_confirmations WHERE provider_badge_id = v_c1)
+     OR (SELECT has_parking FROM public.providers WHERE provider_id = v_c) THEN
+    RAISE EXCEPTION '#1152 check failed: untick left confirmations behind or set the boolean back to true';
+  END IF;
+
+  -- Ticking it again starts with no number.
+  UPDATE public.providers SET has_parking = true WHERE provider_id = v_c;
+  INSERT INTO public.provider_badges (id, provider_id, badge_type_id) VALUES (v_c2, v_c, v_type);
+  PERFORM pg_temp.expect_badge(0, 'SELF_DECLARED', 're-tick starts at zero', v_c2, 0);
+  PERFORM pg_temp.as_user(pg_temp.u(4));
+  PERFORM pg_temp.expect_rows(format(v_endorse, v_c2, pg_temp.u(4)), 1);
+  PERFORM pg_temp.expect_badge(1, 'SELF_DECLARED', 'confirmation after re-tick', v_c2, 1);
+
+  -- The eligibility guard also covers a first-ever confirmation by an ineligible account (direct insert).
+  PERFORM pg_temp.as_user(pg_temp.u(11));
+  PERFORM pg_temp.expect_error(format(v_endorse, v_c2, pg_temp.u(11)), 'UF001');
+  PERFORM pg_temp.expect_badge(1, 'SELF_DECLARED', 'ineligible first confirmation rejected', v_c2, 1);
+
+  RAISE NOTICE '#1152 lazy create and untick checks: all passed';
 END $$;
 
 -- Deleting auth users: the endorser's row cascades and the count follows; the creator is SET NULL.

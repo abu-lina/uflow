@@ -1,0 +1,87 @@
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const { getUser, revokeConfirmation, checkRateLimit } = vi.hoisted(() => ({
+  getUser: vi.fn(),
+  revokeConfirmation: vi.fn(),
+  checkRateLimit: vi.fn(),
+}));
+vi.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: () => ({ auth: { getUser } }),
+}));
+vi.mock('@/services/badges', () => ({ revokeConfirmation }));
+vi.mock('@/lib/rate-limit', () => ({
+  checkRateLimit: (...a: unknown[]) => checkRateLimit(...a),
+  getClientIdentifier: () => 'id',
+}));
+
+import { POST } from '@/app/api/badges/[badgeId]/revoke/route';
+
+const BADGE_ID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
+const call = (badgeId = BADGE_ID) =>
+  POST(new NextRequest('http://localhost/api/badges/x/revoke', { method: 'POST' }), {
+    params: Promise.resolve({ badgeId }),
+  });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  // Withdrawing is never blocked by eligibility: this user is unverified and brand new.
+  getUser.mockResolvedValue({
+    data: { user: { id: 'u1', email_confirmed_at: null, created_at: new Date().toISOString() } },
+    error: null,
+  });
+  checkRateLimit.mockReturnValue(true);
+});
+
+describe('POST /api/badges/:id/revoke', () => {
+  it('returns 401 UNAUTHENTICATED when signed out', async () => {
+    getUser.mockResolvedValue({ data: { user: null }, error: null });
+    const res = await call();
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({
+      data: null,
+      error: { code: 'UNAUTHENTICATED', message: expect.any(String) },
+    });
+  });
+
+  it('returns 429 RATE_LIMITED when over the limit', async () => {
+    checkRateLimit.mockReturnValue(false);
+    const res = await call();
+    expect(res.status).toBe(429);
+    expect((await res.json()).error.code).toBe('RATE_LIMITED');
+  });
+
+  it('returns 500 UNKNOWN for an unexpected failure', async () => {
+    revokeConfirmation.mockRejectedValue(new Error('boom'));
+    const res = await call();
+    expect(res.status).toBe(500);
+    expect((await res.json()).error.code).toBe('UNKNOWN');
+  });
+
+  it.each(['not-a-uuid', '1; drop table'])(
+    'returns 400 BAD_REQUEST for %j without calling the service',
+    async (id) => {
+      const res = await call(id);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe('BAD_REQUEST');
+      expect(revokeConfirmation).not.toHaveBeenCalled();
+    },
+  );
+
+  it('withdraws for an ineligible account and returns the new count', async () => {
+    revokeConfirmation.mockResolvedValue({
+      success: true,
+      trust_level: 'SELF_DECLARED',
+      confirmation_count: 4,
+    });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toMatchObject({
+      id: BADGE_ID,
+      confirmed: false,
+      confirmation_count: 4,
+    });
+  });
+});
