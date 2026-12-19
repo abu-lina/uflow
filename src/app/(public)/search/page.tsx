@@ -75,6 +75,7 @@ const SearchMap = dynamic(
 const DESKTOP_QUERY = '(min-width: 768px)';
 // #1112: at md+ the page renders (it is server-rendered for phones) only to redirect, so its data effects bail out.
 const isDesktopNow = () => window.matchMedia(DESKTOP_QUERY).matches;
+// shortcut: guards read the viewport once per effect run, so narrowing before the redirect lands leaves the page without data; fine while md+ always redirects, revisit if desktop ever keeps this page.
 
 /** Shown at md+ while the #1029 redirect is pending; hidden on phones. */
 function DesktopRedirectSpinner() {
@@ -116,7 +117,6 @@ function SearchPageContent() {
   // #1029: this page is mobile-only markup. At md+ (on load, or once when widened past it)
   // hand off to the results page. matchMedia, not useIsMobile: that hook is false on first render.
   useEffect(() => {
-    const desktop = window.matchMedia(DESKTOP_QUERY);
     const redirect = () => {
       // Live URL, not the load-time searchParams: the page syncs its state into the URL.
       const params = new URLSearchParams(window.location.search);
@@ -129,10 +129,12 @@ function SearchPageContent() {
         }),
       );
     };
-    if (desktop.matches) {
+    if (isDesktopNow()) {
       redirect();
       return;
     }
+    // Only the change listener needs the list object; the decision stays in isDesktopNow.
+    const desktop = window.matchMedia(DESKTOP_QUERY);
     const onChange = (event: MediaQueryListEvent) => {
       if (!event.matches) return;
       desktop.removeEventListener('change', onChange);
