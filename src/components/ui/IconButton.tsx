@@ -11,7 +11,10 @@ const iconButtonVariants = cva(
         primary: 'bg-primary text-white hover:bg-primary-dark active:bg-primary-darker',
         secondary: 'bg-neutral-100 text-neutral-400 hover:bg-neutral-300',
         success: 'bg-primary-dark text-white hover:bg-primary-dark',
-        // Quiet: the tint of the icon tiles (bg-icon-surface), a primary-coloured icon.
+        // Plain primary-coloured icon; the icon-tile tint shows only on hover, press and keyboard focus.
+        quiet:
+          'bg-transparent text-primary hover:bg-icon-surface active:bg-icon-surface focus-visible:bg-icon-surface',
+        // The same tint all the time (a state that reads as "yours").
         soft: 'bg-icon-surface text-primary hover:brightness-95 active:brightness-90',
       },
       size: {

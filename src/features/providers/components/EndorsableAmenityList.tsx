@@ -233,14 +233,14 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
                   className="relative after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   icon={
                     view.confirmed ? (
-                      <Check aria-hidden="true" className="size-4 text-white" />
+                      <Check aria-hidden="true" className="size-4 text-primary" />
                     ) : (
                       <Plus aria-hidden="true" className="size-4 text-primary" />
                     )
                   }
                   size="sm"
                   type="button"
-                  variant={view.confirmed ? 'primary' : 'soft'}
+                  variant={view.confirmed ? 'soft' : 'quiet'}
                   onClick={() => openFor(item.badgeKey as EndorsableBadgeKey)}
                 />
               )}
