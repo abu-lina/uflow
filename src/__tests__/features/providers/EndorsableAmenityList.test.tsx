@@ -50,8 +50,8 @@ const ui = (over: Partial<Parameters<typeof EndorsableAmenityList>[0]> = {}) => 
     {...over}
   />
 );
-const plus = (item: string, pressed = false) =>
-  screen.findByRole('button', { name: `${pressed ? 'You confirmed this' : 'Confirm'}: ${item}` });
+const plus = (item: string, _pressed = false) =>
+  screen.findByRole('button', { name: `Confirm: ${item}` });
 
 const ok = (data: unknown) => new Response(JSON.stringify({ data, error: null }));
 const fail = (code: string, status = 403) =>
@@ -184,9 +184,10 @@ describe('confirm flow', () => {
     const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
     expect(within(row).getByText('5')).toBeInTheDocument();
     expect(row.querySelector('[data-shield]')).not.toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'You confirmed this: Prayer space' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Confirm: Prayer space' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('removes through the revoke route and updates the count', async () => {
@@ -325,12 +326,75 @@ describe('ineligible and failing', () => {
     fireEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
     );
-    await screen.findByRole('button', { name: 'You confirmed this: Prayer space' });
+    await screen.findByRole('button', { name: 'Confirm: Prayer space' });
     auth.value = signedIn({ id: 'someone-else' });
     rerender(ui());
     expect(await screen.findByRole('button', { name: 'Confirm: Prayer space' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
+  });
+});
+
+describe('review follow-ups', () => {
+  it('drops the shield when a removal takes the count below 5', async () => {
+    auth.value = signedIn();
+    mine.value = { data: new Set(['b1']), isLoading: false };
+    fetchMock.mockResolvedValue(
+      ok({ id: 'b1', trust_level: 'SELF_DECLARED', confirmed: false, confirmation_count: 4 }),
+    );
+    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'COMMUNITY_CONFIRMED', 5)] }));
+    fireEvent.click(await plus('Prayer space', true));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Remove my confirmation',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
+    expect(row.querySelector('[data-shield]')).toBeNull();
+    expect(within(row).getByText('4')).toBeInTheDocument();
+  });
+
+  it('shows fresh server data when the badges prop changes after a confirmation', async () => {
+    auth.value = signedIn();
+    fetchMock.mockResolvedValue(
+      ok({ id: 'b1', trust_level: 'SELF_DECLARED', confirmed: true, confirmation_count: 3 }),
+    );
+    const first = [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 2)];
+    const { rerender } = render(ui({ badges: first }));
+    fireEvent.click(await plus('Prayer space'));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Same data re-rendered (new array, same content): the local result stays.
+    rerender(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 2)] }));
+    expect(screen.getByText('3')).toBeInTheDocument();
+    // A refresh brings different data: the page shows it, not the stale local result.
+    rerender(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 7)] }));
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.queryByText('3')).toBeNull();
+  });
+
+  it('disables Cancel while a request is running, so it never silently does nothing', async () => {
+    auth.value = signedIn();
+    fetchMock.mockReturnValue(new Promise<Response>(() => {}));
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled(),
+    );
+  });
+
+  it('announces the state once: a constant label plus aria-pressed', async () => {
+    auth.value = signedIn();
+    mine.value = { data: new Set(['b1']), isLoading: false };
+    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 1)] }));
+    const button = await plus('Prayer space');
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(button.getAttribute('aria-label')).toBe('Confirm: Prayer space');
   });
 });
