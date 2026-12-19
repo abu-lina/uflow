@@ -136,7 +136,7 @@ export const ur = {
     footer: 'ابتدائی رسائی · مل کر بنایا',
   },
   language: {
-    switchTo: 'تبدیل کریں',
+    label: 'زبان: {{language}}',
     current: 'موجودہ زبان',
     english: 'انگریزی',
     german: 'جرمن',

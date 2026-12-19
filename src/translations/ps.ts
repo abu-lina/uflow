@@ -134,7 +134,7 @@ export const ps = {
     footer: 'لومړنی لاسرسی · یوځای جوړ شوی',
   },
   language: {
-    switchTo: 'بدلول',
+    label: 'ژبه: {{language}}',
     current: 'اوسنی ژبه',
     english: 'انګلیسي',
     german: 'الماني',

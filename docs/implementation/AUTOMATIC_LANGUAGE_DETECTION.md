@@ -197,17 +197,13 @@ function MyComponent() {
 
 ### Language Switching
 
-The `LanguageSwitcher` component is available in the Header and can be used anywhere:
+The `LanguageSwitcher` component is a single dropdown (the `toggle` and `compact` variants were removed in #1147). Place it with logical properties (`end-*`, not `right-*`) so it mirrors in RTL:
 
 ```typescript
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { useLanguage } from '@/providers/LanguageProvider';
 
-// In Header (compact variant)
-<LanguageSwitcher variant="compact" />
-
-// In other components (dropdown variant)
-<LanguageSwitcher variant="dropdown" />
+<LanguageSwitcher />
 
 // Programmatic language change
 function MyComponent() {

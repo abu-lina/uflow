@@ -167,8 +167,9 @@ export function RootClientLayout({ children }: RootClientLayoutProps) {
         <PageTransition>{children}</PageTransition>
       </main>
 
-      {/* Desktop Footer */}
-      <div className="relative z-10 hidden flex-shrink-0 md:block">
+      {/* Desktop Footer. While its language menu is open it rises above page headers (legal
+          pages use z-[100]), so the upward menu is never painted over (#1147). */}
+      <div className="relative z-10 hidden flex-shrink-0 has-[[role=menu]]:z-[110] md:block">
         <DesktopFooter />
       </div>
 

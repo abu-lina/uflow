@@ -135,7 +135,7 @@ export const en = {
     footer: 'Early Access · Built Together',
   },
   language: {
-    switchTo: 'Switch to',
+    label: 'Language: {{language}}',
     current: 'Current language',
     english: 'English',
     german: 'German',

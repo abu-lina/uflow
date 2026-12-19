@@ -85,7 +85,6 @@ export const TRANSLATION_KEYS = {
 
   // Language
   LANGUAGE: {
-    SWITCH_TO: 'language.switchTo',
     CURRENT: 'language.current',
     ENGLISH: 'language.english',
     GERMAN: 'language.german',

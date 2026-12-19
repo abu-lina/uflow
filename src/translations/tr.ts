@@ -134,7 +134,7 @@ export const tr = {
     footer: 'Erken Erişim · Birlikte İnşa Edildi',
   },
   language: {
-    switchTo: 'Değiştir',
+    label: 'Dil: {{language}}',
     current: 'Mevcut dil',
     english: 'İngilizce',
     german: 'Almanca',

@@ -33,13 +33,15 @@ function SplashLayout({
     isMounted && typeof document !== 'undefined' && document.body
       ? createPortal(
           <div
-            className="fixed right-2 top-2 z-[9999] md:right-3 md:top-3"
+            className="fixed end-2 top-2 z-[9999] md:hidden"
             style={{
               paddingTop: 'max(env(safe-area-inset-top), 0.25rem)',
-              paddingRight: 'max(env(safe-area-inset-right), 0.25rem)',
+              // Both insets: the end side is the left one in RTL.
+              paddingInlineEnd:
+                'max(env(safe-area-inset-left), env(safe-area-inset-right), 0.25rem)',
             }}
           >
-            <LanguageSwitcher variant="dropdown" />
+            <LanguageSwitcher />
           </div>,
           document.body,
         )

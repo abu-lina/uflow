@@ -134,7 +134,7 @@ export const ar = {
     footer: 'الوصول المبكر · بُني معاً',
   },
   language: {
-    switchTo: 'التبديل إلى',
+    label: 'اللغة: {{language}}',
     current: 'اللغة الحالية',
     english: 'الإنجليزية',
     german: 'الألمانية',
