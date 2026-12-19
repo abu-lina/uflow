@@ -11,7 +11,11 @@ vi.mock('@/lib/supabase/admin', () => ({
     from: () => ({
       select: (cols: string) => ({
         eq: () => ({
-          maybeSingle: cols.startsWith('review_status') ? mockStatusReread : mockMaybeSingle,
+          // #1121: the stored verification_method read is not a certificate lookup.
+          maybeSingle:
+            cols.startsWith('review_status') || cols === 'verification_method'
+              ? mockStatusReread
+              : mockMaybeSingle,
         }),
       }),
     }),

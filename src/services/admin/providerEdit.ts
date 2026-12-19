@@ -290,6 +290,22 @@ export async function updateProviderFields(
 
   const rpcPayload = buildRpcPayload(editData, editData.listingType);
 
+  // #1121: admin_update_provider (migration 139) writes 'online' when the method key is missing,
+  // which resets a stored 'onsite' on any extension edit. Carry the stored method instead.
+  // Any type other than food reads the store key; buildExtensionFieldsPayload emits no block for
+  // types other than food/store, so `ext` is undefined there and nothing is read.
+  const extKey = editData.listingType === 'food' ? 'food_providers' : 'store_providers';
+  const ext = rpcPayload[extKey] as Record<string, unknown> | undefined;
+  if (ext && !ext.verification_method) {
+    const { data: stored, error: storedError } = await supabase
+      .from(extKey)
+      .select('verification_method')
+      .eq('provider_id', providerId)
+      .maybeSingle<{ verification_method: string | null }>();
+    if (storedError) throw new Error(`Failed to load provider: ${storedError.message}`);
+    if (stored?.verification_method) ext.verification_method = stored.verification_method;
+  }
+
   const { data, error } = await supabase.rpc('admin_update_provider', {
     p_provider_id: providerId,
     p_data: rpcPayload,
