@@ -40,12 +40,18 @@ export async function confirmEndorsableBadge({
 
   const { data: provider, error: providerError } = await adminClient
     .from('providers')
-    .select(`review_status, ${column}`)
+    .select(`review_status, provider_owner_id, user_created_id, ${column}`)
     .eq('provider_id', providerId)
     .maybeSingle<Record<string, unknown>>();
   if (providerError) throw providerError;
   if (!provider || provider.review_status !== 'approved' || provider[column] !== true) {
     throw new EndorseUnavailable();
+  }
+
+  // Same two columns the database treats as the owner. Checked here too so a refused owner does not leave an
+  // empty badge row behind; the insert trigger (42501) stays the real guard.
+  if (provider.provider_owner_id === userId || provider.user_created_id === userId) {
+    throw Object.assign(new Error('Owners cannot endorse their own listing'), { code: '42501' });
   }
 
   const { data: type, error: typeError } = await adminClient
