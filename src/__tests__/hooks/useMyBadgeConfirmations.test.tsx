@@ -31,7 +31,7 @@ describe('useMyBadgeConfirmations', () => {
     expect(from).toHaveBeenCalledWith('badge_confirmations');
     expect(inFn).toHaveBeenCalledWith('provider_badge_id', ['b1', 'b2']);
     expect(eq).toHaveBeenCalledWith('user_id', 'u1');
-    expect([...result.current.data]).toEqual(['b1']);
+    expect(Array.from(result.current.data)).toEqual(['b1']);
   });
 
   it.each([

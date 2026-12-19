@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
-import { TrustBadgesSection } from '@/features/providers/components/TrustBadgesSection';
+import { EndorsableTrustBadges } from '@/features/providers/components/EndorsableTrustBadges';
 import { ExpandSection } from '@/components/ui/ExpandSection';
 import { ProofTierCard, computeSealTier } from '@/features/providers/components/ProofTierCard';
 import { PrayerRug } from '@/components/icons/PrayerRug';
@@ -429,7 +429,7 @@ export function ProviderDetailSections({
         </div>
       )}
 
-      <TrustBadgesSection badges={badges} isLoading={isLoadingBadges} />
+      <EndorsableTrustBadges badges={badges} isLoading={isLoadingBadges} provider={provider} />
 
       <ExpandSection
         isOpen={openSection === 'nearby'}
