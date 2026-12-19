@@ -1,114 +1,126 @@
 'use client';
 
-import { useState, useCallback } from 'react';
-import { useLanguage } from '@/providers/LanguageProvider';
-import { confirmBadge, revokeConfirmation } from '@/services/badges';
-import type { BadgeWithConfirmationStatus } from '@/types/badges';
-import { cn } from '@/lib/utils';
+import { useCallback, useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 
-interface EndorseBadgeButtonProps {
-  badge: BadgeWithConfirmationStatus;
-  /** Current user ID — null if unauthenticated */
-  userId: string | null;
-  /** Called after a successful confirm/revoke so parent can refresh badge data */
-  onEndorsementChange: () => void;
-  /** Called when unauthenticated user tries to endorse */
-  onLoginRequired?: () => void;
-  className?: string;
+import { Button } from '@/components/ui/Button';
+import { BadgeApiError, useConfirmBadge, useRevokeBadge } from '@/hooks/useBadges';
+import type { EndorseEligibility } from '@/lib/badges/endorse-eligibility';
+import { useLanguage } from '@/providers/LanguageProvider';
+
+export interface EndorsementResult {
+  confirmed: boolean;
+  confirmation_count: number;
+  trust_level: string;
 }
 
+interface EndorseBadgeButtonProps {
+  badgeId: string;
+  /** Localised badge name, used in the accessible label. */
+  badgeName: string;
+  isConfirmed: boolean;
+  isOwner: boolean;
+  isSignedIn: boolean;
+  eligibility: EndorseEligibility;
+  onLoginRequired: () => void;
+  /** Called only after the server confirmed the change, so a failure leaves nothing to undo. */
+  onChange: (result: EndorsementResult) => void;
+}
+
+const ERROR_KEYS: Record<string, string> = {
+  OWNER_CANNOT_ENDORSE: 'badgeTrust.errOwner',
+  RATE_LIMITED: 'badgeTrust.errRateLimited',
+  UNAUTHENTICATED: 'badgeTrust.errSession',
+  INELIGIBLE_ACCOUNT: 'badgeTrust.errIneligible',
+};
+
 /**
- * EndorseBadgeButton
- *
- * Allows authenticated users to confirm (endorse) or revoke endorsement of a badge.
- * For unauthenticated users, clicking the button triggers the login flow.
- *
- * Privacy: Never exposes other confirmer identities (F1 gate).
- * Only shows "you confirmed this" for the current user via `user_has_confirmed`.
+ * Confirm or withdraw an endorsement of a badge through /api/badges/:id/(confirm|revoke).
+ * Hidden for the listing owner. Never shows who else confirmed (privacy).
  */
 export function EndorseBadgeButton({
-  badge,
-  userId,
-  onEndorsementChange,
+  badgeId,
+  badgeName,
+  isConfirmed,
+  isOwner,
+  isSignedIn,
+  eligibility,
   onLoginRequired,
-  className,
+  onChange,
 }: EndorseBadgeButtonProps) {
-  const { language } = useLanguage();
-  const [isLoading, setIsLoading] = useState(false);
+  const { t } = useLanguage();
+  const { confirmBadge } = useConfirmBadge();
+  const { revokeBadge } = useRevokeBadge();
+  const [busy, setBusy] = useState(false);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const inFlight = useRef(false);
 
-  const isConfirmed = badge.user_has_confirmed;
-
-  const handleClick = useCallback(async () => {
-    if (!userId) {
-      onLoginRequired?.();
-      return;
-    }
-
-    if (isLoading) return;
-
-    setIsLoading(true);
+  const run = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setErrorCode(null);
     try {
-      if (isConfirmed) {
-        await revokeConfirmation(badge.id, userId);
-      } else {
-        await confirmBadge(badge.id, userId);
-      }
-      onEndorsementChange();
+      const data = await (isConfirmed ? revokeBadge(badgeId) : confirmBadge(badgeId));
+      onChange({
+        confirmed: Boolean(data.confirmed),
+        confirmation_count: data.confirmation_count,
+        trust_level: data.trust_level,
+      });
     } catch (error) {
-      console.error('Error toggling badge endorsement:', error);
+      const code = error instanceof BadgeApiError ? error.code : 'UNKNOWN';
+      setErrorCode(code);
+      if (code === 'UNAUTHENTICATED') onLoginRequired();
     } finally {
-      setIsLoading(false);
+      inFlight.current = false;
+      setBusy(false);
     }
-  }, [userId, isLoading, isConfirmed, badge.id, onEndorsementChange, onLoginRequired]);
+  }, [badgeId, confirmBadge, revokeBadge, isConfirmed, onChange, onLoginRequired]);
 
-  const buttonLabel = isConfirmed
-    ? language === 'en'
-      ? 'Confirmed'
-      : 'Bestätigt'
-    : language === 'en'
-      ? 'Confirm'
-      : 'Bestätigen';
+  if (isOwner) return null;
 
-  const ariaLabel = isConfirmed
-    ? language === 'en'
-      ? `Revoke confirmation for ${badge.badge_type?.labels?.en || badge.badge_type?.labels?.de || ''}`
-      : `Bestätigung widerrufen für ${badge.badge_type?.labels?.de || badge.badge_type?.labels?.en || ''}`
-    : language === 'en'
-      ? `Confirm ${badge.badge_type?.labels?.en || badge.badge_type?.labels?.de || ''}`
-      : `${badge.badge_type?.labels?.de || badge.badge_type?.labels?.en || ''} bestätigen`;
+  const handleClick = () => {
+    if (!isSignedIn) return onLoginRequired();
+    void run();
+  };
+
+  // Withdrawing stays possible for an account that is no longer (or not yet) eligible.
+  const blocked = isSignedIn && !isConfirmed && !eligibility.ok;
+  const reasonKey = !eligibility.ok
+    ? eligibility.reason === 'EMAIL_NOT_VERIFIED'
+      ? 'badgeTrust.needsEmail'
+      : 'badgeTrust.needsAge'
+    : null;
 
   return (
-    <button
-      aria-label={ariaLabel}
-      className={cn(
-        'inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-        isConfirmed
-          ? 'border border-primary/30 bg-primary/10 text-primary hover:bg-primary/20'
-          : 'border border-gray-200 bg-gray-100 text-gray-700 hover:bg-gray-200',
-        isLoading && 'cursor-not-allowed opacity-50',
-        className,
+    <div className="flex flex-col items-start gap-1 sm:items-end">
+      <Button
+        aria-busy={busy}
+        aria-label={t(isConfirmed ? 'badgeTrust.ariaWithdraw' : 'badgeTrust.ariaConfirm', {
+          badge: badgeName,
+        })}
+        aria-pressed={isConfirmed}
+        className="min-h-11"
+        disabled={blocked || busy}
+        icon={isConfirmed ? <Check aria-hidden="true" className="size-4" /> : undefined}
+        loading={busy}
+        loadingText={t('badgeTrust.saving')}
+        size="md"
+        type="button"
+        variant={isConfirmed ? 'secondary' : 'outline'}
+        onClick={handleClick}
+      >
+        {t(isConfirmed ? 'badgeTrust.confirmed' : 'badgeTrust.confirm')}
+      </Button>
+      {blocked && reasonKey && <p className="text-sm text-content-muted">{t(reasonKey)}</p>}
+      {errorCode && (
+        <div className="flex items-center gap-2 text-sm text-danger" role="alert">
+          <span>{t(ERROR_KEYS[errorCode] ?? 'badgeTrust.errGeneric')}</span>
+          <Button size="text" type="button" variant="link" onClick={() => void run()}>
+            {t('badgeTrust.retry')}
+          </Button>
+        </div>
       )}
-      disabled={isLoading}
-      onClick={() => void handleClick()}
-    >
-      {isLoading ? (
-        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-      ) : (
-        <>
-          {isConfirmed && (
-            <svg
-              className="mr-1.5 h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              viewBox="0 0 24 24"
-            >
-              <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          )}
-          {buttonLabel}
-        </>
-      )}
-    </button>
+    </div>
   );
 }
