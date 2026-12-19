@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Plus } from 'lucide-react';
 
-import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 import { TrustLevelIcon } from '@/components/ui/icons/TrustLevelIcon';
 import { DetailListItem } from '@/features/providers/components/DetailListItem';
 import { EndorseConfirmModal } from '@/features/providers/components/EndorseConfirmModal';
@@ -226,21 +226,23 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
                 </>
               )}
               {!isOwner && (
-                <Button
+                <IconButton
                   aria-label={t('badgeTrust.ariaAdd', { item: item.label })}
                   aria-pressed={view.confirmed}
-                  className="min-h-11 min-w-11 text-content-muted"
-                  size="icon"
+                  // 32px shape, 44px hit area (6px of invisible padding on every side), focus ring in the same rounded shape.
+                  className="relative after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  icon={
+                    view.confirmed ? (
+                      <Check aria-hidden="true" className="size-4 text-white" />
+                    ) : (
+                      <Plus aria-hidden="true" className="size-4 text-primary" />
+                    )
+                  }
+                  size="sm"
                   type="button"
-                  variant="ghost"
+                  variant={view.confirmed ? 'primary' : 'soft'}
                   onClick={() => openFor(item.badgeKey as EndorsableBadgeKey)}
-                >
-                  {view.confirmed ? (
-                    <Check aria-hidden="true" className="size-5 text-primary" />
-                  ) : (
-                    <Plus aria-hidden="true" className="size-5" />
-                  )}
-                </Button>
+                />
               )}
             </>
           )

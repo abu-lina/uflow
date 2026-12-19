@@ -11,6 +11,8 @@ const iconButtonVariants = cva(
         primary: 'bg-primary text-white hover:bg-primary-dark active:bg-primary-darker',
         secondary: 'bg-neutral-100 text-neutral-400 hover:bg-neutral-300',
         success: 'bg-primary-dark text-white hover:bg-primary-dark',
+        // Quiet: the tint of the icon tiles (bg-icon-surface), a primary-coloured icon.
+        soft: 'bg-icon-surface text-primary hover:brightness-95 active:brightness-90',
       },
       size: {
         sm: 'h-8 w-8', // 32px
