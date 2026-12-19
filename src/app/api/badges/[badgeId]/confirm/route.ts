@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { confirmBadge } from '@/services/badges';
 import { badgeError, badgeErrorFromThrown } from '@/lib/badges/route-errors';
+import { getEndorseEligibility } from '@/lib/badges/endorse-eligibility';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 
 /**
@@ -23,6 +24,11 @@ export async function POST(
 
     if (authError || !user) {
       return badgeError('UNAUTHENTICATED', 'Please log in first');
+    }
+
+    // Fast, friendly pre-check; the database trigger is the real guard.
+    if (!getEndorseEligibility(user).ok) {
+      return badgeError('INELIGIBLE_ACCOUNT', 'Your account cannot endorse badges yet');
     }
 
     // 2. Rate limiting (50 confirmations per hour)
