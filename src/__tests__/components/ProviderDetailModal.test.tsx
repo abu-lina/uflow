@@ -662,8 +662,8 @@ describe('ProviderDetailModal Component', () => {
 
       // BadgeLabel components render with role="status"
       const badgeLabels = screen.getAllByRole('status');
-      // TrustBadgesSection now renders outside the closed Halal Check section
-      expect(badgeLabels.length).toBe(4);
+      // The Barakah block lists each badge once; the separate trust section is gone (#1152).
+      expect(badgeLabels.length).toBe(2);
     });
 
     it('should show empty state text when no badges exist [post-fix]', () => {

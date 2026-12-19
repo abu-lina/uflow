@@ -11,6 +11,7 @@
  */
 
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { ENDORSABLE_BADGES } from '@/lib/badges/endorsable';
 import { providerCertificatePath } from '@/utils/storageUrl';
 
 export interface LocationEditData {
@@ -324,6 +325,30 @@ export async function updateProviderFields(
 
   if (!data) {
     throw new Error('Provider not found');
+  }
+
+  // #1152: unticking an endorsable amenity removes its badge row; the confirmations go with it (FK cascade), so
+  // ticking it again starts without a number. After the RPC so the boolean is already false when the row goes.
+  // Idempotent: a failed delete is fixed by saving again.
+  const unticked = ENDORSABLE_BADGES.filter((b) => editData[b.editField] === false).map(
+    (b) => b.badgeKey,
+  );
+  if (unticked.length > 0) {
+    const { data: types, error: typesError } = await supabase
+      .from('badge_types')
+      .select('id, badge_key')
+      .in('badge_key', unticked);
+    if (typesError) throw new Error(`Failed to remove badge confirmations: ${typesError.message}`);
+    const typeIds = (types ?? []).map((t: { id: string }) => t.id);
+    if (typeIds.length > 0) {
+      const { error: deleteError } = await supabase
+        .from('provider_badges')
+        .delete()
+        .eq('provider_id', providerId)
+        .in('badge_type_id', typeIds);
+      if (deleteError)
+        throw new Error(`Failed to remove badge confirmations: ${deleteError.message}`);
+    }
   }
 
   const provider = data as Record<string, unknown>;

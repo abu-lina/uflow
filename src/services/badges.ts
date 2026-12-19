@@ -468,7 +468,12 @@ export async function confirmBadge(
   badgeId: string,
   userId: string,
   client?: SupabaseClient,
-): Promise<{ success: boolean; trust_level: TrustLevel; already_confirmed: boolean }> {
+): Promise<{
+  success: boolean;
+  trust_level: TrustLevel;
+  already_confirmed: boolean;
+  confirmation_count: number;
+}> {
   try {
     const supabase = getSupabaseClient(client);
 
@@ -482,6 +487,7 @@ export async function confirmBadge(
         success: true,
         trust_level: badge?.trust_level || TrustLevel.SELF_DECLARED,
         already_confirmed: true,
+        confirmation_count: badge?.confirmation_count ?? 0,
       };
     }
 
@@ -499,6 +505,7 @@ export async function confirmBadge(
           success: true,
           trust_level: badge?.trust_level || TrustLevel.SELF_DECLARED,
           already_confirmed: true,
+          confirmation_count: badge?.confirmation_count ?? 0,
         };
       }
       logSupabaseError('confirmBadge', insertError);
@@ -512,6 +519,7 @@ export async function confirmBadge(
       success: true,
       trust_level: updatedBadge?.trust_level || TrustLevel.SELF_DECLARED,
       already_confirmed: false,
+      confirmation_count: updatedBadge?.confirmation_count ?? 0,
     };
   } catch (error) {
     console.error('Error in confirmBadge:', error);
@@ -529,7 +537,7 @@ export async function revokeConfirmation(
   badgeId: string,
   userId: string,
   client?: SupabaseClient,
-): Promise<{ success: boolean; trust_level: TrustLevel }> {
+): Promise<{ success: boolean; trust_level: TrustLevel; confirmation_count: number }> {
   try {
     const supabase = getSupabaseClient(client);
 
@@ -551,6 +559,7 @@ export async function revokeConfirmation(
     return {
       success: true,
       trust_level: updatedBadge?.trust_level || TrustLevel.SELF_DECLARED,
+      confirmation_count: updatedBadge?.confirmation_count ?? 0,
     };
   } catch (error) {
     console.error('Error in revokeConfirmation:', error);

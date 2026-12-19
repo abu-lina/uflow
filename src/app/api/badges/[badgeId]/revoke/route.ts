@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { revokeConfirmation } from '@/services/badges';
+import { badgeError, badgeErrorFromThrown } from '@/lib/badges/route-errors';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 
 /**
@@ -8,6 +9,8 @@ import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
  * Revoke a badge confirmation (authenticated users only)
  * Rate limited: 50 revocations per hour
  */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ badgeId: string }> },
@@ -21,10 +24,7 @@ export async function POST(
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json(
-        { error: 'Unauthorized - Please log in to revoke badge confirmations' },
-        { status: 401 },
-      );
+      return badgeError('UNAUTHENTICATED', 'Please log in first');
     }
 
     // 2. Rate limiting (50 revocations per hour)
@@ -32,19 +32,14 @@ export async function POST(
     const isAllowed = checkRateLimit(identifier, 50, 60 * 60 * 1000, 'badge_revoke');
 
     if (!isAllowed) {
-      return NextResponse.json(
-        {
-          error: 'Rate limit exceeded. Please try again later.',
-        },
-        { status: 429 },
-      );
+      return badgeError('RATE_LIMITED', 'Too many requests. Please try again later.');
     }
 
     // 3. Validate badge ID
     const { badgeId } = await params;
 
-    if (!badgeId || badgeId.trim() === '') {
-      return NextResponse.json({ error: 'Badge ID is required' }, { status: 400 });
+    if (!UUID_RE.test(badgeId ?? '')) {
+      return badgeError('BAD_REQUEST', 'Badge ID must be a UUID');
     }
 
     // 4. Revoke confirmation (pass server client for proper authentication context)
@@ -56,6 +51,7 @@ export async function POST(
         id: badgeId,
         success: result.success,
         trust_level: result.trust_level,
+        confirmation_count: result.confirmation_count,
         confirmed: false,
       },
       error: null,
@@ -63,14 +59,6 @@ export async function POST(
   } catch (error) {
     console.error('[BADGE REVOKE API] Error:', error);
 
-    // Handle specific error cases
-    if (error instanceof Error) {
-      // Badge not found
-      if (error.message.includes('not found')) {
-        return NextResponse.json({ error: 'Badge not found' }, { status: 404 });
-      }
-    }
-
-    return NextResponse.json({ error: 'Failed to revoke badge confirmation' }, { status: 500 });
+    return badgeErrorFromThrown(error);
   }
 }

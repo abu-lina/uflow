@@ -517,7 +517,6 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
             <div className="mx-6 mt-4 space-y-4">
               <ProviderDetailSections
                 badges={provider.badges ?? []}
-                isLoadingBadges={false}
                 locations={locations}
                 provider={provider}
                 selectedLocationId={selectedLocationId}
@@ -882,7 +881,6 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
 
               <ProviderDetailSections
                 badges={provider.badges ?? []}
-                isLoadingBadges={false}
                 locations={locations}
                 provider={provider}
                 selectedLocationId={selectedLocationId}

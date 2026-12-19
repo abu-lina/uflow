@@ -21,6 +21,8 @@ INSERT INTO auth.users (id, email, raw_user_meta_data)
 SELECT format('00000000-0000-0000-0000-%s', lpad(n || '1150', 12, '0'))::uuid, format('u%s-1150@example.com', n), '{}'
   FROM generate_series(1, 8) n
 ON CONFLICT (id) DO NOTHING;
+-- #1152: endorsers must have a verified email and an account at least 7 days old.
+UPDATE auth.users SET email_confirmed_at = now(), created_at = now() - interval '30 days' WHERE email LIKE 'u%-1150@example.com';
 INSERT INTO public.users (user_id, email)
 SELECT format('00000000-0000-0000-0000-%s', lpad(n || '1150', 12, '0'))::uuid, format('u%s-1150@example.com', n)
   FROM generate_series(1, 8) n
@@ -44,6 +46,10 @@ DO $$ BEGIN
     RAISE EXCEPTION '#1150 test setup failed: no badge_types row with badge_key HALAL';
   END IF;
 END $$;
+
+-- #1152 is live wherever this runs after merge (eligibility guard, claim recount); apply it here so the checks
+-- below describe the schema as it is, whatever migrations the local DB has.
+\ir ../../supabase/migrations/171_issue1152_endorse_eligibility_and_claim_recount.sql
 
 CREATE FUNCTION pg_temp.as_user(p_uid uuid) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
@@ -234,22 +240,26 @@ BEGIN
   PERFORM pg_temp.expect_error(format(v_endorse, v_badge, pg_temp.u(2)), '42501', '%own listing%');
   PERFORM pg_temp.expect_badge(1, 'SELF_DECLARED', 'service-role owner endorsement', v_badge);
 
-  -- Known limit, pinned: u3 endorses, then claims the listing, then withdraws. Ownership is read at delete time, so
-  -- the count stays one too high.
+  -- Fixed by 171 (#1154): u3 endorses, then claims the listing. The claim recounts (the row stays, the count drops to
+  -- 0), so withdrawing afterwards does not leave the count one too high.
+  PERFORM set_config('role', 'postgres', true);
   UPDATE public.providers SET provider_owner_id = pg_temp.u(3) WHERE provider_id = '10000000-0000-0000-0000-000000002150';
+  PERFORM pg_temp.expect_badge(0, 'SELF_DECLARED', 'count after claiming', v_badge);
   PERFORM pg_temp.as_user(pg_temp.u(3));
   PERFORM pg_temp.expect_rows(format(v_withdraw, v_badge, pg_temp.u(3)), 1);
-  PERFORM pg_temp.expect_badge(1, 'SELF_DECLARED', 'withdraw after claiming (known limit)', v_badge);
+  PERFORM pg_temp.expect_badge(0, 'SELF_DECLARED', 'withdraw after claiming', v_badge);
 
-  -- Known limit, pinned: an old row of the former owner u3, deleted after the listing moves to u4, lowers a count it
-  -- never raised.
+  -- Fixed by 171 (#1154): an old row of the former owner u3 counts again once the listing moves to u4, so deleting
+  -- it lowers a count it did raise: 0 -> 1 on the transfer, back to 0 on the delete.
+  PERFORM set_config('role', 'postgres', true);
   ALTER TABLE public.badge_confirmations DISABLE TRIGGER trigger_update_confirmation_count;
   INSERT INTO public.badge_confirmations (provider_badge_id, user_id) VALUES (v_badge, pg_temp.u(3));
   ALTER TABLE public.badge_confirmations ENABLE TRIGGER trigger_update_confirmation_count;
   UPDATE public.providers SET provider_owner_id = pg_temp.u(4) WHERE provider_id = '10000000-0000-0000-0000-000000002150';
+  PERFORM pg_temp.expect_badge(1, 'SELF_DECLARED', 'former owner row counts after the transfer', v_badge);
   PERFORM pg_temp.as_user(pg_temp.u(3));
   PERFORM pg_temp.expect_rows(format(v_withdraw, v_badge, pg_temp.u(3)), 1);
-  PERFORM pg_temp.expect_badge(0, 'SELF_DECLARED', 'former owner deletes old row (known limit)', v_badge);
+  PERFORM pg_temp.expect_badge(0, 'SELF_DECLARED', 'former owner deletes old row', v_badge);
 
   RAISE NOTICE '#1150 unclaimed, service-role and ownership-change checks: all passed';
 END $$;
@@ -279,16 +289,17 @@ BEGIN
 END $$;
 
 -- Deleting auth users does not error and leaves counts sane.
--- Creator u2 has an old row on badge 1: user_created_id is SET NULL and the row cascades. The SET NULL runs first, so
--- the row looks like a non-owner row and lowers the count from 5 to 4 (known limit, pinned).
+-- Creator u2 has an old row on badge 1: user_created_id is SET NULL and the row cascades. The SET NULL runs first and
+-- recounts (u2's row now counts: 5 -> 6), then the cascade deletes it (6 -> 5). Since 171 (#1154) the count ends equal
+-- to the non-owner rows (u3..u7); before it the count fell to 4.
 -- Owner u1: provider_owner_id cascades, so the listing, its badges and their endorsements go with it.
 DELETE FROM auth.users WHERE id = pg_temp.u(2);
 DO $$
 DECLARE v_count int;
 BEGIN
   SELECT confirmation_count INTO v_count FROM public.provider_badges WHERE id = '20000000-0000-0000-0000-000000001150';
-  IF v_count IS DISTINCT FROM 4 THEN
-    RAISE EXCEPTION '#1150 check failed: deleting the creator left count %, expected 4', v_count;
+  IF v_count IS DISTINCT FROM 5 THEN
+    RAISE EXCEPTION '#1150 check failed: deleting the creator left count %, expected 5', v_count;
   END IF;
 END $$;
 -- u1's old owner row is deleted first. Fixture artifact: the badge row was inserted in this same transaction, so when
