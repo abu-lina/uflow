@@ -1155,6 +1155,7 @@ export const ar = {
     confirmAction: 'تأكيد',
     removeConfirmation: 'إزالة تأكيدي',
     ariaAdd: 'تأكيد: {{item}}',
+    ariaConfirmed: 'لقد أكدت هذا: {{item}}',
   },
   providerDetail: {
     sections: {

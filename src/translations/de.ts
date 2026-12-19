@@ -1188,6 +1188,7 @@ export const de = {
     confirmAction: 'Bestätigen',
     removeConfirmation: 'Meine Bestätigung entfernen',
     ariaAdd: 'Bestätigen: {{item}}',
+    ariaConfirmed: 'Du hast das bestätigt: {{item}}',
   },
   providerDetail: {
     sections: {

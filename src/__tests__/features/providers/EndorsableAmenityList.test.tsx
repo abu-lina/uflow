@@ -56,8 +56,8 @@ const ui = (over: Partial<Parameters<typeof EndorsableAmenityList>[0]> = {}) => 
     {...over}
   />
 );
-const plus = (item: string, _pressed = false) =>
-  screen.findByRole('button', { name: `Confirm: ${item}` });
+const plus = (item: string, pressed = false) =>
+  screen.findByRole('button', { name: `${pressed ? 'You confirmed this' : 'Confirm'}: ${item}` });
 
 const ok = (data: unknown) => new Response(JSON.stringify({ data, error: null }));
 const fail = (code: string, status = 403) =>
@@ -395,13 +395,17 @@ describe('review follow-ups', () => {
     );
   });
 
-  it('announces the state once: a constant label plus aria-pressed', async () => {
+  it('names the item in the label and says "you confirmed this" once it is yours, with aria-pressed', async () => {
     auth.value = signedIn();
     mine.value = { data: new Set(['b1']), isLoading: false };
     render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 1)] }));
-    const button = await plus('Prayer space');
+    const button = await plus('Prayer space', true);
     expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(button.getAttribute('aria-label')).toBe('Confirm: Prayer space');
+    expect(button.getAttribute('aria-label')).toBe('You confirmed this: Prayer space');
+    expect(screen.getByRole('button', { name: 'Confirm: Parking' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 });
 
@@ -459,18 +463,21 @@ describe('sign-in prompt (PO checkpoint finding)', () => {
   });
 });
 
-describe('look of the "+" control (PO checkpoint findings)', () => {
+describe('look of the confirm control (PO checkpoint findings)', () => {
   // A class that applies in the default state, as opposed to hover:/focus-visible:/active: variants.
   const hasBase = (el: HTMLElement, cls: string) => el.className.split(/\s+/).includes(cls);
+  const icon = (el: HTMLElement) => el.querySelector('svg')?.getAttribute('class') ?? '';
 
-  it('is a plain teal plus by default: no fill, no tile', async () => {
+  it('is a plain outlined teal circle-check by default: no fill, no tile, no plus', async () => {
     auth.value = signedIn();
     render(ui());
     const button = await plus('Prayer space');
     expect(hasBase(button, 'bg-transparent')).toBe(true);
     expect(hasBase(button, 'bg-icon-surface')).toBe(false);
-    expect(hasBase(button, 'bg-primary')).toBe(false);
-    expect(button.querySelector('svg')?.getAttribute('class')).toMatch(/text-primary/);
+    expect(icon(button)).toMatch(/lucide-circle-check/);
+    expect(icon(button)).toMatch(/text-primary/);
+    expect(icon(button)).not.toMatch(/fill-primary/);
+    expect(button.querySelector('.lucide-plus')).toBeNull();
   });
 
   it('shows the soft rounded tint only on hover, press and keyboard focus', async () => {
@@ -492,15 +499,21 @@ describe('look of the "+" control (PO checkpoint findings)', () => {
     expect(button.className).toMatch(/after:-inset-1\.5/);
   });
 
-  it('reads as "yours" once confirmed: a check on the tile tint, clearly unlike the plain plus', async () => {
+  it('is the same check filled teal once confirmed, with aria-pressed', async () => {
     auth.value = signedIn();
     mine.value = { data: new Set(['b1']), isLoading: false };
     render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 1)] }));
     const button = await plus('Prayer space', true);
     expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(button.className).toMatch(/rounded-xl/);
-    expect(hasBase(button, 'bg-icon-surface')).toBe(true);
-    expect(hasBase(button, 'bg-transparent')).toBe(false);
+    expect(icon(button)).toMatch(/lucide-circle-check/);
+    expect(icon(button)).toMatch(/fill-primary/);
+  });
+
+  it('shows just the number beside it, no plus prefix', async () => {
+    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 15)] }));
+    await plus('Prayer space');
+    const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
+    expect(within(row).getByText('15').textContent).toBe('15');
   });
 
   it('gives the modal buttons the same rounded corners as the Button primitive', async () => {
