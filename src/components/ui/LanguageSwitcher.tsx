@@ -105,14 +105,19 @@ export function LanguageSwitcher({ className = '', placement = 'top' }: Language
         aria-haspopup="true"
         // Ends with the visible code so voice control can say it (WCAG 2.5.3).
         aria-label={`${t('language.label', { language: currentLanguage?.native ?? language })} (${currentLanguage?.iso})`}
-        className={`flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg bg-neutral-100 px-3 transition-colors hover:bg-neutral-200 motion-reduce:transition-none ${FOCUS_RING}`}
+        // Footer: styled like the footer links (no fill, no chevron); the globe marks it.
+        className={`flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-3 transition-colors motion-reduce:transition-none ${FOCUS_RING} ${
+          footer
+            ? 'text-sm text-content-muted hover:text-primary'
+            : 'bg-neutral-100 hover:bg-neutral-200'
+        }`}
         type="button"
         onClick={() => setIsOpen(!isOpen)}
       >
         {footer ? (
           <>
             <Icon aria-hidden="true" className="h-4 w-4" icon="lucide:globe" />
-            <span className="text-sm font-medium">{currentLanguage?.native}</span>
+            <span>{currentLanguage?.native}</span>
           </>
         ) : (
           <span className="text-xs font-medium uppercase">{currentLanguage?.iso}</span>
@@ -124,11 +129,13 @@ export function LanguageSwitcher({ className = '', placement = 'top' }: Language
             icon="lucide:loader-2"
           />
         ) : (
-          <Icon
-            aria-hidden="true"
-            className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isOpen !== footer ? 'rotate-180' : ''}`}
-            icon="lucide:chevron-down"
-          />
+          !footer && (
+            <Icon
+              aria-hidden="true"
+              className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`}
+              icon="lucide:chevron-down"
+            />
+          )
         )}
       </button>
 

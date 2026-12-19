@@ -222,6 +222,11 @@ describe('#1147 footer placement (desktop)', () => {
       expect(trigger().textContent).toContain(lang === 'en' ? 'English' : 'العربية');
       expect(trigger().querySelector('[data-icon="lucide:globe"]')).not.toBeNull();
       expect(trigger().className).toMatch(/(^|\s)min-h-11(\s|$)/);
+      // Looks like the neighbouring footer links: same grey and hover, no fill, no chevron.
+      expect(trigger().className).toContain('text-content-muted');
+      expect(trigger().className).toContain('hover:text-primary');
+      expect(trigger().className).not.toMatch(/(^|\s)bg-/);
+      expect(trigger().querySelector('[data-icon="lucide:chevron-down"]')).toBeNull();
 
       fireEvent.click(trigger());
       const menu = screen.getByRole('menu');
