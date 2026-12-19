@@ -6,27 +6,33 @@ import { Icon } from '@/components/ui/Icon';
 
 interface LanguageSwitcherProps {
   className?: string;
+  /** 'footer': globe + language name, menu opens upward (desktop footer). */
+  placement?: 'top' | 'footer';
 }
 
+// primary-dark, not primary: about 4.5:1 on the grey page instead of 3.00:1 (#1147).
 const FOCUS_RING =
-  'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
-export function LanguageSwitcher({ className = '' }: LanguageSwitcherProps) {
+// Each language in its own script, so a reader finds theirs whatever the page language is.
+const LANGUAGES = [
+  { code: 'en', native: 'English', key: 'language.english', iso: 'EN' },
+  { code: 'de', native: 'Deutsch', key: 'language.german', iso: 'DE' },
+  { code: 'tr', native: 'Türkçe', key: 'language.turkish', iso: 'TR' },
+  { code: 'ar', native: 'العربية', key: 'language.arabic', iso: 'AR' },
+  { code: 'ur', native: 'اردو', key: 'language.urdu', iso: 'UR' },
+  { code: 'ps', native: 'پښتو', key: 'language.pashtu', iso: 'PS' },
+] as const;
+
+export function LanguageSwitcher({ className = '', placement = 'top' }: LanguageSwitcherProps) {
   const { language, setLanguage, isLoading: busy, t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const languages = [
-    { code: 'en' as const, name: t('language.english'), iso: 'EN' },
-    { code: 'de' as const, name: t('language.german'), iso: 'DE' },
-    { code: 'ar' as const, name: t('language.arabic'), iso: 'AR' },
-    { code: 'tr' as const, name: t('language.turkish'), iso: 'TR' },
-    { code: 'ur' as const, name: t('language.urdu'), iso: 'UR' },
-    { code: 'ps' as const, name: t('language.pashtu'), iso: 'PS' },
-  ].sort((a, b) => a.name.localeCompare(b.name));
-
+  const languages = LANGUAGES;
+  const footer = placement === 'footer';
   const currentIndex = languages.findIndex((lang) => lang.code === language);
   const currentLanguage = languages[currentIndex];
 
@@ -98,12 +104,19 @@ export function LanguageSwitcher({ className = '' }: LanguageSwitcherProps) {
         aria-expanded={isOpen}
         aria-haspopup="true"
         // Ends with the visible code so voice control can say it (WCAG 2.5.3).
-        aria-label={`${t('language.label', { language: currentLanguage?.name ?? language })} (${currentLanguage?.iso})`}
+        aria-label={`${t('language.label', { language: currentLanguage?.native ?? language })} (${currentLanguage?.iso})`}
         className={`flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg bg-neutral-100 px-3 transition-colors hover:bg-neutral-200 motion-reduce:transition-none ${FOCUS_RING}`}
         type="button"
         onClick={() => setIsOpen(!isOpen)}
       >
-        <span className="text-xs font-medium uppercase">{currentLanguage?.iso}</span>
+        {footer ? (
+          <>
+            <Icon aria-hidden="true" className="h-4 w-4" icon="lucide:globe" />
+            <span className="text-sm font-medium">{currentLanguage?.native}</span>
+          </>
+        ) : (
+          <span className="text-xs font-medium uppercase">{currentLanguage?.iso}</span>
+        )}
         {busy ? (
           <Icon
             aria-hidden="true"
@@ -113,7 +126,7 @@ export function LanguageSwitcher({ className = '' }: LanguageSwitcherProps) {
         ) : (
           <Icon
             aria-hidden="true"
-            className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`}
+            className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isOpen !== footer ? 'rotate-180' : ''}`}
             icon="lucide:chevron-down"
           />
         )}
@@ -122,7 +135,7 @@ export function LanguageSwitcher({ className = '' }: LanguageSwitcherProps) {
       {isOpen && (
         <div
           aria-label={t('language.current')}
-          className="absolute end-0 top-full z-20 mt-1 w-48 rounded-lg border border-border bg-background py-1 shadow-lg"
+          className={`absolute end-0 z-20 w-48 rounded-lg border border-border bg-background py-1 shadow-lg ${footer ? 'bottom-full mb-1' : 'top-full mt-1'}`}
           role="menu"
           onKeyDown={handleMenuKeyDown}
           onKeyUp={(event) => {
@@ -138,7 +151,6 @@ export function LanguageSwitcher({ className = '' }: LanguageSwitcherProps) {
               ref={(el) => {
                 itemRefs.current[i] = el;
               }}
-              aria-label={lang.name}
               className={`flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-neutral-50 focus:bg-neutral-50 motion-reduce:transition-none ${FOCUS_RING} focus-visible:ring-inset focus-visible:ring-offset-0 ${
                 language === lang.code ? 'bg-primary/10 font-medium text-primary' : 'text-content'
               }`}
@@ -147,8 +159,11 @@ export function LanguageSwitcher({ className = '' }: LanguageSwitcherProps) {
               type="button"
               onClick={() => pick(lang.code)}
             >
-              <span className="text-xs font-medium uppercase">{lang.iso}</span>
-              <span className="flex-1 text-sm font-medium">{lang.name}</span>
+              <span className="flex-1 text-sm font-medium" dir="auto" lang={lang.code}>
+                {lang.native}
+              </span>
+              {/* The name in the page language too, for screen readers, when it differs. */}
+              {t(lang.key) !== lang.native && <span className="sr-only">, {t(lang.key)}</span>}
               {language === lang.code && (
                 <Icon aria-hidden="true" className="h-4 w-4 text-primary" icon="lucide:check" />
               )}

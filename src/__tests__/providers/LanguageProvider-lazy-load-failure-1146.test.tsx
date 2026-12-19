@@ -89,7 +89,8 @@ async function startInEnglish() {
 async function pickFromSwitcher(name: string) {
   await waitFor(() => expect(trigger()).not.toBeDisabled());
   fireEvent.click(trigger());
-  fireEvent.click(screen.getByRole('menuitem', { name }));
+  // #1147: items read '<own script>, <page language>' (just the name when they match).
+  fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(`(^|, )${name}$`) }));
 }
 
 function failNextLoad() {
@@ -337,7 +338,7 @@ describe('#1146 switcher loading state', () => {
     await waitFor(() => expect(visible()).toBe(GERMAN_IN.en));
     const finish = stallNextLoad();
     fireEvent.click(trigger());
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Arabic' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /, Arabic$/ }));
     // Past the 300 ms isChanging timer, so only the provider's real loading flag is left.
     await act(async () => {
       await new Promise((r) => setTimeout(r, 350));

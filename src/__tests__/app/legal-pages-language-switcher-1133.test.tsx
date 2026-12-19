@@ -62,7 +62,7 @@ describe.each(PAGES)('#1133 $route', ({ Page, en, ar }) => {
     renderPage();
     await screen.findByRole('heading', { name: en });
     fireEvent.click(trigger()!);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Arabic' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /, Arabic$/ }));
 
     // ar is a lazy catalogue: wait for the real Arabic title, never assert on the fallback.
     expect(await screen.findByRole('heading', { name: ar })).toBeTruthy();

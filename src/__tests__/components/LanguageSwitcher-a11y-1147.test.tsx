@@ -31,8 +31,25 @@ const LABEL_IN: Record<Language, string> = {
   ur: 'زبان: اردو (UR)',
   ps: 'ژبه: پښتو (PS)',
 };
-// Menu order in English (sorted by name): Arabic, English, German, Pashtu, Turkish, Urdu.
-const EN_MENU = ['Arabic', 'English', 'German', 'Pashtu', 'Turkish', 'Urdu'];
+// Each item is the language in its own script, then the page-language name for screen
+// readers when it differs. Typed out so a fallback catalogue cannot pass.
+const NATIVE = ['English', 'Deutsch', 'Türkçe', 'العربية', 'اردو', 'پښتو'];
+const EN_MENU = [
+  'English',
+  'Deutsch, German',
+  'Türkçe, Turkish',
+  'العربية, Arabic',
+  'اردو, Urdu',
+  'پښتو, Pashtu',
+];
+const AR_MENU = [
+  'English, الإنجليزية',
+  'Deutsch, الألمانية',
+  'Türkçe, التركية',
+  'العربية',
+  'اردو, الأردية',
+  'پښتو, البشتوية',
+];
 const LOAD_FAILED_EN = 'This language could not be loaded. Please try again.';
 
 beforeEach(async () => {
@@ -127,26 +144,22 @@ describe('#1147 keyboard pattern', () => {
   it('Down and Up move through the items and wrap at both ends', async () => {
     await renderIn('en');
     openWithKeyboard();
-    expect(items().map((i) => i.getAttribute('aria-label'))).toEqual(EN_MENU);
-
     key('ArrowDown');
-    expect(focused()).toHaveAccessibleName('German');
+    expect(focused()).toHaveAccessibleName('Deutsch, German');
     key('ArrowUp');
     key('ArrowUp');
-    expect(focused()).toHaveAccessibleName('Arabic');
-    key('ArrowUp');
-    expect(focused()).toHaveAccessibleName('Urdu');
+    expect(focused()).toHaveAccessibleName('پښتو, Pashtu');
     key('ArrowDown');
-    expect(focused()).toHaveAccessibleName('Arabic');
+    expect(focused()).toHaveAccessibleName('English');
   });
 
   it('Home and End jump to the first and last item', async () => {
     await renderIn('en');
     openWithKeyboard();
     key('End');
-    expect(focused()).toHaveAccessibleName('Urdu');
+    expect(focused()).toHaveAccessibleName('پښتو, Pashtu');
     key('Home');
-    expect(focused()).toHaveAccessibleName('Arabic');
+    expect(focused()).toHaveAccessibleName('English');
   });
 
   it.each(['Enter', ' '])(
@@ -177,6 +190,48 @@ describe('#1147 keyboard pattern', () => {
   });
 });
 
+describe('#1147 menu items name each language in its own script', () => {
+  it.each([
+    ['en', EN_MENU],
+    ['ar', AR_MENU],
+  ] as const)(
+    'in %s every item shows its own script and reads the page-language name too',
+    async (lang, names) => {
+      await renderIn(lang);
+      fireEvent.click(trigger());
+
+      expect(items().map((i) => i.querySelector('[lang]')!.textContent)).toEqual(NATIVE);
+      expect(items().map((i) => i.querySelector('[lang]')!.getAttribute('lang'))).toEqual([
+        'en',
+        'de',
+        'tr',
+        'ar',
+        'ur',
+        'ps',
+      ]);
+      names.forEach((name, i) => expect(items()[i]).toHaveAccessibleName(name));
+    },
+  );
+});
+
+describe('#1147 footer placement (desktop)', () => {
+  it.each(['en', 'ar'] as const)(
+    'in %s the footer trigger shows a globe and the language in its own script, and the menu opens upward at the end edge',
+    async (lang) => {
+      await renderIn(lang, <LanguageSwitcher placement="footer" />);
+      expect(trigger().textContent).toContain(lang === 'en' ? 'English' : 'العربية');
+      expect(trigger().querySelector('[data-icon="lucide:globe"]')).not.toBeNull();
+      expect(trigger().className).toMatch(/(^|\s)min-h-11(\s|$)/);
+
+      fireEvent.click(trigger());
+      const menu = screen.getByRole('menu');
+      expect(menu.className).toMatch(/(^|\s)bottom-full(\s|$)/);
+      expect(menu.className).not.toMatch(/(^|\s)top-full(\s|$)/);
+      expect(menu.className).toMatch(/(^|\s)end-0(\s|$)/);
+    },
+  );
+});
+
 describe('#1147 trigger label names the current language', () => {
   it.each(Object.entries(LABEL_IN) as [Language, string][])(
     'in %s the trigger reads %j and never offers the active language',
@@ -193,7 +248,8 @@ describe('#1147 focus ring', () => {
     fireEvent.click(trigger());
     for (const el of [trigger(), ...items()]) {
       expect(el.className).toContain('focus-visible:ring-2');
-      expect(el.className).toContain('focus-visible:ring-primary');
+      // The darker token: about 4.5:1 on the grey page, not 3.00:1.
+      expect(el.className).toContain('focus-visible:ring-primary-dark');
     }
   });
 
@@ -208,7 +264,7 @@ describe('#1147 busy state follows the real catalogue load', () => {
     await renderIn('en');
     const finish = stallNextLoad();
     openWithKeyboard();
-    fireEvent.keyDown(focused(), { key: 'Home' }); // Arabic
+    for (let i = 0; i < 3; i++) key('ArrowDown'); // English → Deutsch → Türkçe → العربية
     fireEvent.keyDown(focused(), { key: 'Enter' });
     return finish;
   }
@@ -251,7 +307,7 @@ describe('#1147 busy state follows the real catalogue load', () => {
     await pickArabicSlowly(); // never finished
 
     fireEvent.click(trigger());
-    fireEvent.click(screen.getByRole('menuitem', { name: 'German' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /, German$/ }));
 
     await waitFor(() => expect(screen.getByTestId('language').textContent).toBe('de'));
     expect(trigger()).not.toHaveAttribute('aria-busy', 'true');
@@ -263,7 +319,7 @@ describe('#1147 busy state follows the real catalogue load', () => {
     await waitFor(() => expect(toastError).toHaveBeenCalled());
 
     fireEvent.click(trigger());
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Arabic' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /, Arabic$/ }));
 
     await waitFor(() => expect(label()).toBe(LABEL_IN.ar));
     expect(toastDismiss).toHaveBeenCalledWith('language-load-failed');

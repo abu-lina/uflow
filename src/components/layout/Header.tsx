@@ -16,7 +16,6 @@ import { useAuth } from '@/providers/auth-provider';
 import { useSearch } from '@/providers/search-provider';
 import type { Section } from '@/providers/search-provider';
 import { useScrollDirection } from '@/hooks/useScrollDirection';
-import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useIsAdmin } from '@/hooks/useIsAdmin';
 import {
@@ -241,8 +240,6 @@ export function Header() {
 
             {/* Right: Auth */}
             <div className="col-start-2 row-start-1 flex h-12 items-center justify-end gap-4 whitespace-nowrap xl:col-start-3">
-              {/* The one desktop position for the switcher, on every page (#1147). */}
-              <LanguageSwitcher />
               <Link
                 aria-label={t('navigation.create')}
                 className="hidden h-10 w-10 items-center justify-center rounded-xl border border-border text-content md:flex"
