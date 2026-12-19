@@ -268,4 +268,25 @@ describe('POST /api/providers/:id/badges/confirm', () => {
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe(mapped);
   });
+
+  it.each([
+    ['provider_owner_id', 'owner'],
+    ['user_created_id', 'creator'],
+  ])(
+    'rejects the listing %s with OWNER_CANNOT_ENDORSE before creating any badge row',
+    async (field) => {
+      db.providers[0][field] = 'u1';
+      const res = await post({ badgeKey: 'PRAYER_FRIENDLY' });
+      expect(res.status).toBe(403);
+      expect((await res.json()).error.code).toBe('OWNER_CANNOT_ENDORSE');
+      expect(db.provider_badges).toHaveLength(0);
+      expect(log.filter((l) => l.endsWith('provider_badges:insert'))).toEqual([]);
+    },
+  );
+
+  it('does not treat null owner columns as the caller', async () => {
+    db.providers[0].provider_owner_id = null;
+    db.providers[0].user_created_id = null;
+    expect((await post({ badgeKey: 'PRAYER_FRIENDLY' })).status).toBe(200);
+  });
 });
