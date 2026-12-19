@@ -92,4 +92,21 @@ describe('POST /api/badges/:id/revoke', () => {
       confirmation_count: 4,
     });
   });
+
+  it('returns 404 NOT_CONFIRMED when there was nothing to remove', async () => {
+    revokeConfirmation.mockRejectedValue({ code: 'NOT_CONFIRMED', message: 'x' });
+    const res = await call();
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe('NOT_CONFIRMED');
+  });
+
+  it.each(['PGRST301', 'PGRST303'])(
+    'maps an expired token (%s) to 401 UNAUTHENTICATED',
+    async (code) => {
+      revokeConfirmation.mockRejectedValue({ code, message: 'JWT expired' });
+      const res = await call();
+      expect(res.status).toBe(401);
+      expect((await res.json()).error.code).toBe('UNAUTHENTICATED');
+    },
+  );
 });
