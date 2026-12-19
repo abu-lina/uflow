@@ -1,0 +1,112 @@
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const { getUser, confirmBadge, revokeConfirmation, checkRateLimit } = vi.hoisted(() => ({
+  getUser: vi.fn(),
+  confirmBadge: vi.fn(),
+  revokeConfirmation: vi.fn(),
+  checkRateLimit: vi.fn(),
+}));
+vi.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: () => ({ auth: { getUser } }),
+}));
+vi.mock('@/services/badges', () => ({ confirmBadge, revokeConfirmation }));
+vi.mock('@/lib/rate-limit', () => ({
+  checkRateLimit: (...a: unknown[]) => checkRateLimit(...a),
+  getClientIdentifier: () => 'id',
+}));
+
+import { POST as confirmPOST } from '@/app/api/badges/[badgeId]/confirm/route';
+import { POST as revokePOST } from '@/app/api/badges/[badgeId]/revoke/route';
+
+const call = (post: typeof confirmPOST) =>
+  post(new NextRequest('http://localhost/api/badges/b1/x', { method: 'POST' }), {
+    params: Promise.resolve({ badgeId: 'b1' }),
+  });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  getUser.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
+  checkRateLimit.mockReturnValue(true);
+});
+
+// PostgREST errors are plain objects, not Error instances.
+const pgError = (code: string, message: string) => ({ code, message });
+
+describe.each([
+  ['confirm', confirmPOST, confirmBadge],
+  ['revoke', revokePOST, revokeConfirmation],
+] as const)('POST /api/badges/:id/%s error shape', (_name, post, service) => {
+  it('returns 401 UNAUTHENTICATED when signed out', async () => {
+    getUser.mockResolvedValue({ data: { user: null }, error: null });
+    const res = await call(post);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({
+      data: null,
+      error: { code: 'UNAUTHENTICATED', message: expect.any(String) },
+    });
+  });
+
+  it('returns 429 RATE_LIMITED when over the limit', async () => {
+    checkRateLimit.mockReturnValue(false);
+    const res = await call(post);
+    expect(res.status).toBe(429);
+    expect((await res.json()).error.code).toBe('RATE_LIMITED');
+  });
+
+  it('returns 500 UNKNOWN for an unexpected failure', async () => {
+    service.mockRejectedValue(new Error('boom'));
+    const res = await call(post);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({
+      data: null,
+      error: { code: 'UNKNOWN', message: expect.any(String) },
+    });
+  });
+});
+
+describe('POST /api/badges/:id/confirm database errors', () => {
+  it('maps SQLSTATE 42501 (owner endorsing own listing) to 403 OWNER_CANNOT_ENDORSE', async () => {
+    confirmBadge.mockRejectedValue(
+      pgError('42501', 'You cannot endorse a badge on your own listing'),
+    );
+    const res = await call(confirmPOST);
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('OWNER_CANNOT_ENDORSE');
+  });
+
+  it('maps the ineligible-account SQLSTATE UF001 to 403 INELIGIBLE_ACCOUNT', async () => {
+    confirmBadge.mockRejectedValue(pgError('UF001', 'Account not eligible to endorse'));
+    const res = await call(confirmPOST);
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('INELIGIBLE_ACCOUNT');
+  });
+
+  it('maps a missing badge (23503 foreign key) to 404 BADGE_NOT_FOUND', async () => {
+    confirmBadge.mockRejectedValue(pgError('23503', 'violates foreign key constraint'));
+    const res = await call(confirmPOST);
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe('BADGE_NOT_FOUND');
+  });
+
+  it('returns the same data shape on success', async () => {
+    confirmBadge.mockResolvedValue({
+      success: true,
+      trust_level: 'COMMUNITY_CONFIRMED',
+      already_confirmed: false,
+    });
+    const res = await call(confirmPOST);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      data: {
+        id: 'b1',
+        trust_level: 'COMMUNITY_CONFIRMED',
+        confirmed: true,
+        already_confirmed: false,
+      },
+      error: null,
+    });
+  });
+});
