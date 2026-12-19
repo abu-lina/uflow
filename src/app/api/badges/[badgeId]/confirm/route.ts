@@ -48,6 +48,7 @@ export async function POST(
       data: {
         id: badgeId,
         trust_level: result.trust_level,
+        confirmation_count: result.confirmation_count,
         confirmed: true,
         already_confirmed: result.already_confirmed,
       },

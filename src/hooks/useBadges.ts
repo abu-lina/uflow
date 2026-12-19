@@ -113,6 +113,28 @@ export function useBadgeTypes() {
 // BADGE CONFIRMATION HOOKS
 // ============================================================================
 
+/** Error from /api/badges/:id/(confirm|revoke); `code` is the route's typed error code. */
+export class BadgeApiError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'BadgeApiError';
+  }
+}
+
+async function readBadgeResponse(response: Response, fallbackMessage: string) {
+  const body = await response.json().catch(() => null);
+  if (!response.ok || body?.error) {
+    throw new BadgeApiError(
+      body?.error?.code ?? 'UNKNOWN',
+      body?.error?.message ?? fallbackMessage,
+    );
+  }
+  return body?.data;
+}
+
 /**
  * Hook to confirm a badge
  */
@@ -132,18 +154,7 @@ export function useConfirmBadge() {
         },
       });
 
-      if (!response.ok) {
-        const result = await response.json();
-        throw new Error(result.error || 'Failed to confirm badge');
-      }
-
-      const result = await response.json();
-
-      if (result.error) {
-        throw new Error(result.error);
-      }
-
-      return result.data;
+      return await readBadgeResponse(response, 'Failed to confirm badge');
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to confirm badge';
       setError(errorMessage);
@@ -180,18 +191,7 @@ export function useRevokeBadge() {
         },
       });
 
-      if (!response.ok) {
-        const result = await response.json();
-        throw new Error(result.error || 'Failed to revoke badge confirmation');
-      }
-
-      const result = await response.json();
-
-      if (result.error) {
-        throw new Error(result.error);
-      }
-
-      return result.data;
+      return await readBadgeResponse(response, 'Failed to revoke badge confirmation');
     } catch (err) {
       const errorMessage =
         err instanceof Error ? err.message : 'Failed to revoke badge confirmation';

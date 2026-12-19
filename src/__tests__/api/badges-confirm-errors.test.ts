@@ -20,7 +20,12 @@ vi.mock('@/lib/rate-limit', () => ({
 import { POST as confirmPOST } from '@/app/api/badges/[badgeId]/confirm/route';
 import { POST as revokePOST } from '@/app/api/badges/[badgeId]/revoke/route';
 
-const call = (post: typeof confirmPOST) =>
+type RouteHandler = (
+  req: NextRequest,
+  ctx: { params: Promise<{ badgeId: string }> },
+) => Promise<Response>;
+
+const call = (post: RouteHandler) =>
   post(new NextRequest('http://localhost/api/badges/b1/x', { method: 'POST' }), {
     params: Promise.resolve({ badgeId: 'b1' }),
   });
