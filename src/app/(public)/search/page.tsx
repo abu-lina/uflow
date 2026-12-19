@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { MotionConfig } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -74,6 +74,22 @@ const SearchMap = dynamic(
 
 const DESKTOP_QUERY = '(min-width: 768px)';
 
+const resolveSection = (rawSection: string | null): Section => {
+  if (rawSection === 'ummah' || rawSection === 'store') {
+    return SECTION_META[rawSection].active ? rawSection : 'food';
+  }
+  return 'food';
+};
+
+const subscribeDesktop = (onChange: () => void) => {
+  const desktop = window.matchMedia(DESKTOP_QUERY);
+  desktop.addEventListener('change', onChange);
+  return () => desktop.removeEventListener('change', onChange);
+};
+const isDesktopNow = () => window.matchMedia(DESKTOP_QUERY).matches;
+// Unknown on the server: render the spinner, which is hidden on phones.
+const isDesktopOnServer = () => null;
+
 /** Shown at md+ while the #1029 redirect is pending; hidden on phones. */
 function DesktopRedirectSpinner() {
   const { t } = useLanguage();
@@ -101,45 +117,7 @@ function SearchPageContent() {
 
   type AccordionKey = 'was' | 'wo' | 'wer' | 'filter';
 
-  const resolveSection = (rawSection: string | null): Section => {
-    const section = rawSection;
-    if (section === 'ummah' || section === 'store') {
-      return SECTION_META[section].active ? section : 'food';
-    }
-    return 'food';
-  };
-
   const urlSection = resolveSection(searchParams.get('section'));
-
-  // #1029: this page is mobile-only markup. At md+ (on load, or once when widened past it)
-  // hand off to the results page. matchMedia, not useIsMobile: that hook is false on first render.
-  useEffect(() => {
-    const desktop = window.matchMedia(DESKTOP_QUERY);
-    const redirect = () => {
-      // Live URL, not the load-time searchParams: the page syncs its state into the URL.
-      const params = new URLSearchParams(window.location.search);
-      const city = params.get('city');
-      router.replace(
-        buildResultsUrl({
-          section: resolveSection(params.get('section')),
-          city: city && slugify(city) ? city : null,
-          query: params.get('q')?.trim(),
-        }),
-      );
-    };
-    if (desktop.matches) {
-      redirect();
-      return;
-    }
-    const onChange = (event: MediaQueryListEvent) => {
-      if (!event.matches) return;
-      desktop.removeEventListener('change', onChange);
-      redirect();
-    };
-    desktop.addEventListener('change', onChange);
-    return () => desktop.removeEventListener('change', onChange);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot handoff, not re-armed on param change
-  }, []);
 
   const urlQuery = (searchParams.get('q') || '').trim();
   const urlView = searchParams.get('view');
@@ -966,7 +944,36 @@ function SearchPageContent() {
   );
 }
 
+/**
+ * #1029: the search page is mobile-only markup. At md+ (on load, or once when widened past it)
+ * hand off to the results page. #1112: decide before mounting it, so its data effects never run there.
+ */
 export default function SearchPage() {
+  const router = useRouter();
+  const isDesktop = useSyncExternalStore<boolean | null>(
+    subscribeDesktop,
+    isDesktopNow,
+    isDesktopOnServer,
+  );
+  const [leaving, setLeaving] = useState(false);
+
+  useEffect(() => {
+    if (!isDesktop || leaving) return;
+    setLeaving(true);
+    // Live URL, not load-time searchParams: the mobile page syncs its state into the URL.
+    const params = new URLSearchParams(window.location.search);
+    const city = params.get('city');
+    router.replace(
+      buildResultsUrl({
+        section: resolveSection(params.get('section')),
+        city: city && slugify(city) ? city : null,
+        query: params.get('q')?.trim(),
+      }),
+    );
+  }, [isDesktop, leaving, router]);
+
+  if (isDesktop !== false || leaving) return <DesktopRedirectSpinner />;
+
   return (
     <Suspense fallback={<DesktopRedirectSpinner />}>
       <SearchPageContent />
