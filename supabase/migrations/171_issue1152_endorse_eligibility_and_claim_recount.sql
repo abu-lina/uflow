@@ -5,7 +5,7 @@
 -- recount at the end can promote or demote a badge).
 --
 -- #1152: only an eligible account can endorse a badge. BEFORE INSERT trigger on badge_confirmations, decided on
---   NEW.user_id (auth.users: email_confirmed_at set, created_at at least 7 days ago), never on auth.uid(), so
+--   NEW.user_id (auth.users: email_confirmed_at set, created_at at least 7 days ago, not banned or soft-deleted), never on auth.uid(), so
 --   service_role and RPC inserts are checked as well. A NULL, absent or unknown user_id is ineligible (UF001), not a
 --   NOT NULL or FK error, because BEFORE triggers run first. SQLSTATE UF001 is the code the confirm route maps to
 --   INELIGIBLE_ACCOUNT; 42501 stays the owner case (raised by update_confirmation_count, 169). Withdrawing (DELETE) is
@@ -24,8 +24,9 @@
 --   locking, so they never wait on a providers row: no cycle with a claim. Claims of one listing queue on its providers
 --   row. Known limits: an admin delete of a badge_types row cascades through provider_badges rows in its own order and
 --   can deadlock with a claim of a listing that has several such badges (Postgres aborts one transaction, nothing is
---   half-applied, re-run); an endorsement by the claimant that is in flight during their own claim can leave the
---   count one too high until the next recount (the repair recount below fixes it).
+--   half-applied, re-run); the claimant's own endorsement in flight during their own claim can leave the count one
+--   too high, and their own withdrawal in flight during the claim one too low (it blocks on the lock, then runs
+--   count - 1 on the recounted value), until the next recount (the repair recount below fixes both).
 --   Auth user delete: badge_confirmations rows cascade, providers.provider_owner_id cascades (the listing goes with the
 --   user) and user_created_id is SET NULL. The SET NULL is an UPDATE of user_created_id, so the recount runs; whichever
 --   of the SET NULL and the row cascade happens first, the count ends equal to the non-owner rows.
@@ -44,6 +45,8 @@ BEGIN
      WHERE u.id = NEW.user_id
        AND u.email_confirmed_at IS NOT NULL
        AND u.created_at <= pg_catalog.now() - interval '7 days'
+       AND u.deleted_at IS NULL
+       AND (u.banned_until IS NULL OR u.banned_until <= pg_catalog.now())
   ) THEN
     RAISE EXCEPTION 'Account not eligible to endorse badges: a verified email and an account at least 7 days old are required'
       USING ERRCODE = 'UF001',

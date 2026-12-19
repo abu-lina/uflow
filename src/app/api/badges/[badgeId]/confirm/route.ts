@@ -10,6 +10,8 @@ import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
  * Confirm a badge (authenticated users only)
  * Rate limited: 50 confirmations per hour
  */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ badgeId: string }> },
@@ -42,8 +44,8 @@ export async function POST(
     // 3. Validate badge ID
     const { badgeId } = await params;
 
-    if (!badgeId || badgeId.trim() === '') {
-      return badgeError('BAD_REQUEST', 'Badge ID is required');
+    if (!UUID_RE.test(badgeId ?? '')) {
+      return badgeError('BAD_REQUEST', 'Badge ID must be a UUID');
     }
 
     // 4. Confirm badge (pass server client for proper authentication context)

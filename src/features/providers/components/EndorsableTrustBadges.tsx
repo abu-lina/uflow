@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { Skeleton } from '@/components/ui/skeleton/Skeleton';
 import {
@@ -20,6 +21,8 @@ const LoginModal = dynamic(
     import('@/features/auth/components/LoginModal').then((mod) => ({ default: mod.LoginModal })),
   { ssr: false },
 );
+
+const EMPTY_CHANGES: Record<string, EndorsementResult> = {};
 
 type Badge = BadgeWithConfirmationStatus | ProviderBadgeWithType;
 
@@ -40,9 +43,14 @@ export function EndorsableTrustBadges({ badges, isLoading, provider }: Endorsabl
   const { user, isLoading: isAuthLoading } = useAuth();
   const { language } = useLanguage();
   const [showLogin, setShowLogin] = useState(false);
-  const [changes, setChanges] = useState<Record<string, EndorsementResult>>({});
-
+  const queryClient = useQueryClient();
   const userId = user?.id ?? null;
+  // Keyed by viewer: another user signing in on the same page must not inherit these.
+  const [overlay, setOverlay] = useState<{
+    userId: string | null;
+    byBadge: Record<string, EndorsementResult>;
+  }>({ userId, byBadge: {} });
+  const changes = overlay.userId === userId ? overlay.byBadge : EMPTY_CHANGES;
   const badgeIds = useMemo(() => badges.map((b) => b.id), [badges]);
   const mine = useMyBadgeConfirmations(userId, badgeIds);
 
@@ -80,7 +88,10 @@ export function EndorsableTrustBadges({ badges, isLoading, provider }: Endorsabl
         isConfirmed={changes[badge.id]?.confirmed ?? mine.data.has(badge.id)}
         isOwner={isOwner}
         isSignedIn={userId !== null}
-        onChange={(result) => setChanges((prev) => ({ ...prev, [badge.id]: result }))}
+        onChange={(result) => {
+          setOverlay({ userId, byBadge: { ...changes, [badge.id]: result } });
+          void queryClient.invalidateQueries({ queryKey: ['my-badge-confirmations', userId] });
+        }}
         onLoginRequired={openLogin}
       />
     );

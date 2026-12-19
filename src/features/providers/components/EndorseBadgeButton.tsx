@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
@@ -34,6 +34,15 @@ const ERROR_KEYS: Record<string, string> = {
   INELIGIBLE_ACCOUNT: 'badgeTrust.errIneligible',
 };
 
+/** A retry can only succeed for these; owner and ineligible errors are permanent. */
+const RETRYABLE = new Set([
+  'RATE_LIMITED',
+  'UNAUTHENTICATED',
+  'UNKNOWN',
+  'BAD_REQUEST',
+  'BADGE_NOT_FOUND',
+]);
+
 /**
  * Confirm or withdraw an endorsement of a badge through /api/badges/:id/(confirm|revoke).
  * Hidden for the listing owner. Never shows who else confirmed (privacy).
@@ -54,6 +63,7 @@ export function EndorseBadgeButton({
   const [busy, setBusy] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const inFlight = useRef(false);
+  const reasonId = useId();
 
   const run = useCallback(async () => {
     if (inFlight.current) return;
@@ -96,6 +106,7 @@ export function EndorseBadgeButton({
     <div className="flex flex-col items-start gap-1 sm:items-end">
       <Button
         aria-busy={busy}
+        aria-describedby={blocked ? reasonId : undefined}
         aria-label={t(isConfirmed ? 'badgeTrust.ariaWithdraw' : 'badgeTrust.ariaConfirm', {
           badge: badgeName,
         })}
@@ -112,13 +123,19 @@ export function EndorseBadgeButton({
       >
         {t(isConfirmed ? 'badgeTrust.confirmed' : 'badgeTrust.confirm')}
       </Button>
-      {blocked && reasonKey && <p className="text-sm text-content-muted">{t(reasonKey)}</p>}
+      {blocked && reasonKey && (
+        <p className="text-sm text-content-muted" id={reasonId}>
+          {t(reasonKey)}
+        </p>
+      )}
       {errorCode && (
         <div className="flex items-center gap-2 text-sm text-danger" role="alert">
           <span>{t(ERROR_KEYS[errorCode] ?? 'badgeTrust.errGeneric')}</span>
-          <Button size="text" type="button" variant="link" onClick={() => void run()}>
-            {t('badgeTrust.retry')}
-          </Button>
+          {RETRYABLE.has(errorCode) && (
+            <Button size="text" type="button" variant="link" onClick={() => void run()}>
+              {t('badgeTrust.retry')}
+            </Button>
+          )}
         </div>
       )}
     </div>
