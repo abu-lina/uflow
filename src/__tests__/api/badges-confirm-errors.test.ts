@@ -110,3 +110,26 @@ describe('POST /api/badges/:id/confirm database errors', () => {
     });
   });
 });
+
+describe('badge routes report the new count', () => {
+  it('confirm returns confirmation_count from the service', async () => {
+    confirmBadge.mockResolvedValue({
+      success: true,
+      trust_level: 'COMMUNITY_CONFIRMED',
+      already_confirmed: false,
+      confirmation_count: 5,
+    });
+    const body = await (await call(confirmPOST)).json();
+    expect(body.data.confirmation_count).toBe(5);
+  });
+
+  it('revoke returns confirmation_count from the service', async () => {
+    revokeConfirmation.mockResolvedValue({
+      success: true,
+      trust_level: 'SELF_DECLARED',
+      confirmation_count: 4,
+    });
+    const body = await (await call(revokePOST)).json();
+    expect(body.data.confirmation_count).toBe(4);
+  });
+});
