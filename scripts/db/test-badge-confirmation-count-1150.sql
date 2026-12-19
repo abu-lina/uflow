@@ -21,6 +21,8 @@ INSERT INTO auth.users (id, email, raw_user_meta_data)
 SELECT format('00000000-0000-0000-0000-%s', lpad(n || '1150', 12, '0'))::uuid, format('u%s-1150@example.com', n), '{}'
   FROM generate_series(1, 8) n
 ON CONFLICT (id) DO NOTHING;
+-- #1152: endorsers must have a verified email and an account at least 7 days old.
+UPDATE auth.users SET email_confirmed_at = now(), created_at = now() - interval '30 days' WHERE email LIKE 'u%-1150@example.com';
 INSERT INTO public.users (user_id, email)
 SELECT format('00000000-0000-0000-0000-%s', lpad(n || '1150', 12, '0'))::uuid, format('u%s-1150@example.com', n)
   FROM generate_series(1, 8) n
