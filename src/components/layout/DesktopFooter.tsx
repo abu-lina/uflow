@@ -9,7 +9,8 @@ export function DesktopFooter() {
 
   return (
     <footer className="relative z-10 mt-auto hidden border-t border-border bg-background md:block">
-      <div className="mx-auto w-full max-w-7xl px-4 py-6">
+      {/* py-3 + the 44 px switcher keeps the footer at its old ~68 px height (#1147). */}
+      <div className="mx-auto w-full max-w-7xl px-4 py-3">
         <div className="flex flex-col flex-wrap items-center justify-between gap-x-6 gap-y-3 sm:flex-row">
           {/* Copyright */}
           <div className="text-sm text-text-secondary">
@@ -17,7 +18,9 @@ export function DesktopFooter() {
           </div>
 
           {/* Legal Links */}
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 whitespace-nowrap text-sm">
+          {/* Below lg the links take the first row, so copyright, email and switcher share the
+              second: two rows at 768 px in every language instead of three. */}
+          <div className="order-first flex basis-full flex-wrap items-center justify-start gap-x-6 gap-y-2 whitespace-nowrap text-sm lg:order-none lg:basis-auto lg:justify-center">
             <Link
               className="text-text-secondary transition-colors hover:text-primary-dark"
               href="/privacy-policy"
