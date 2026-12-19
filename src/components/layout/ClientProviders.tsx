@@ -13,7 +13,6 @@ import { FormProvider } from '@/providers/form-provider';
 import { SearchProvider } from '@/providers/search-provider';
 import { SplashProvider } from '@/providers/splash-provider';
 import { LanguageProvider } from '@/providers/LanguageProvider';
-import { LanguageUpdater } from '@/components/layout/LanguageUpdater';
 import type { User } from '@supabase/supabase-js';
 
 interface ClientProvidersProps {
@@ -60,7 +59,6 @@ export function ClientProviders({ children, initialUser }: ClientProvidersProps)
     <QueryClientProvider client={queryClient}>
       <ThemeProvider defaultTheme="default">
         <LanguageProvider>
-          <LanguageUpdater />
           <AuthProvider initialUser={initialUser}>
             <AuthSyncer />
             <FormProvider>
