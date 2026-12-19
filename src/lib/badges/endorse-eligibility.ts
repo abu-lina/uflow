@@ -3,7 +3,7 @@ export const MIN_ACCOUNT_AGE_DAYS = 7;
 export type EndorseEligibility =
   { ok: true } | { ok: false; reason: 'EMAIL_NOT_VERIFIED' | 'ACCOUNT_TOO_NEW' };
 
-interface EndorseUser {
+export interface EndorseUser {
   email_confirmed_at?: string | null;
   created_at?: string | null;
 }

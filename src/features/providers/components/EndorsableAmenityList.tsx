@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Plus } from 'lucide-react';
@@ -85,6 +85,8 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
     overlay.userId === userId && overlay.signature === signature ? overlay.byKey : NO_CHANGES;
   const [activeKey, setActiveKey] = useState<EndorsableBadgeKey | null>(null);
   const [showLogin, setShowLogin] = useState(false);
+  // The item the viewer was working on when the login prompt opened; reopened once they are signed in.
+  const [pendingKey, setPendingKey] = useState<EndorsableBadgeKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const inFlight = useRef(false);
@@ -147,8 +149,14 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
       setActiveKey(null);
     } catch (error) {
       const code = error instanceof BadgeApiError ? error.code : 'UNKNOWN';
-      setErrorCode(code);
-      if (code === 'UNAUTHENTICATED') setShowLogin(true);
+      if (code === 'UNAUTHENTICATED') {
+        // Not an error text: close this modal so only the login prompt is on screen, and come back after login.
+        setPendingKey(activeKey);
+        setActiveKey(null);
+        setShowLogin(true);
+      } else {
+        setErrorCode(code);
+      }
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -165,8 +173,24 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
     viewOf,
   ]);
 
+  // Back to the same item once the login prompt is gone and a user is present. Without a user the wish
+  // is dropped after a moment, so a later unrelated sign-in does not open a modal out of nowhere.
+  useEffect(() => {
+    if (!pendingKey || showLogin) return;
+    if (userId) {
+      setActiveKey(pendingKey);
+      setPendingKey(null);
+      return;
+    }
+    const timer = setTimeout(() => setPendingKey(null), 5000);
+    return () => clearTimeout(timer);
+  }, [pendingKey, showLogin, userId]);
+
   const openFor = (key: EndorsableBadgeKey) => {
-    if (!userId) return setShowLogin(true);
+    if (!userId) {
+      setPendingKey(key);
+      return setShowLogin(true);
+    }
     setErrorCode(null);
     setActiveKey(key);
   };

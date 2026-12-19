@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getEndorseEligibility } from '@/lib/badges/endorse-eligibility';
+import { getEndorseEligibility, type EndorseUser } from '@/lib/badges/endorse-eligibility';
 import { isEndorsableKey } from '@/lib/badges/endorsable';
 import { confirmEndorsableBadge } from '@/lib/badges/confirm-endorsable';
 import { badgeError, badgeErrorFromThrown } from '@/lib/badges/route-errors';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseCallerClient } from '@/lib/supabase/server';
+import { getUserFromCookie } from '@/lib/supabase/getUserFromCookie';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,15 +18,12 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const supabase = createSupabaseServerClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user) return badgeError('UNAUTHENTICATED', 'Please log in first');
+    // The session is the app's own sb-access-token cookie; the SSR client cannot see it (see supabase/server.ts).
+    const user = await getUserFromCookie();
+    if (!user) return badgeError('UNAUTHENTICATED', 'Please log in first');
 
     // Fast, friendly pre-check; the database trigger is the real guard.
-    if (!getEndorseEligibility(user).ok) {
+    if (!getEndorseEligibility(user as EndorseUser).ok) {
       return badgeError('INELIGIBLE_ACCOUNT', 'Your account cannot endorse badges yet');
     }
 
@@ -52,7 +50,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       providerId: id,
       badgeKey,
       userId: user.id,
-      userClient: supabase,
+      // The user's own token, so RLS and the eligibility trigger decide as them.
+      userClient: await createSupabaseCallerClient(),
       adminClient: getSupabaseAdmin(),
     });
 

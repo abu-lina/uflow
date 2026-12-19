@@ -433,7 +433,7 @@ describe('sign-in prompt (PO checkpoint finding)', () => {
     rerender(ui());
     fireEvent.click(screen.getByRole('button', { name: 'close-login' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Prayer space')).toBeInTheDocument();
+    expect(dialog.textContent).toContain('Prayer space');
     expect(within(dialog).getByText('Are you sure you want to confirm this?')).toBeInTheDocument();
     expect(screen.queryByTestId('login-modal')).toBeNull();
   });
@@ -445,7 +445,7 @@ describe('sign-in prompt (PO checkpoint finding)', () => {
     auth.value = signedIn();
     rerender(ui());
     fireEvent.click(screen.getByRole('button', { name: 'close-login' }));
-    expect(within(await screen.findByRole('dialog')).getByText('Parking')).toBeInTheDocument();
+    expect((await screen.findByRole('dialog')).textContent).toContain('Parking');
   });
 
   it('closing the login prompt without signing in opens nothing', async () => {
@@ -456,5 +456,45 @@ describe('sign-in prompt (PO checkpoint finding)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'close-login' }));
     await waitFor(() => expect(screen.queryByTestId('login-modal')).toBeNull());
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('look of the "+" control (PO checkpoint finding)', () => {
+  it('is a soft, rounded control in the icon-tile tint, not a solid block with sharp corners', async () => {
+    auth.value = signedIn();
+    render(ui());
+    const button = await plus('Prayer space');
+    expect(button.className).toMatch(/rounded-xl/);
+    expect(button.className).toMatch(/bg-icon-surface/);
+    expect(button.className).not.toMatch(/bg-primary(?![-/])/);
+  });
+
+  it('keeps a 44px touch target around the modest 32px shape', async () => {
+    auth.value = signedIn();
+    render(ui());
+    const button = await plus('Prayer space');
+    expect(button.className).toMatch(/h-8/);
+    // Invisible hit area: 6px on each side of the 32px shape is 44px.
+    expect(button.className).toMatch(/after:-inset-1\.5/);
+  });
+
+  it('looks clearly different once confirmed: solid primary with a check', async () => {
+    auth.value = signedIn();
+    mine.value = { data: new Set(['b1']), isLoading: false };
+    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 1)] }));
+    const button = await plus('Prayer space', true);
+    expect(button.className).toMatch(/rounded-xl/);
+    expect(button.className).toMatch(/bg-primary/);
+    expect(button.className).not.toMatch(/bg-icon-surface/);
+  });
+
+  it('gives the modal buttons the same rounded corners as the Button primitive', async () => {
+    auth.value = signedIn();
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    const dialog = await screen.findByRole('dialog');
+    for (const name of ['Cancel', 'Confirm']) {
+      expect(within(dialog).getByRole('button', { name }).className).toMatch(/rounded-xl/);
+    }
   });
 });

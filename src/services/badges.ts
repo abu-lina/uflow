@@ -541,16 +541,21 @@ export async function revokeConfirmation(
   try {
     const supabase = getSupabaseClient(client);
 
-    // Delete confirmation
-    const { error } = await supabase
+    // Delete confirmation. RLS hides rows from the wrong caller instead of failing, so zero removed rows must be an
+    // error: reporting success for a delete that removed nothing would hide an anonymous or stale session.
+    const { data: removed, error } = await supabase
       .from('badge_confirmations')
       .delete()
       .eq('provider_badge_id', badgeId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .select('id');
 
     if (error) {
       logSupabaseError('revokeConfirmation', error);
       throw error;
+    }
+    if (!removed || removed.length === 0) {
+      throw Object.assign(new Error('No confirmation to remove'), { code: 'NOT_CONFIRMED' });
     }
 
     // Fetch updated badge to get new trust level

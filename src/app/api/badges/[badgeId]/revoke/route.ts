@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseCallerClient } from '@/lib/supabase/server';
+import { getUserFromCookie } from '@/lib/supabase/getUserFromCookie';
 import { revokeConfirmation } from '@/services/badges';
 import { badgeError, badgeErrorFromThrown } from '@/lib/badges/route-errors';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
@@ -16,16 +17,9 @@ export async function POST(
   { params }: { params: Promise<{ badgeId: string }> },
 ) {
   try {
-    // 1. Authentication check
-    const supabase = createSupabaseServerClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return badgeError('UNAUTHENTICATED', 'Please log in first');
-    }
+    // 1. Authentication check. The session is the app's own sb-access-token cookie; the SSR client cannot see it.
+    const user = await getUserFromCookie();
+    if (!user) return badgeError('UNAUTHENTICATED', 'Please log in first');
 
     // 2. Rate limiting (50 revocations per hour)
     const identifier = getClientIdentifier(request, user.id);
@@ -43,7 +37,8 @@ export async function POST(
     }
 
     // 4. Revoke confirmation (pass server client for proper authentication context)
-    const result = await revokeConfirmation(badgeId, user.id, supabase);
+    // As the caller: with the anonymous client RLS would delete nothing.
+    const result = await revokeConfirmation(badgeId, user.id, await createSupabaseCallerClient());
 
     // 5. Return success response
     return NextResponse.json({
