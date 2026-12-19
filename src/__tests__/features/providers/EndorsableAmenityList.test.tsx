@@ -17,7 +17,13 @@ vi.mock('@/providers/auth-provider', async (orig) => ({
 }));
 vi.mock('@/hooks/useMyBadgeConfirmations', () => ({ useMyBadgeConfirmations: () => mine.value }));
 vi.mock('@/features/auth/components/LoginModal', () => ({
-  LoginModal: () => <div data-testid="login-modal" />,
+  LoginModal: ({ onClose }: { onClose: () => void }) => (
+    <div data-testid="login-modal">
+      <button type="button" onClick={onClose}>
+        close-login
+      </button>
+    </div>
+  ),
 }));
 
 const OLD = '2020-01-01T00:00:00Z';
@@ -396,5 +402,59 @@ describe('review follow-ups', () => {
     const button = await plus('Prayer space');
     expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(button.getAttribute('aria-label')).toBe('Confirm: Prayer space');
+  });
+});
+
+describe('sign-in prompt (PO checkpoint finding)', () => {
+  it('on a 401 closes the confirm modal and shows only the login prompt, with no session text behind it', async () => {
+    auth.value = signedIn();
+    fetchMock.mockResolvedValue(fail('UNAUTHENTICATED', 401));
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+    );
+    expect(await screen.findByTestId('login-modal')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Prayer space' })).toBeNull();
+    expect(screen.queryByText('Your session expired. Log in and try again.')).toBeNull();
+    expect(screen.getAllByTestId('login-modal')).toHaveLength(1);
+  });
+
+  it('after signing in, returns the user to the same item’s confirm modal', async () => {
+    auth.value = signedIn();
+    fetchMock.mockResolvedValue(fail('UNAUTHENTICATED', 401));
+    const { rerender } = render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+    );
+    await screen.findByTestId('login-modal');
+    auth.value = signedIn({ id: 'viewer' });
+    rerender(ui());
+    fireEvent.click(screen.getByRole('button', { name: 'close-login' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Prayer space')).toBeInTheDocument();
+    expect(within(dialog).getByText('Are you sure you want to confirm this?')).toBeInTheDocument();
+    expect(screen.queryByTestId('login-modal')).toBeNull();
+  });
+
+  it('a signed-out visitor who signs in from the prompt lands on that item’s confirm modal', async () => {
+    const { rerender } = render(ui());
+    fireEvent.click(await plus('Parking'));
+    await screen.findByTestId('login-modal');
+    auth.value = signedIn();
+    rerender(ui());
+    fireEvent.click(screen.getByRole('button', { name: 'close-login' }));
+    expect(within(await screen.findByRole('dialog')).getByText('Parking')).toBeInTheDocument();
+  });
+
+  it('closing the login prompt without signing in opens nothing', async () => {
+    const { rerender } = render(ui());
+    fireEvent.click(await plus('Parking'));
+    await screen.findByTestId('login-modal');
+    rerender(ui());
+    fireEvent.click(screen.getByRole('button', { name: 'close-login' }));
+    await waitFor(() => expect(screen.queryByTestId('login-modal')).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

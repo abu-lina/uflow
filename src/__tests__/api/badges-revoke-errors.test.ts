@@ -2,14 +2,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const { getUser, revokeConfirmation, checkRateLimit } = vi.hoisted(() => ({
+const { getUser, revokeConfirmation, checkRateLimit, callerClient } = vi.hoisted(() => ({
   getUser: vi.fn(),
+  callerClient: { who: 'caller' },
   revokeConfirmation: vi.fn(),
   checkRateLimit: vi.fn(),
 }));
+// The SSR client cannot see this app's sb-access-token cookie: it is always anonymous (see server.ts).
 vi.mock('@/lib/supabase/server', () => ({
-  createSupabaseServerClient: () => ({ auth: { getUser } }),
+  createSupabaseServerClient: () => ({
+    who: 'anon',
+    auth: { getUser: async () => ({ data: { user: null }, error: null }) },
+  }),
+  createSupabaseCallerClient: async () => callerClient,
 }));
+vi.mock('@/lib/supabase/getUserFromCookie', () => ({ getUserFromCookie: () => getUser() }));
 vi.mock('@/services/badges', () => ({ revokeConfirmation }));
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: (...a: unknown[]) => checkRateLimit(...a),
@@ -29,15 +36,16 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   // Withdrawing is never blocked by eligibility: this user is unverified and brand new.
   getUser.mockResolvedValue({
-    data: { user: { id: 'u1', email_confirmed_at: null, created_at: new Date().toISOString() } },
-    error: null,
+    id: 'u1',
+    email_confirmed_at: null,
+    created_at: new Date().toISOString(),
   });
   checkRateLimit.mockReturnValue(true);
 });
 
 describe('POST /api/badges/:id/revoke', () => {
   it('returns 401 UNAUTHENTICATED when signed out', async () => {
-    getUser.mockResolvedValue({ data: { user: null }, error: null });
+    getUser.mockResolvedValue(null);
     const res = await call();
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({

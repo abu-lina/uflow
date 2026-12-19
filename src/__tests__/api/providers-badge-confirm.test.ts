@@ -18,9 +18,12 @@ const { db, log, auth, rate } = vi.hoisted(() => ({
   rate: { allowed: true },
 }));
 
-function client(name: 'user' | 'admin') {
+function client(name: 'user' | 'admin' | 'anon') {
   return {
-    auth: { getUser: async () => ({ data: { user: auth.user }, error: null }) },
+    // The SSR client cannot see this app's sb-access-token cookie, so it is always anonymous (see server.ts).
+    auth: {
+      getUser: async () => ({ data: { user: name === 'anon' ? null : auth.user }, error: null }),
+    },
     from(table: 'providers' | 'badge_types' | 'provider_badges' | 'badge_confirmations') {
       let op = 'select';
       let payload: Row = {};
@@ -80,7 +83,11 @@ function client(name: 'user' | 'admin') {
     },
   };
 }
-vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => client('user') }));
+vi.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: () => client('anon'),
+  createSupabaseCallerClient: async () => client('user'),
+}));
+vi.mock('@/lib/supabase/getUserFromCookie', () => ({ getUserFromCookie: async () => auth.user }));
 vi.mock('@/lib/supabase/admin', () => ({ getSupabaseAdmin: () => client('admin') }));
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: () => rate.allowed,
@@ -288,5 +295,15 @@ describe('POST /api/providers/:id/badges/confirm', () => {
     db.providers[0].provider_owner_id = null;
     db.providers[0].user_created_id = null;
     expect((await post({ badgeKey: 'PRAYER_FRIENDLY' })).status).toBe(200);
+  });
+
+  it.each([
+    ['PGRST301', 'JWT expired'],
+    ['PGRST303', 'JWT expired'],
+  ])('maps an expired token from PostgREST (%s) to 401 UNAUTHENTICATED', async (code, message) => {
+    db.confirmationError = { code, message };
+    const res = await post({ badgeKey: 'PRAYER_FRIENDLY' });
+    expect(res.status).toBe(401);
+    expect((await res.json()).error.code).toBe('UNAUTHENTICATED');
   });
 });
