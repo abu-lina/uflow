@@ -50,10 +50,6 @@ vi.mock('@/providers/LanguageProvider', () => ({
   LanguageProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@/components/layout/LanguageUpdater', () => ({
-  LanguageUpdater: () => null,
-}));
-
 describe('ClientProviders toaster safe-area config', () => {
   beforeEach(() => {
     vi.clearAllMocks();
