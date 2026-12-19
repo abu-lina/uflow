@@ -115,7 +115,8 @@ export function LanguageSwitcher({ className = '', placement = 'top' }: Language
         // Footer: styled like the footer links (no fill, no chevron); the globe marks it.
         className={`flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-3 transition-colors motion-reduce:transition-none ${TRIGGER_RING} ${
           footer
-            ? 'text-sm text-content-muted hover:text-primary'
+            ? // -me-3 lines the text up with the footer edge; the padding still counts for 44 px.
+              '-me-3 text-sm text-text-secondary hover:text-primary-dark'
             : 'bg-neutral-100 hover:bg-neutral-200'
         }`}
         type="button"
@@ -164,15 +165,18 @@ export function LanguageSwitcher({ className = '', placement = 'top' }: Language
               }}
               aria-checked={language === lang.code}
               className={`flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-neutral-50 focus:bg-neutral-50 motion-reduce:transition-none ${FOCUS_RING} focus-visible:ring-inset ${
-                language === lang.code ? 'bg-primary/10 font-medium text-primary' : 'text-content'
+                language === lang.code
+                  ? 'bg-primary/10 font-medium text-primary-dark'
+                  : 'text-content'
               }`}
               role="menuitemradio"
               tabIndex={-1}
               type="button"
               onClick={() => pick(lang.code)}
             >
-              <span className="flex-1 text-sm font-medium" dir="auto" lang={lang.code}>
-                {lang.native}
+              {/* bdi isolates the script's own direction while the row keeps one start edge. */}
+              <span className="flex-1 text-start text-sm font-medium">
+                <bdi lang={lang.code}>{lang.native}</bdi>
               </span>
               {/* The name in the page language too, for screen readers, when it differs. */}
               {t(lang.key) !== lang.native && <span className="sr-only">, {t(lang.key)}</span>}

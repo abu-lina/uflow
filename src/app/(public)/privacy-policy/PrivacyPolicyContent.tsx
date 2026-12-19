@@ -432,7 +432,7 @@ export function PrivacyPolicyContent() {
         className={cn(
           'md:top-[var(--desktop-header-offset)] md:z-[100] md:transition-[top] md:duration-300 [&>div]:md:max-w-full [&>div]:md:px-0',
         )}
-        rightContent={<LanguageSwitcher className="md:hidden" />}
+        rightContent={<LanguageSwitcher className="ms-3 md:hidden" />}
         title={langContent.title}
         variant="back-and-title"
         onBack={goBack}

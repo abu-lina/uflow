@@ -429,7 +429,8 @@ export function TermsOfServiceContent() {
 
   return (
     <ScrollablePageLayout>
-      {/* Phone only: on desktop it is in the footer (DesktopFooter, #1147). */}
+      {/* Phone only: on desktop it is in the footer (DesktopFooter, #1147). No ms-3 here: at
+          360 px the unbreakable German title would push the switcher off-screen. */}
       <PageHeader
         className={cn(
           'md:top-[var(--desktop-header-offset)] md:z-[100] md:transition-[top] md:duration-300 [&>div]:md:max-w-full [&>div]:md:px-0',

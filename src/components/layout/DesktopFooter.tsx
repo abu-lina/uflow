@@ -12,35 +12,41 @@ export function DesktopFooter() {
       <div className="mx-auto w-full max-w-7xl px-4 py-6">
         <div className="flex flex-col flex-wrap items-center justify-between gap-x-6 gap-y-3 sm:flex-row">
           {/* Copyright */}
-          <div className="text-sm text-content-muted">
+          <div className="text-sm text-text-secondary">
             © {new Date().getFullYear()} Ummah Flow. All rights reserved.
           </div>
 
           {/* Legal Links */}
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 whitespace-nowrap text-sm">
             <Link
-              className="text-content-muted transition-colors hover:text-primary"
+              className="text-text-secondary transition-colors hover:text-primary-dark"
               href="/privacy-policy"
             >
               {t('legal.privacyPolicy') || 'Privacy Policy'}
             </Link>
-            <Link className="text-content-muted transition-colors hover:text-primary" href="/terms">
+            <Link
+              className="text-text-secondary transition-colors hover:text-primary-dark"
+              href="/terms"
+            >
               {t('legal.termsOfService') || 'Terms of Service'}
             </Link>
             <Link
-              className="text-content-muted transition-colors hover:text-primary"
+              className="text-text-secondary transition-colors hover:text-primary-dark"
               href="/impressum"
             >
               {t('legal.impressum') || 'Impressum'}
             </Link>
-            <Link className="text-content-muted transition-colors hover:text-primary" href="/about">
+            <Link
+              className="text-text-secondary transition-colors hover:text-primary-dark"
+              href="/about"
+            >
               {t('navigation.about') || 'About'}
             </Link>
           </div>
 
           {/* Contact + language: the desktop switcher lives here, bottom end (#1147). */}
-          <div className="flex items-center gap-4 text-sm text-content-muted sm:ms-auto">
-            <a className="transition-colors hover:text-primary" href="mailto:support@ummahflow.com">
+          <div className="flex items-center gap-4 text-sm text-text-secondary sm:ms-auto">
+            <a className="text-primary-dark" href="mailto:support@ummahflow.com">
               support@ummahflow.com
             </a>
             <LanguageSwitcher placement="footer" />
