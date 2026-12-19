@@ -25,9 +25,11 @@ type RouteHandler = (
   ctx: { params: Promise<{ badgeId: string }> },
 ) => Promise<Response>;
 
-const call = (post: RouteHandler) =>
+const BADGE_ID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
+
+const call = (post: RouteHandler, badgeId = BADGE_ID) =>
   post(new NextRequest('http://localhost/api/badges/b1/x', { method: 'POST' }), {
-    params: Promise.resolve({ badgeId: 'b1' }),
+    params: Promise.resolve({ badgeId }),
   });
 
 const ELIGIBLE_USER = {
@@ -112,7 +114,7 @@ describe('POST /api/badges/:id/confirm database errors', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       data: {
-        id: 'b1',
+        id: BADGE_ID,
         trust_level: 'COMMUNITY_CONFIRMED',
         confirmed: true,
         already_confirmed: false,
@@ -169,4 +171,19 @@ describe('POST /api/badges/:id/confirm pre-check', () => {
     });
     expect((await call(revokePOST)).status).toBe(200);
   });
+});
+
+describe.each([
+  ['confirm', confirmPOST, confirmBadge],
+  ['revoke', revokePOST, revokeConfirmation],
+] as const)('POST /api/badges/:id/%s badge id validation', (_n, post, service) => {
+  it.each(['not-a-uuid', '   ', '1; drop table'])(
+    'returns 400 BAD_REQUEST for %j without calling the service',
+    async (id) => {
+      const res = await call(post, id);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe('BAD_REQUEST');
+      expect(service).not.toHaveBeenCalled();
+    },
+  );
 });

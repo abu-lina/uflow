@@ -189,4 +189,25 @@ describe('EndorseBadgeButton', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(base.onChange).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['OWNER_CANNOT_ENDORSE', 'INELIGIBLE_ACCOUNT'])(
+    'offers no "Try again" for %s, which can never succeed on a retry',
+    async (code) => {
+      fetchMock.mockResolvedValue(apiError(code));
+      render(<EndorseBadgeButton {...base} />);
+      fireEvent.click(await confirmButton());
+      await screen.findByRole('alert');
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    },
+  );
+
+  it('ties the visible reason to the disabled button with aria-describedby', async () => {
+    render(
+      <EndorseBadgeButton {...base} eligibility={{ ok: false, reason: 'EMAIL_NOT_VERIFIED' }} />,
+    );
+    const button = await confirmButton();
+    const reason = screen.getByText('Verify your email address to confirm badges.');
+    expect(button.getAttribute('aria-describedby')).toBe(reason.id);
+    expect(reason.id).not.toBe('');
+  });
 });

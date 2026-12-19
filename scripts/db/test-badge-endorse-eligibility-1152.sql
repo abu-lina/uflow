@@ -135,6 +135,17 @@ BEGIN
   PERFORM pg_temp.expect_rows(format(v_endorse, v_b, pg_temp.u(12)), 1);
   PERFORM pg_temp.expect_badge(2, 'SELF_DECLARED', 'boundary 7 days');
 
+  -- A banned or soft-deleted account is ineligible even with a still-valid session.
+  PERFORM pg_temp.as_postgres();
+  UPDATE auth.users SET banned_until = now() + interval '1 day' WHERE id = pg_temp.u(5);
+  UPDATE auth.users SET deleted_at = now() WHERE id = pg_temp.u(6);
+  PERFORM pg_temp.as_user(pg_temp.u(5));
+  PERFORM pg_temp.expect_error(format(v_endorse, v_b, pg_temp.u(5)), 'UF001');
+  PERFORM pg_temp.as_user(pg_temp.u(6));
+  PERFORM pg_temp.expect_error(format(v_endorse, v_b, pg_temp.u(6)), 'UF001');
+  PERFORM pg_temp.as_postgres();
+  UPDATE auth.users SET banned_until = NULL, deleted_at = NULL WHERE id IN (pg_temp.u(5), pg_temp.u(6));
+
   -- The service role is checked too: it names user_id itself and has no auth.uid().
   PERFORM pg_temp.as_service();
   PERFORM pg_temp.expect_error(format(v_endorse, v_b, pg_temp.u(10)), 'UF001');

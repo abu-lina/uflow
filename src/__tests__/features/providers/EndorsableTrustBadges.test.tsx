@@ -163,4 +163,28 @@ describe('EndorsableTrustBadges', () => {
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getAllByTestId('skeleton').length).toBeGreaterThan(0);
   });
+
+  it('forgets one viewer’s confirmation when another user signs in on the same page', async () => {
+    auth.value = signedIn({ id: 'viewer' });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            id: 'b1',
+            trust_level: 'COMMUNITY_CONFIRMED',
+            confirmed: true,
+            confirmation_count: 5,
+          },
+          error: null,
+        }),
+      ),
+    );
+    const { rerender } = render(ui());
+    fireEvent.click(await confirmButton());
+    await screen.findByRole('button', { name: 'Withdraw your confirmation of Halal' });
+
+    auth.value = signedIn({ id: 'someone-else' });
+    rerender(ui());
+    expect(await confirmButton()).toHaveAttribute('aria-pressed', 'false');
+  });
 });
