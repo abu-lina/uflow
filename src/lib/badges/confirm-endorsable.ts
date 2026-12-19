@@ -1,0 +1,105 @@
+import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { ENDORSABLE_BADGES, type EndorsableBadgeKey } from '@/lib/badges/endorsable';
+
+/** The provider or badge type is not open to confirmation (missing, not approved, item not ticked). */
+export class EndorseUnavailable extends Error {}
+
+export interface EndorseResult {
+  id: string;
+  trust_level: string;
+  confirmation_count: number;
+}
+
+interface Args {
+  providerId: string;
+  badgeKey: EndorsableBadgeKey;
+  userId: string;
+  /** The signed-in user's client: the confirmation is inserted with it so RLS and the eligibility trigger apply. */
+  userClient: SupabaseClient;
+  /** Service role: only reads gating facts and creates the empty (self-declared) badge row. */
+  adminClient: SupabaseClient;
+}
+
+/**
+ * Confirm one of the five endorsable amenities. The provider_badges row does not exist until the first
+ * confirmation, so find-or-create it first. The unique partial index (provider_id, badge_type_id) makes the
+ * create race-safe: the loser of two first confirmations gets 23505 and reads the winner's row (ON CONFLICT cannot
+ * name that partial index through PostgREST).
+ */
+export async function confirmEndorsableBadge({
+  providerId,
+  badgeKey,
+  userId,
+  userClient,
+  adminClient,
+}: Args): Promise<EndorseResult> {
+  const column = ENDORSABLE_BADGES.find((b) => b.badgeKey === badgeKey)?.column;
+  if (!column) throw new EndorseUnavailable();
+
+  const { data: provider, error: providerError } = await adminClient
+    .from('providers')
+    .select(`review_status, ${column}`)
+    .eq('provider_id', providerId)
+    .maybeSingle<Record<string, unknown>>();
+  if (providerError) throw providerError;
+  if (!provider || provider.review_status !== 'approved' || provider[column] !== true) {
+    throw new EndorseUnavailable();
+  }
+
+  const { data: type, error: typeError } = await adminClient
+    .from('badge_types')
+    .select('id')
+    .eq('badge_key', badgeKey)
+    .eq('is_active', true)
+    .maybeSingle<{ id: string }>();
+  if (typeError) throw typeError;
+  if (!type) throw new EndorseUnavailable();
+
+  const findBadge = async () => {
+    const { data, error } = await adminClient
+      .from('provider_badges')
+      .select('id')
+      .eq('provider_id', providerId)
+      .eq('badge_type_id', type.id)
+      .maybeSingle<{ id: string }>();
+    if (error) throw error;
+    return data;
+  };
+
+  let badge = await findBadge();
+  if (!badge) {
+    const { data: created, error: createError } = await adminClient
+      .from('provider_badges')
+      .insert({
+        provider_id: providerId,
+        badge_type_id: type.id,
+        trust_level: 'SELF_DECLARED',
+        confirmation_count: 0,
+      })
+      .select('id')
+      .single<{ id: string }>();
+    if (createError) {
+      if (createError.code !== '23505') throw createError;
+      badge = await findBadge();
+      if (!badge) throw createError;
+    } else {
+      badge = created;
+    }
+  }
+
+  const { error: insertError } = await userClient
+    .from('badge_confirmations')
+    .insert({ provider_badge_id: badge.id, user_id: userId });
+  // 23505: this user already confirmed; report the current state instead of failing.
+  if (insertError && insertError.code !== '23505') throw insertError;
+
+  const { data: current, error: readError } = await userClient
+    .from('provider_badges')
+    .select('id, trust_level, confirmation_count')
+    .eq('id', badge.id)
+    .single<EndorseResult>();
+  if (readError) throw readError;
+  return current;
+}

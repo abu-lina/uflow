@@ -1,6 +1,8 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
 
+import { EndorseUnavailable } from '@/lib/badges/confirm-endorsable';
+
 export type BadgeErrorCode =
   | 'UNAUTHENTICATED'
   | 'RATE_LIMITED'
@@ -8,6 +10,7 @@ export type BadgeErrorCode =
   | 'OWNER_CANNOT_ENDORSE'
   | 'INELIGIBLE_ACCOUNT'
   | 'BADGE_NOT_FOUND'
+  | 'PROVIDER_NOT_AVAILABLE'
   | 'UNKNOWN';
 
 const STATUS: Record<BadgeErrorCode, number> = {
@@ -17,6 +20,7 @@ const STATUS: Record<BadgeErrorCode, number> = {
   OWNER_CANNOT_ENDORSE: 403,
   INELIGIBLE_ACCOUNT: 403,
   BADGE_NOT_FOUND: 404,
+  PROVIDER_NOT_AVAILABLE: 404,
   UNKNOWN: 500,
 };
 
@@ -29,6 +33,9 @@ export function badgeError(code: BadgeErrorCode, message: string) {
 
 /** PostgREST errors are plain objects with a `code`, not Error instances. */
 export function badgeErrorFromThrown(error: unknown) {
+  if (error instanceof EndorseUnavailable) {
+    return badgeError('PROVIDER_NOT_AVAILABLE', 'This item cannot be confirmed');
+  }
   const sqlstate = (error as { code?: unknown } | null)?.code;
   if (sqlstate === '42501')
     return badgeError('OWNER_CANNOT_ENDORSE', 'You cannot endorse a badge on your own listing');
