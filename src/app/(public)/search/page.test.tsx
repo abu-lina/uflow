@@ -11,6 +11,8 @@ import {
   waitFor,
 } from '@testing-library/react';
 import SearchPage from './page';
+import { supabase } from '@/lib/supabase/client';
+import { fetchPopularCities } from '@/services/providers';
 
 let mockSection: 'food' | 'ummah' | 'store' | 'business' | '' = 'food';
 let mockExtraParams = '';
@@ -642,6 +644,34 @@ describe('desktop redirect (#1029)', () => {
     cleanup();
     act(() => viewport.resize(1280));
     expect(redirectedTo()).toEqual([]);
+  });
+
+  describe('mobile page does not mount on desktop (#1112)', () => {
+    it('when I open /search at 1280px, the mobile page makes no Supabase requests before the redirect', async () => {
+      stubViewport(1280);
+      openSearch('section=food&q=pizza');
+      await waitFor(() => expect(redirectedTo()).toEqual(['/food?q=pizza']));
+      expect(supabase.auth.getUser).not.toHaveBeenCalled();
+      expect(fetchPopularCities).not.toHaveBeenCalled();
+      expect(screen.queryByRole('heading', { name: 'Wo?' })).not.toBeInTheDocument();
+    });
+
+    it('when I open /search at 375px, requests and layout are unchanged', async () => {
+      stubViewport(375);
+      openSearch('section=');
+      await screen.findByRole('heading', { name: 'Wo?' });
+      await waitFor(() => expect(supabase.auth.getUser).toHaveBeenCalled());
+      expect(fetchPopularCities).toHaveBeenCalled();
+      expect(redirectedTo()).toEqual([]);
+    });
+
+    it('when I widen from 375px to 1280px after load, I am still redirected to the results page', async () => {
+      const viewport = stubViewport(375);
+      openSearch('section=food&q=pizza');
+      await screen.findByRole('heading', { name: 'Wo?' });
+      act(() => viewport.resize(1280));
+      await waitFor(() => expect(redirectedTo()).toEqual(['/food?q=pizza']));
+    });
   });
 
   it('the only exposed loading status announces the localized common.loading text', () => {
