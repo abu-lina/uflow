@@ -30,10 +30,16 @@ const call = (post: RouteHandler) =>
     params: Promise.resolve({ badgeId: 'b1' }),
   });
 
+const ELIGIBLE_USER = {
+  id: 'u1',
+  email_confirmed_at: '2020-01-01T00:00:00Z',
+  created_at: '2020-01-01T00:00:00Z',
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  getUser.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
+  getUser.mockResolvedValue({ data: { user: ELIGIBLE_USER }, error: null });
   checkRateLimit.mockReturnValue(true);
 });
 
@@ -136,5 +142,31 @@ describe('badge routes report the new count', () => {
     });
     const body = await (await call(revokePOST)).json();
     expect(body.data.confirmation_count).toBe(4);
+  });
+});
+
+describe('POST /api/badges/:id/confirm pre-check', () => {
+  it('returns 403 INELIGIBLE_ACCOUNT for an unverified email without calling the service', async () => {
+    getUser.mockResolvedValue({
+      data: { user: { ...ELIGIBLE_USER, email_confirmed_at: null } },
+      error: null,
+    });
+    const res = await call(confirmPOST);
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('INELIGIBLE_ACCOUNT');
+    expect(confirmBadge).not.toHaveBeenCalled();
+  });
+
+  it('does not block revoke for an ineligible account (withdrawing is always allowed)', async () => {
+    getUser.mockResolvedValue({
+      data: { user: { ...ELIGIBLE_USER, email_confirmed_at: null } },
+      error: null,
+    });
+    revokeConfirmation.mockResolvedValue({
+      success: true,
+      trust_level: 'SELF_DECLARED',
+      confirmation_count: 0,
+    });
+    expect((await call(revokePOST)).status).toBe(200);
   });
 });
