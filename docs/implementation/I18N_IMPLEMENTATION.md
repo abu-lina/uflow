@@ -27,10 +27,8 @@ src/
 ├── providers/
 │   └── LanguageProvider.tsx          # Language context and provider
 ├── components/
-│   ├── ui/
-│   │   └── LanguageSwitcher.tsx       # Language switcher component
-│   └── layout/
-│       └── LanguageUpdater.tsx        # Updates HTML lang attribute
+│   └── ui/
+│       └── LanguageSwitcher.tsx       # Language switcher component
 ├── translations/
 │   ├── index.ts                      # Translation exports and types
 │   ├── en.ts                         # English translations
