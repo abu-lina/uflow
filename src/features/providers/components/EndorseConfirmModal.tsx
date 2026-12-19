@@ -52,7 +52,12 @@ export function EndorseConfirmModal({
   return (
     <Modal isOpen={isOpen} title={itemLabel} onClose={onClose}>
       <div className="mx-4 max-w-md rounded-2xl bg-white p-5 shadow-xl sm:mx-auto sm:p-6">
-        <h2 className="font-inter-tight text-lg font-semibold text-content-heading">{itemLabel}</h2>
+        <h2
+          aria-hidden="true"
+          className="font-inter-tight text-lg font-semibold text-content-heading"
+        >
+          {itemLabel}
+        </h2>
         <p className="mt-1 text-sm text-content-muted">{levelLabel}</p>
         <p className="mt-4 text-base text-content">
           {isConfirmed ? t('badgeTrust.confirmed') : t('badgeTrust.confirmQuestion')}
@@ -76,7 +81,13 @@ export function EndorseConfirmModal({
           </div>
         )}
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button className="w-full sm:w-auto" type="button" variant="cancel" onClick={onClose}>
+          <Button
+            className="w-full sm:w-auto"
+            disabled={busy}
+            type="button"
+            variant="cancel"
+            onClick={onClose}
+          >
             {t('common.cancel')}
           </Button>
           <Button

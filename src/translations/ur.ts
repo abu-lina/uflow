@@ -1175,7 +1175,6 @@ export const ur = {
     confirmAction: 'تصدیق کریں',
     removeConfirmation: 'میری تصدیق ہٹائیں',
     ariaAdd: 'تصدیق کریں: {{item}}',
-    ariaConfirmed: 'آپ نے اس کی تصدیق کی ہے: {{item}}',
   },
   providerDetail: {
     sections: {

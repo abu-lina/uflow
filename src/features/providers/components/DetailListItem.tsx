@@ -33,7 +33,9 @@ export function DetailListItem({
       >
         {icon}
       </span>
-      <span className="min-w-0 text-base font-semibold text-content-heading">{label}</span>
+      <span className="min-w-0 break-words text-base font-semibold text-content-heading">
+        {label}
+      </span>
       {labelSuffix}
       {trailing && <span className="ms-auto flex shrink-0 items-center gap-1">{trailing}</span>}
     </Component>

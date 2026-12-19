@@ -1166,7 +1166,6 @@ export const en = {
     confirmAction: 'Confirm',
     removeConfirmation: 'Remove my confirmation',
     ariaAdd: 'Confirm: {{item}}',
-    ariaConfirmed: 'You confirmed this: {{item}}',
   },
   providerDetail: {
     sections: {

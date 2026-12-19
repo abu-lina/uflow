@@ -1174,7 +1174,6 @@ export const tr = {
     confirmAction: 'Onayla',
     removeConfirmation: 'Onayımı kaldır',
     ariaAdd: 'Onayla: {{item}}',
-    ariaConfirmed: 'Bunu onayladın: {{item}}',
   },
   providerDetail: {
     sections: {

@@ -1172,7 +1172,6 @@ export const ps = {
     confirmAction: 'تایید کړئ',
     removeConfirmation: 'زما تایید لرې کړئ',
     ariaAdd: 'تایید کړئ: {{item}}',
-    ariaConfirmed: 'تاسو دا تایید کړ: {{item}}',
   },
   providerDetail: {
     sections: {

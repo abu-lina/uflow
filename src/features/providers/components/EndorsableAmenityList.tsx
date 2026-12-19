@@ -73,12 +73,16 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
   const { revokeBadge } = useRevokeBadge();
   const userId = user?.id ?? null;
 
-  // Keyed by viewer: another user signing in on the same page must not inherit these.
-  const [overlay, setOverlay] = useState<{ userId: string | null; byKey: Record<string, View> }>({
-    userId,
-    byKey: {},
-  });
-  const changes = overlay.userId === userId ? overlay.byKey : NO_CHANGES;
+  // Our own results until the page brings different data. Keyed by viewer (another user signing in must not inherit
+  // them) and by a signature of the badge data (a refresh with new counts wins over what we saw earlier).
+  const signature = `${providerId}|${badges.map((b) => `${b.id}:${b.trust_level}:${b.confirmation_count}`).join(',')}`;
+  const [overlay, setOverlay] = useState<{
+    userId: string | null;
+    signature: string;
+    byKey: Record<string, View>;
+  }>({ userId, signature, byKey: {} });
+  const changes =
+    overlay.userId === userId && overlay.signature === signature ? overlay.byKey : NO_CHANGES;
   const [activeKey, setActiveKey] = useState<EndorsableBadgeKey | null>(null);
   const [showLogin, setShowLogin] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -128,6 +132,7 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
           : await confirmBadge(providerId, activeKey);
       setOverlay({
         userId,
+        signature,
         byKey: {
           ...changes,
           [activeKey]: {
@@ -148,7 +153,17 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
       inFlight.current = false;
       setBusy(false);
     }
-  }, [activeKey, changes, confirmBadge, providerId, queryClient, revokeBadge, userId, viewOf]);
+  }, [
+    activeKey,
+    changes,
+    confirmBadge,
+    providerId,
+    queryClient,
+    revokeBadge,
+    signature,
+    userId,
+    viewOf,
+  ]);
 
   const openFor = (key: EndorsableBadgeKey) => {
     if (!userId) return setShowLogin(true);
@@ -188,12 +203,7 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
               )}
               {!isOwner && (
                 <Button
-                  aria-label={t(
-                    view.confirmed ? 'badgeTrust.ariaConfirmed' : 'badgeTrust.ariaAdd',
-                    {
-                      item: item.label,
-                    },
-                  )}
+                  aria-label={t('badgeTrust.ariaAdd', { item: item.label })}
                   aria-pressed={view.confirmed}
                   className="min-h-11 min-w-11 text-content-muted"
                   size="icon"
