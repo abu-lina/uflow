@@ -13,6 +13,7 @@ import {
 } from '@/services/admin/halal-gate';
 import { ensureProviderCoordinates } from '@/features/providers/services/geocode-on-approval.server';
 import { rateLimiters, getClientIdentifier } from '@/lib/rate-limit';
+import { adminOnlyChanges } from '@/services/admin/trust-fields';
 
 /**
  * PATCH /api/admin/review-provider
@@ -100,6 +101,16 @@ export async function PATCH(request: Request) {
           details: validationError instanceof Error ? validationError.message : 'Validation failed',
         },
         { status: 400 },
+      );
+    }
+
+    const blocked = await adminOnlyChanges(user.id, validatedData.providerId, {
+      verificationMethod: validatedData.halal?.verificationMethod,
+    });
+    if (blocked.length > 0) {
+      return NextResponse.json(
+        { error: `Forbidden - only admins can change: ${blocked.join(', ')}` },
+        { status: 403 },
       );
     }
 

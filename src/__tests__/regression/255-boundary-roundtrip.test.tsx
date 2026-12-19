@@ -81,10 +81,18 @@ function providerFrom(table: string) {
     };
   }
   if (table === 'food_providers') {
-    return { upsert: (...args: unknown[]) => mockFoodExtUpsert(...args) };
+    return {
+      upsert: (...args: unknown[]) => mockFoodExtUpsert(...args),
+      // #1121: updateProviderFields reads the stored verification_method before an extension edit.
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+    };
   }
   if (table === 'store_providers') {
-    return { upsert: (...args: unknown[]) => mockStoreExtUpsert(...args) };
+    return {
+      upsert: (...args: unknown[]) => mockStoreExtUpsert(...args),
+      // #1121: updateProviderFields reads the stored verification_method before an extension edit.
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+    };
   }
   if (table === 'locations') {
     return { insert: (...args: unknown[]) => mockLocationInsert(...args) };
