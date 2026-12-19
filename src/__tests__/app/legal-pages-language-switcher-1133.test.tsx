@@ -9,9 +9,17 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/components/layout/PageHeader', () => ({
   // Renders the right slot too: the switcher lives in the page's top bar (#1147).
-  PageHeader: ({ title, rightContent }: { title: string; rightContent?: React.ReactNode }) => (
+  PageHeader: ({
+    title,
+    customContent,
+    rightContent,
+  }: {
+    title: string;
+    customContent?: React.ReactNode;
+    rightContent?: React.ReactNode;
+  }) => (
     <header>
-      <h1>{title}</h1>
+      {customContent ?? <h1>{title}</h1>}
       {rightContent}
     </header>
   ),
@@ -72,5 +80,33 @@ describe.each(PAGES)('#1133 $route', ({ Page, en, ar }) => {
     expect(document.body.textContent).toMatch(/آخر تحديث/);
     expect(document.body.textContent).not.toMatch(/Last updated|Zuletzt aktualisiert/);
     expect(localStorage.getItem('preferred-language')).toBe('ar');
+  });
+});
+
+describe('#1147 /terms German phone title', () => {
+  it('the phone top bar reads AGB, the full title stays for desktop and as the abbreviation title', async () => {
+    localStorage.setItem('preferred-language', 'de');
+    render(
+      <LanguageProvider>
+        <TermsOfServiceContent />
+      </LanguageProvider>,
+    );
+    const abbr = await screen.findByText('AGB');
+    expect(abbr.tagName).toBe('ABBR');
+    expect(abbr).toHaveAttribute('title', 'Allgemeine Geschäftsbedingungen');
+    expect(abbr.className).toContain('md:hidden');
+    const full = screen.getByText('Allgemeine Geschäftsbedingungen');
+    expect(full.className).toContain('hidden md:inline');
+    expect(abbr.closest('h1')).toBe(full.closest('h1'));
+  });
+
+  it('English keeps its full title on phones', async () => {
+    render(
+      <LanguageProvider>
+        <TermsOfServiceContent />
+      </LanguageProvider>,
+    );
+    expect(await screen.findByRole('heading', { name: 'Terms of Service' })).toBeTruthy();
+    expect(screen.queryByText('AGB')).toBeNull();
   });
 });

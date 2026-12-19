@@ -98,6 +98,8 @@ export function TermsOfServiceContent() {
     },
     de: {
       title: 'Allgemeine Geschäftsbedingungen',
+      // Phone top bar only: the full title cannot break at 360 px beside the switcher.
+      shortTitle: 'AGB',
       lastUpdated: 'Zuletzt aktualisiert: Dezember 2026',
       intro:
         'Willkommen bei Ummah Flow. Durch den Zugriff auf oder die Nutzung unserer Plattform stimmen Sie diesen Allgemeinen Geschäftsbedingungen zu. Bitte lesen Sie sie sorgfältig.',
@@ -429,13 +431,23 @@ export function TermsOfServiceContent() {
 
   return (
     <ScrollablePageLayout>
-      {/* Phone only: on desktop it is in the footer (DesktopFooter, #1147). No ms-3 here: at
-          360 px the unbreakable German title would push the switcher off-screen. */}
+      {/* Phone only: on desktop it is in the footer (DesktopFooter, #1147). */}
       <PageHeader
         className={cn(
           'md:top-[var(--desktop-header-offset)] md:z-[100] md:transition-[top] md:duration-300 [&>div]:md:max-w-full [&>div]:md:px-0',
         )}
-        rightContent={<LanguageSwitcher className="md:hidden" />}
+        customContent={
+          langContent.shortTitle ? (
+            // Same h1 as PageHeader's default title; only the phone text is shortened.
+            <h1 className="flex-1 font-inter-tight text-xl font-semibold text-content-heading">
+              <abbr className="no-underline md:hidden" title={langContent.title}>
+                {langContent.shortTitle}
+              </abbr>
+              <span className="hidden md:inline">{langContent.title}</span>
+            </h1>
+          ) : undefined
+        }
+        rightContent={<LanguageSwitcher className="ms-3 md:hidden" />}
         title={langContent.title}
         variant="back-and-title"
         onBack={goBack}
