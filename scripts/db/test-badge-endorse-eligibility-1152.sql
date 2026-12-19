@@ -141,9 +141,11 @@ BEGIN
   PERFORM pg_temp.expect_rows(format(v_endorse, v_b, pg_temp.u(4)), 1);
   PERFORM pg_temp.expect_badge(3, 'SELF_DECLARED', 'service-role eligible endorsement');
 
-  -- An eligible caller cannot endorse on behalf of an ineligible user_id (RLS also rejects it, the guard is the backstop).
+  -- Spoofing another user_id: for an ineligible one the guard answers first (BEFORE triggers run before the RLS
+  -- WITH CHECK), for an eligible one RLS rejects it. Either way nothing is inserted.
   PERFORM pg_temp.as_user(pg_temp.u(3));
-  PERFORM pg_temp.expect_error(format(v_endorse, v_b, pg_temp.u(10)), '42501');
+  PERFORM pg_temp.expect_error(format(v_endorse, v_b, pg_temp.u(10)), 'UF001');
+  PERFORM pg_temp.expect_error(format(v_endorse, v_b, pg_temp.u(5)), '42501');
 
   -- Absent, null and unknown user_id are all ineligible, not a NOT NULL or FK error.
   PERFORM pg_temp.as_postgres();
