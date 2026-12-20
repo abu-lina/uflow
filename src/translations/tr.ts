@@ -1329,6 +1329,7 @@ export const tr = {
       communityServiceAlt: 'Topluluk hizmeti',
       ariaProviderDetails: 'Sağlayıcı ayrıntıları',
       ariaProviderDetailsLoaded: 'Sağlayıcı ayrıntıları yüklendi',
+      detailsRegion: 'Ayrıntılar',
       previousImage: 'Önceki resim',
       nextImage: 'Sonraki resim',
       selectImage: '{{index}}. resmi seç',

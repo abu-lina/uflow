@@ -870,8 +870,13 @@ describe('ProviderDetailModal Component', () => {
       const banner = screen.getByTestId('review-banner');
       expect(banner).toBeInTheDocument();
       expect(screen.getByTestId('modal-content').contains(banner)).toBe(true);
-      // The banner is the first thing in the scroll container, above the card.
-      expect(screen.getByTestId('modal-content').firstElementChild).toBe(banner);
+      // The banner is the first thing in the card (#1172 wraps banner + details in one rounded card).
+      const card = screen.getByTestId('modal-content').firstElementChild;
+      const [bannerBox, details] = Array.from(card?.children ?? []);
+      expect(bannerBox?.contains(banner)).toBe(true);
+      // Above the details, not inside them.
+      expect(details).toBe(document.querySelector('section[aria-modal="true"]'));
+      expect(details?.contains(banner)).toBe(false);
     });
 
     it('renders no banner markup when reviewBanner is not passed [regression]', () => {

@@ -1330,6 +1330,7 @@ export const ur = {
       communityServiceAlt: 'کمیونٹی سروس',
       ariaProviderDetails: 'فراہم کنندہ کی تفصیلات',
       ariaProviderDetailsLoaded: 'فراہم کنندہ کی تفصیلات لوڈ ہو گئیں',
+      detailsRegion: 'تفصیلات',
       previousImage: 'پچھلی تصویر',
       nextImage: 'اگلی تصویر',
       selectImage: 'تصویر {{index}} منتخب کریں',
