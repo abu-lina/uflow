@@ -1154,7 +1154,7 @@ export const en = {
     needsAge: 'You can confirm once your account is 7 days old. This stops fake confirmations.',
     retry: 'Try again',
     errOwner: 'You cannot confirm your own listing.',
-    errRateLimited: 'That was too fast. Try again in a minute.',
+    errRateLimited: 'That was too fast. Please wait a minute.',
     errSession: 'Your session expired. Log in and try again.',
     errIneligible: 'Your account cannot confirm yet.',
     errGeneric: 'Something went wrong.',

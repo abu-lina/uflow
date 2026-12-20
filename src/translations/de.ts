@@ -1177,7 +1177,7 @@ export const de = {
       'Du kannst bestätigen, sobald dein Konto 7 Tage alt ist. So verhindern wir gefälschte Bestätigungen.',
     retry: 'Erneut versuchen',
     errOwner: 'Du kannst deinen eigenen Eintrag nicht bestätigen.',
-    errRateLimited: 'Das ging zu schnell. Versuche es in einer Minute erneut.',
+    errRateLimited: 'Das ging zu schnell. Bitte warte eine Minute.',
     errSession: 'Deine Sitzung ist abgelaufen. Melde dich an und versuche es erneut.',
     errIneligible: 'Dein Konto kann noch nicht bestätigen.',
     errGeneric: 'Etwas ist schiefgelaufen.',

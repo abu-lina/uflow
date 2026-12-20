@@ -297,7 +297,7 @@ export function EndorsableAmenityList({
                   <span aria-hidden="true" className="text-sm tabular-nums text-text-secondary">
                     {view.count}
                   </span>
-                  <span className="sr-only" id={countId}>
+                  <span aria-hidden="true" className="sr-only" id={countId}>
                     {countText(view.count)}
                   </span>
                 </>
@@ -307,7 +307,6 @@ export function EndorsableAmenityList({
                   // The check opens a dialog, so it announces a dialog; the state is in the name, built by the browser from
                   // the text it points to (item, count, "you confirmed this"), not glued together here.
                   aria-haspopup="dialog"
-                  aria-label={t('badgeTrust.confirmControl', { item: item.label })}
                   aria-labelledby={[
                     nameId,
                     view.count > 0 ? countId : null,
@@ -334,11 +333,11 @@ export function EndorsableAmenityList({
               )}
               {!isOwner && (
                 <>
-                  <span className="sr-only" id={nameId}>
+                  <span aria-hidden="true" className="sr-only" id={nameId}>
                     {t('badgeTrust.confirmControl', { item: item.label })}
                   </span>
                   {view.confirmed && (
-                    <span className="sr-only" id={mineId}>
+                    <span aria-hidden="true" className="sr-only" id={mineId}>
                       {t('badgeTrust.youConfirmed')}
                     </span>
                   )}

@@ -30,12 +30,14 @@ const iconButtonVariants = cva(
   },
 );
 
-export interface IconButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof iconButtonVariants> {
-  icon: React.ReactNode | string; // Support both ReactNode and Iconify string
-  'aria-label': string;
-  loading?: boolean;
-}
+type NamedBy = { 'aria-label': string } | { 'aria-labelledby': string };
+
+export type IconButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
+  VariantProps<typeof iconButtonVariants> &
+  NamedBy & {
+    icon: React.ReactNode | string; // Support both ReactNode and Iconify string
+    loading?: boolean;
+  };
 
 /**
  * Simple icon-only button component

@@ -62,7 +62,9 @@ export function EndorseConfirmModal({
   const hadAlert = useRef(false);
   const refocusAction = useRef(false);
 
-  const blocked = !isConfirmed && !eligibility.ok;
+  // The server said this account or listing can never confirm: same as an unconfirmable account, the invitation goes.
+  const refused = errorCode === 'OWNER_CANNOT_ENDORSE' || errorCode === 'INELIGIBLE_ACCOUNT';
+  const blocked = !isConfirmed && (!eligibility.ok || refused);
   const title = t('badgeTrust.confirmControl', { item: itemLabel });
   const loadFailed = status === 'error';
   const showAlert = loadFailed || Boolean(errorCode);
@@ -98,11 +100,13 @@ export function EndorseConfirmModal({
         >
           {title}
         </h2>
-        {/* Polite live region: the text changes from "Are you sure" to "You confirmed this" when the read arrives. */}
+        {/* Polite live region: the invitation turns into "You confirmed this. Remove it..." when the read arrives. */}
         <p aria-live="polite" className="mt-4 text-base text-content">
           {isConfirmed
             ? t('badgeTrust.confirmedBody')
-            : t('badgeTrust.confirmBody', { provider: providerName })}
+            : blocked
+              ? null
+              : t('badgeTrust.confirmBody', { provider: providerName })}
         </p>
         {countLabel && <p className="mt-2 text-sm text-text-secondary">{countLabel}</p>}
         {levelLabel && <p className="mt-1 text-sm text-text-secondary">{levelLabel}</p>}

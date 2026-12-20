@@ -91,11 +91,9 @@ describe('the modal when the viewer’s confirmations arrive late', () => {
     );
     render(ui());
     const dialog = await openModal();
-    expect(
-      within(dialog).getByText(
-        'Have you experienced this at Test Bakery yourself? Then confirm it. Other visitors only see the number of confirmations.',
-      ),
-    ).toBeInTheDocument();
+    expect(dialog.textContent).toContain(
+      'Have you experienced this at Test Bakery yourself? Then confirm it. Other visitors only see the number of confirmations.',
+    );
     await resolveRead([{ provider_badge_id: 'b1' }]);
     const remove = await within(dialog).findByRole('button', { name: 'Remove my confirmation' });
     await waitFor(() => expect(remove).toBeEnabled());
