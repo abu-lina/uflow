@@ -1,7 +1,14 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, resolveSupabaseEnv, test } from './fixtures';
+import {
+  expect,
+  resolveSupabaseEnv,
+  test,
+  TEST_EMAIL,
+  TEST_PASSWORD,
+  type SupabaseEnv,
+} from './fixtures';
 
 // #1172: on desktop the provider detail modal scrolled as a whole inside the shared Modal's
 // max-h-[90vh] box, so its rounded corners and the action bar scrolled out of view.
@@ -16,11 +23,13 @@ const NAME = 'E2E Modal Layout 1172';
 // Login modal outer box is rounded-3xl (LoginModal.tsx).
 const LOGIN_MODAL_RADIUS = '24px';
 
+let env: SupabaseEnv;
 let admin: SupabaseClient;
 let providerId: string | undefined;
+let pendingProviderId: string | undefined;
 
 test.beforeAll(async () => {
-  const env = resolveSupabaseEnv();
+  env = resolveSupabaseEnv();
   if (new URL(env.apiUrl).hostname.split('.')[0] === PROD_PROJECT_REF) {
     throw new Error('Refusing to seed a provider row on PROD.');
   }
@@ -49,19 +58,68 @@ test.beforeAll(async () => {
     .single();
   if (error) throw error;
   providerId = data.provider_id;
+
+  // Pending listing created by the e2e user: its creator sees the review banner above the card.
+  const { data: users, error: usersError } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  if (usersError) throw usersError;
+  const creator = users.users.find((u) => u.email === TEST_EMAIL);
+  if (!creator) throw new Error(`test user ${TEST_EMAIL} not found`);
+  const { data: pending, error: pendingError } = await admin
+    .from('providers')
+    .insert({
+      provider_name: `${NAME} pending`,
+      listing_type: 'food',
+      address_city: 'Berlin',
+      show_address: true,
+      review_status: 'pending',
+      user_created_id: creator.id,
+      provider_owner_id: null,
+    })
+    .select('provider_id')
+    .single();
+  if (pendingError) throw pendingError;
+  pendingProviderId = pending.provider_id;
 });
 
 test.afterAll(async () => {
   if (admin && providerId) await admin.from('providers').delete().eq('provider_id', providerId);
+  if (admin && pendingProviderId) {
+    await admin.from('providers').delete().eq('provider_id', pendingProviderId);
+  }
 });
 
+// Same cookie contract as e2e/issue547-pending-provider.spec.ts: token from the auth API,
+// written through /api/auth/set so the server render is signed in.
+async function signIn(page: Page): Promise<void> {
+  const tokenRes = await page
+    .context()
+    .request.post(`${env.apiUrl}/auth/v1/token?grant_type=password`, {
+      headers: { apikey: env.anonKey, 'Content-Type': 'application/json' },
+      data: { email: TEST_EMAIL, password: TEST_PASSWORD },
+    });
+  expect(tokenRes.ok(), 'sign-in').toBe(true);
+  const { access_token, refresh_token } = (await tokenRes.json()) as {
+    access_token: string;
+    refresh_token: string;
+  };
+  const setRes = await page.context().request.post('/api/auth/set', {
+    data: { access_token, refresh_token },
+  });
+  expect(setRes.ok(), 'cookie write via /api/auth/set').toBe(true);
+}
+
 // HalalTrustPopup auto-opens for the first 10 views and would sit over the modal.
-async function openModal(page: Page, size: { width: number; height: number }) {
+async function openModal(
+  page: Page,
+  size: { width: number; height: number },
+  id = providerId,
+  name = NAME,
+) {
   await page.addInitScript(() => localStorage.setItem('uf_halal_popup_view_count', '10'));
   await page.setViewportSize(size);
-  await page.goto(`/p/${providerId}`);
+  await page.goto(`/p/${id}`);
   const content = page.getByTestId('modal-content');
-  await expect(content.getByText(NAME).first()).toBeVisible({ timeout: 20_000 });
+  await expect(content.getByText(name).first()).toBeVisible({ timeout: 20_000 });
   return content;
 }
 
@@ -123,6 +181,10 @@ for (const size of DESKTOP) {
       await page.mouse.wheel(0, 2000);
 
       await expect.poll(() => rightColumnScrollTop(content)).toBeGreaterThan(0);
+      // The Modal's own scroll box has nothing to scroll, wherever the wheel lands.
+      expect(await content.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+      await page.mouse.move(modal.x + modal.width * 0.2, modal.y + modal.height / 2);
+      await page.mouse.wheel(0, 2000);
       expect(await content.evaluate((el) => el.scrollTop)).toBe(0);
       expect(await title.boundingBox()).toEqual(titleBefore);
       expect(await image.boundingBox()).toEqual(imageBefore);
@@ -153,6 +215,32 @@ for (const size of DESKTOP) {
     });
   });
 }
+
+// Admins also get the screening panel above the card, an unbounded list of flags. It must not
+// squeeze the details to nothing or clip itself. A tall block appended to the creator's review
+// banner stands in for a long panel (the panel itself needs an admin account and seeded flags).
+test('with a long review banner, the banner scrolls itself and the details still fit', async ({
+  page,
+}) => {
+  await signIn(page);
+  const size = { width: 1280, height: 800 };
+  const content = await openModal(page, size, pendingProviderId, `${NAME} pending`);
+  const card = content.locator('> *').first();
+  const bannerBox = card.locator('> *').first();
+  await bannerBox.evaluate((el) => {
+    const tall = document.createElement('div');
+    tall.style.height = '2000px';
+    el.appendChild(tall);
+  });
+
+  const cardBox = await box(card);
+  const banner = await box(bannerBox);
+  expect(banner.height).toBeLessThanOrEqual(cardBox.height * 0.4 + 1);
+  expect(await bannerBox.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  expect((await box(content.getByTestId('image-container'))).height).toBeGreaterThan(150);
+  expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(size.height);
+  expect(await content.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+});
 
 test('when I open the same provider on a phone, the layout is unchanged (full page, no modal)', async ({
   page,
