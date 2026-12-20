@@ -56,6 +56,8 @@ export default defineConfig({
   webServer: {
     command: process.env.CI ? 'npm run start' : 'npm run dev',
     url: baseURL,
+    // "is already used" error here: a server is on baseURL. Stop it, pick another PLAYWRIGHT_BASE_URL
+    // port, or set E2E_REUSE_SERVER=1 (that server's Supabase target is then not verified).
     reuseExistingServer,
     timeout: 300_000,
     env: {
