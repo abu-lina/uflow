@@ -35,7 +35,9 @@ BEGIN
   SELECT string_agg(format('%s (%s)', policyname, cmd), ', ') INTO extra FROM pg_policies
    WHERE schemaname = 'public' AND tablename = 'badge_confirmations'
      AND policyname NOT IN ('Authenticated users can insert their own confirmations',
-                            'Badge confirmations are viewable by everyone', 'Users can delete their own confirmations');
+                            'Badge confirmations are viewable by everyone', 'Users can delete their own confirmations',
+                            -- #1175 (174) replaces the public SELECT policy with this one.
+                            'Users can view their own confirmations');
   IF extra IS NOT NULL THEN
     RAISE EXCEPTION '#1150: unexpected badge_confirmations policies: %; review and drop them first', extra;
   END IF;
