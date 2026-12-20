@@ -23,14 +23,17 @@ export function Modal({ isOpen, onClose, children, title }: ModalProps) {
   // Track mousedown origin to prevent drag-close (Gap 5)
   const mouseDownTargetRef = useRef<EventTarget | null>(null);
 
-  // Gap 6: stack-safe scroll lock
-  useScrollLock(isOpen);
-  // Gap 3: hide background from screen readers
-  useAriaHidden(dialogRef, isOpen);
-  // Gap 1+2: focus trap + focus restoration
-  useFocusTrap(dialogRef, isOpen);
   // Gap 8: delayed unmount for exit animation
   const { shouldRender, isAnimating } = useDelayedUnmount(isOpen);
+  // Gap 6: stack-safe scroll lock
+  useScrollLock(isOpen);
+  // The dialog element only exists once shouldRender is true. A modal that mounts closed and opens later renders its
+  // content one render after isOpen flips, so these two must wait for it or they run against a null ref and do nothing.
+  const contentMounted = isOpen && shouldRender;
+  // Gap 3: hide background from screen readers
+  useAriaHidden(dialogRef, contentMounted);
+  // Gap 1+2: focus trap + focus restoration
+  useFocusTrap(dialogRef, contentMounted);
 
   // Gap 4: Escape on keyup, scoped via contains(), with stopPropagation
   useEffect(() => {
@@ -63,6 +66,13 @@ export function Modal({ isOpen, onClose, children, title }: ModalProps) {
         isAnimating ? 'opacity-100' : 'opacity-0'
       }`}
       role="dialog"
+      tabIndex={-1}
+      // Escape closes this modal (on keyup, below). Without this the keydown also reaches page-level Escape handlers, so a
+      // modal opened over another dialog would close the one underneath as well.
+      // Only while open: during the 300ms exit the dialog is still in the DOM, and a quick second Escape belongs to the page behind.
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && isOpen) e.stopPropagation();
+      }}
       // Gap 5: track mousedown origin for drag-close prevention
       onMouseDown={(e) => {
         mouseDownTargetRef.current = e.target;

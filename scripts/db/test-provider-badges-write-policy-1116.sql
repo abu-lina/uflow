@@ -28,6 +28,8 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('00000000-0000-0000-0000-000000004116', 'mod-1116@example.com', '{}'),
   ('00000000-0000-0000-0000-000000005116', 'admin-1116@example.com', '{}')
 ON CONFLICT (id) DO NOTHING;
+-- #1152: endorsers must have a verified email and an account at least 7 days old.
+UPDATE auth.users SET email_confirmed_at = now(), created_at = now() - interval '30 days' WHERE email LIKE '%-1116@example.com';
 INSERT INTO public.users (user_id, email) VALUES
   ('00000000-0000-0000-0000-000000001116', 'owner-1116@example.com'),
   ('00000000-0000-0000-0000-000000002116', 'stranger-1116@example.com'),

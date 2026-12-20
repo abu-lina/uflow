@@ -11,6 +11,10 @@ const iconButtonVariants = cva(
         primary: 'bg-primary text-white hover:bg-primary-dark active:bg-primary-darker',
         secondary: 'bg-neutral-100 text-neutral-400 hover:bg-neutral-300',
         success: 'bg-primary-dark text-white hover:bg-primary-dark',
+        // Plain primary-coloured icon; the icon-tile tint shows on press and keyboard focus, and on hover only where
+        // hover exists, so it cannot stay stuck after a tap on a touch screen.
+        quiet:
+          'bg-transparent text-primary active:bg-icon-surface focus-visible:bg-icon-surface [@media(hover:hover)]:hover:bg-icon-surface',
       },
       size: {
         sm: 'h-8 w-8', // 32px
@@ -26,12 +30,14 @@ const iconButtonVariants = cva(
   },
 );
 
-export interface IconButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof iconButtonVariants> {
-  icon: React.ReactNode | string; // Support both ReactNode and Iconify string
-  'aria-label': string;
-  loading?: boolean;
-}
+type NamedBy = { 'aria-label': string } | { 'aria-labelledby': string };
+
+export type IconButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
+  VariantProps<typeof iconButtonVariants> &
+  NamedBy & {
+    icon: React.ReactNode | string; // Support both ReactNode and Iconify string
+    loading?: boolean;
+  };
 
 /**
  * Simple icon-only button component

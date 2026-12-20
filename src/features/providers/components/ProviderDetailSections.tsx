@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
+import { useMemo, useState, type ComponentType, type SVGProps } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CircleParking,
@@ -15,13 +15,15 @@ import {
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
-import { TrustBadgesSection } from '@/features/providers/components/TrustBadgesSection';
+import { DetailListItem } from '@/features/providers/components/DetailListItem';
+import { EndorsableAmenityList } from '@/features/providers/components/EndorsableAmenityList';
 import { ExpandSection } from '@/components/ui/ExpandSection';
 import { ProofTierCard, computeSealTier } from '@/features/providers/components/ProofTierCard';
 import { PrayerRug } from '@/components/icons/PrayerRug';
 import { supabase } from '@/lib/supabase/client';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useIsAdmin } from '@/hooks/useIsAdmin';
+import type { EndorsableBadgeKey } from '@/lib/badges/endorsable';
 import type { Provider } from '@/services/providers';
 import type { OpeningHours } from '@/types/openingHours';
 import type { BadgeWithConfirmationStatus, ProviderBadgeWithType } from '@/types/badges';
@@ -30,7 +32,6 @@ import type { Location } from '@/types/location';
 interface ProviderDetailSectionsProps {
   provider: Provider;
   badges: (BadgeWithConfirmationStatus | ProviderBadgeWithType)[];
-  isLoadingBadges: boolean;
   locations?: Location[];
   selectedLocationId?: string | null;
   onLocationSelect?: (locationId: string) => void;
@@ -50,12 +51,14 @@ type AmenityItem = {
   enabled: boolean | undefined;
   labelKey: string;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
+  /** Set for the five endorsable items; see lib/badges/endorsable. */
+  badgeKey?: EndorsableBadgeKey;
 };
 
 function buildAmenityLabels(
   provider: Provider,
   t: (key: string) => string,
-): Array<{ label: string; Icon: AmenityItem['Icon'] }> {
+): Array<{ label: string; Icon: AmenityItem['Icon']; badgeKey?: EndorsableBadgeKey }> {
   const entries: AmenityItem[] = [
     {
       enabled: provider.muslim_owned,
@@ -65,26 +68,31 @@ function buildAmenityLabels(
     {
       enabled: provider.has_prayer_space,
       labelKey: 'providerDetail.amenities.prayerSpace',
+      badgeKey: 'PRAYER_FRIENDLY',
       Icon: PrayerRug,
     },
     {
       enabled: provider.has_parking,
       labelKey: 'providerDetail.amenities.parking',
+      badgeKey: 'HAS_PARKING',
       Icon: CircleParking,
     },
     {
       enabled: provider.family_friendly,
       labelKey: 'providerDetail.amenities.familyFriendly',
+      badgeKey: 'FAMILY_FRIENDLY',
       Icon: Users,
     },
     {
       enabled: provider.women_friendly,
       labelKey: 'providerDetail.amenities.womenFriendly',
+      badgeKey: 'WOMEN_FRIENDLY',
       Icon: Users,
     },
     {
       enabled: provider.children_friendly,
       labelKey: 'providerDetail.amenities.childrenFriendly',
+      badgeKey: 'CHILDREN_FRIENDLY',
       Icon: Users,
     },
     {
@@ -104,6 +112,7 @@ function buildAmenityLabels(
     .map((entry) => ({
       label: t(entry.labelKey),
       Icon: entry.Icon,
+      badgeKey: entry.badgeKey,
     }));
 }
 
@@ -135,39 +144,9 @@ function renderOpeningHours(
   );
 }
 
-function DetailListItem({
-  label,
-  icon,
-  onClick,
-  isSelected,
-}: {
-  label: string;
-  icon: ReactNode;
-  onClick?: () => void;
-  isSelected?: boolean;
-}) {
-  const Component = onClick ? 'button' : 'div';
-  const className = `flex w-full items-center gap-3 rounded-xl p-2${onClick ? ' cursor-pointer' : ''}`;
-  return (
-    <Component
-      className={className}
-      type={Component === 'button' ? 'button' : undefined}
-      onClick={onClick}
-    >
-      <span
-        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${isSelected ? 'bg-primary text-white' : 'bg-[#E3F2EF] text-primary'}`}
-      >
-        {icon}
-      </span>
-      <span className="text-base font-semibold text-content-heading">{label}</span>
-    </Component>
-  );
-}
-
 export function ProviderDetailSections({
   provider,
   badges,
-  isLoadingBadges,
   locations,
   selectedLocationId,
   onLocationSelect,
@@ -334,13 +313,17 @@ export function ProviderDetailSections({
           {amenities.length === 0 ? (
             <p className="text-sm text-[#7a7a7a]">{t('providerDetail.empty.noValuesAmenities')}</p>
           ) : (
-            amenities.map((item) => (
-              <DetailListItem
-                key={item.label}
-                icon={<item.Icon aria-hidden={true} className="h-6 w-6" />}
-                label={item.label}
-              />
-            ))
+            <EndorsableAmenityList
+              badges={badges}
+              items={amenities.map((item) => ({
+                label: item.label,
+                icon: <item.Icon aria-hidden={true} className="h-6 w-6" />,
+                badgeKey: item.badgeKey,
+              }))}
+              ownerIds={[provider.provider_owner_id, provider.user_created_id]}
+              providerId={provider.provider_id}
+              providerName={provider.provider_name}
+            />
           )}
         </div>
       </ExpandSection>
@@ -428,8 +411,6 @@ export function ProviderDetailSections({
           </ExpandSection>
         </div>
       )}
-
-      <TrustBadgesSection badges={badges} isLoading={isLoadingBadges} />
 
       <ExpandSection
         isOpen={openSection === 'nearby'}

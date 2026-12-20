@@ -15,6 +15,8 @@ const buttonVariants = cva(
         secondary: 'bg-neutral-light hover:bg-neutral text-content-muted hover:text-content',
         success: 'bg-primary-dark hover:bg-primary-dark text-white',
         danger: 'bg-danger text-white hover:bg-danger-dark',
+        // White text reaches 4.5:1 only on danger-dark (5.0:1); `danger` is 3.3:1.
+        destructive: 'bg-danger-dark text-white hover:brightness-95',
         cancel: 'bg-neutral-100 hover:bg-neutral-300 text-text-primary',
         gradient: 'bg-gradient-to-r from-orange-300 via-orange-200 to-stone-500 text-white',
         outline: 'border border-input bg-background hover:bg-accent hover:text-accent-foreground',

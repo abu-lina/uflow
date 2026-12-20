@@ -411,7 +411,6 @@ export const ur = {
     donations: 'عطیات',
     initiativesSupported: 'منصوبوں کی حمایت',
     ourBarakahEffect: 'ہمارا برکت اثر',
-    noBadges: 'کوئی برکت اثرات نہیں',
     selectCategory: 'زمرہ منتخب کریں',
     adminFilterLabel: 'ایڈمن فلٹر:',
     genericName: 'فراہم کنندہ',
@@ -1154,6 +1153,35 @@ export const ur = {
     },
     errorServerError: 'Server error. Please try again later.',
     retry: 'Try Again',
+  },
+  badgeTrust: {
+    verified: 'تصدیق شدہ',
+    confirmationsOne: '{{count}} تصدیق',
+    confirmationsOther: '{{count}} تصدیقیں',
+    saving: 'محفوظ ہو رہا ہے…',
+    needsEmail: 'پہلے ای میل ایڈریس کی تصدیق ضروری ہے۔',
+    needsAge: 'اکاؤنٹ کو 7 دن ہو جانے کے بعد تصدیق کی جا سکتی ہے۔ اس سے جعلی تصدیقات رکتی ہیں۔',
+    retry: 'دوبارہ کوشش کریں',
+    errOwner: 'اپنی ہی لسٹنگ کی تصدیق نہیں کی جا سکتی۔',
+    errRateLimited: 'یہ بہت تیز تھا۔ براہ کرم ایک منٹ انتظار کریں۔',
+    errSession: 'آپ کا سیشن ختم ہو گیا۔ لاگ ان کر کے دوبارہ کوشش کریں۔',
+    errIneligible: 'یہ اکاؤنٹ ابھی تصدیق نہیں کر سکتا۔',
+    errGeneric: 'کچھ غلط ہو گیا۔',
+    errConfirmationsLoad: 'یہ جانچنا ممکن نہ ہوا کہ آپ نے پہلے اس کی تصدیق کی ہے یا نہیں۔',
+    loadingConfirmations: 'آپ کی تصدیقات جانچی جا رہی ہیں…',
+    confirmAction: 'تصدیق کریں',
+    removeConfirmation: 'میری تصدیق ہٹائیں',
+    confirmControl: 'تصدیق: {{item}}',
+    youConfirmed: 'اس کی تصدیق آپ کی طرف سے ہو چکی ہے',
+    confirmBody:
+      'کیا {{provider}} میں یہ آپ کا ذاتی تجربہ ہے؟ تو تصدیق کی جا سکتی ہے۔ دوسرے زائرین صرف تصدیقات کی تعداد دیکھتے ہیں۔',
+    confirmedBody:
+      'اس کی تصدیق آپ کی طرف سے ہو چکی ہے۔ اگر یہ اب درست نہ ہو تو تصدیق ہٹائی جا سکتی ہے۔',
+    communityLevel: 'زائرین کی طرف سے تصدیق شدہ',
+    legend:
+      'یہ معلومات کاروبار کی طرف سے ہیں۔ ڈھال کا نشان زائرین کی تصدیق شدہ معلومات کو ظاہر کرتا ہے۔',
+    listedByBusiness: 'کاروبار کی طرف سے درج معلومات',
+    closeAction: 'بند کریں',
   },
   providerDetail: {
     sections: {

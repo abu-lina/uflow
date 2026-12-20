@@ -597,7 +597,7 @@ describe('ProviderDetailModal Component', () => {
       },
     ];
 
-    it('should render structured badge visuals when badges are present', () => {
+    it('shows no badge pills in the pop-up even when the provider has badge rows: Values & Amenities is the only place', () => {
       const providerWithBadges = { ...mockProvider, badges: mockBadges };
 
       render(
@@ -609,77 +609,22 @@ describe('ProviderDetailModal Component', () => {
         />,
       );
 
-      // BadgeLabel renders with role="status" — verify structured badges appear
-      const badgeLabels = screen.getAllByRole('status');
-      expect(badgeLabels.length).toBeGreaterThanOrEqual(2);
-    });
-
-    it('should not show placeholder text when structured badges exist', () => {
-      const providerWithBadges = { ...mockProvider, badges: mockBadges };
-
-      render(
-        <ProviderDetailModal
-          initialCommunityServices={[mockCommunityServiceForBadges]}
-          provider={providerWithBadges}
-          onBookmarkChange={mockOnBookmarkChange}
-          onClose={mockOnClose}
-        />,
-      );
-
-      // Should NOT show the legacy empty-state fallback when real badges exist
-      expect(screen.queryByText('Keine Barakah Effekte')).not.toBeInTheDocument();
-      // Should NOT show placeholder copy
-      expect(screen.queryByText('Hatem Ipsum')).not.toBeInTheDocument();
-    });
-
-    it('should show empty state when provider has no badges', () => {
-      const providerWithoutBadges = { ...mockProvider, badges: [] };
-
-      render(
-        <ProviderDetailModal
-          initialCommunityServices={[mockCommunityServiceForBadges]}
-          provider={providerWithoutBadges}
-          onBookmarkChange={mockOnBookmarkChange}
-          onClose={mockOnClose}
-        />,
-      );
-
-      // Empty state should indicate no badges exist
+      // BadgeLabel renders with role="status"
       expect(screen.queryAllByRole('status')).toHaveLength(0);
+      expect(screen.queryByText(/Keine Barakah Effekte|No Barakah Effects/)).toBeNull();
     });
 
-    it('should render badge labels when badges are available [post-fix]', () => {
-      const providerWithBadges = { ...mockProvider, badges: mockBadges };
-
+    it('still shows the community-service teaser of the Barakah block', () => {
       render(
         <ProviderDetailModal
           initialCommunityServices={[mockCommunityServiceForBadges]}
-          provider={providerWithBadges}
+          provider={{ ...mockProvider, badges: [] }}
           onBookmarkChange={mockOnBookmarkChange}
           onClose={mockOnClose}
         />,
       );
 
-      // BadgeLabel components render with role="status"
-      const badgeLabels = screen.getAllByRole('status');
-      // TrustBadgesSection now renders outside the closed Halal Check section
-      expect(badgeLabels.length).toBe(4);
-    });
-
-    it('should show empty state text when no badges exist [post-fix]', () => {
-      const providerWithoutBadges = { ...mockProvider, badges: [] };
-
-      render(
-        <ProviderDetailModal
-          initialCommunityServices={[mockCommunityServiceForBadges]}
-          provider={providerWithoutBadges}
-          onBookmarkChange={mockOnBookmarkChange}
-          onClose={mockOnClose}
-        />,
-      );
-
-      // Empty state still shows a meaningful message
-      expect(screen.getByText(/Keine Barakah Effekte|No Barakah Effects/)).toBeInTheDocument();
+      expect(screen.getAllByText('Zakat Foundation').length).toBeGreaterThan(0);
     });
   });
 

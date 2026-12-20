@@ -26,14 +26,6 @@ beforeAll(async () => {
     .ProviderDetailSections;
 }, 60_000);
 
-vi.mock('@/features/providers/components/TrustBadgesSection', () => ({
-  TrustBadgesSection: ({ badges, isLoading }: { badges: unknown[]; isLoading: boolean }) => (
-    <div data-testid="trust-badges-section-mock">
-      badges:{badges.length};loading:{String(isLoading)}
-    </div>
-  ),
-}));
-
 vi.mock('@tanstack/react-query', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-query')>();
 
@@ -60,7 +52,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{
           ...mockProviders[0],
           offers: [],
@@ -85,7 +76,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{
           ...mockProviders[0],
           no_alcohol: true,
@@ -110,7 +100,6 @@ describe('ProviderDetailSections', () => {
     const { container } = render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{
           ...mockProviders[0],
           muslim_owned: true,
@@ -148,7 +137,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{
           ...mockProviders[0],
           offers: [],
@@ -190,7 +178,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{
           ...mockProviders[0],
           listing_type: 'ummah',
@@ -208,7 +195,7 @@ describe('ProviderDetailSections', () => {
     expect(screen.getByRole('group')).toBeInTheDocument();
   });
 
-  it('[post-fix PASSES] renders German Halal-Prüfung section and trust badges', () => {
+  it('[post-fix PASSES] renders German Halal-Prüfung section and no separate trust section', () => {
     useQueryMock.mockReturnValue({
       data: [],
       isLoading: false,
@@ -240,7 +227,6 @@ describe('ProviderDetailSections', () => {
             },
           },
         ]}
-        isLoadingBadges={false}
         provider={{
           ...mockProviders[0],
           verification_method: 'online',
@@ -252,32 +238,8 @@ describe('ProviderDetailSections', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Halal Check/ }));
-    expect(screen.getByTestId('trust-badges-section-mock')).toBeInTheDocument();
-    expect(screen.getByText(/badges:1/)).toBeInTheDocument();
-  });
-
-  it('[post-fix PASSES] renders trust badges in halal check section when attestation is not applicable and badges exist', () => {
-    useQueryMock.mockReturnValue({ data: [], isLoading: false, isFetching: false });
-
-    render(
-      <ProviderDetailSections
-        badges={[
-          { id: 'badge-1', trust_level: 'community_confirmed', confirmation_count: 2 } as never,
-        ]}
-        isLoadingBadges={false}
-        provider={{
-          ...mockProviders[0],
-          listing_type: 'ummah',
-          verification_method: 'online',
-          no_alcohol: true,
-          offers: [],
-          needs: [],
-        }}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /Halal Check/ }));
-    expect(screen.getByTestId('trust-badges-section-mock')).toBeInTheDocument();
+    expect(screen.queryByTestId('trust-badges-section-mock')).toBeNull();
+    expect(screen.queryByText(/Vertrauen/)).toBeNull();
   });
 
   it('[plan-141] uses food-specific queryKey for nearby section', () => {
@@ -286,7 +248,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{ ...mockProviders[0], offers: [], needs: [] }}
       />,
     );
@@ -310,7 +271,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{ ...mockProviders[0], offers: [], needs: [] }}
       />,
     );
@@ -326,7 +286,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{
           ...mockProviders[0],
           listing_type: 'food',
@@ -371,7 +330,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{ ...mockProviders[0], offers: [], needs: [] }}
       />,
     );
@@ -404,7 +362,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{
           ...mockProviders[0],
           offers: [{ name_de: 'Falafel Teller' }],
@@ -425,7 +382,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         locations={[
           {
             location_id: 'loc-1',
@@ -458,7 +414,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         locations={[
           {
             location_id: 'loc-1',
@@ -545,7 +500,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         locations={locations}
         provider={{
           ...mockProviders[0],
@@ -593,7 +547,6 @@ describe('ProviderDetailSections', () => {
     const { container } = render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{ ...mockProviders[0], offers: [], needs: [] }}
       />,
     );
@@ -609,7 +562,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{
           ...mockProviders[0],
           review_status: 'pending',
@@ -633,7 +585,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{
           ...mockProviders[0],
           review_status: 'approved',
@@ -657,7 +608,6 @@ describe('ProviderDetailSections', () => {
     render(
       <ProviderDetailSections
         badges={[]}
-        isLoadingBadges={false}
         provider={{
           ...mockProviders[0],
           review_status: 'approved',

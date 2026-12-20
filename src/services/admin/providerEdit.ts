@@ -326,6 +326,8 @@ export async function updateProviderFields(
     throw new Error('Provider not found');
   }
 
+  // #1152: unticking an endorsable amenity removes its badge row in the database (trigger, migration 172).
+
   const provider = data as Record<string, unknown>;
 
   // A type change to food can be flagged needs_revision by a deferred DB check (#1041) that runs at commit,

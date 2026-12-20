@@ -6,7 +6,13 @@ import type { SupabaseUser } from '@/types/supabase-user';
 
 // react.cache is in @types/react 18.3 but not in the React 18.3.x runtime bundle.
 // Deduplication is best-effort: works in RSC environments, no-op elsewhere.
-async function resolveUserFromCookie(): Promise<SupabaseUser | null> {
+export interface CallerSession {
+  user: SupabaseUser;
+  /** The token that authenticated the user: the refreshed one when the cookie token had expired. */
+  accessToken: string | null;
+}
+
+async function resolveSessionFromCookie(): Promise<CallerSession | null> {
   // First, try using Supabase SSR client (standard approach)
   try {
     const supabase = createSupabaseServerClient();
@@ -15,7 +21,7 @@ async function resolveUserFromCookie(): Promise<SupabaseUser | null> {
     } = await supabase.auth.getUser();
 
     if (user) {
-      return user as unknown as SupabaseUser;
+      return { user: user as unknown as SupabaseUser, accessToken: null };
     }
     // SSR client found no user — non-terminal; falling through to custom cookie method
     console.warn({ event: 'auth_attempt', result: 'ssr_miss', reason: 'ssr_client_no_user' });
@@ -28,10 +34,11 @@ async function resolveUserFromCookie(): Promise<SupabaseUser | null> {
 
   // Fallback: Try custom sb-access-token cookie
   const cookies = await nextCookies();
-  const accessToken = cookies.get('sb-access-token')?.value;
+  const cookieAccessToken = cookies.get('sb-access-token')?.value;
+  let accessToken = cookieAccessToken;
   const refreshToken = cookies.get('sb-refresh-token')?.value;
 
-  if (!accessToken) {
+  if (!cookieAccessToken) {
     console.warn({ event: 'auth_outcome', result: 'no_user', reason: 'no_access_token_cookie' });
     return null;
   }
@@ -77,7 +84,8 @@ async function resolveUserFromCookie(): Promise<SupabaseUser | null> {
             expires_in?: number;
           };
 
-          // Retry with new token
+          // Retry with new token; the caller client must write with this one, not the expired cookie token.
+          accessToken = refreshData.access_token;
           res = await fetch(`${supabaseUrl}/auth/v1/user`, {
             headers: {
               Authorization: `Bearer ${refreshData.access_token}`,
@@ -126,7 +134,7 @@ async function resolveUserFromCookie(): Promise<SupabaseUser | null> {
     }
 
     const user = (await res.json()) as SupabaseUser;
-    return user;
+    return { user, accessToken: accessToken ?? null };
   } catch (error) {
     // Log error in development
     if (process.env.NODE_ENV === 'development') {
@@ -137,6 +145,15 @@ async function resolveUserFromCookie(): Promise<SupabaseUser | null> {
   }
 }
 
-export const getUserFromCookie =
-  (reactCache as unknown as typeof reactCache | undefined)?.(resolveUserFromCookie) ??
-  resolveUserFromCookie;
+const cachedResolve =
+  (reactCache as unknown as typeof reactCache | undefined)?.(resolveSessionFromCookie) ??
+  resolveSessionFromCookie;
+
+export async function getUserFromCookie(): Promise<SupabaseUser | null> {
+  return (await cachedResolve())?.user ?? null;
+}
+
+/** For routes that also write as the caller: the user and the token to write with. */
+export async function getCallerSession(): Promise<CallerSession | null> {
+  return cachedResolve();
+}

@@ -52,15 +52,15 @@ export function createSupabaseServerClient() {
  *   "could not determine" and fails open.
  * - No cookie means a plain anon client — never silently "logged in".
  */
-export async function createSupabaseCallerClient() {
+export async function createSupabaseCallerClient(accessTokenOverride?: string | null) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) {
     throw new Error('Missing Supabase environment variables');
   }
 
-  const cookieStore = await nextCookies();
-  const accessToken = cookieStore.get('sb-access-token')?.value;
+  // The token that authenticated the user wins over the raw cookie: after an expiry the cookie still holds the dead one.
+  const accessToken = accessTokenOverride ?? (await nextCookies()).get('sb-access-token')?.value;
   if (!accessToken) {
     return createSupabaseServerClient();
   }
