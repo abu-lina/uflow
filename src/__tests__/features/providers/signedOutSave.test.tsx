@@ -72,7 +72,8 @@ describe('when I am signed out and press Save, the login window opens and I stay
     render(<ProviderDetailModal provider={mockProviders[0]} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: /providers\.save/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'close login' }));
+    // The stub renders inline, inside the pop-up's aria-hidden background; the real LoginModal is its own portal.
+    fireEvent.click(await screen.findByRole('button', { name: 'close login', hidden: true }));
 
     expect(screen.queryByTestId('login-modal')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();

@@ -9,7 +9,11 @@ import { FormInputGroup } from '@/components/ui/FormInputGroup';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { signUpWithLanguage } from '@/lib/auth';
 import { useLanguage } from '@/providers/LanguageProvider';
-import { AuthDialog } from '@/features/auth/components/AuthDialog';
+import {
+  AUTH_FIELD_RING,
+  AUTH_FOCUS_RING,
+  AuthDialog,
+} from '@/features/auth/components/AuthDialog';
 
 interface SignupModalProps {
   onClose: () => void;
@@ -77,7 +81,7 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
   };
 
   return (
-    <AuthDialog title={t('navigation.register')} onClose={onClose}>
+    <AuthDialog title={t('login.welcomeTitle')} onClose={onClose}>
       <div className="mb-8">
         <h1 className="font-inter-tight text-3xl font-semibold text-content-heading">
           Willkommen bei Ummah Flow
@@ -90,7 +94,8 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
         <FormInputGroup gap="gap-3">
           <FormInput
             required
-            containerClassName="focus-within:ring-2 focus-within:ring-primary"
+            autoComplete="email"
+            containerClassName={AUTH_FIELD_RING}
             disabled={isLoading}
             label="E-Mail"
             placeholder="Email eingeben"
@@ -101,11 +106,12 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
           <FormInput
             required
             autoComplete="new-password"
-            containerClassName="focus-within:ring-2 focus-within:ring-primary"
+            containerClassName={AUTH_FIELD_RING}
             disabled={isLoading}
             label="Passwort"
             placeholder="Mindestens 8 Zeichen, Buchstabe und Zahl"
             rightIcon={showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            rightIconLabel={showPassword ? t('login.hidePassword') : t('login.showPassword')}
             type={showPassword ? 'text' : 'password'}
             value={formData.password}
             variant="with-icon"
@@ -115,13 +121,14 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
           <FormInput
             required
             autoComplete="new-password"
-            containerClassName="focus-within:ring-2 focus-within:ring-primary"
+            containerClassName={AUTH_FIELD_RING}
             disabled={isLoading}
             label="Passwort bestätigen"
             placeholder="Passwort wiederholen"
             rightIcon={
               showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />
             }
+            rightIconLabel={showConfirmPassword ? t('login.hidePassword') : t('login.showPassword')}
             type={showConfirmPassword ? 'text' : 'password'}
             value={formData.confirmPassword}
             variant="with-icon"
@@ -144,7 +151,8 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
 
         {/* Consent Checkbox */}
         <div className="mt-3">
-          <label className="flex cursor-pointer items-center gap-2">
+          {/* min-h-6: the whole label is the tap target, at least 24px tall. */}
+          <label className="flex min-h-6 cursor-pointer items-center gap-2">
             <input
               required
               aria-label={t('legal.acceptTerms') || 'Accept Terms of Service and Privacy Policy'}
@@ -175,7 +183,7 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
         </div>
 
         <button
-          className="mt-3 w-full rounded-2xl bg-primary py-4 text-base font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className={`mt-3 w-full rounded-2xl bg-primary py-4 text-base font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 ${AUTH_FOCUS_RING}`}
           disabled={isLoading}
           type="submit"
         >
@@ -184,7 +192,7 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
       </form>
       {onSwitchMode && (
         <div className="mt-8 flex w-full justify-center">
-          <LinkButton type="button" onClick={onSwitchMode}>
+          <LinkButton className={AUTH_FOCUS_RING} type="button" onClick={onSwitchMode}>
             Bereits ein Konto? Jetzt anmelden.
           </LinkButton>
         </div>

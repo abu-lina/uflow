@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { Icon } from '@iconify/react';
@@ -42,6 +43,13 @@ import { OpenStatusLine } from '@/features/providers/components/OpenStatusLine';
 import { ProviderDetailSections } from '@/features/providers/components/ProviderDetailSections';
 import { HalalTrustPopup } from '@/features/providers/components/HalalTrustPopup';
 import type { Location } from '@/types/location';
+
+// Loaded on demand: only signed-out visitors who press Save need it.
+const LoginModal = dynamic(
+  () =>
+    import('@/features/auth/components/LoginModal').then((mod) => ({ default: mod.LoginModal })),
+  { ssr: false },
+);
 
 interface ProviderDetailPageProps {
   provider: Provider;
@@ -151,6 +159,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
   const [isAnimating, setIsAnimating] = useState(false);
   const [wasBookmarked, setWasBookmarked] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
   const [shouldAnimateFill, setShouldAnimateFill] = useState(false);
   const [isTransiting, setIsTransiting] = useState(false);
   const [showHalalPopup, setShowHalalPopup] = useState(false);
@@ -267,8 +276,8 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
     e?.stopPropagation();
 
     if (!user) {
-      // Redirect to bookmark menu (saved page) when not authenticated
-      router.push('/saved');
+      // Saving needs an account: ask for a login here and stay on the provider; the visitor presses Save again.
+      setShowLogin(true);
       return;
     }
 
@@ -559,6 +568,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
           </div>
         )}
         <HalalTrustPopup isOpen={showHalalPopup} onClose={handleCloseHalalPopup} />
+        {showLogin && <LoginModal onClose={() => setShowLogin(false)} />}
       </>
     );
   }
@@ -921,6 +931,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
         </div>
       </div>
       <HalalTrustPopup isOpen={showHalalPopup} onClose={handleCloseHalalPopup} />
+      {showLogin && <LoginModal onClose={() => setShowLogin(false)} />}
     </>
   );
 };

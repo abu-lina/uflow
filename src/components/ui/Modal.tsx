@@ -14,8 +14,8 @@ interface ModalProps {
   onClose: () => void;
   children: React.ReactNode;
   title?: string;
-  /** Below md the content fills the screen; from md the content sets its own max height (no 90vh box). */
-  fullScreenOnMobile?: boolean;
+  /** Replaces the default content box (centred, max-w-[1200px], max-h-[90vh], scrolls). The caller then owns size and scrolling. */
+  contentClassName?: string;
   closeOnBackdropClick?: boolean;
 }
 
@@ -24,7 +24,7 @@ export function Modal({
   onClose,
   children,
   title,
-  fullScreenOnMobile = false,
+  contentClassName,
   closeOnBackdropClick = true,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -115,9 +115,10 @@ export function Modal({
 
       {/* Modal Content — Gap 9: z-10 is higher than backdrop z-0 within same stacking context */}
       <div
-        className={`hide-scrollbar relative z-10 mx-auto w-full max-w-[1200px] overflow-y-auto ${
-          fullScreenOnMobile ? 'h-full md:h-auto' : 'max-h-[90vh]'
-        }`}
+        className={
+          contentClassName ??
+          'hide-scrollbar relative z-10 mx-auto max-h-[90vh] w-full max-w-[1200px] overflow-y-auto'
+        }
         data-testid="modal-content"
       >
         {children}

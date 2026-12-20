@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { toast } from 'sonner';
@@ -39,6 +40,13 @@ import {
   hashId,
   parseCategoryImages,
 } from '@/utils/imageUtils';
+
+// Loaded on demand: only signed-out visitors who press Save need it.
+const LoginModal = dynamic(
+  () =>
+    import('@/features/auth/components/LoginModal').then((mod) => ({ default: mod.LoginModal })),
+  { ssr: false },
+);
 
 interface ProviderDetailModalProps {
   provider: Provider;
@@ -155,6 +163,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
   const { user } = useAuth();
   const [isSaved, setIsSaved] = useState(false);
   const [showHalalPopup, setShowHalalPopup] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
 
   // Track image loading states for skeleton display
   const [mainImagesLoaded, setMainImagesLoaded] = useState<Record<number, boolean>>({});
@@ -238,7 +247,8 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
 
   const handleBookmark = async () => {
     if (!user) {
-      // Show login prompt
+      // Saving needs an account: ask for a login over this pop-up; the visitor presses Save again afterwards.
+      setShowLogin(true);
       return;
     }
 
@@ -790,6 +800,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
         </div>
       </Modal>
       <HalalTrustPopup isOpen={showHalalPopup} onClose={handleCloseHalalPopup} />
+      {showLogin && <LoginModal onClose={() => setShowLogin(false)} />}
     </>
   );
 };

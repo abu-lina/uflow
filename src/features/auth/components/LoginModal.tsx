@@ -12,7 +12,11 @@ import { signInWithEmailConfirmation } from '@/lib/auth';
 import { requestAuthEmail } from '@/lib/auth-email-client';
 import { useLanguage } from '@/providers/LanguageProvider';
 import EmailVerificationAlert from '@/components/ui/EmailVerificationAlert';
-import { AuthDialog } from '@/features/auth/components/AuthDialog';
+import {
+  AUTH_FIELD_RING,
+  AUTH_FOCUS_RING,
+  AuthDialog,
+} from '@/features/auth/components/AuthDialog';
 
 interface LoginModalProps {
   onClose: () => void;
@@ -46,6 +50,12 @@ export function LoginModal({ onClose, onSwitchMode }: LoginModalProps) {
         if (signInError.message === 'EMAIL_NOT_CONFIRMED') {
           setError(t('login.emailNotConfirmed'));
           setIsEmailConfirmationError(true);
+        } else if (
+          signInError.message === 'NETWORK_ERROR' ||
+          ('name' in signInError && signInError.name === 'AuthRetryableFetchError')
+        ) {
+          setError(t('login.networkError'));
+          setIsEmailConfirmationError(false);
         } else if (signInError.message === 'EMAIL_NOT_FOUND') {
           setError(t('login.emailNotFound'));
           setIsEmailConfirmationError(false);
@@ -111,7 +121,7 @@ export function LoginModal({ onClose, onSwitchMode }: LoginModalProps) {
   };
 
   return (
-    <AuthDialog title={t('navigation.login')} onClose={onClose}>
+    <AuthDialog title={t('login.welcomeTitle')} onClose={onClose}>
       <div className="mb-8">
         <h1 className="font-inter-tight text-3xl font-semibold text-content-heading">
           {t('login.welcomeTitle')}
@@ -124,7 +134,8 @@ export function LoginModal({ onClose, onSwitchMode }: LoginModalProps) {
         <FormInputGroup gap="gap-3">
           <FormInput
             required
-            containerClassName="focus-within:ring-2 focus-within:ring-primary"
+            autoComplete="email"
+            containerClassName={AUTH_FIELD_RING}
             disabled={isLoading}
             label={t('login.emailLabel')}
             placeholder={t('login.emailPlaceholder')}
@@ -134,11 +145,13 @@ export function LoginModal({ onClose, onSwitchMode }: LoginModalProps) {
           />
           <FormInput
             required
-            containerClassName="focus-within:ring-2 focus-within:ring-primary"
+            autoComplete="current-password"
+            containerClassName={AUTH_FIELD_RING}
             disabled={isLoading}
             label={t('login.passwordLabel')}
             placeholder={t('login.passwordPlaceholder')}
             rightIcon={showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            rightIconLabel={showPassword ? t('login.hidePassword') : t('login.showPassword')}
             type={showPassword ? 'text' : 'password'}
             value={formData.password}
             variant="with-icon"
@@ -170,7 +183,7 @@ export function LoginModal({ onClose, onSwitchMode }: LoginModalProps) {
         )}
 
         <button
-          className="mt-3 w-full rounded-2xl bg-primary py-4 text-base font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className={`mt-3 w-full rounded-2xl bg-primary py-4 text-base font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 ${AUTH_FOCUS_RING}`}
           disabled={isLoading}
           type="submit"
         >
@@ -182,6 +195,7 @@ export function LoginModal({ onClose, onSwitchMode }: LoginModalProps) {
           {t('legal.privacyStatement')}
         </p>
         <LinkButton
+          className={AUTH_FOCUS_RING}
           type="button"
           onClick={() => {
             onClose();
@@ -191,7 +205,7 @@ export function LoginModal({ onClose, onSwitchMode }: LoginModalProps) {
           {t('login.forgotPassword')}
         </LinkButton>
         {onSwitchMode && (
-          <LinkButton type="button" onClick={onSwitchMode}>
+          <LinkButton className={AUTH_FOCUS_RING} type="button" onClick={onSwitchMode}>
             {t('login.noAccount')}
           </LinkButton>
         )}

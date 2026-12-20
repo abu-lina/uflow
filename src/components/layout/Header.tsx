@@ -48,7 +48,26 @@ export function Header() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const profileTriggerRef = useRef<HTMLButtonElement>(null);
+  // Set when the header's login window closes. The Login button it would hand focus back to is replaced by the
+  // profile menu once the session arrives, so focus moves there instead of falling to the page body.
+  const focusProfileAfterLoginRef = useRef(false);
   const { user, signOut, isLoading: loading } = useAuth();
+
+  useEffect(() => {
+    if (!focusProfileAfterLoginRef.current) return;
+    if (loading) return;
+    if (user) {
+      focusProfileAfterLoginRef.current = false;
+      profileTriggerRef.current?.focus();
+      return;
+    }
+    // Closed without logging in: drop the wish so a later sign-in elsewhere does not move focus.
+    const timer = setTimeout(() => {
+      focusProfileAfterLoginRef.current = false;
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [user, loading, showLoginModal]);
   const router = useRouter();
   const pathname = usePathname();
   const { selectedSection, setSelectedSection } = useSearch();
@@ -265,9 +284,10 @@ export function Header() {
                 <>
                   <div ref={dropdownRef} className="relative">
                     <button
+                      ref={profileTriggerRef}
                       aria-expanded={dropdownOpen}
                       aria-label="Profil Dropdown öffnen"
-                      className="flex items-center gap-0 rounded-full focus:outline-none"
+                      className="flex items-center gap-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       data-testid="profile-menu-trigger"
                       onClick={() => setDropdownOpen((open) => !open)}
                     >
@@ -382,7 +402,10 @@ export function Header() {
       )}
       {showLoginModal && (
         <LoginModal
-          onClose={() => setShowLoginModal(false)}
+          onClose={() => {
+            focusProfileAfterLoginRef.current = true;
+            setShowLoginModal(false);
+          }}
           onSwitchMode={() => {
             setShowLoginModal(false);
             setShowSignupModal(true);
