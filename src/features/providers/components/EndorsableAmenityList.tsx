@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react';
 
@@ -11,6 +11,7 @@ import { TrustLevelIcon } from '@/components/ui/icons/TrustLevelIcon';
 import { DetailListItem } from '@/features/providers/components/DetailListItem';
 import { EndorseConfirmModal } from '@/features/providers/components/EndorseConfirmModal';
 import { BadgeApiError, useConfirmBadge, useRevokeBadge } from '@/hooks/useBadges';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { useMyBadgeConfirmations } from '@/hooks/useMyBadgeConfirmations';
 import type { EndorsableBadgeKey } from '@/lib/badges/endorsable';
 import { getEndorseEligibility } from '@/lib/badges/endorse-eligibility';
@@ -70,6 +71,8 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
   const { t } = useLanguage();
   const { user, isLoading: isAuthLoading } = useAuth();
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const isMobile = useIsMobile();
   const { confirmBadge } = useConfirmBadge();
   const { revokeBadge } = useRevokeBadge();
   const userId = user?.id ?? null;
@@ -91,6 +94,21 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
   const [busy, setBusy] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const inFlight = useRef(false);
+
+  // LoginModal is a fixed desktop card that cannot be used below the md breakpoint, so narrow viewports use the
+  // login page and come back to this page. Desktop keeps the modal and returns to the same item.
+  const promptLogin = useCallback(
+    (key: EndorsableBadgeKey) => {
+      if (isMobile) {
+        const here = `${window.location.pathname}${window.location.search}`;
+        router.push(`/login?returnUrl=${encodeURIComponent(here)}`);
+        return;
+      }
+      setPendingKey(key);
+      setShowLogin(true);
+    },
+    [isMobile, router],
+  );
 
   const badgeIds = useMemo(() => badges.map((b) => b.id), [badges]);
   const mine = useMyBadgeConfirmations(userId, badgeIds);
@@ -152,9 +170,8 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
       const code = error instanceof BadgeApiError ? error.code : 'UNKNOWN';
       if (code === 'UNAUTHENTICATED') {
         // Not an error text: close this modal so only the login prompt is on screen, and come back after login.
-        setPendingKey(activeKey);
         setActiveKey(null);
-        setShowLogin(true);
+        promptLogin(activeKey);
       } else {
         setErrorCode(code);
       }
@@ -188,10 +205,7 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
   }, [pendingKey, showLogin, userId]);
 
   const openFor = (key: EndorsableBadgeKey) => {
-    if (!userId) {
-      setPendingKey(key);
-      return setShowLogin(true);
-    }
+    if (!userId) return promptLogin(key);
     setErrorCode(null);
     setActiveKey(key);
   };
@@ -292,8 +306,7 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
         onClose={close}
         onConfirm={() => void run()}
       />
-      {/* On document.body: inside the collapsible section its fixed layout is clipped (zero-width fields at 375px). */}
-      {showLogin && createPortal(<LoginModal onClose={() => setShowLogin(false)} />, document.body)}
+      {showLogin && <LoginModal onClose={() => setShowLogin(false)} />}
     </>
   );
 }

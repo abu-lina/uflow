@@ -563,7 +563,7 @@ describe('narrow viewports use the login page, desktop keeps the modal (LoginMod
     );
     await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(loginUrl));
     expect(screen.queryByTestId('login-modal')).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
