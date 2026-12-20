@@ -175,4 +175,41 @@ END $$;
 -- AC6, after re-applying 174.
 SELECT pg_temp.check_select_policies('after 174');
 
+-- 174's guards must raise, not just exist. The migration runs through EXECUTE so each error can be caught and matched;
+-- the exception block rolls the broken setup back. Path from git so this works from the repo root and from scripts/db.
+\set m174 `cat "$(git rev-parse --show-toplevel)/supabase/migrations/174_issue1175_badge_confirmations_own_rows.sql"`
+SELECT set_config('uf1175.migration', :'m174', true) IS NOT NULL AS migration_loaded \gset
+
+CREATE FUNCTION pg_temp.expect_guard(p_setup text, p_msg text) RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  BEGIN
+    EXECUTE p_setup;
+    EXECUTE current_setting('uf1175.migration');
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE p_msg THEN
+      RAISE EXCEPTION '#1175 check failed: guard raised the wrong error for %: %', p_setup, SQLERRM;
+    END IF;
+    RETURN;
+  END;
+  RAISE EXCEPTION '#1175 check failed: 174 applied without raising after: %', p_setup;
+END $f$;
+
+DO $$
+BEGIN
+  PERFORM pg_temp.expect_guard(
+    'CREATE POLICY "extra 1175" ON public.badge_confirmations FOR SELECT TO authenticated USING (false)',
+    '#1175: unexpected badge_confirmations policies: extra 1175 (SELECT)%');
+  PERFORM pg_temp.expect_guard('ALTER TABLE public.badge_confirmations DISABLE ROW LEVEL SECURITY',
+    '#1175: row level security is off on public.badge_confirmations%');
+  PERFORM pg_temp.expect_guard(
+    'ALTER POLICY "Users can delete their own confirmations" ON public.badge_confirmations USING (true)',
+    '#1175: policy "Users can delete their own confirmations" (DELETE)%');
+  PERFORM pg_temp.expect_guard(
+    'ALTER POLICY "Authenticated users can insert their own confirmations" ON public.badge_confirmations WITH CHECK (true)',
+    '#1175: policy "Authenticated users can insert their own confirmations" (INSERT)%');
+  PERFORM pg_temp.expect_guard('DROP POLICY "Users can delete their own confirmations" ON public.badge_confirmations',
+    '#1175: expected exactly the INSERT, DELETE and own-row SELECT policies%');
+  RAISE NOTICE '#1175 migration guard checks: all passed';
+END $$;
+
 ROLLBACK;
