@@ -7,7 +7,7 @@ import { badgeError, badgeErrorFromThrown } from '@/lib/badges/route-errors';
 import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { createSupabaseCallerClient } from '@/lib/supabase/server';
-import { getUserFromCookie } from '@/lib/supabase/getUserFromCookie';
+import { getCallerSession } from '@/lib/supabase/getUserFromCookie';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -19,8 +19,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     // The session is the app's own sb-access-token cookie; the SSR client cannot see it (see supabase/server.ts).
-    const user = await getUserFromCookie();
-    if (!user) return badgeError('UNAUTHENTICATED', 'Please log in first');
+    const session = await getCallerSession();
+    if (!session) return badgeError('UNAUTHENTICATED', 'Please log in first');
+    const { user } = session;
 
     // Fast, friendly pre-check; the database trigger is the real guard.
     if (!getEndorseEligibility(user as EndorseUser).ok) {
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       badgeKey,
       userId: user.id,
       // The user's own token, so RLS and the eligibility trigger decide as them.
-      userClient: await createSupabaseCallerClient(),
+      userClient: await createSupabaseCallerClient(session.accessToken),
       adminClient: getSupabaseAdmin(),
     });
 
