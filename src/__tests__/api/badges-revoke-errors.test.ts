@@ -2,21 +2,29 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const { getUser, revokeConfirmation, checkRateLimit, callerClient } = vi.hoisted(() => ({
-  getUser: vi.fn(),
-  callerClient: { who: 'caller' },
-  revokeConfirmation: vi.fn(),
-  checkRateLimit: vi.fn(),
-}));
+const { getUser, revokeConfirmation, checkRateLimit, callerClient, callerTokens } = vi.hoisted(
+  () => ({
+    callerTokens: [] as Array<string | undefined>,
+    getUser: vi.fn(),
+    callerClient: { who: 'caller' },
+    revokeConfirmation: vi.fn(),
+    checkRateLimit: vi.fn(),
+  }),
+);
 // The SSR client cannot see this app's sb-access-token cookie: it is always anonymous (see server.ts).
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: () => ({
     who: 'anon',
     auth: { getUser: async () => ({ data: { user: null }, error: null }) },
   }),
-  createSupabaseCallerClient: async () => callerClient,
+  createSupabaseCallerClient: async (token?: string) => (callerTokens.push(token), callerClient),
 }));
-vi.mock('@/lib/supabase/getUserFromCookie', () => ({ getUserFromCookie: () => getUser() }));
+vi.mock('@/lib/supabase/getUserFromCookie', () => ({
+  getCallerSession: async () => {
+    const user = await getUser();
+    return user ? { user, accessToken: 'session-token' } : null;
+  },
+}));
 vi.mock('@/services/badges', () => ({ revokeConfirmation }));
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: (...a: unknown[]) => checkRateLimit(...a),

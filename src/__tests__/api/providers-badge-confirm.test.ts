@@ -83,11 +83,16 @@ function client(name: 'user' | 'admin' | 'anon') {
     },
   };
 }
+const { callerClientFor } = vi.hoisted(() => ({ callerClientFor: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: () => client('anon'),
-  createSupabaseCallerClient: async () => client('user'),
+  createSupabaseCallerClient: async (token?: string) => (callerClientFor(token), client('user')),
 }));
-vi.mock('@/lib/supabase/getUserFromCookie', () => ({ getUserFromCookie: async () => auth.user }));
+// The token that authenticated the user (the refreshed one after an expiry), not the raw cookie.
+vi.mock('@/lib/supabase/getUserFromCookie', () => ({
+  getCallerSession: async () =>
+    auth.user ? { user: auth.user, accessToken: 'session-token' } : null,
+}));
 vi.mock('@/lib/supabase/admin', () => ({ getSupabaseAdmin: () => client('admin') }));
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: () => rate.allowed,
@@ -305,5 +310,10 @@ describe('POST /api/providers/:id/badges/confirm', () => {
     const res = await post({ badgeKey: 'PRAYER_FRIENDLY' });
     expect(res.status).toBe(401);
     expect((await res.json()).error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('writes with the token that authenticated the user, which can be a refreshed one', async () => {
+    await post({ badgeKey: 'PRAYER_FRIENDLY' });
+    expect(callerClientFor).toHaveBeenCalledWith('session-token');
   });
 });
