@@ -41,6 +41,7 @@ const call = (badgeId = BADGE_ID) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  callerTokens.length = 0;
   vi.spyOn(console, 'error').mockImplementation(() => {});
   // Withdrawing is never blocked by eligibility: this user is unverified and brand new.
   getUser.mockResolvedValue({
@@ -99,6 +100,19 @@ describe('POST /api/badges/:id/revoke', () => {
       confirmed: false,
       confirmation_count: 4,
     });
+  });
+
+  it('deletes as the caller: the service gets the caller client, the user id and the session token was used', async () => {
+    revokeConfirmation.mockResolvedValue({
+      success: true,
+      trust_level: 'SELF_DECLARED',
+      confirmation_count: 0,
+    });
+    await call();
+    // With the anonymous client RLS would delete nothing, silently.
+    expect(revokeConfirmation).toHaveBeenCalledTimes(1);
+    expect(revokeConfirmation).toHaveBeenCalledWith(BADGE_ID, 'u1', callerClient);
+    expect(callerTokens).toEqual(['session-token']);
   });
 
   it('returns 404 NOT_CONFIRMED when there was nothing to remove', async () => {
