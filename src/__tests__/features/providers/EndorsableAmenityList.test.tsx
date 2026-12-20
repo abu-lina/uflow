@@ -190,10 +190,9 @@ describe('confirm flow', () => {
     const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
     expect(within(row).getByText('5')).toBeInTheDocument();
     expect(row.querySelector('[data-shield]')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Confirm: Prayer space' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(
+      screen.getByRole('button', { name: 'You confirmed this: Prayer space' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('removes through the revoke route and updates the count', async () => {
@@ -332,7 +331,7 @@ describe('ineligible and failing', () => {
     fireEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
     );
-    await screen.findByRole('button', { name: 'Confirm: Prayer space' });
+    await screen.findByRole('button', { name: 'You confirmed this: Prayer space' });
     auth.value = signedIn({ id: 'someone-else' });
     rerender(ui());
     expect(await screen.findByRole('button', { name: 'Confirm: Prayer space' })).toHaveAttribute(

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Plus } from 'lucide-react';
+import { CircleCheck } from 'lucide-react';
 
 import { IconButton } from '@/components/ui/IconButton';
 import { TrustLevelIcon } from '@/components/ui/icons/TrustLevelIcon';
@@ -227,20 +227,27 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
               )}
               {!isOwner && (
                 <IconButton
-                  aria-label={t('badgeTrust.ariaAdd', { item: item.label })}
+                  aria-label={t(
+                    view.confirmed ? 'badgeTrust.ariaConfirmed' : 'badgeTrust.ariaAdd',
+                    {
+                      item: item.label,
+                    },
+                  )}
                   aria-pressed={view.confirmed}
                   // 32px shape, 44px hit area (6px of invisible padding on every side), focus ring in the same rounded shape.
                   className="relative after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   icon={
-                    view.confirmed ? (
-                      <Check aria-hidden="true" className="size-4 text-primary" />
-                    ) : (
-                      <Plus aria-hidden="true" className="size-4 text-primary" />
-                    )
+                    // Outlined teal circle-check; the same check filled teal once it is yours.
+                    <CircleCheck
+                      aria-hidden="true"
+                      className={
+                        view.confirmed ? 'size-5 fill-primary text-white' : 'size-5 text-primary'
+                      }
+                    />
                   }
                   size="sm"
                   type="button"
-                  variant={view.confirmed ? 'soft' : 'quiet'}
+                  variant="quiet"
                   onClick={() => openFor(item.badgeKey as EndorsableBadgeKey)}
                 />
               )}
