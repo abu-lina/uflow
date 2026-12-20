@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { render } from '../../utils/test-utils';
+import { render, mockRouterPush } from '../../utils/test-utils';
 import {
   EndorsableAmenityList,
   type AmenityRowItem,
@@ -526,12 +526,59 @@ describe('look of the confirm control (PO checkpoint findings)', () => {
   });
 });
 
-describe('login prompt placement (found while taking 375px screenshots)', () => {
-  it('renders the login prompt on document.body, outside the collapsible section that would clip it', async () => {
-    const { container } = render(ui());
+describe('narrow viewports use the login page, desktop keeps the modal (LoginModal is a fixed desktop card)', () => {
+  const setWidth = (width: number) =>
+    Object.defineProperty(window, 'innerWidth', {
+      value: width,
+      configurable: true,
+      writable: true,
+    });
+  beforeEach(() => {
+    mockRouterPush.mockClear();
+    window.history.pushState({}, '', '/p/abc?tab=amenities');
+  });
+  afterEach(() => {
+    setWidth(1024);
+    window.history.pushState({}, '', '/');
+  });
+  const loginUrl = `/login?returnUrl=${encodeURIComponent('/p/abc?tab=amenities')}`;
+
+  it('at 375px a signed-out tap goes to /login with the current page as returnUrl, no modal', async () => {
+    setWidth(375);
+    render(ui());
     fireEvent.click(await plus('Prayer space'));
-    const login = await screen.findByTestId('login-modal');
-    expect(container.contains(login)).toBe(false);
-    expect(document.body.contains(login)).toBe(true);
+    await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(loginUrl));
+    expect(screen.queryByTestId('login-modal')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('at 375px a 401 closes the confirm modal and goes to /login, no modal and no red text', async () => {
+    setWidth(375);
+    auth.value = signedIn();
+    fetchMock.mockResolvedValue(fail('UNAUTHENTICATED', 401));
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+    );
+    await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(loginUrl));
+    expect(screen.queryByTestId('login-modal')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('at 768px and wider a signed-out tap still opens the login modal and does not navigate', async () => {
+    setWidth(768);
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    expect(await screen.findByTestId('login-modal')).toBeInTheDocument();
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
+  it('at 767px it is still the narrow path (same breakpoint as useIsMobile)', async () => {
+    setWidth(767);
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(loginUrl));
   });
 });
