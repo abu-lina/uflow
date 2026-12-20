@@ -508,7 +508,7 @@ describe('the confirm control and modal (reviews)', () => {
   });
 });
 
-describe('narrow viewports use the login page, desktop keeps the modal (LoginModal is a fixed desktop card)', () => {
+describe('phones use the login modal too, no redirect to /login (#1173)', () => {
   const setWidth = (width: number) =>
     Object.defineProperty(window, 'innerWidth', {
       value: width,
@@ -523,18 +523,19 @@ describe('narrow viewports use the login page, desktop keeps the modal (LoginMod
     setWidth(1024);
     window.history.pushState({}, '', '/');
   });
-  const loginUrl = `/login?returnUrl=${encodeURIComponent('/p/abc?tab=amenities')}`;
 
-  it('at 375px a signed-out tap goes to /login with the current page as returnUrl, no modal', async () => {
-    setWidth(375);
-    render(ui());
-    fireEvent.click(await plus('Prayer space'));
-    await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(loginUrl));
-    expect(screen.queryByTestId('login-modal')).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
+  it.each([320, 375])(
+    'at %ipx a signed-out tap opens the login modal and does not navigate',
+    async (width) => {
+      setWidth(width);
+      render(ui());
+      fireEvent.click(await plus('Prayer space'));
+      expect(await screen.findByTestId('login-modal')).toBeInTheDocument();
+      expect(mockRouterPush).not.toHaveBeenCalled();
+    },
+  );
 
-  it('at 375px a 401 closes the confirm modal and goes to /login, no modal and no red text', async () => {
+  it('at 375px a 401 closes the confirm modal and opens the login modal, no red text', async () => {
     setWidth(375);
     auth.value = signedIn();
     fetchMock.mockResolvedValue(fail('UNAUTHENTICATED', 401));
@@ -543,9 +544,8 @@ describe('narrow viewports use the login page, desktop keeps the modal (LoginMod
     fireEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
     );
-    await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(loginUrl));
-    expect(screen.queryByTestId('login-modal')).toBeNull();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByTestId('login-modal')).toBeInTheDocument();
+    expect(mockRouterPush).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -555,13 +555,6 @@ describe('narrow viewports use the login page, desktop keeps the modal (LoginMod
     fireEvent.click(await plus('Prayer space'));
     expect(await screen.findByTestId('login-modal')).toBeInTheDocument();
     expect(mockRouterPush).not.toHaveBeenCalled();
-  });
-
-  it('at 767px it is still the narrow path (same breakpoint as useIsMobile)', async () => {
-    setWidth(767);
-    render(ui());
-    fireEvent.click(await plus('Prayer space'));
-    await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(loginUrl));
   });
 });
 

@@ -1,0 +1,223 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Locator, Page } from '@playwright/test';
+
+import { expect, resolveSupabaseEnv, test, TEST_EMAIL, TEST_PASSWORD } from './fixtures';
+
+// #1173 / #1174: the login window is a dialog on the shared Modal, full screen on phones and a card from 768px.
+// Layout only exists in a real browser. Logins here go through the real modal against the local Supabase, no mocks.
+const NAME = 'E2E Login Modal 1173';
+const PHONES = [
+  { width: 320, height: 640 },
+  { width: 375, height: 667 },
+];
+const DESKTOP = { width: 1280, height: 800 };
+
+let admin: SupabaseClient | undefined;
+let providerId: string | undefined;
+
+// This spec writes a provider row with the service role key: allow only a local Supabase.
+function assertLocalSupabase(apiUrl: string): void {
+  const url = new URL(apiUrl);
+  const local = url.hostname === '127.0.0.1' || url.hostname === 'localhost';
+  if (!local || url.search || url.hash || url.username || url.password) {
+    throw new Error(`Refusing to seed provider rows: ${apiUrl} is not a local Supabase.`);
+  }
+}
+
+test.beforeAll(async () => {
+  const env = resolveSupabaseEnv();
+  assertLocalSupabase(env.apiUrl);
+  admin = createClient(env.apiUrl, env.serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data, error } = await admin
+    .from('providers')
+    .insert({
+      provider_name: NAME,
+      listing_type: 'food',
+      address_city: 'Berlin',
+      show_address: true,
+      review_status: 'approved',
+      // Gives the Values & amenities section a confirm control, which asks a signed-out visitor to log in.
+      has_prayer_space: true,
+    })
+    .select('provider_id')
+    .single();
+  if (error) throw error;
+  providerId = data.provider_id;
+});
+
+test.afterAll(async () => {
+  if (!admin || !providerId) return;
+  const { data, error } = await admin
+    .from('providers')
+    .delete()
+    .eq('provider_id', providerId)
+    .select('provider_id');
+  if (error) throw error;
+  expect(data?.length, 'seeded provider row deleted').toBe(1);
+});
+
+function loginDialog(page: Page): Locator {
+  return page.getByRole('dialog').filter({ has: page.locator('input[type="password"]') });
+}
+
+async function box(locator: Locator) {
+  const b = await locator.boundingBox();
+  if (!b) throw new Error('element has no layout box');
+  return b;
+}
+
+// HalalTrustPopup auto-opens for the first 10 views and would sit over the page.
+async function openProvider(page: Page, size: { width: number; height: number }) {
+  await page.addInitScript(() => localStorage.setItem('uf_halal_popup_view_count', '10'));
+  await page.setViewportSize(size);
+  await page.goto(`/p/${providerId}`);
+  await expect(page.getByText(NAME).first()).toBeVisible({ timeout: 20_000 });
+}
+
+// Signed out, the prayer-space check asks for a login.
+async function openLoginFromConfirmControl(page: Page): Promise<Locator> {
+  await page
+    .getByRole('button', { name: /values|werte/i })
+    .first()
+    .click();
+  await page
+    .getByRole('button', { name: /prayer|gebet/i })
+    .first()
+    .click();
+  const dialog = loginDialog(page);
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  return dialog;
+}
+
+async function logInThroughModal(dialog: Locator) {
+  await dialog.locator('input[type="email"]').fill(TEST_EMAIL);
+  await dialog.locator('input[type="password"]').fill(TEST_PASSWORD);
+  await dialog.locator('button[type="submit"]').click();
+}
+
+for (const size of PHONES) {
+  test(`when I am signed out on a ${size.width}px phone and need a login, the window fills the screen with full-width fields`, async ({
+    page,
+  }) => {
+    await openProvider(page, size);
+    const dialog = await openLoginFromConfirmControl(page);
+    expect(page.url()).toContain(`/p/${providerId}`);
+
+    const card = await box(dialog.getByTestId('auth-dialog-card'));
+    expect(card.x).toBe(0);
+    expect(card.y).toBe(0);
+    expect(card.width).toBe(size.width);
+    expect(card.height).toBe(size.height);
+
+    for (const input of [
+      dialog.locator('input[type="email"]'),
+      dialog.locator('input[type="password"]'),
+    ]) {
+      // Full width minus the side padding and the field's own inner padding.
+      expect((await box(input)).width).toBeGreaterThanOrEqual(size.width - 100);
+    }
+    const submit = await box(dialog.locator('button[type="submit"]'));
+    expect(submit.y + submit.height).toBeLessThanOrEqual(size.height);
+  });
+}
+
+test('when I log in on a phone, I come back to where I was, signed in', async ({ page }) => {
+  await openProvider(page, PHONES[1]);
+  const dialog = await openLoginFromConfirmControl(page);
+  await logInThroughModal(dialog);
+
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  expect(page.url()).toContain(`/p/${providerId}`);
+  // Signed in: the confirm dialog for the same item opens by itself.
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: /^(confirm|bestätigen)$/i }),
+  ).toBeVisible({
+    timeout: 15_000,
+  });
+  const cookies = await page.context().cookies();
+  expect(cookies.some((c) => c.name === 'sb-access-token')).toBe(true);
+});
+
+for (const width of [768, 1024]) {
+  test(`at ${width}px the window is a card and the form column is wide enough for the placeholders`, async ({
+    page,
+  }) => {
+    await openProvider(page, { width, height: 800 });
+    const dialog = await openLoginFromConfirmControl(page);
+    const card = await box(dialog.getByTestId('auth-dialog-card'));
+    expect(card.x).toBeGreaterThan(0);
+    expect(card.width).toBeLessThan(width);
+    for (const input of [
+      dialog.locator('input[type="email"]'),
+      dialog.locator('input[type="password"]'),
+    ]) {
+      expect((await box(input)).width).toBeGreaterThanOrEqual(360);
+    }
+  });
+}
+
+test('when I open the login window on desktop, it looks as before: a 1142x694 rounded card, centred', async ({
+  page,
+}) => {
+  await openProvider(page, DESKTOP);
+  const dialog = await openLoginFromConfirmControl(page);
+  const cardLocator = dialog.getByTestId('auth-dialog-card');
+  const card = await box(cardLocator);
+  expect(card.width).toBe(1142);
+  expect(card.height).toBe(694);
+  expect(Math.round(card.x)).toBe(Math.round((DESKTOP.width - 1142) / 2));
+  await expect(cardLocator).toHaveCSS('border-top-left-radius', '24px');
+});
+
+test('when I log in on desktop, I come back to where I was, signed in', async ({ page }) => {
+  await openProvider(page, DESKTOP);
+  const dialog = await openLoginFromConfirmControl(page);
+  await logInThroughModal(dialog);
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  expect(page.url()).toContain(`/p/${providerId}`);
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: /^(confirm|bestätigen)$/i }),
+  ).toBeVisible({
+    timeout: 15_000,
+  });
+});
+
+test('when I open it over the provider pop-up and press Esc, only the login window closes', async ({
+  page,
+}) => {
+  await openProvider(page, DESKTOP);
+  const control = page.getByRole('button', { name: /prayer|gebet/i }).first();
+  const dialog = await openLoginFromConfirmControl(page);
+  await expect(dialog.locator('input[type="email"]')).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId('modal-content').getByText(NAME).first()).toBeVisible();
+  await expect(control).toBeFocused();
+});
+
+for (const name of [/^(login|anmelden)$/i, /^(register|registrieren)$/i]) {
+  test(`when I press Enter on the header ${name.source} button, a window opens with focus inside, Tab stays inside and Esc returns focus`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto('/');
+    const opener = page.locator('header').getByRole('button', { name });
+    await opener.focus();
+    await page.keyboard.press('Enter');
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press(i % 2 ? 'Shift+Tab' : 'Tab');
+      await page.keyboard.press('Tab');
+      expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+}
