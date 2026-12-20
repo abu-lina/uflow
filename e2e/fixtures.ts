@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 
 import { test as base, type TestInfo } from '@playwright/test';
 
+import { assertLocalSupabase } from './local-supabase';
+
 export const TEST_EMAIL = 'e2e-smoke@uflow.test';
 export const TEST_PASSWORD = 'e2e-smoke-pw-276';
 
@@ -24,6 +26,7 @@ export function resolveSupabaseEnv(): SupabaseEnv {
   const envAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const envService = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (envUrl && envAnon && envService) {
+    assertLocalSupabase(envUrl);
     return { apiUrl: envUrl, anonKey: envAnon, serviceRoleKey: envService };
   }
 
@@ -38,6 +41,7 @@ export function resolveSupabaseEnv(): SupabaseEnv {
   if (!apiUrl || !anonKey || !serviceRoleKey) {
     throw new Error('Could not resolve local Supabase credentials. Is `supabase start` running?');
   }
+  assertLocalSupabase(apiUrl);
   return { apiUrl, anonKey, serviceRoleKey };
 }
 
