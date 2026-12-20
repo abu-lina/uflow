@@ -553,3 +553,64 @@ describe('narrow viewports use the login page, desktop keeps the modal (LoginMod
     await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(loginUrl));
   });
 });
+
+describe('keyboard and focus in the confirm dialog (measured in Chromium)', () => {
+  const openFromControl = async () => {
+    auth.value = signedIn();
+    render(ui());
+    const control = await plus('Prayer space');
+    control.focus();
+    fireEvent.click(control);
+    return { control, dialog: await screen.findByRole('dialog') };
+  };
+
+  it('moves focus into the dialog when it opens', async () => {
+    const { dialog } = await openFromControl();
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('keeps Tab and Shift+Tab inside the dialog', async () => {
+    const { dialog } = await openFromControl();
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    const buttons = within(dialog).getAllByRole('button');
+    const last = buttons[buttons.length - 1];
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(buttons[0]);
+    fireEvent.keyDown(buttons[0], { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
+  it('closes on Escape and gives focus back to the control that opened it', async () => {
+    const { control, dialog } = await openFromControl();
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    fireEvent.keyUp(document.activeElement as Element, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(control);
+  });
+
+  it('Escape closes only the confirm dialog: a page-level Escape handler (the provider pop-up) never sees it', async () => {
+    const popupClose = vi.fn();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && popupClose();
+    window.addEventListener('keydown', onKey);
+    try {
+      const { dialog } = await openFromControl();
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+      fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+      fireEvent.keyUp(document.activeElement as Element, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(popupClose).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', onKey);
+    }
+  });
+
+  it('keeps the invisible hit area clear of the count: more gap than the 6px it extends', async () => {
+    auth.value = signedIn();
+    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 3)] }));
+    const control = await plus('Prayer space');
+    expect(control.className).toContain('after:-inset-1.5');
+    expect((control.parentElement as HTMLElement).className).toContain('gap-2');
+  });
+});

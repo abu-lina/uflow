@@ -59,8 +59,11 @@ function client(name: 'user' | 'admin' | 'anon') {
           };
           db[table].push(row);
           if (table === 'badge_confirmations') {
-            const badge = db.provider_badges.find((b) => b.id === payload.provider_badge_id) ?? {};
-            badge.confirmation_count = ((badge.confirmation_count as number) ?? 0) + 1;
+            const badge = db.provider_badges.find((b) => b.id === payload.provider_badge_id);
+            // Like the real foreign key: a confirmation for a badge that does not exist is rejected.
+            if (!badge)
+              return { data: null, error: { code: '23503', message: 'foreign key violation' } };
+            badge.confirmation_count = (badge.confirmation_count as number) + 1;
             if ((badge.confirmation_count as number) >= 5)
               badge.trust_level = 'COMMUNITY_CONFIRMED';
           }

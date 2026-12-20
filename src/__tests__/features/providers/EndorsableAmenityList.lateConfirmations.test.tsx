@@ -133,3 +133,60 @@ describe('the modal when the viewer’s confirmations arrive late', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe('retry, loading feedback and the fade-out', () => {
+  it('shows a loading message while the read is pending', async () => {
+    render(ui());
+    const dialog = await openModal();
+    expect(within(dialog).getByText('Checking your confirmations…')).toBeInTheDocument();
+  });
+
+  it('clicking Try again after a failed read refetches, shows feedback while it runs, and recovers', async () => {
+    render(ui());
+    const dialog = await openModal();
+    await resolveRead(null, { code: 'x', message: 'boom' });
+    const retry = await within(dialog).findByRole('button', { name: 'Try again' });
+    read.current = null;
+    fireEvent.click(retry);
+    // A new read started: the error is replaced by the loading message while it runs.
+    await waitFor(() => expect(read.current).not.toBeNull());
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).getByText('Checking your confirmations…')).toBeInTheDocument();
+    await resolveRead([{ provider_badge_id: 'b1' }]);
+    const remove = await within(dialog).findByRole('button', { name: 'Remove my confirmation' });
+    await waitFor(() => expect(remove).toBeEnabled());
+    // Focus does not get lost when the alert goes away: it lands on the action.
+    await waitFor(() => expect(document.activeElement).toBe(remove));
+  });
+
+  it('announces the change from Confirm to Remove to screen readers (polite live region)', async () => {
+    render(ui());
+    const dialog = await openModal();
+    const live = dialog.querySelector('[aria-live="polite"]');
+    expect(live).not.toBeNull();
+    await resolveRead([{ provider_badge_id: 'b1' }]);
+    await waitFor(() => expect(live).toHaveTextContent('You confirmed this'));
+  });
+
+  it('after a late flip to Remove and a successful removal, the fade-out keeps the Remove wording', async () => {
+    fetchMock.mockResolvedValue(
+      ok({ id: 'b1', trust_level: 'SELF_DECLARED', confirmed: false, confirmation_count: 1 }),
+    );
+    render(ui());
+    const dialog = await openModal();
+    await resolveRead([{ provider_badge_id: 'b1' }]);
+    const remove = await within(dialog).findByRole('button', { name: 'Remove my confirmation' });
+    await waitFor(() => expect(remove).toBeEnabled());
+    fireEvent.click(remove);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Confirm: Prayer space', hidden: true }),
+      ).toHaveAttribute('aria-pressed', 'false'),
+    );
+    if (document.body.contains(dialog)) {
+      expect(dialog.textContent).toContain('You confirmed this');
+      expect(dialog.textContent).not.toContain('Are you sure you want to confirm this?');
+    }
+  });
+});

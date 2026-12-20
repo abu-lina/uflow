@@ -38,3 +38,28 @@ describe('confirmEndorsableBadge allow-list (defence in depth)', () => {
     expect(user.from).not.toHaveBeenCalled();
   });
 });
+
+describe('confirmEndorsableBadge allow-list, positive side', () => {
+  it.each([
+    'PRAYER_FRIENDLY',
+    'HAS_PARKING',
+    'FAMILY_FRIENDLY',
+    'WOMEN_FRIENDLY',
+    'CHILDREN_FRIENDLY',
+  ])('lets %s through to the database', async (key) => {
+    const from = vi.fn(() => {
+      throw new Error('reached the database');
+    });
+    const client = { from } as unknown as SupabaseClient;
+    await expect(
+      confirmEndorsableBadge({
+        providerId: '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b',
+        badgeKey: key as never,
+        userId: 'u1',
+        userClient: client,
+        adminClient: client,
+      }),
+    ).rejects.toThrow('reached the database');
+    expect(from).toHaveBeenCalled();
+  });
+});
