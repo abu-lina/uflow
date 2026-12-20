@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { EndorsableBadgeKey } from '@/lib/badges/endorsable';
+import { isEndorsableKey, type EndorsableBadgeKey } from '@/lib/badges/endorsable';
 
 /** The provider or badge type is not open to confirmation (missing, not approved, item not ticked). */
 export class EndorseUnavailable extends Error {}
@@ -35,6 +35,9 @@ export async function confirmEndorsableBadge({
   userClient,
   adminClient,
 }: Args): Promise<EndorseResult> {
+  // The route checks this too; this function holds the service role, so it does not trust its caller.
+  if (!isEndorsableKey(badgeKey)) throw new EndorseUnavailable();
+
   // The badge type says which providers boolean it mirrors; the allow-list of keys is the only rule kept in code.
   const { data: type, error: typeError } = await adminClient
     .from('badge_types')
