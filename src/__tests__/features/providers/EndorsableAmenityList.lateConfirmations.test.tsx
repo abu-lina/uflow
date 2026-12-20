@@ -71,7 +71,7 @@ const resolveRead = async (
   error: unknown = null,
 ) => {
   await waitFor(() => expect(read.current).not.toBeNull());
-  read.current!.resolve({ data: rows, error });
+  read.current?.resolve({ data: rows, error });
 };
 
 describe('the modal when the viewer’s confirmations arrive late', () => {

@@ -63,16 +63,14 @@ The badge and trust system has been fully implemented according to the approved 
 
 **Provider Badges**:
 - `getBadgesForEntity(entityId, entityType)` - Get all badges for entity
-- `getBadgesForEntityWithConfirmationStatus()` - Include user confirmation status
 - `getProviderBadgeById(badgeId)` - Get specific badge
 - `createProviderBadge(input)` - Create new badge
 - `deleteProviderBadge(badgeId)` - Delete badge
 - `getBadgeStatsForEntity()` - Get badge statistics
 
 **Confirmations**:
-- `confirmBadge(badgeId, userId)` - User confirms badge (idempotent)
+- Confirming goes through `POST /api/providers/:id/badges/confirm` (see `src/lib/badges/confirm-endorsable.ts`), not a service call
 - `revokeConfirmation(badgeId, userId)` - User revokes confirmation
-- `hasUserConfirmedBadge(badgeId, userId)` - Check confirmation status
 - `getBadgeConfirmations(badgeId)` - Get all confirmations
 
 **Admin Verifications**:
@@ -86,29 +84,22 @@ The badge and trust system has been fully implemented according to the approved 
 
 ### ✅ Phase 4: API Routes
 
-Created 5 RESTful API endpoints:
+Badge API endpoints:
 
 #### Public/Authenticated Endpoints
 
-**`POST /api/badges/:badgeId/confirm`**
-- File: `src/app/api/badges/[badgeId]/confirm/route.ts`
-- Confirm a badge (authenticated users only)
-- Rate limited: 50 confirmations/hour
-- Idempotent operation
-- Returns updated trust level
+**`POST /api/providers/:id/badges/confirm`** `{ badgeKey }`
+- File: `src/app/api/providers/[id]/badges/confirm/route.ts`
+- Confirm one of the five endorsable amenities (prayer space, parking, family, women, children friendly); signed-in users only
+- Creates the empty `provider_badges` row on the first confirmation (service role), then inserts the confirmation as the user so RLS and the eligibility trigger apply (verified email, account at least 7 days old; migration 171)
+- Rate limited: 50 confirmations/hour; idempotent; returns the badge id, trust level and count
+- Errors use one shape: `{ data: null, error: { code, message } }`
 
 **`POST /api/badges/:badgeId/revoke`**
 - File: `src/app/api/badges/[badgeId]/revoke/route.ts`
 - Revoke badge confirmation (authenticated users only)
 - Rate limited: 50 revocations/hour
 - Returns updated trust level
-
-**`GET /api/badges/entity?entityId=xxx&entityType=provider`**
-- File: `src/app/api/badges/entity/route.ts`
-- Get all badges for an entity
-- Public endpoint (no auth required)
-- Includes user confirmation status if authenticated
-- Hides confirmation counts per design requirement
 
 #### Admin Endpoints
 
@@ -137,29 +128,17 @@ Both `Provider` and `CommunityService` interfaces now support badge data.
 
 **File**: `src/hooks/useBadges.ts`
 
-**Created 7 hooks**:
+**Hooks (after #1152)**:
 
-1. **`useBadges(entityId, entityType, enabled?)`** - Fetch badges for entity
-2. **`useBadgeTypes()`** - Fetch all badge types
-3. **`useConfirmBadge()`** - Confirm badge hook
-4. **`useRevokeBadge()`** - Revoke confirmation hook
-5. **`useBadgeManagement()`** - Combined hook with data + actions
-6. **`useVerifyBadge()`** - Admin verify hook
-7. **`useUnverifyBadge()`** - Admin unverify hook
+1. **`useConfirmBadge()`** - Confirm an endorsable amenity (`confirmBadge(providerId, badgeKey)`)
+2. **`useRevokeBadge()`** - Withdraw your confirmation (`revokeBadge(badgeId)`)
+3. **`useVerifyBadge()`** - Admin verify hook
+4. **`useUnverifyBadge()`** - Admin unverify hook
 
-**Usage Example**:
-```tsx
-const { badges, confirmBadge, revokeBadge, loading } = useBadgeManagement(
-  providerId,
-  'provider'
-);
+The earlier `useBadges`, `useBadgeTypes` and `useBadgeManagement` hooks were removed in #1152 (no callers).
+The viewer's own confirmations are read by `src/hooks/useMyBadgeConfirmations.ts`.
 
-// Confirm a badge
-await confirmBadge(badgeId);
-
-// Revoke a badge
-await revokeBadge(badgeId);
-```
+**Usage**: see `src/features/providers/components/EndorsableAmenityList.tsx`.
 
 ## Badge Types Seeded
 
@@ -371,24 +350,7 @@ WHERE config_key = 'confirmation_threshold';
 
 To integrate badges into your UI:
 
-1. **Fetch badges for a provider**:
-   ```tsx
-   import { useBadges } from '@/hooks/useBadges';
-   
-   const { badges, loading } = useBadges(providerId, 'provider');
-   ```
-
-2. **Display badges with confirmation**:
-   ```tsx
-   {badges.map((badge) => (
-     <Badge
-       key={badge.id}
-       badge={badge}
-       onConfirm={() => confirmBadge(badge.id)}
-       onRevoke={() => revokeBadge(badge.id)}
-     />
-   ))}
-   ```
+Badges are rendered in the Values & Amenities rows by `EndorsableAmenityList` (#1152); the badge rows come with the provider (`getProviderById`).
 
 3. **Admin badge management**:
    ```tsx

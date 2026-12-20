@@ -17,7 +17,7 @@ const sql = readFileSync(
   join(process.cwd(), 'supabase/migrations/172_issue1152_untick_removes_badge.sql'),
   'utf8',
 );
-const uniq = (xs: string[]) => [...new Set(xs)].sort();
+const uniq = (xs: string[]) => Array.from(new Set(xs)).sort();
 const all = (re: RegExp, text: string) => Array.from(text.matchAll(re), (m) => m[1]);
 
 describe('endorsable keys, badge_types columns and the 172 trigger agree (drift guard)', () => {

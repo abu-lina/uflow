@@ -4,12 +4,12 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-const { eq, inFn, select, from } = vi.hoisted(() => {
+const { eq, inFn, from } = vi.hoisted(() => {
   const eq = vi.fn();
   const inFn = vi.fn(() => ({ eq }));
   const select = vi.fn(() => ({ in: inFn }));
   const from = vi.fn(() => ({ select }));
-  return { eq, inFn, select, from };
+  return { eq, inFn, from };
 });
 vi.mock('@/lib/supabase/client', () => ({ supabase: { from } }));
 

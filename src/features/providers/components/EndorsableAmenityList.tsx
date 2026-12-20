@@ -197,6 +197,7 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
     activeKey,
     changes,
     confirmBadge,
+    promptLogin,
     providerId,
     queryClient,
     revokeBadge,
@@ -205,33 +206,36 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
     viewOf,
   ]);
 
-  const levelText = (trustLevel: string) => t(LEVEL_KEY[trustLevel] ?? 'badgeTrust.selfDeclared');
+  const levelText = useCallback(
+    (trustLevel: string) => t(LEVEL_KEY[trustLevel] ?? 'badgeTrust.selfDeclared'),
+    [t],
+  );
 
-  const openModal = (key: EndorsableBadgeKey) => {
-    const view = viewOf(key);
-    setShown({
-      label: items.find((i) => i.badgeKey === key)?.label ?? '',
-      level: levelText(view.trustLevel),
-      confirmed: view.confirmed,
-    });
-    setActiveKey(key);
-  };
+  const openModal = useCallback(
+    (key: EndorsableBadgeKey) => {
+      const view = viewOf(key);
+      setShown({
+        label: items.find((i) => i.badgeKey === key)?.label ?? '',
+        level: levelText(view.trustLevel),
+        confirmed: view.confirmed,
+      });
+      setActiveKey(key);
+    },
+    [items, levelText, viewOf],
+  );
 
   // Back to the same item once the login prompt is gone and a user is present. Without a user the wish
   // is dropped after a moment, so a later unrelated sign-in does not open a modal out of nowhere.
-  useEffect(
-    () => {
-      if (!pendingKey || showLogin) return;
-      if (userId) {
-        openModal(pendingKey);
-        setPendingKey(null);
-        return;
-      }
-      const timer = setTimeout(() => setPendingKey(null), 5000);
-      return () => clearTimeout(timer);
-    }, // eslint-disable-next-line react-hooks/exhaustive-deps -- openModal only reads current render values
-    [pendingKey, showLogin, userId],
-  );
+  useEffect(() => {
+    if (!pendingKey || showLogin) return;
+    if (userId) {
+      openModal(pendingKey);
+      setPendingKey(null);
+      return;
+    }
+    const timer = setTimeout(() => setPendingKey(null), 5000);
+    return () => clearTimeout(timer);
+  }, [openModal, pendingKey, showLogin, userId]);
 
   const openFor = (key: EndorsableBadgeKey) => {
     if (!userId) return promptLogin(key);
@@ -269,8 +273,8 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
               )}
               {!isOwner && (
                 <IconButton
-                  aria-haspopup="dialog"
                   aria-label={t('badgeTrust.confirmControl', { item: item.label })}
+                  // A toggle of the viewer's own confirmation (the dialog only asks first), so aria-pressed, not aria-haspopup.
                   aria-pressed={view.confirmed}
                   // 32px shape, 44px hit area (6px of invisible padding on every side), focus ring in the same rounded shape.
                   className="relative after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"

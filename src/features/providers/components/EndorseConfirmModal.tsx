@@ -125,10 +125,10 @@ export function EndorseConfirmModal({
             aria-busy={busy}
             aria-describedby={blocked ? reasonId : undefined}
             aria-disabled={busy || undefined}
-            className={`w-full aria-disabled:opacity-50 sm:w-auto ${isConfirmed ? 'bg-danger-dark' : ''}`}
+            className="w-full aria-disabled:opacity-50 sm:w-auto"
             disabled={blocked || status !== 'ready'}
             type="button"
-            variant={isConfirmed ? 'danger' : 'primary'}
+            variant={isConfirmed ? 'destructive' : 'primary'}
             onClick={busy ? undefined : onConfirm}
           >
             {busy

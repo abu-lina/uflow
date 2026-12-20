@@ -408,21 +408,8 @@ BEGIN
   PERFORM pg_temp.expect_rows(format(v_endorse, v_c2, pg_temp.u(6)), 1);
   PERFORM pg_temp.expect_badge(1, 'SELF_DECLARED', 'first confirmation after an untick', v_c2, 1);
 
-  -- Definer contract of the new function, and the trigger itself. Do not remove.
-  PERFORM pg_temp.as_postgres();
-  IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner
-                  WHERE p.oid = 'public.remove_badges_on_amenity_untick()'::regprocedure AND p.prosecdef
-                    AND p.proconfig @> ARRAY['search_path=""'] AND r.rolbypassrls) THEN
-    RAISE EXCEPTION '#1152 check failed: remove_badges_on_amenity_untick is not a BYPASSRLS-owned definer with empty search_path';
-  END IF;
-  IF has_function_privilege('anon', 'public.remove_badges_on_amenity_untick()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.remove_badges_on_amenity_untick()', 'EXECUTE')
-     OR has_function_privilege('public', 'public.remove_badges_on_amenity_untick()', 'EXECUTE') THEN
-    RAISE EXCEPTION '#1152 check failed: remove_badges_on_amenity_untick is executable by an API role';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trigger_remove_badges_on_amenity_untick' AND tgenabled = 'O') THEN
-    RAISE EXCEPTION '#1152 check failed: the untick trigger is missing or disabled';
-  END IF;
+  -- The definer, search_path, BYPASSRLS, EXECUTE and trigger assertions of 172 live in the migration's own final DO block,
+  -- which runs when this test includes it (do not remove them there).
 
   RAISE NOTICE '#1152 untick trigger checks: all passed';
 END $$;

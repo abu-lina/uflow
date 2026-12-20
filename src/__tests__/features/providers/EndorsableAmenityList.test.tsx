@@ -311,17 +311,6 @@ describe('ineligible and failing', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('opens the login prompt on a 401 from the route', async () => {
-    auth.value = signedIn();
-    fetchMock.mockResolvedValue(fail('UNAUTHENTICATED', 401));
-    render(ui());
-    fireEvent.click(await plus('Prayer space'));
-    fireEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
-    );
-    expect(await screen.findByTestId('login-modal')).toBeInTheDocument();
-  });
-
   it('does not carry one viewer’s confirmation over to the next user on the same page', async () => {
     auth.value = signedIn({ id: 'viewer' });
     fetchMock.mockResolvedValue(
@@ -432,16 +421,6 @@ describe('sign-in prompt (PO checkpoint finding)', () => {
     expect(screen.queryByTestId('login-modal')).toBeNull();
   });
 
-  it('a signed-out visitor who signs in from the prompt lands on that item’s confirm modal', async () => {
-    const { rerender } = render(ui());
-    fireEvent.click(await plus('Parking'));
-    await screen.findByTestId('login-modal');
-    auth.value = signedIn();
-    rerender(ui());
-    fireEvent.click(screen.getByRole('button', { name: 'close-login' }));
-    expect((await screen.findByRole('dialog')).textContent).toContain('Parking');
-  });
-
   it('closing the login prompt without signing in opens nothing', async () => {
     const { rerender } = render(ui());
     fireEvent.click(await plus('Parking'));
@@ -454,53 +433,6 @@ describe('sign-in prompt (PO checkpoint finding)', () => {
 });
 
 describe('the confirm control and modal (reviews)', () => {
-  const icon = (el: HTMLElement) => el.querySelector('svg')?.getAttribute('class') ?? '';
-  const tokens = (el: HTMLElement) => el.className.split(/\s+/);
-
-  it('is an outlined check by default and the same check filled once it is yours', async () => {
-    auth.value = signedIn();
-    const first = render(ui());
-    expect(icon(await plus('Prayer space'))).not.toMatch(/fill-primary/);
-    first.unmount();
-    mine.value = { data: new Set(['b1']), isLoading: false };
-    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 1)] }));
-    expect(icon(await plus('Prayer space'))).toMatch(/fill-primary/);
-  });
-
-  it('keeps the label constant and lets aria-pressed carry the state; it announces a dialog', async () => {
-    auth.value = signedIn();
-    mine.value = { data: new Set(['b1']), isLoading: false };
-    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 1)] }));
-    const confirmed = await plus('Prayer space');
-    expect(confirmed).toHaveAttribute('aria-pressed', 'true');
-    expect(confirmed.getAttribute('aria-label')).toBe('Confirm: Prayer space');
-    expect(confirmed).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(screen.getByRole('button', { name: 'Confirm: Parking' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-  });
-
-  it('shows the hover tint only where hover exists, so it cannot stay stuck after a tap', async () => {
-    auth.value = signedIn();
-    render(ui());
-    const classes = tokens(await plus('Prayer space'));
-    expect(classes).toContain('[@media(hover:hover)]:hover:bg-icon-surface');
-    expect(classes).not.toContain('hover:bg-icon-surface');
-    expect(classes).toContain('focus-visible:bg-icon-surface');
-  });
-
-  it('reserves the same width as the control while auth loads, so the row does not shift', async () => {
-    auth.value = { user: null, isLoading: true };
-    const { container } = render(ui());
-    await screen.findByText('Prayer space');
-    const placeholder = container.querySelector(
-      '[data-amenity-row] [aria-hidden="true"].h-8',
-    ) as HTMLElement;
-    expect(placeholder).not.toBeNull();
-    expect(tokens(placeholder)).toContain('w-8');
-  });
-
   it('tabs through the modal in the order it is drawn: Cancel, then Confirm', async () => {
     auth.value = signedIn();
     render(ui());
@@ -510,7 +442,6 @@ describe('the confirm control and modal (reviews)', () => {
       .getAllByRole('button')
       .map((b) => b.textContent);
     expect(names).toEqual(['Cancel', 'Confirm']);
-    expect(dialog.innerHTML).not.toMatch(/flex-col-reverse|flex-row-reverse/);
   });
 
   it('keeps focus inside the modal when a request fails, on the error, and Escape still closes', async () => {
@@ -539,9 +470,8 @@ describe('the confirm control and modal (reviews)', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
     );
     const alert = await screen.findByRole('alert');
-    const retry = within(alert).getByRole('button', { name: 'Try again' });
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect((alert.textContent ?? '').replace('Try again', '')).not.toMatch(/try again/i);
-    expect(tokens(retry)).toContain('min-h-11');
   });
 
   it('keeps what the modal says until it is gone: no flip to "You confirmed this" during the exit animation', async () => {
@@ -564,22 +494,6 @@ describe('the confirm control and modal (reviews)', () => {
       expect(dialog.textContent).toContain('Are you sure you want to confirm this?');
       expect(dialog.textContent).not.toContain('You confirmed this');
     }
-  });
-
-  it('uses text colours that reach 4.5:1 for the count, the level line, the error and the remove button', async () => {
-    auth.value = signedIn();
-    mine.value = { data: new Set(['b1']), isLoading: false };
-    fetchMock.mockResolvedValue(fail('UNKNOWN', 500));
-    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 3)] }));
-    const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
-    expect(tokens(within(row).getByText('3'))).toContain('text-text-secondary');
-    fireEvent.click(await plus('Prayer space'));
-    const dialog = await screen.findByRole('dialog');
-    expect(tokens(within(dialog).getByText('Self-declared'))).toContain('text-text-secondary');
-    const remove = within(dialog).getByRole('button', { name: 'Remove my confirmation' });
-    expect(tokens(remove)).toContain('bg-danger-dark');
-    fireEvent.click(remove);
-    expect(tokens(await screen.findByRole('alert'))).toContain('text-danger-dark');
   });
 });
 

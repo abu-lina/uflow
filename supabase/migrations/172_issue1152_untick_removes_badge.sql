@@ -1,42 +1,26 @@
--- RUN AS ONE TRANSACTION: paste `BEGIN;` + this file + `COMMIT;` (SET LOCAL needs it). The file does not wrap itself:
--- scripts/db/test-badge-endorse-eligibility-1152.sql includes it inside its own rolled-back transaction.
--- Safe to re-run. Hand-applied on UAT and prod after merge; after 171.
+-- RUN AS ONE TRANSACTION: paste `BEGIN;` + this file + `COMMIT;` (SET LOCAL needs it). Safe to re-run. Hand-applied on UAT
+-- and prod after merge, after 171. scripts/db/test-badge-endorse-eligibility-1152.sql includes it in a rolled-back transaction.
 --
--- #1152: unticking an endorsable amenity removes its badge row. A trigger on providers, so every edit path is covered
---   (admin_update_provider for the dashboard and the admin API, the owner edit form's direct update, any future path).
---   The five endorsable items: has_prayer_space, has_parking, family_friendly, women_friendly, children_friendly.
--- Fires only on a real untick: OLD.x IS TRUE AND NEW.x IS NOT TRUE. The five columns are NOT NULL, so that means true to
---   false (IS NOT TRUE is the defensive form). A re-sent stored false (the dashboard values page sends every value on
---   save) deletes nothing.
--- A badge with trust_level UMMAH_FLOW_VERIFIED is kept: a moderator editing amenities must not wipe an admin-verified
---   badge (verify and unverify are #1170). Its boolean is then false while the row stays; the page shows an item
---   only when its boolean is true, so nothing wrong is drawn.
--- The badge's confirmations go with it (badge_confirmations.provider_badge_id is ON DELETE CASCADE). Ticking again
---   starts without a number: the next first confirmation creates a new empty row.
--- Interplay with sync_provider_badge_to_boolean: its DELETE branch sets the boolean to FALSE when no row of that type is
---   left. The boolean is already false, so that write changes nothing and cannot re-fire this trigger (OLD.x is not TRUE).
--- SECURITY DEFINER with an empty search_path (everything schema-qualified): the editing role (an owner as
---   authenticated, a moderator) has no DELETE on provider_badges. EXECUTE is revoked from PUBLIC, anon and authenticated
---   (pattern of 157); trigger functions need no entry in scripts/db/check-definer-grants.sql.
---
--- Lock order. The trigger runs inside the UPDATE of providers, so the providers row is already locked; it then locks
---   and deletes the listing's badge rows, and the cascade deletes their confirmations.
---   - claim recount (171): providers row, then that listing's badge rows FOR UPDATE in id order. Same order; both begin
---     with the providers row lock, so an untick and a claim of one listing queue behind each other.
---   - confirm (insert badge_confirmations): inserts its row (invisible to others), takes FOR KEY SHARE on the badge row,
---     then the count trigger UPDATEs that badge row. It never waits for a providers row, so it cannot close a cycle
---     with an untick. If the untick commits first, the confirmation's FK check fails (23503, mapped to a
---     not-found error); if the confirmation gets the badge row first, the untick's DELETE waits for it and then
---     removes the row together with the confirmation. The untick does not see another transaction's uncommitted
---     confirmation, which is then removed by the cascade once visible or rejected by the FK.
---   - lazy create (service role INSERT into provider_badges, then the sync trigger UPDATEs providers): the new row is
---     invisible to the untick; the create waits on the providers row lock held by the untick and then proceeds. Known
---     limit (written down in 171): a first confirmation that passed its boolean check just before an untick can re-insert the row and
---     set the boolean true again.
---   - cascade delete of a provider or of a badge_types row: provider delete takes the providers row first (same order);
---     a badge_types delete locks badge rows in its own order and can deadlock with an untick of a listing that has
---     several such badges (Postgres aborts one transaction, nothing is half-applied, re-run).
---   - two unticks of one listing (different columns) queue on the providers row.
+-- #1152: unticking an endorsable amenity removes its badge row (its confirmations cascade). A trigger on providers, so
+--   every edit path is covered: admin_update_provider (dashboard and admin API), the owner edit form, future paths.
+--   Items: has_prayer_space, has_parking, family_friendly, women_friendly, children_friendly (all NOT NULL).
+-- Only a real untick fires it: OLD.x IS TRUE AND NEW.x IS NOT TRUE. A re-sent stored false (the dashboard values page
+--   sends every value on save) deletes nothing.
+-- A badge with trust_level UMMAH_FLOW_VERIFIED is kept: a moderator must not wipe an admin-verified badge (#1170 owns verify
+--   and unverify). The page draws an item only while its boolean is true, so a kept row shows nothing wrong.
+-- Ticking again starts without a number: the next first confirmation creates a new empty row.
+-- sync_provider_badge_to_boolean: its DELETE branch writes the boolean false when no row of the type is left; it is already
+--   false, so nothing changes and this trigger cannot fire again (OLD.x is not TRUE).
+-- SECURITY DEFINER, empty search_path, EXECUTE revoked from PUBLIC, anon and authenticated (pattern of 157): the editing role
+--   has no DELETE on provider_badges. A trigger function needs no entry in check-definer-grants.sql.
+-- Lock order: the trigger runs inside the UPDATE of providers (row already locked), then locks and deletes the listing's badge
+--   rows (confirmations cascade). That is the order of the claim recount (171) and of a provider delete, so those queue on the
+--   providers row. A confirmation locks only its own new row and then one badge row; it never waits for a providers row, so it
+--   cannot close a cycle: if the untick commits first its FK check fails (23503), if it gets the badge row first the untick
+--   waits and removes row and confirmation together. A lazy create inserts a new (invisible) row and then waits for the
+--   providers lock. Known limits: a first confirmation that passed its boolean check just before an untick can re-insert the
+--   row and set the boolean true again (needs a definer function to close; see 171); a badge_types delete cascades in its own
+--   order and can deadlock with an untick of a listing with several such badges (one transaction aborts, re-run).
 SET LOCAL lock_timeout = '5s';
 
 CREATE OR REPLACE FUNCTION public.remove_badges_on_amenity_untick()
