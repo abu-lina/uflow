@@ -79,6 +79,17 @@ describe('#1182 e2e local-only Supabase guard', () => {
     });
   });
 
+  it('the refusal never contains the service role key', () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://uat-project.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-role-sentinel-1182');
+    expect(() => resolveSupabaseEnv()).toThrow(
+      expect.objectContaining({
+        message: expect.not.stringContaining('service-role-sentinel-1182'),
+      }),
+    );
+  });
+
   it.each([
     'https://uat-project.supabase.co',
     'http://localhost@evil.example',
@@ -105,21 +116,62 @@ describe('#1182 e2e local-only Supabase guard', () => {
     },
   );
 
-  it('only fixtures.ts reads the service role key or runs supabase status', () => {
+  it('only the guard helpers read the Supabase env vars or run supabase status', () => {
+    // Comments stripped so prose may still name the variables.
+    const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     const offenders = sources
-      .filter((s) => s.file !== 'fixtures.ts')
-      .filter((s) => /SUPABASE_SERVICE_ROLE_KEY|SECRET_KEY|\['status'/.test(s.src))
+      .filter((s) => !['fixtures.ts', 'local-supabase.ts'].includes(s.file))
+      .filter((s) => /SUPABASE_URL|SERVICE_ROLE|SECRET_KEY|\['status'/.test(code(s.src)))
       .map((s) => s.file);
     expect(offenders).toEqual([]);
   });
+});
 
-  it('no file outside fixtures.ts makes network calls with the raw Supabase URL env var', () => {
-    const offenders = sources
-      .filter((s) => s.file !== 'fixtures.ts')
-      .filter(
-        (s) => s.src.includes('NEXT_PUBLIC_SUPABASE_URL') && /createClient\(|fetch\(/.test(s.src),
-      )
-      .map((s) => s.file);
-    expect(offenders).toEqual([]);
+// The browser talks to the app server, not to resolveSupabaseEnv: a reused or remote app server
+// could point at UAT while the test process is local, so the config pins both.
+describe('#1182 playwright app server is local and never silently reused', () => {
+  async function loadConfig(env: Record<string, string>) {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://127.0.0.1:54321');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service');
+    vi.stubEnv('CI', '');
+    vi.stubEnv('PLAYWRIGHT_BASE_URL', '');
+    vi.stubEnv('E2E_REUSE_SERVER', '');
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+    return (await import('../../playwright.config')).default;
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    'https://uat.ummahflow.com',
+    'http://127.0.0.1.evil.example:3000',
+    'http://localhost@evil.example:3000',
+    'http://127.0.0.1:3000?host=evil',
+    'http://LOCALHOST:3000',
+    'http://[::1]:3000',
+  ])('refuses PLAYWRIGHT_BASE_URL %s', async (url) => {
+    await expect(loadConfig({ PLAYWRIGHT_BASE_URL: url })).rejects.toThrow(/Refusing to run/);
+  });
+
+  it('allows a local PLAYWRIGHT_BASE_URL on a lane port', async () => {
+    const config = await loadConfig({ PLAYWRIGHT_BASE_URL: 'http://127.0.0.1:3182' });
+    expect(config.use?.baseURL).toBe('http://127.0.0.1:3182');
+  });
+
+  it('default config never reuses an existing server', async () => {
+    const config = await loadConfig({});
+    expect(config.webServer).toMatchObject({ reuseExistingServer: false });
+  });
+
+  it('E2E_REUSE_SERVER=1 reuses and warns that the server is not verified', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const config = await loadConfig({ E2E_REUSE_SERVER: '1' });
+    expect(config.webServer).toMatchObject({ reuseExistingServer: true });
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/not verified/));
   });
 });
