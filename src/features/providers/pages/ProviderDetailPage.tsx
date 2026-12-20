@@ -110,7 +110,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
     }
   };
   const isMobile = useIsMobile();
-  const { user } = useAuth();
+  const { user, isLoading: isAuthLoading } = useAuth();
 
   const providerImageUrls = getAllTrustedImageUrls(provider.provider_images);
   const categoryUrls = parseCategoryImages(provider.category?.category_images ?? null);
@@ -275,6 +275,8 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
   const handleBookmark = async (e?: React.MouseEvent) => {
     e?.stopPropagation();
 
+    // Session not known yet: a signed-in visitor must not be asked to log in.
+    if (isAuthLoading) return;
     if (!user) {
       // Saving needs an account: ask for a login here and stay on the provider; the visitor presses Save again.
       setShowLogin(true);

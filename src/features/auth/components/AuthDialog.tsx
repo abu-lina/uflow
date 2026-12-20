@@ -33,7 +33,8 @@ export function AuthDialog({ title, onClose, children }: AuthDialogProps) {
     <Modal
       isOpen
       closeOnBackdropClick={false}
-      contentClassName="relative z-10 h-dvh w-full md:h-auto"
+      // h-screen first: browsers without dvh keep a full-height, scroll-contained box.
+      contentClassName="relative z-10 h-screen h-dvh w-full md:h-auto"
       title={title}
       onClose={onClose}
     >
