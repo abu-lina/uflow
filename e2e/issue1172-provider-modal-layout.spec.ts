@@ -18,21 +18,46 @@ const DESKTOP = [
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },
 ];
-const PROD_PROJECT_REF = 'rdtdtcfntopcxcigkqoq';
 const NAME = 'E2E Modal Layout 1172';
 // Login modal outer box is rounded-3xl (LoginModal.tsx).
 const LOGIN_MODAL_RADIUS = '24px';
+// Short enough that the right column overflows without opening any section.
+const SHORT = { width: 1280, height: 600 };
 
 let env: SupabaseEnv;
-let admin: SupabaseClient;
+let admin: SupabaseClient | undefined;
 let providerId: string | undefined;
 let pendingProviderId: string | undefined;
 
+// This spec writes provider rows with the service role key: allow only a local Supabase.
+// Parsed host, exact match; a query string, fragment or userinfo is refused outright.
+function assertLocalSupabase(apiUrl: string): void {
+  const url = new URL(apiUrl);
+  const local = url.hostname === '127.0.0.1' || url.hostname === 'localhost';
+  if (!local || url.search || url.hash || url.username || url.password) {
+    throw new Error(`Refusing to seed provider rows: ${apiUrl} is not a local Supabase.`);
+  }
+}
+
+interface PasswordToken {
+  access_token: string;
+  refresh_token: string;
+  user: { id: string };
+}
+
+async function passwordToken(): Promise<PasswordToken> {
+  const res = await fetch(`${env.apiUrl}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: { apikey: env.anonKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD }),
+  });
+  if (!res.ok) throw new Error(`sign-in for ${TEST_EMAIL} failed: ${res.status}`);
+  return (await res.json()) as PasswordToken;
+}
+
 test.beforeAll(async () => {
   env = resolveSupabaseEnv();
-  if (new URL(env.apiUrl).hostname.split('.')[0] === PROD_PROJECT_REF) {
-    throw new Error('Refusing to seed a provider row on PROD.');
-  }
+  assertLocalSupabase(env.apiUrl);
   admin = createClient(env.apiUrl, env.serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
@@ -60,10 +85,7 @@ test.beforeAll(async () => {
   providerId = data.provider_id;
 
   // Pending listing created by the e2e user: its creator sees the review banner above the card.
-  const { data: users, error: usersError } = await admin.auth.admin.listUsers({ perPage: 1000 });
-  if (usersError) throw usersError;
-  const creator = users.users.find((u) => u.email === TEST_EMAIL);
-  if (!creator) throw new Error(`test user ${TEST_EMAIL} not found`);
+  const creatorId = (await passwordToken()).user.id;
   const { data: pending, error: pendingError } = await admin
     .from('providers')
     .insert({
@@ -72,7 +94,7 @@ test.beforeAll(async () => {
       address_city: 'Berlin',
       show_address: true,
       review_status: 'pending',
-      user_created_id: creator.id,
+      user_created_id: creatorId,
       provider_owner_id: null,
     })
     .select('provider_id')
@@ -81,27 +103,24 @@ test.beforeAll(async () => {
   pendingProviderId = pending.provider_id;
 });
 
+// Runs after a beforeAll failure too; deletes whatever was created and fails loudly if a row stays.
 test.afterAll(async () => {
-  if (admin && providerId) await admin.from('providers').delete().eq('provider_id', providerId);
-  if (admin && pendingProviderId) {
-    await admin.from('providers').delete().eq('provider_id', pendingProviderId);
-  }
+  if (!admin) return;
+  const ids = [providerId, pendingProviderId].filter((id): id is string => Boolean(id));
+  if (ids.length === 0) return;
+  const { data, error } = await admin
+    .from('providers')
+    .delete()
+    .in('provider_id', ids)
+    .select('provider_id');
+  if (error) throw error;
+  expect(data?.length, 'every seeded provider row deleted').toBe(ids.length);
 });
 
 // Same cookie contract as e2e/issue547-pending-provider.spec.ts: token from the auth API,
 // written through /api/auth/set so the server render is signed in.
 async function signIn(page: Page): Promise<void> {
-  const tokenRes = await page
-    .context()
-    .request.post(`${env.apiUrl}/auth/v1/token?grant_type=password`, {
-      headers: { apikey: env.anonKey, 'Content-Type': 'application/json' },
-      data: { email: TEST_EMAIL, password: TEST_PASSWORD },
-    });
-  expect(tokenRes.ok(), 'sign-in').toBe(true);
-  const { access_token, refresh_token } = (await tokenRes.json()) as {
-    access_token: string;
-    refresh_token: string;
-  };
+  const { access_token, refresh_token } = await passwordToken();
   const setRes = await page.context().request.post('/api/auth/set', {
     data: { access_token, refresh_token },
   });
@@ -125,8 +144,20 @@ async function openModal(
 
 // The sections are an accordion; Opening Hours is the tallest one for the seeded row, which makes
 // the right column taller than the card, the case the PO reported.
+function openingHoursButton(content: Locator): Locator {
+  return content.getByRole('button', { name: /opening hours|öffnungszeiten/i });
+}
+
 async function openOpeningHours(content: Locator) {
-  await content.getByRole('button', { name: /opening hours|öffnungszeiten/i }).click();
+  await openingHoursButton(content).click();
+}
+
+async function isOnTop(locator: Locator): Promise<boolean> {
+  return locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return hit !== null && (hit === el || el.contains(hit));
+  });
 }
 
 async function box(locator: Locator) {
@@ -142,9 +173,9 @@ function actionBar(content: Locator): Locator {
     .locator('..');
 }
 
-// The right column is the scroll container the close button lives in.
+// The right column is the scroll container the section buttons live in.
 function rightColumnScrollTop(content: Locator): Promise<number> {
-  return content.getByRole('button', { name: /close|schließen/i }).evaluate((el) => {
+  return openingHoursButton(content).evaluate((el) => {
     let node: HTMLElement | null = el.parentElement;
     while (node && getComputedStyle(node).overflowY !== 'auto') node = node.parentElement;
     return node?.scrollTop ?? -1;
@@ -206,15 +237,49 @@ for (const size of DESKTOP) {
       expect(b.y).toBeGreaterThanOrEqual(modal.y);
       expect(b.y + b.height).toBeLessThanOrEqual(Math.min(modal.y + modal.height, size.height));
       // Not covered by anything: the hit test at the Save button centre lands on it.
-      const onTop = await save.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return hit !== null && (hit === el || el.contains(hit));
-      });
-      expect(onTop).toBe(true);
+      expect(await isOnTop(save)).toBe(true);
     });
   });
 }
+
+test('when I scroll the right column to the end, the close button stays in place', async ({
+  page,
+}) => {
+  const content = await openModal(page, SHORT);
+  await openOpeningHours(content);
+  const close = content.getByRole('button', { name: /close|schließen/i });
+  const before = await box(close);
+  const modal = await box(content);
+  await page.mouse.move(modal.x + modal.width * 0.8, modal.y + modal.height / 2);
+  await page.mouse.wheel(0, 5000);
+  await expect.poll(() => rightColumnScrollTop(content)).toBeGreaterThan(0);
+  expect(await box(close)).toEqual(before);
+  expect(await isOnTop(close)).toBe(true);
+});
+
+test('right after the modal opens, PageDown scrolls the right column without tabbing', async ({
+  page,
+}) => {
+  const content = await openModal(page, SHORT);
+  await expect(openingHoursButton(content)).toBeVisible();
+  const focusedBefore = await page.evaluate(() => document.activeElement?.outerHTML);
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => rightColumnScrollTop(content)).toBeGreaterThan(0);
+  // The focus trap's first-focus target is untouched.
+  expect(await page.evaluate(() => document.activeElement?.outerHTML)).toBe(focusedBefore);
+});
+
+test('the right column is a named, focusable region with a visible focus ring', async ({
+  page,
+}) => {
+  const content = await openModal(page, SHORT);
+  const region = content.getByRole('region', { name: /^(details)$/i });
+  await expect(region).toHaveAttribute('tabindex', '0');
+  // Keyboard focus, so :focus-visible applies.
+  await page.keyboard.press('Shift');
+  await region.focus();
+  expect(await region.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');
+});
 
 // Admins also get the screening panel above the card, an unbounded list of flags. It must not
 // squeeze the details to nothing or clip itself. A tall block appended to the creator's review
@@ -250,4 +315,11 @@ test('when I open the same provider on a phone, the layout is unchanged (full pa
   await page.goto(`/p/${providerId}`);
   await expect(page.getByText(NAME).first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('modal-content')).toHaveCount(0);
+  // The normal mobile page: its own detail sections render and fit the phone width.
+  const hours = openingHoursButton(page.locator('body'));
+  await expect(hours).toBeVisible();
+  const hoursBox = await box(hours);
+  expect(hoursBox.x).toBeGreaterThanOrEqual(0);
+  expect(hoursBox.x + hoursBox.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

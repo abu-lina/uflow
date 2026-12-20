@@ -872,7 +872,11 @@ describe('ProviderDetailModal Component', () => {
       expect(screen.getByTestId('modal-content').contains(banner)).toBe(true);
       // The banner is the first thing in the card (#1172 wraps banner + details in one rounded card).
       const card = screen.getByTestId('modal-content').firstElementChild;
-      expect(card?.firstElementChild?.contains(banner)).toBe(true);
+      const [bannerBox, details] = Array.from(card?.children ?? []);
+      expect(bannerBox?.contains(banner)).toBe(true);
+      // Above the details, not inside them.
+      expect(details).toBe(document.querySelector('section[aria-modal="true"]'));
+      expect(details?.contains(banner)).toBe(false);
     });
 
     it('renders no banner markup when reviewBanner is not passed [regression]', () => {
