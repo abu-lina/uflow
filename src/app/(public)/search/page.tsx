@@ -73,6 +73,9 @@ const SearchMap = dynamic(
  */
 
 const DESKTOP_QUERY = '(min-width: 768px)';
+// #1112: at md+ the page renders (it is server-rendered for phones) only to redirect, so its data effects bail out.
+const isDesktopNow = () => window.matchMedia(DESKTOP_QUERY).matches;
+// shortcut: guards read the viewport once per effect run, so narrowing before the redirect lands leaves the page without data; fine while md+ always redirects, revisit if desktop ever keeps this page.
 
 /** Shown at md+ while the #1029 redirect is pending; hidden on phones. */
 function DesktopRedirectSpinner() {
@@ -114,7 +117,6 @@ function SearchPageContent() {
   // #1029: this page is mobile-only markup. At md+ (on load, or once when widened past it)
   // hand off to the results page. matchMedia, not useIsMobile: that hook is false on first render.
   useEffect(() => {
-    const desktop = window.matchMedia(DESKTOP_QUERY);
     const redirect = () => {
       // Live URL, not the load-time searchParams: the page syncs its state into the URL.
       const params = new URLSearchParams(window.location.search);
@@ -127,10 +129,12 @@ function SearchPageContent() {
         }),
       );
     };
-    if (desktop.matches) {
+    if (isDesktopNow()) {
       redirect();
       return;
     }
+    // Only the change listener needs the list object; the decision stays in isDesktopNow.
+    const desktop = window.matchMedia(DESKTOP_QUERY);
     const onChange = (event: MediaQueryListEvent) => {
       if (!event.matches) return;
       desktop.removeEventListener('change', onChange);
@@ -219,6 +223,7 @@ function SearchPageContent() {
 
   // Fetch user session for authenticated notify-me flow
   useEffect(() => {
+    if (isDesktopNow()) return;
     async function checkAuth() {
       const {
         data: { user },
@@ -249,6 +254,7 @@ function SearchPageContent() {
 
   // Fetch cities for location search (cities that currently have listings)
   useEffect(() => {
+    if (isDesktopNow()) return;
     async function loadCities() {
       setIsLoadingCities(true);
       try {
@@ -267,6 +273,7 @@ function SearchPageContent() {
   // Load city counts to power popular-city rows and provider-count subtitles.
   // Refetches when section changes so counts are section-filtered.
   useEffect(() => {
+    if (isDesktopNow()) return;
     async function loadPopularCities() {
       setIsLoadingPopularCities(true);
       setIsErrorPopularCities(false);
@@ -288,6 +295,7 @@ function SearchPageContent() {
   // Fetch which filters have matching providers for the current section + city.
   // Mirrors the desktop SearchBar pattern (PR #372/#373).
   useEffect(() => {
+    if (isDesktopNow()) return;
     let cancelled = false;
 
     async function loadAvailableFilters() {
@@ -312,6 +320,7 @@ function SearchPageContent() {
 
   // Debounced meal search in the "Was?" accordion.
   useEffect(() => {
+    if (isDesktopNow()) return;
     if (selectedSection !== 'food') {
       setWasResults([]);
       setIsLoadingWas(false);
@@ -368,6 +377,7 @@ function SearchPageContent() {
   // Empty query (< 2 chars) → top categories by provider count.
   // Non-empty → ranked text search.
   useEffect(() => {
+    if (isDesktopNow()) return;
     if (selectedSection !== 'food') {
       setCategoryResults([]);
       return;
@@ -415,6 +425,7 @@ function SearchPageContent() {
   // Debounced menu item search in the "Was?" accordion.
   // Only fires when query >= 2 chars; never called with empty string.
   useEffect(() => {
+    if (isDesktopNow()) return;
     if (selectedSection !== 'food') {
       setMenuItemResults([]);
       setIsLoadingMenuItems(false);

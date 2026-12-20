@@ -11,6 +11,13 @@ import {
   waitFor,
 } from '@testing-library/react';
 import SearchPage from './page';
+import { supabase } from '@/lib/supabase/client';
+import {
+  fetchAvailableFilters,
+  fetchPopularCities,
+  fetchProviderCities,
+} from '@/services/providers';
+import { renderToString } from 'react-dom/server';
 
 let mockSection: 'food' | 'ummah' | 'store' | 'business' | '' = 'food';
 let mockExtraParams = '';
@@ -186,6 +193,10 @@ vi.mock('@/lib/supabase/client', () => ({
     auth: {
       getUser: vi.fn(async () => ({ data: { user: null } })),
     },
+    rpc: vi.fn(async () => ({ data: [], error: null })),
+    from: vi.fn(() => {
+      throw new Error('unexpected supabase.from in search page test');
+    }),
   },
 }));
 
@@ -642,6 +653,48 @@ describe('desktop redirect (#1029)', () => {
     cleanup();
     act(() => viewport.resize(1280));
     expect(redirectedTo()).toEqual([]);
+  });
+
+  describe('mobile page skips its data requests on desktop (#1112)', () => {
+    it('when I open /search at 1280px, the mobile page makes no Supabase requests before the redirect', async () => {
+      stubViewport(1280);
+      openSearch('section=food&q=pizza');
+      await waitFor(() => expect(redirectedTo()).toEqual(['/food?q=pizza']));
+      // Outlast the 250 ms search debounce so a leaked delayed call is caught too.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+      expect(supabase.auth.getUser).not.toHaveBeenCalled();
+      expect(supabase.rpc).not.toHaveBeenCalled();
+      expect(supabase.from).not.toHaveBeenCalled();
+      expect(fetchPopularCities).not.toHaveBeenCalled();
+      expect(fetchProviderCities).not.toHaveBeenCalled();
+      expect(fetchAvailableFilters).not.toHaveBeenCalled();
+    });
+
+    it('when I open /search at 375px, requests and layout are unchanged', async () => {
+      stubViewport(375);
+      openSearch('section=food&q=pizza');
+      await screen.findByRole('heading', { name: 'Wo?' });
+      await waitFor(() => expect(supabase.auth.getUser).toHaveBeenCalled());
+      expect(fetchPopularCities).toHaveBeenCalled();
+      expect(fetchProviderCities).toHaveBeenCalled();
+      expect(fetchAvailableFilters).toHaveBeenCalled();
+      // The three debounced food searches (concepts, categories, menu items).
+      await waitFor(() => expect(supabase.rpc).toHaveBeenCalledTimes(3));
+      expect(redirectedTo()).toEqual([]);
+    });
+
+    it('when I open /search at 375px, the server HTML already shows the mobile page (no blank first paint)', () => {
+      mockSection = 'food';
+      expect(renderToString(<SearchPage />)).toContain('Wo?');
+    });
+
+    it('when I widen from 375px to 1280px after load, I am still redirected to the results page', async () => {
+      const viewport = stubViewport(375);
+      openSearch('section=food&q=pizza');
+      await screen.findByRole('heading', { name: 'Wo?' });
+      act(() => viewport.resize(1280));
+      await waitFor(() => expect(redirectedTo()).toEqual(['/food?q=pizza']));
+    });
   });
 
   it('the only exposed loading status announces the localized common.loading text', () => {
