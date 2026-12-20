@@ -57,6 +57,8 @@ export interface BadgeType {
   };
   description: string | null;
   icon_name: string;
+  /** The providers boolean this badge mirrors (for example has_parking); null when there is none. */
+  provider_column_name?: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;

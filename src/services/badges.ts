@@ -19,7 +19,6 @@ import type {
   CreateProviderBadgeInput,
   BadgeStats,
   BadgeWithDetails,
-  BadgeWithConfirmationStatus,
 } from '@/types/badges';
 import { TrustLevel } from '@/types/badges';
 import { logSupabaseError } from '@/utils/errorUtils';
@@ -228,62 +227,6 @@ export async function getBadgesForEntities(
 }
 
 /**
- * Get all badges for an entity with user confirmation status
- * @param entityId - The entity ID (provider_id or community_service_id)
- * @param entityType - The entity type
- * @param userId - The user ID to check confirmations for
- * @param client - Optional Supabase client (use server client for API routes)
- */
-export async function getBadgesForEntityWithConfirmationStatus(
-  entityId: string,
-  entityType: EntityType,
-  userId: string | null,
-  client?: SupabaseClient,
-): Promise<BadgeWithConfirmationStatus[]> {
-  try {
-    const supabase = getSupabaseClient(client);
-    const badges = await getBadgesForEntity(entityId, entityType, client);
-
-    if (!userId) {
-      // If no user, just return badges with user_has_confirmed = false
-      return badges.map((badge) => ({
-        ...badge,
-        user_has_confirmed: false,
-      }));
-    }
-
-    // Get all badge IDs
-    const badgeIds = badges.map((b) => b.id);
-
-    if (badgeIds.length === 0) {
-      return [];
-    }
-
-    // Fetch user's confirmations for these badges
-    const { data: confirmations, error } = await supabase
-      .from('badge_confirmations')
-      .select('provider_badge_id')
-      .in('provider_badge_id', badgeIds)
-      .eq('user_id', userId);
-
-    if (error) {
-      logSupabaseError('getBadgesForEntityWithConfirmationStatus', error);
-      throw error;
-    }
-
-    const confirmedBadgeIds = new Set((confirmations || []).map((c) => c.provider_badge_id));
-
-    return badges.map((badge) => ({
-      ...badge,
-      user_has_confirmed: confirmedBadgeIds.has(badge.id),
-    }));
-  } catch (error) {
-    console.error('Error in getBadgesForEntityWithConfirmationStatus:', error);
-    throw error;
-  }
-}
-
-/**
  * Get a specific provider badge by ID
  * @param badgeId - The badge ID
  * @param client - Optional Supabase client (use server client for API routes)
@@ -424,108 +367,6 @@ export async function getBadgeStatsForEntity(
 // ============================================================================
 // BADGE CONFIRMATIONS
 // ============================================================================
-
-/**
- * Check if a user has confirmed a specific badge
- * @param badgeId - The badge ID
- * @param userId - The user ID
- * @param client - Optional Supabase client (use server client for API routes)
- */
-export async function hasUserConfirmedBadge(
-  badgeId: string,
-  userId: string,
-  client?: SupabaseClient,
-): Promise<boolean> {
-  try {
-    const supabase = getSupabaseClient(client);
-    const { data, error } = await supabase
-      .from('badge_confirmations')
-      .select('id')
-      .eq('provider_badge_id', badgeId)
-      .eq('user_id', userId)
-      .maybeSingle();
-
-    if (error) {
-      logSupabaseError('hasUserConfirmedBadge', error);
-      throw error;
-    }
-
-    return data !== null;
-  } catch (error) {
-    console.error('Error in hasUserConfirmedBadge:', error);
-    throw error;
-  }
-}
-
-/**
- * Confirm a badge (add user confirmation)
- * This operation is idempotent - if already confirmed, returns success
- * @param badgeId - The badge ID
- * @param userId - The user ID
- * @param client - Optional Supabase client (use server client for API routes)
- */
-export async function confirmBadge(
-  badgeId: string,
-  userId: string,
-  client?: SupabaseClient,
-): Promise<{
-  success: boolean;
-  trust_level: TrustLevel;
-  already_confirmed: boolean;
-  confirmation_count: number;
-}> {
-  try {
-    const supabase = getSupabaseClient(client);
-
-    // Check if already confirmed
-    const alreadyConfirmed = await hasUserConfirmedBadge(badgeId, userId, client);
-
-    if (alreadyConfirmed) {
-      // Get current trust level
-      const badge = await getProviderBadgeById(badgeId, client);
-      return {
-        success: true,
-        trust_level: badge?.trust_level || TrustLevel.SELF_DECLARED,
-        already_confirmed: true,
-        confirmation_count: badge?.confirmation_count ?? 0,
-      };
-    }
-
-    // Insert confirmation
-    const { error: insertError } = await supabase.from('badge_confirmations').insert({
-      provider_badge_id: badgeId,
-      user_id: userId,
-    });
-
-    if (insertError) {
-      // Check if it's a unique constraint violation (race condition)
-      if (insertError.code === '23505') {
-        const badge = await getProviderBadgeById(badgeId, client);
-        return {
-          success: true,
-          trust_level: badge?.trust_level || TrustLevel.SELF_DECLARED,
-          already_confirmed: true,
-          confirmation_count: badge?.confirmation_count ?? 0,
-        };
-      }
-      logSupabaseError('confirmBadge', insertError);
-      throw insertError;
-    }
-
-    // Fetch updated badge to get new trust level
-    const updatedBadge = await getProviderBadgeById(badgeId, client);
-
-    return {
-      success: true,
-      trust_level: updatedBadge?.trust_level || TrustLevel.SELF_DECLARED,
-      already_confirmed: false,
-      confirmation_count: updatedBadge?.confirmation_count ?? 0,
-    };
-  } catch (error) {
-    console.error('Error in confirmBadge:', error);
-    throw error;
-  }
-}
 
 /**
  * Revoke a badge confirmation

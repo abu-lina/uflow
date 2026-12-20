@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { ENDORSABLE_BADGES, type EndorsableBadgeKey } from '@/lib/badges/endorsable';
+import type { EndorsableBadgeKey } from '@/lib/badges/endorsable';
 
 /** The provider or badge type is not open to confirmation (missing, not approved, item not ticked). */
 export class EndorseUnavailable extends Error {}
@@ -35,8 +35,17 @@ export async function confirmEndorsableBadge({
   userClient,
   adminClient,
 }: Args): Promise<EndorseResult> {
-  const column = ENDORSABLE_BADGES.find((b) => b.badgeKey === badgeKey)?.column;
-  if (!column) throw new EndorseUnavailable();
+  // The badge type says which providers boolean it mirrors; the allow-list of keys is the only rule kept in code.
+  const { data: type, error: typeError } = await adminClient
+    .from('badge_types')
+    .select('id, provider_column_name')
+    .eq('badge_key', badgeKey)
+    .eq('is_active', true)
+    .maybeSingle<{ id: string; provider_column_name: string | null }>();
+  if (typeError) throw typeError;
+  const column = type?.provider_column_name;
+  // The column name goes into a select list, so it must be a plain identifier even though it comes from our table.
+  if (!type || !column || !/^[a-z][a-z0-9_]*$/.test(column)) throw new EndorseUnavailable();
 
   const { data: provider, error: providerError } = await adminClient
     .from('providers')
@@ -53,15 +62,6 @@ export async function confirmEndorsableBadge({
   if (provider.provider_owner_id === userId || provider.user_created_id === userId) {
     throw Object.assign(new Error('Owners cannot endorse their own listing'), { code: '42501' });
   }
-
-  const { data: type, error: typeError } = await adminClient
-    .from('badge_types')
-    .select('id')
-    .eq('badge_key', badgeKey)
-    .eq('is_active', true)
-    .maybeSingle<{ id: string }>();
-  if (typeError) throw typeError;
-  if (!type) throw new EndorseUnavailable();
 
   const findBadge = async () => {
     const { data, error } = await adminClient

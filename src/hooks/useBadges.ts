@@ -1,119 +1,15 @@
 /**
  * Badge Hooks
- * React hooks for managing badge operations in the frontend
+ * Endorsement (confirm and revoke through the typed routes) and the admin verify hooks.
  */
 
-import { useState, useEffect, useCallback } from 'react';
-import type { EntityType, BadgeType, BadgeWithConfirmationStatus } from '@/types/badges';
-
-// ============================================================================
-// BADGE FETCHING HOOKS
-// ============================================================================
-
-/**
- * Hook to fetch badges for an entity (provider or community_service)
- * @param entityId - The entity ID
- * @param entityType - The entity type
- * @param enabled - Whether to enable the query (default: true)
- */
-export function useBadges(
-  entityId: string | null | undefined,
-  entityType: EntityType,
-  enabled: boolean = true,
-) {
-  const [badges, setBadges] = useState<BadgeWithConfirmationStatus[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchBadges = useCallback(async () => {
-    if (!entityId || !enabled) {
-      setBadges([]);
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await fetch(
-        `/api/badges/entity?entityId=${entityId}&entityType=${entityType}`,
-      );
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch badges');
-      }
-
-      const result = await response.json();
-
-      if (result.error) {
-        throw new Error(result.error);
-      }
-
-      setBadges(result.data || []);
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch badges';
-      setError(errorMessage);
-      console.error('[useBadges] Error:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [entityId, entityType, enabled]);
-
-  useEffect(() => {
-    fetchBadges();
-  }, [fetchBadges]);
-
-  return {
-    badges,
-    loading,
-    error,
-    refetch: fetchBadges,
-  };
-}
-
-/**
- * Hook to fetch all available badge types
- */
-export function useBadgeTypes() {
-  const [badgeTypes, setBadgeTypes] = useState<BadgeType[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    async function fetchBadgeTypes() {
-      setLoading(true);
-      setError(null);
-
-      try {
-        // This would typically be an API endpoint, but for now we'll use the service directly
-        // In a production setup, you'd create a GET /api/badges/types endpoint
-        const { getBadgeTypes } = await import('@/services/badges');
-        const types = await getBadgeTypes();
-        setBadgeTypes(types);
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to fetch badge types';
-        setError(errorMessage);
-        console.error('[useBadgeTypes] Error:', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchBadgeTypes();
-  }, []);
-
-  return {
-    badgeTypes,
-    loading,
-    error,
-  };
-}
+import { useState, useCallback } from 'react';
 
 // ============================================================================
 // BADGE CONFIRMATION HOOKS
 // ============================================================================
 
-/** Error from /api/badges/:id/(confirm|revoke); `code` is the route's typed error code. */
+/** Error from the badge routes; `code` is the route's typed error code. */
 export class BadgeApiError extends Error {
   constructor(
     public readonly code: string,
@@ -136,30 +32,75 @@ async function readBadgeResponse(response: Response, fallbackMessage: string) {
 }
 
 /**
- * Hook to confirm one of the endorsable amenities of a provider. The badge row is created on the first
- * confirmation, so this takes the provider and badge key, not a badge id.
+ * Confirm one of the endorsable amenities of a provider. The badge row is created on the first confirmation, so
+ * this takes the provider and the badge key, not a badge id.
  */
 export function useConfirmBadge() {
+  const confirmBadge = useCallback(async (providerId: string, badgeKey: string) => {
+    const response = await fetch(`/api/providers/${providerId}/badges/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ badgeKey }),
+    });
+    return readBadgeResponse(response, 'Failed to confirm badge');
+  }, []);
+
+  return { confirmBadge };
+}
+
+/** Withdraw the signed-in user's confirmation of a badge. */
+export function useRevokeBadge() {
+  const revokeBadge = useCallback(async (badgeId: string) => {
+    const response = await fetch(`/api/badges/${badgeId}/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    return readBadgeResponse(response, 'Failed to revoke badge confirmation');
+  }, []);
+
+  return { revokeBadge };
+}
+
+// ============================================================================
+// ADMIN BADGE HOOKS
+// ============================================================================
+
+/**
+ * Hook to verify a badge (admin only)
+ */
+export function useVerifyBadge() {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  const confirmBadge = useCallback(async (providerId: string, badgeKey: string) => {
+  const verifyBadge = useCallback(async (badgeId: string, reason?: string) => {
     setLoading(true);
     setError(null);
 
     try {
-      const response = await fetch(`/api/providers/${providerId}/badges/confirm`, {
+      const response = await fetch('/api/admin/badges/verify', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ badgeKey }),
+        body: JSON.stringify({ badgeId, reason }),
       });
-      return await readBadgeResponse(response, 'Failed to confirm badge');
+
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error || 'Failed to verify badge');
+      }
+
+      const result = await response.json();
+
+      if (result.error) {
+        throw new Error(result.error);
+      }
+
+      return result.data;
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to confirm badge';
+      const errorMessage = err instanceof Error ? err.message : 'Failed to verify badge';
       setError(errorMessage);
-      console.error('[useConfirmBadge] Error:', err);
+      console.error('[useVerifyBadge] Error:', err);
       throw err;
     } finally {
       setLoading(false);
@@ -167,37 +108,48 @@ export function useConfirmBadge() {
   }, []);
 
   return {
-    confirmBadge,
+    verifyBadge,
     loading,
     error,
   };
 }
 
 /**
- * Hook to revoke a badge confirmation
+ * Hook to unverify a badge (admin only)
  */
-export function useRevokeBadge() {
+export function useUnverifyBadge() {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  const revokeBadge = useCallback(async (badgeId: string) => {
+  const unverifyBadge = useCallback(async (badgeId: string) => {
     setLoading(true);
     setError(null);
 
     try {
-      const response = await fetch(`/api/badges/${badgeId}/revoke`, {
+      const response = await fetch('/api/admin/badges/unverify', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ badgeId }),
       });
 
-      return await readBadgeResponse(response, 'Failed to revoke badge confirmation');
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error || 'Failed to unverify badge');
+      }
+
+      const result = await response.json();
+
+      if (result.error) {
+        throw new Error(result.error);
+      }
+
+      return result.data;
     } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : 'Failed to revoke badge confirmation';
+      const errorMessage = err instanceof Error ? err.message : 'Failed to unverify badge';
       setError(errorMessage);
-      console.error('[useRevokeBadge] Error:', err);
+      console.error('[useUnverifyBadge] Error:', err);
       throw err;
     } finally {
       setLoading(false);
@@ -205,7 +157,7 @@ export function useRevokeBadge() {
   }, []);
 
   return {
-    revokeBadge,
+    unverifyBadge,
     loading,
     error,
   };
