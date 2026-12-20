@@ -15,11 +15,11 @@ export function assertLocalSupabase(apiUrl: string): void {
     url !== undefined &&
     url.protocol === 'http:' &&
     LOCAL_HOSTS.includes(url.hostname) &&
-    (apiUrl === url.origin || apiUrl === `${url.origin}/`);
+    apiUrl === url.origin;
   if (!local) {
     throw new Error(
-      `Refusing to run e2e: Supabase URL ${url ? url.host : JSON.stringify(apiUrl)} is not a local Supabase. ` +
-        `Only http://127.0.0.1 or http://localhost (any port, no path, query, fragment or userinfo) is allowed, ` +
+      `Refusing to run e2e: Supabase URL ${url ? url.host : '<unparseable>'} is not a local Supabase. ` +
+        `Only http://127.0.0.1 or http://localhost (any port, no path, trailing slash, query, fragment or userinfo) is allowed, ` +
         `because the suite creates auth users and writes rows with the service role key. ` +
         `Unset NEXT_PUBLIC_SUPABASE_URL and run \`supabase start\`.`,
     );

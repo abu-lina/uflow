@@ -30,29 +30,29 @@ describe('#1182 e2e local-only Supabase guard', () => {
     'http://127.1:54321',
     'http://127.0.0.1:54321/rest/v1',
     'https://127.0.0.1:54321',
+    'http://127.0.0.1:54321/',
+    'http://localhost:54321/',
     'not a url',
     '',
   ])('refuses %s', (url) => {
     expect(() => assertLocalSupabase(url)).toThrow(/Refusing to run/);
   });
 
-  it.each([
-    'http://127.0.0.1:54321',
-    'http://localhost:54321',
-    'http://127.0.0.1',
-    'http://127.0.0.1:54321/',
-  ])('allows local %s', (url) => {
-    expect(() => assertLocalSupabase(url)).not.toThrow();
-  });
+  it.each(['http://127.0.0.1:54321', 'http://localhost:54321', 'http://127.0.0.1'])(
+    'allows local %s',
+    (url) => {
+      expect(() => assertLocalSupabase(url)).not.toThrow();
+    },
+  );
 
   it('the refusal says why and does not echo credentials', () => {
     expect(() => assertLocalSupabase('http://user:secret-pw@evil.example')).toThrow(
       /not a local Supabase/,
     );
-    try {
-      assertLocalSupabase('http://user:secret-pw@evil.example');
-    } catch (e) {
-      expect(String(e)).not.toContain('secret-pw');
+    for (const leaky of ['http://user:secret-pw@evil.example', 'secret-pw not a url']) {
+      expect(() => assertLocalSupabase(leaky)).toThrow(
+        expect.objectContaining({ message: expect.not.stringContaining('secret-pw') }),
+      );
     }
   });
 
@@ -75,7 +75,7 @@ describe('#1182 e2e local-only Supabase guard', () => {
   });
 
   // Structural: the guard lives in resolveSupabaseEnv, so every admin client must be built from it.
-  const sources = readdirSync(e2eDir)
+  const sources = readdirSync(e2eDir, { recursive: true, encoding: 'utf-8' })
     .filter((f) => f.endsWith('.ts'))
     .map((f) => ({ file: f, src: readFileSync(path.join(e2eDir, f), 'utf-8') }));
 
@@ -90,7 +90,17 @@ describe('#1182 e2e local-only Supabase guard', () => {
   it('only fixtures.ts reads the service role key or runs supabase status', () => {
     const offenders = sources
       .filter((s) => s.file !== 'fixtures.ts')
-      .filter((s) => /SUPABASE_SERVICE_ROLE_KEY|SECRET_KEY|'status'/.test(s.src))
+      .filter((s) => /SUPABASE_SERVICE_ROLE_KEY|SECRET_KEY|\['status'/.test(s.src))
+      .map((s) => s.file);
+    expect(offenders).toEqual([]);
+  });
+
+  it('no file outside fixtures.ts makes network calls with the raw Supabase URL env var', () => {
+    const offenders = sources
+      .filter((s) => s.file !== 'fixtures.ts')
+      .filter(
+        (s) => s.src.includes('NEXT_PUBLIC_SUPABASE_URL') && /createClient\(|fetch\(/.test(s.src),
+      )
       .map((s) => s.file);
     expect(offenders).toEqual([]);
   });
