@@ -1,13 +1,15 @@
 -- #1069: anon and authenticated have no TRUNCATE, TRIGGER or REFERENCES on providers, food_providers,
 -- store_providers, ummah_providers; SELECT, INSERT, UPDATE, DELETE stay. LOCAL DB ONLY, always rolls back.
--- Needs migration 173 applied.
---   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-provider-table-privileges-1069.sql
+-- Needs migration 173 applied. Run it with `npm run db:test` (run-all.sh anchors DB_URL to a local database).
+-- Not checked here, both covered by #1177: MAINTAIN (PG17+), and tables other than this fixed list of four.
 \set ON_ERROR_STOP on
 
 -- Refuse anything but the local stack before touching the DB (this file re-applies 173 and writes fixtures).
-SELECT (:'HOST' IN ('127.0.0.1', 'localhost', '::1') OR :'HOST' LIKE '/%')
+-- Same hosts as run-all.sh: a TCP connection to exactly 127.0.0.1, localhost or ::1 (no Unix socket path), and the
+-- server must report a loopback or private address. Neither check can tell a tunnel on 127.0.0.1 from local.
+SELECT :'HOST' IN ('127.0.0.1', 'localhost', '::1')
        AND coalesce(inet_server_addr() <<= ANY (ARRAY['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12',
-                                                     '192.168.0.0/16', '::1/128']::inet[]), true)
+                                                     '192.168.0.0/16', '::1/128']::inet[]), false)
        AS is_local_db \gset
 \if :is_local_db
 \else
@@ -56,6 +58,7 @@ SELECT pg_temp.check_privileges('migrated DB');
 -- Safe to re-run (it is hand-applied on UAT and prod). 173 has its own BEGIN/COMMIT, so it runs outside the
 -- fixture transaction below; it only revokes, so on a migrated DB the re-run changes nothing.
 \ir ../../supabase/migrations/173_issue1069_revoke_provider_table_ddl_privileges.sql
+-- proves re-run is safe
 \ir ../../supabase/migrations/173_issue1069_revoke_provider_table_ddl_privileges.sql
 SELECT pg_temp.check_privileges('after re-run');
 
@@ -102,7 +105,7 @@ BEGIN
 END $f$;
 
 GRANT EXECUTE ON FUNCTION pg_temp.as_user(uuid), pg_temp.expect_rows(text, int), pg_temp.expect_no_privilege(text)
-  TO authenticated;
+  TO anon, authenticated;
 
 -- Owner and admin browser sessions still update providers.
 SELECT pg_temp.as_user('00000000-0000-0000-0000-000000001069');
@@ -114,6 +117,12 @@ SELECT pg_temp.expect_rows($$UPDATE public.providers SET provider_name = 'Admin 
                              WHERE provider_id = '10000000-0000-0000-0000-000000001069'$$, 1);
 
 -- TRUNCATE ignores RLS; it is now refused outright.
+SELECT pg_temp.expect_no_privilege('TRUNCATE public.providers CASCADE');
+SELECT pg_temp.expect_no_privilege('TRUNCATE public.food_providers');
+SELECT pg_temp.expect_no_privilege('TRUNCATE public.store_providers');
+SELECT pg_temp.expect_no_privilege('TRUNCATE public.ummah_providers');
+RESET role;
+SET LOCAL role anon;
 SELECT pg_temp.expect_no_privilege('TRUNCATE public.providers CASCADE');
 SELECT pg_temp.expect_no_privilege('TRUNCATE public.food_providers');
 SELECT pg_temp.expect_no_privilege('TRUNCATE public.store_providers');

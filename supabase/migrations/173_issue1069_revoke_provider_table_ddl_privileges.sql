@@ -14,7 +14,7 @@ SET LOCAL lock_timeout = '5s';
 
 REVOKE TRUNCATE, TRIGGER, REFERENCES
   ON public.providers, public.food_providers, public.store_providers, public.ummah_providers
-  FROM anon, authenticated;
+  FROM anon, authenticated, PUBLIC;
 
 -- REVOKE silently skips grants made by another grantor; fail instead of reporting success.
 DO $$
