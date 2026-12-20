@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+// The viewer's own confirmations come from a query that can resolve AFTER the modal opened (for example right after
+// login). These tests use the REAL useMyBadgeConfirmations hook with a controllable supabase read, never a fixed value.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { render } from '../../utils/test-utils';
+import { supabase } from '@/lib/supabase/client';
+import { EndorsableAmenityList } from '@/features/providers/components/EndorsableAmenityList';
+
+const { read, auth } = vi.hoisted(() => ({
+  read: { current: null as null | { resolve: (v: unknown) => void } },
+  auth: { value: {} as Record<string, unknown> },
+}));
+vi.mock('@/providers/auth-provider', async (orig) => ({
+  ...(await orig<typeof import('@/providers/auth-provider')>()),
+  useAuth: () => auth.value,
+}));
+vi.mock('@/features/auth/components/LoginModal', () => ({ LoginModal: () => null }));
+
+const OLD = '2020-01-01T00:00:00Z';
+const PID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
+const icon = <svg />;
+const badges = [
+  {
+    id: 'b1',
+    trust_level: 'SELF_DECLARED',
+    confirmation_count: 2,
+    badge_type: { badge_key: 'PRAYER_FRIENDLY' },
+  },
+];
+const ui = () => (
+  <EndorsableAmenityList
+    badges={badges}
+    items={[{ label: 'Prayer space', icon, badgeKey: 'PRAYER_FRIENDLY' }]}
+    ownerIds={['owner']}
+    providerId={PID}
+  />
+);
+const ok = (data: unknown) => new Response(JSON.stringify({ data, error: null }));
+let fetchMock: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  localStorage.setItem('preferred-language', 'en');
+  auth.value = {
+    user: { id: 'viewer', email_confirmed_at: OLD, created_at: OLD },
+    isLoading: false,
+  };
+  read.current = null;
+  // test-utils already mocks the client module; point its `from` at a read we can resolve by hand.
+  vi.mocked(supabase.from).mockImplementation((() => ({
+    select: () => ({
+      in: () => ({
+        eq: () =>
+          new Promise((resolve) => {
+            read.current = { resolve };
+          }),
+      }),
+    }),
+  })) as never);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  fetchMock = vi.spyOn(globalThis, 'fetch');
+});
+afterEach(() => vi.restoreAllMocks());
+
+const openModal = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm: Prayer space' }));
+  return screen.findByRole('dialog');
+};
+const resolveRead = async (
+  rows: Array<{ provider_badge_id: string }> | null,
+  error: unknown = null,
+) => {
+  await waitFor(() => expect(read.current).not.toBeNull());
+  read.current!.resolve({ data: rows, error });
+};
+
+describe('the modal when the viewer’s confirmations arrive late', () => {
+  it('cannot be confirmed or removed until the read has resolved', async () => {
+    render(ui());
+    const dialog = await openModal();
+    const action = within(dialog).getByRole('button', { name: /Confirm$|Remove my confirmation/ });
+    expect(action).toBeDisabled();
+    fireEvent.click(action);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('never revokes by mistake: opened as "Confirm", the read then says you did confirm, the button becomes Remove and removes', async () => {
+    fetchMock.mockResolvedValue(
+      ok({ id: 'b1', trust_level: 'SELF_DECLARED', confirmed: false, confirmation_count: 1 }),
+    );
+    render(ui());
+    const dialog = await openModal();
+    expect(within(dialog).getByText('Are you sure you want to confirm this?')).toBeInTheDocument();
+    await resolveRead([{ provider_badge_id: 'b1' }]);
+    const remove = await within(dialog).findByRole('button', { name: 'Remove my confirmation' });
+    await waitFor(() => expect(remove).toBeEnabled());
+    // The text and the action now say the same thing.
+    expect(within(dialog).getByText('You confirmed this')).toBeInTheDocument();
+    fireEvent.click(remove);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/badges/b1/revoke',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('confirms when the read says you did not', async () => {
+    fetchMock.mockResolvedValue(
+      ok({ id: 'b1', trust_level: 'SELF_DECLARED', confirmed: true, confirmation_count: 3 }),
+    );
+    render(ui());
+    const dialog = await openModal();
+    await resolveRead([]);
+    const confirm = await within(dialog).findByRole('button', { name: 'Confirm' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/api/providers/${PID}/badges/confirm`,
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('shows an error with Retry when the read fails, and never defaults to "Confirm"', async () => {
+    render(ui());
+    const dialog = await openModal();
+    await resolveRead(null, { code: 'x', message: 'boom' });
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Could not check whether you already confirmed this.');
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
