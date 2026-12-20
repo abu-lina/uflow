@@ -18,6 +18,31 @@ BEGIN;
 
 -- #1152 eligibility guard and claim recount, so endorsements below behave as on UAT and prod.
 \ir ../../supabase/migrations/171_issue1152_endorse_eligibility_and_claim_recount.sql
+-- AC6: every policy that grants SELECT on badge_confirmations is for authenticated and limited to the caller's rows.
+-- Catches a later policy the behaviour checks below do not model (another name, an ALL policy, a TO anon policy).
+CREATE FUNCTION pg_temp.check_select_policies(p_label text) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE bad text;
+BEGIN
+  SELECT string_agg(format('%s (%s, %s, %s)', policyname, cmd, roles, qual), '; ') INTO bad FROM pg_policies
+   WHERE schemaname = 'public' AND tablename = 'badge_confirmations' AND cmd IN ('SELECT', 'ALL')
+     AND (roles <> '{authenticated}' OR qual IS DISTINCT FROM '(user_id = ( SELECT auth.uid() AS uid))');
+  IF bad IS NOT NULL THEN
+    RAISE EXCEPTION '#1175 check failed (%): badge_confirmations SELECT open beyond own rows: %', p_label, bad;
+  END IF;
+END $f$;
+
+-- On a DB migrated past 174 (CI), check before re-applying it: re-running 174 would hide a later migration that
+-- rewrote its policy in place. The shared local DB may not have 174 yet; then only the post-apply check runs.
+SELECT EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '174') AS has_174 \gset
+\if :has_174
+  SELECT pg_temp.check_select_policies('migrated DB');
+\endif
+
+-- Migration 174 under test; hand-applied on UAT and prod, so a re-run must not error. 169 is re-run by the 1150
+-- test and stops on unknown badge_confirmations policies, so it must accept the one 174 creates.
+\ir ../../supabase/migrations/174_issue1175_badge_confirmations_own_rows.sql
+\ir ../../supabase/migrations/174_issue1175_badge_confirmations_own_rows.sql
+\ir ../../supabase/migrations/169_issue1150_badge_confirmation_count.sql
 
 -- u1 listing creator, u2 and u3 endorsers with stored confirmations, u4 endorses and withdraws. Ids end in 1175.
 INSERT INTO auth.users (id, email, raw_user_meta_data)
@@ -75,8 +100,20 @@ BEGIN
   END IF;
 END $f$;
 
-GRANT EXECUTE ON FUNCTION pg_temp.as_user(uuid), pg_temp.as_anon(), pg_temp.n(text), pg_temp.expect(text, bigint, text)
-  TO anon, authenticated, service_role;
+-- Rows touched by a write (RLS hides rows from DELETE, so a rejected delete touches 0 rows).
+CREATE FUNCTION pg_temp.expect_rows(p_sql text, p_rows int, p_what text) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE v int;
+BEGIN
+  EXECUTE p_sql;
+  GET DIAGNOSTICS v = ROW_COUNT;
+  IF v <> p_rows THEN
+    RAISE EXCEPTION '#1175 check failed: % : expected % row(s), got % (as %): %', p_what, p_rows, v,
+      current_setting('request.jwt.claims', true), p_sql;
+  END IF;
+END $f$;
+
+GRANT EXECUTE ON FUNCTION pg_temp.as_user(uuid), pg_temp.as_anon(), pg_temp.n(text), pg_temp.expect(text, bigint, text),
+  pg_temp.expect_rows(text, int, text) TO anon, authenticated, service_role;
 
 DO $$
 DECLARE
@@ -119,11 +156,11 @@ BEGIN
   PERFORM pg_temp.expect(format('SELECT 1 FROM public.badge_confirmations WHERE user_id = %L', v_u4), 1,
     'u4 sees own new row');
   -- Write paths unchanged: nobody withdraws another user's confirmation.
-  PERFORM pg_temp.expect(format(
-    'WITH d AS (DELETE FROM public.badge_confirmations WHERE provider_badge_id = %L AND user_id = %L RETURNING id) SELECT * FROM d',
+  PERFORM pg_temp.expect_rows(format(
+    'DELETE FROM public.badge_confirmations WHERE provider_badge_id = %L AND user_id = %L RETURNING id',
     v_badge, v_u3), 0, 'u4 deletes u3 row');
-  PERFORM pg_temp.expect(format(
-    'WITH d AS (DELETE FROM public.badge_confirmations WHERE provider_badge_id = %L AND user_id = %L RETURNING id) SELECT * FROM d',
+  PERFORM pg_temp.expect_rows(format(
+    'DELETE FROM public.badge_confirmations WHERE provider_badge_id = %L AND user_id = %L RETURNING id',
     v_badge, v_u4), 1, 'u4 withdraws own row');
   PERFORM pg_temp.expect(format(v_count, 2), 1, 'count after withdraw');
 
@@ -135,18 +172,7 @@ BEGIN
   RAISE NOTICE '#1175 read checks: all passed';
 END $$;
 
--- AC6: every policy that grants SELECT on badge_confirmations is for authenticated and limited to the caller's rows.
--- Catches a later policy the behaviour checks above did not model (another name, an ALL policy, a TO anon policy).
-DO $$
-DECLARE bad text;
-BEGIN
-  SELECT string_agg(format('%s (%s, %s, %s)', policyname, cmd, roles, qual), '; ') INTO bad FROM pg_policies
-   WHERE schemaname = 'public' AND tablename = 'badge_confirmations' AND cmd IN ('SELECT', 'ALL')
-     AND (roles <> '{authenticated}' OR qual IS DISTINCT FROM '(user_id = ( SELECT auth.uid() AS uid))');
-  IF bad IS NOT NULL THEN
-    RAISE EXCEPTION '#1175 check failed: badge_confirmations SELECT open beyond own rows: %', bad;
-  END IF;
-  RAISE NOTICE '#1175 policy check: passed';
-END $$;
+-- AC6, after re-applying 174.
+SELECT pg_temp.check_select_policies('after 174');
 
 ROLLBACK;
