@@ -156,3 +156,144 @@ describe('Modal — Gap 8: exit animation / delayed unmount', () => {
     expect(() => unmount()).not.toThrow();
   });
 });
+
+// Guards for #1152: a modal that mounts closed and opens later renders its dialog one render after isOpen flips.
+describe('Modal — opening after mount (focus trap and background must start with the content)', () => {
+  const Harness = ({ open, extra }: { open: boolean; extra?: React.ReactNode }) => (
+    <div>
+      <button data-testid="trigger">Open</button>
+      <Modal isOpen={open} title="Later" onClose={() => {}}>
+        <button data-testid="inside">Inside</button>
+      </Modal>
+      {extra}
+    </div>
+  );
+
+  it('moves focus into the dialog and hides the background after rendering closed, then open', async () => {
+    const sibling = document.createElement('div');
+    document.body.appendChild(sibling);
+    const { rerender } = render(<Harness open={false} />);
+    const trigger = screen.getByTestId('trigger');
+    trigger.focus();
+    rerender(<Harness open={true} />);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('inside')));
+    expect(sibling.getAttribute('aria-hidden')).toBe('true');
+    sibling.remove();
+  });
+
+  it('restores the background and the focus when it closes again', async () => {
+    const sibling = document.createElement('div');
+    document.body.appendChild(sibling);
+    const { rerender } = render(<Harness open={false} />);
+    const trigger = screen.getByTestId('trigger');
+    trigger.focus();
+    rerender(<Harness open={true} />);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('inside')));
+    rerender(<Harness open={false} />);
+    expect(sibling.hasAttribute('aria-hidden')).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    sibling.remove();
+  });
+
+  it('restores the background when it unmounts while open', async () => {
+    const sibling = document.createElement('div');
+    document.body.appendChild(sibling);
+    const { rerender, unmount } = render(<Harness open={false} />);
+    rerender(<Harness open={true} />);
+    await waitFor(() => expect(sibling.getAttribute('aria-hidden')).toBe('true'));
+    unmount();
+    expect(sibling.hasAttribute('aria-hidden')).toBe(false);
+    sibling.remove();
+  });
+
+  it.each([
+    ['outer then inner', 'outer-first'],
+    ['inner then outer', 'inner-first'],
+  ])('nested modals opened after mount leave nothing hidden when closed %s', async (_n, order) => {
+    const sibling = document.createElement('div');
+    document.body.appendChild(sibling);
+    const Stack = ({ outer, inner }: { outer: boolean; inner: boolean }) => (
+      <div>
+        <Modal isOpen={outer} title="Outer" onClose={() => {}}>
+          <button>outer-btn</button>
+          <Modal isOpen={inner} title="Inner" onClose={() => {}}>
+            <button>inner-btn</button>
+          </Modal>
+        </Modal>
+      </div>
+    );
+    const { rerender } = render(<Stack inner={false} outer={false} />);
+    rerender(<Stack inner={false} outer />);
+    await waitFor(() => expect(sibling.getAttribute('aria-hidden')).toBe('true'));
+    rerender(<Stack inner outer />);
+    await waitFor(() => expect(screen.getByText('inner-btn')).toBeInTheDocument());
+    if (order === 'outer-first') {
+      rerender(<Stack inner outer={false} />);
+      rerender(<Stack inner={false} outer={false} />);
+    } else {
+      rerender(<Stack inner={false} outer />);
+      expect(sibling.getAttribute('aria-hidden')).toBe('true');
+      rerender(<Stack inner={false} outer={false} />);
+    }
+    expect(sibling.hasAttribute('aria-hidden')).toBe(false);
+    sibling.remove();
+  });
+
+  it('gives the dialog tabindex -1 so a modal without a focusable child can still take focus', async () => {
+    const { rerender } = render(
+      <Modal isOpen={false} title="Plain" onClose={() => {}}>
+        <p>Just text</p>
+      </Modal>,
+    );
+    rerender(
+      <Modal isOpen title="Plain" onClose={() => {}}>
+        <p>Just text</p>
+      </Modal>,
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAttribute('tabindex', '-1');
+    await waitFor(() => expect(document.activeElement).toBe(dialog));
+  });
+});
+
+describe('Modal — Escape keydown', () => {
+  const press = (target: Element) => fireEvent.keyDown(target, { key: 'Escape' });
+
+  it('is stopped inside an open dialog, so a page-level handler never sees it, and not outside', () => {
+    const pageHandler = vi.fn();
+    window.addEventListener('keydown', pageHandler);
+    try {
+      renderModal();
+      press(screen.getByTestId('inside-btn-1'));
+      expect(pageHandler).not.toHaveBeenCalled();
+      press(screen.getByTestId('trigger'));
+      expect(pageHandler).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('keydown', pageHandler);
+    }
+  });
+
+  it('is NOT swallowed once the modal is closing, so a quick second Escape reaches the page behind it', async () => {
+    const pageHandler = vi.fn();
+    window.addEventListener('keydown', pageHandler);
+    try {
+      const { rerender } = renderModal();
+      const inside = screen.getByTestId('inside-btn-1');
+      rerender(
+        <div>
+          <button data-testid="trigger">Open</button>
+          <Modal isOpen={false} title="Test modal" onClose={() => {}}>
+            <button data-testid="inside-btn-1">First</button>
+            <button data-testid="inside-btn-2">Last</button>
+          </Modal>
+        </div>,
+      );
+      // The dialog is still in the DOM for its 300ms exit; the keydown target is still inside it.
+      expect(screen.queryByTestId('inside-btn-1')).toBeInTheDocument();
+      press(screen.getByTestId('inside-btn-1') ?? inside);
+      expect(pageHandler).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('keydown', pageHandler);
+    }
+  });
+});
