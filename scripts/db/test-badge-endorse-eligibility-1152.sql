@@ -427,6 +427,34 @@ BEGIN
   RAISE NOTICE '#1152 untick trigger checks: all passed';
 END $$;
 
+-- Drift guard: the five endorsable keys, badge_types.provider_column_name (read by the confirm route) and the columns
+-- the 172 trigger watches must agree. src/__tests__/lib/endorsable-drift.test.ts holds the code side of the same list.
+DO $$
+DECLARE
+  r record;
+  v_src text := pg_get_functiondef('public.remove_badges_on_amenity_untick()'::regprocedure);
+  v_trg text := pg_get_triggerdef((SELECT oid FROM pg_trigger WHERE tgname = 'trigger_remove_badges_on_amenity_untick'));
+BEGIN
+  PERFORM pg_temp.as_postgres();
+  FOR r IN SELECT * FROM (VALUES ('PRAYER_FRIENDLY', 'has_prayer_space'), ('HAS_PARKING', 'has_parking'),
+                                 ('FAMILY_FRIENDLY', 'family_friendly'), ('WOMEN_FRIENDLY', 'women_friendly'),
+                                 ('CHILDREN_FRIENDLY', 'children_friendly')) v(badge_key, col) LOOP
+    IF NOT EXISTS (SELECT 1 FROM public.badge_types WHERE badge_key = r.badge_key AND provider_column_name = r.col AND is_active) THEN
+      RAISE EXCEPTION '#1152 drift: badge_types % is not mapped to %', r.badge_key, r.col;
+    END IF;
+    IF position(format('bt.provider_column_name = %L', r.col) IN v_src) = 0 THEN
+      RAISE EXCEPTION '#1152 drift: the untick function does not handle %', r.col;
+    END IF;
+    IF position(lower(format('old.%s IS TRUE', r.col)) IN lower(v_trg)) = 0 OR position(r.col IN split_part(v_trg, ' ON ', 1)) = 0 THEN
+      RAISE EXCEPTION '#1152 drift: the untick trigger does not watch %', r.col;
+    END IF;
+  END LOOP;
+  IF (length(v_src) - length(replace(v_src, 'bt.provider_column_name = ', ''))) / length('bt.provider_column_name = ') <> 5 THEN
+    RAISE EXCEPTION '#1152 drift: the untick function handles a column that is not one of the five';
+  END IF;
+  RAISE NOTICE '#1152 drift guard: all passed';
+END $$;
+
 -- Deleting auth users: the endorser's row cascades and the count follows; the creator is SET NULL.
 SET LOCAL role postgres;
 DELETE FROM auth.users WHERE id = pg_temp.u(8);
