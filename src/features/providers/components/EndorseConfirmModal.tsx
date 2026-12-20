@@ -52,6 +52,9 @@ export function EndorseConfirmModal({
   const reasonId = useId();
   const alertRef = useRef<HTMLDivElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const hadAlert = useRef(false);
+  const refocusAction = useRef(false);
 
   const blocked = !isConfirmed && !eligibility.ok;
   const loadFailed = status === 'error';
@@ -60,7 +63,21 @@ export function EndorseConfirmModal({
   // The focused button stops being usable while busy; after a failure put focus where the news is, inside the modal.
   useEffect(() => {
     if (showAlert) (retryRef.current ?? alertRef.current)?.focus();
+    // The alert went away (a retry is running or worked): its button is gone and focus would fall to <body>.
+    else if (hadAlert.current) refocusAction.current = true;
+    hadAlert.current = showAlert;
   }, [showAlert, errorCode]);
+  // ...so hand focus to the action as soon as it is usable again (it stays disabled while the retry runs).
+  useEffect(() => {
+    const action = actionRef.current;
+    if (!refocusAction.current || !action || action.disabled) return;
+    if (document.activeElement && document.activeElement !== document.body) {
+      refocusAction.current = false; // the user already moved focus somewhere in the dialog
+      return;
+    }
+    action.focus();
+    refocusAction.current = false;
+  }, [status, showAlert, blocked]);
   const reasonKey =
     !eligibility.ok &&
     (eligibility.reason === 'EMAIL_NOT_VERIFIED' ? 'badgeTrust.needsEmail' : 'badgeTrust.needsAge');
@@ -75,9 +92,15 @@ export function EndorseConfirmModal({
           {itemLabel}
         </h2>
         <p className="mt-1 text-sm text-text-secondary">{levelLabel}</p>
-        <p className="mt-4 text-base text-content">
+        {/* Polite live region: the text changes from "Are you sure" to "You confirmed this" when the read arrives. */}
+        <p aria-live="polite" className="mt-4 text-base text-content">
           {isConfirmed ? t('badgeTrust.confirmed') : t('badgeTrust.confirmQuestion')}
         </p>
+        {status === 'loading' && (
+          <p className="mt-2 text-sm text-text-secondary" role="status">
+            {t('badgeTrust.loadingConfirmations')}
+          </p>
+        )}
         {blocked && reasonKey && (
           <p className="mt-2 text-sm text-text-secondary" id={reasonId}>
             {t(reasonKey)}
@@ -122,6 +145,7 @@ export function EndorseConfirmModal({
           </Button>
           {/* aria-disabled, not disabled, while busy: a disabled button drops keyboard focus out of the modal. */}
           <Button
+            ref={actionRef}
             aria-busy={busy}
             aria-describedby={blocked ? reasonId : undefined}
             aria-disabled={busy || undefined}

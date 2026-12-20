@@ -1151,6 +1151,7 @@ export const ar = {
     errIneligible: 'لا يمكن لحسابك تأكيد الشارات بعد.',
     errGeneric: 'حدث خطأ ما.',
     errConfirmationsLoad: 'تعذر التحقق مما إذا كنت قد أكدت هذا من قبل.',
+    loadingConfirmations: 'جارٍ التحقق من تأكيداتك…',
     confirmQuestion: 'هل أنت متأكد أنك تريد تأكيد هذا؟',
     confirmAction: 'تأكيد',
     removeConfirmation: 'إزالة تأكيدي',

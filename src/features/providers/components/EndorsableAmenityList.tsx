@@ -142,11 +142,20 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
     : true;
   const confirmationsStatus: 'ready' | 'loading' | 'error' = activeBadgeKnown
     ? 'ready'
-    : mine.isLoading
+    : mine.isLoading || (mine.isError && mine.isFetching)
       ? 'loading'
       : mine.isError
         ? 'error'
         : 'ready';
+
+  // The snapshot is for the fade-out only, so it must hold what was on screen at close, not what was true at open.
+  const liveConfirmed = activeKey ? viewOf(activeKey).confirmed : null;
+  useEffect(() => {
+    if (liveConfirmed === null) return;
+    setShown((prev) =>
+      prev && prev.confirmed !== liveConfirmed ? { ...prev, confirmed: liveConfirmed } : prev,
+    );
+  }, [liveConfirmed]);
 
   const close = useCallback(() => {
     if (inFlight.current) return;

@@ -1170,6 +1170,7 @@ export const tr = {
     errIneligible: 'Hesabın henüz rozet onaylayamaz.',
     errGeneric: 'Bir şeyler ters gitti.',
     errConfirmationsLoad: 'Bunu daha önce onaylayıp onaylamadığın kontrol edilemedi.',
+    loadingConfirmations: 'Onayların kontrol ediliyor…',
     confirmQuestion: 'Bunu onaylamak istediğinden emin misin?',
     confirmAction: 'Onayla',
     removeConfirmation: 'Onayımı kaldır',

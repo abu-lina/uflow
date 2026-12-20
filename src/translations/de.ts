@@ -1184,6 +1184,7 @@ export const de = {
     errIneligible: 'Dein Konto kann noch keine Badges bestätigen.',
     errGeneric: 'Etwas ist schiefgelaufen.',
     errConfirmationsLoad: 'Konnte nicht prüfen, ob du das schon bestätigt hast.',
+    loadingConfirmations: 'Prüfe deine Bestätigungen…',
     confirmQuestion: 'Bist du sicher, dass du das bestätigen möchtest?',
     confirmAction: 'Bestätigen',
     removeConfirmation: 'Meine Bestätigung entfernen',

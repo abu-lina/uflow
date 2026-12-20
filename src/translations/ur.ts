@@ -1171,6 +1171,7 @@ export const ur = {
     errIneligible: 'آپ کا اکاؤنٹ ابھی بیج کی تصدیق نہیں کر سکتا۔',
     errGeneric: 'کچھ غلط ہو گیا۔',
     errConfirmationsLoad: 'یہ جانچنا ممکن نہ ہوا کہ آپ نے پہلے اس کی تصدیق کی ہے یا نہیں۔',
+    loadingConfirmations: 'آپ کی تصدیقات جانچی جا رہی ہیں…',
     confirmQuestion: 'کیا آپ واقعی اس کی تصدیق کرنا چاہتے ہیں؟',
     confirmAction: 'تصدیق کریں',
     removeConfirmation: 'میری تصدیق ہٹائیں',
