@@ -66,10 +66,12 @@ export function Modal({ isOpen, onClose, children, title }: ModalProps) {
         isAnimating ? 'opacity-100' : 'opacity-0'
       }`}
       role="dialog"
+      tabIndex={-1}
       // Escape closes this modal (on keyup, below). Without this the keydown also reaches page-level Escape handlers, so a
       // modal opened over another dialog would close the one underneath as well.
+      // Only while open: during the 300ms exit the dialog is still in the DOM, and a quick second Escape belongs to the page behind.
       onKeyDown={(e) => {
-        if (e.key === 'Escape') e.stopPropagation();
+        if (e.key === 'Escape' && isOpen) e.stopPropagation();
       }}
       // Gap 5: track mousedown origin for drag-close prevention
       onMouseDown={(e) => {
