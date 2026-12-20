@@ -12,19 +12,74 @@ const locales = { en, de, ar, tr, ur, ps } as unknown as Record<
 >;
 
 describe('badgeTrust copy (round 5 rules)', () => {
-  it.each(Object.keys(locales))('%s: keeps the placeholders the code fills in', (loc) => {
-    const c = locales[loc].badgeTrust;
-    expect(c.confirmControl).toContain('{{item}}');
-    expect(c.confirmBody).toContain('{{provider}}');
-    expect(c.confirmationsOne).toContain('{{count}}');
-    expect(c.confirmationsOther).toContain('{{count}}');
+  const placeholders = (text: string) => (text.match(/\{\{\w+\}\}/g) ?? []).sort();
+  const withPlaceholders = Object.entries(en.badgeTrust as Record<string, string>).filter(
+    ([, v]) => placeholders(v).length > 0,
+  );
+
+  it('there are placeholder keys to check (the list is derived from en, not typed by hand)', () => {
+    expect(withPlaceholders.map(([k]) => k)).toEqual(
+      expect.arrayContaining([
+        'confirmControl',
+        'confirmBody',
+        'confirmationsOne',
+        'confirmationsOther',
+      ]),
+    );
   });
 
-  it.each(Object.keys(locales))('%s: no user-visible string says "badge"', (loc) => {
-    for (const [key, value] of Object.entries(locales[loc].badgeTrust)) {
-      expect(value, `${loc}.${key}`).not.toMatch(/badge/i);
+  it.each(Object.keys(locales))(
+    '%s: every key with a placeholder in en has exactly the same placeholders',
+    (loc) => {
+      const c = locales[loc].badgeTrust;
+      for (const [key, enValue] of withPlaceholders) {
+        expect(placeholders(c[key]), `${loc}.${key}`).toEqual(placeholders(enValue));
+      }
+    },
+  );
+
+  it.each(Object.keys(locales))('%s: no key without a placeholder in en gains one', (loc) => {
+    const c = locales[loc].badgeTrust;
+    for (const [key, value] of Object.entries(en.badgeTrust as Record<string, string>)) {
+      if (placeholders(value).length === 0)
+        expect(placeholders(c[key]), `${loc}.${key}`).toEqual([]);
     }
   });
+
+  it('the rate-limit sentence does not repeat the "Try again" button label', () => {
+    expect(en.badgeTrust.errRateLimited).not.toMatch(/try again/i);
+    expect(de.badgeTrust.errRateLimited).not.toMatch(/erneut|nochmal/i);
+  });
+
+  // The word "badge" and its local equivalents, in every locale (a Latin-only check misses ar, ur and ps).
+  const FORBIDDEN_WORDS = /badge|rozet|شارة|بیج|بادج|نښان/i;
+  // The old "self-declared" wording per locale (from the first version of this feature).
+  const OLD_SELF_DECLARED = [
+    'Self-declared',
+    'Selbst angegeben',
+    'مُعلَن ذاتيًا',
+    'Kendi beyanı',
+    'خود اعلان کردہ',
+    'پخپله اعلان شوی',
+  ];
+
+  it.each(Object.keys(locales))(
+    '%s: no user-visible string says "badge" or its local equivalent',
+    (loc) => {
+      for (const [key, value] of Object.entries(locales[loc].badgeTrust)) {
+        expect(value, `${loc}.${key}`).not.toMatch(FORBIDDEN_WORDS);
+      }
+    },
+  );
+
+  it.each(Object.keys(locales))(
+    '%s: nothing still says "self-declared" in any locale\'s wording',
+    (loc) => {
+      for (const [key, value] of Object.entries(locales[loc].badgeTrust)) {
+        for (const old of OLD_SELF_DECLARED) expect(value, `${loc}.${key}`).not.toContain(old);
+      }
+    },
+  );
 
   it.each(Object.keys(locales))('%s: no hard-coded threshold of 5', (loc) => {
     for (const [key, value] of Object.entries(locales[loc].badgeTrust)) {

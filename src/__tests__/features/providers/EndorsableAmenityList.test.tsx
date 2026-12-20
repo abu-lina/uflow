@@ -280,7 +280,7 @@ describe('ineligible and failing', () => {
   it.each([
     ['OWNER_CANNOT_ENDORSE', 'You cannot confirm your own listing.', false],
     ['INELIGIBLE_ACCOUNT', 'Your account cannot confirm yet.', false],
-    ['RATE_LIMITED', 'That was too fast. Try again in a minute.', true],
+    ['RATE_LIMITED', 'That was too fast. Please wait a minute.', true],
     ['UNKNOWN', 'Something went wrong.', true],
     ['PROVIDER_NOT_AVAILABLE', 'Something went wrong.', false],
   ])('shows a mapped alert for %s, no change behind it, retry=%s', async (code, text, retry) => {
@@ -725,5 +725,95 @@ describe('copy and accessibility of the round-5 wording', () => {
     );
     await screen.findByText('Prayer space');
     expect(screen.queryByText(legend)).toBeNull();
+  });
+});
+
+describe('round 6: blocked states, naming and bidi', () => {
+  const INVITE = /Have you experienced this at/;
+
+  it.each([
+    [{ email_confirmed_at: null }, 'Verify your email address first.'],
+    [
+      { created_at: new Date().toISOString() },
+      'You can confirm once your account is 7 days old. This stops fake confirmations.',
+    ],
+  ])('a blocked account sees only the reason, not the invitation (%j)', async (over, reason) => {
+    auth.value = signedIn(over);
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(reason)).toBeInTheDocument();
+    expect(dialog.textContent).not.toMatch(INVITE);
+    expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  });
+
+  it.each(['OWNER_CANNOT_ENDORSE', 'INELIGIBLE_ACCOUNT'])(
+    'after the server says %s the invitation is gone and Confirm is off',
+    async (code) => {
+      auth.value = signedIn();
+      fetchMock.mockResolvedValue(fail(code));
+      render(ui());
+      fireEvent.click(await plus('Prayer space'));
+      fireEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+      );
+      const alert = await screen.findByRole('alert');
+      const dialog = screen.getByRole('dialog');
+      expect(alert).toBeInTheDocument();
+      expect(dialog.textContent).not.toMatch(INVITE);
+      expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    },
+  );
+
+  it('keeps the invitation when the error can be retried', async () => {
+    auth.value = signedIn();
+    fetchMock.mockResolvedValue(fail('UNKNOWN', 500));
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+    );
+    await screen.findByRole('alert');
+    expect(screen.getByRole('dialog').textContent).toMatch(INVITE);
+  });
+
+  it('shows "Try again" once for a rate limit: the sentence asks to wait, the button retries', async () => {
+    auth.value = signedIn();
+    fetchMock.mockResolvedValue(fail('RATE_LIMITED', 429));
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+    );
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('That was too fast. Please wait a minute.')).toBeInTheDocument();
+    expect((alert.textContent ?? '').replace('Try again', '')).not.toMatch(/try again/i);
+  });
+
+  it('names the check with aria-labelledby only: no second, dead aria-label', async () => {
+    auth.value = signedIn();
+    render(ui());
+    const control = await plus('Prayer space');
+    expect(control).toHaveAttribute('aria-labelledby');
+    expect(control).not.toHaveAttribute('aria-label');
+  });
+
+  it('hides the helper spans that feed the name from browse mode, so the row is read once', async () => {
+    auth.value = signedIn();
+    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 3)] }));
+    const control = await plus('Prayer space');
+    for (const id of (control.getAttribute('aria-labelledby') ?? '').split(' ')) {
+      expect(document.getElementById(id)).toHaveAttribute('aria-hidden', 'true');
+    }
+    expect(control).toHaveAccessibleName(/Confirm: Prayer space.*3 confirmations/);
+  });
+
+  it('isolates the item and provider names in the dialog (bdi), so right-to-left text does not reorder', async () => {
+    auth.value = signedIn();
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    const dialog = await screen.findByRole('dialog');
+    const isolated = Array.from(dialog.querySelectorAll('bdi')).map((b) => b.textContent);
+    expect(isolated).toEqual(expect.arrayContaining(['Prayer space', 'Test Bakery']));
   });
 });
