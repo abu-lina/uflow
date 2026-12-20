@@ -1325,7 +1325,7 @@ export const ps = {
       communityServiceAlt: 'د ټولنې خدمت',
       ariaProviderDetails: 'د وړاندې کوونکي جزییات',
       ariaProviderDetailsLoaded: 'د وړاندې کوونکي جزییات پورته شول',
-      detailsRegion: 'جزئیات',
+      detailsRegion: 'جزییات',
       previousImage: 'مخکینی انځور',
       nextImage: 'راتلونکی انځور',
       selectImage: '{{index}} انځور وټاکئ',

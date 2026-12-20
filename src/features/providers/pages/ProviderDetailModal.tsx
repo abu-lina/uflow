@@ -360,9 +360,24 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
   // #1172: the right column is the card's only scroller. Focus usually sits in the left column
   // (the focus trap's first target), where these keys would scroll nothing, so pass them on.
   const rightColumnRef = useRef<HTMLDivElement>(null);
-  const handleScrollKeys = (e: React.KeyboardEvent) => {
+  const handleScrollKeys = (e: React.KeyboardEvent<HTMLElement>) => {
     const column = rightColumnRef.current;
-    if (!column || column.contains(e.target as Node) || e.altKey || e.ctrlKey || e.metaKey) return;
+    const target = e.target as HTMLElement;
+    if (
+      !column ||
+      e.defaultPrevented ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      // Real DOM, not the React tree: keys from portal dialogs (admin menus, confirmations)
+      // bubble through React into this handler; their nearest dialog is not this section.
+      target.closest('[role="dialog"], [aria-modal="true"]') !== e.currentTarget ||
+      target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') ||
+      column.contains(target) ||
+      column.scrollHeight <= column.clientHeight
+    ) {
+      return;
+    }
     const page = column.clientHeight * 0.9;
     const top = {
       PageDown: column.scrollTop + page,
