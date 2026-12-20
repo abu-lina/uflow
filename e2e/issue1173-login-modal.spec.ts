@@ -83,15 +83,15 @@ async function openProvider(page: Page, size: { width: number; height: number })
 }
 
 // Signed out, the prayer-space check asks for a login.
+// Language-independent: the confirm controls are the only buttons announcing a dialog (aria-haspopup).
 async function openLoginFromConfirmControl(page: Page): Promise<Locator> {
-  await page
-    .getByRole('button', { name: /values|werte/i })
-    .first()
-    .click();
-  await page
-    .getByRole('button', { name: /prayer|gebet/i })
-    .first()
-    .click();
+  const control = page.locator('button[aria-haspopup="dialog"]').filter({ visible: true });
+  const sections = page.locator('button[aria-expanded="false"]:has(h3)').filter({ visible: true });
+  await expect(sections.first()).toBeVisible({ timeout: 15_000 });
+  for (let i = 0; i < 6 && (await control.count()) === 0; i += 1) {
+    await sections.first().click();
+  }
+  await control.first().click();
   const dialog = loginDialog(page);
   await expect(dialog).toBeVisible({ timeout: 15_000 });
   return dialog;
@@ -256,3 +256,149 @@ for (const name of [/^(login|anmelden)$/i, /^(register|registrieren)$/i]) {
     await expect(opener).toBeFocused();
   });
 }
+
+// Signed out, Save in the action bar asks for a login (review round 1).
+async function pressSave(page: Page) {
+  const byRole = page
+    .getByRole('button', { name: /^(save|speichern)$/i })
+    .filter({ visible: true });
+  const byText = page.getByText(/^(save|speichern)$/i).filter({ visible: true });
+  await ((await byRole.count()) ? byRole.first() : byText.first()).click();
+}
+
+for (const size of [DESKTOP, PHONES[1]]) {
+  test(`when I am signed out and press Save at ${size.width}px, the login window opens over the provider and Esc closes only it`, async ({
+    page,
+  }) => {
+    await openProvider(page, size);
+    // Wait for hydration: the Save handler only exists once React has attached.
+    await page.waitForLoadState('networkidle');
+    await pressSave(page);
+    const dialog = loginDialog(page);
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    expect(page.url()).toContain(`/p/${providerId}`);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    expect(page.url()).toContain(`/p/${providerId}`);
+    await expect(page.getByText(NAME).filter({ visible: true }).first()).toBeVisible();
+  });
+}
+
+test('on a 375x360 phone (keyboard open), the submit button can be scrolled into view and pressed', async ({
+  page,
+}) => {
+  await openProvider(page, { width: 375, height: 360 });
+  const dialog = await openLoginFromConfirmControl(page);
+  const card = await box(dialog.getByTestId('auth-dialog-card'));
+  expect(card.height).toBe(360);
+  const submit = dialog.locator('button[type="submit"]');
+  await submit.scrollIntoViewIfNeeded();
+  const b = await box(submit);
+  expect(b.y).toBeGreaterThanOrEqual(0);
+  expect(b.y + b.height).toBeLessThanOrEqual(360);
+  // Empty fields: the browser blocks the submit and points at the email field, proving the press landed.
+  await submit.click();
+  await expect(dialog.locator('input[type="email"]')).toBeFocused();
+});
+
+test('when I enter a wrong password, I see the error inline and can try again', async ({
+  page,
+}) => {
+  await openProvider(page, DESKTOP);
+  const dialog = await openLoginFromConfirmControl(page);
+  await dialog.locator('input[type="email"]').fill(TEST_EMAIL);
+  await dialog.locator('input[type="password"]').fill('definitely-wrong-password');
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog.getByRole('alert')).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.locator('button[type="submit"]')).toBeEnabled();
+
+  await logInThroughModal(dialog);
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+});
+
+test('when the network fails, I see a network error (not wrong credentials) and a retry signs me in', async ({
+  page,
+}) => {
+  await openProvider(page, DESKTOP);
+  const dialog = await openLoginFromConfirmControl(page);
+  let failed = false;
+  await page.route('**/api/check-email-exists', async (route) => {
+    if (failed) return route.continue();
+    failed = true;
+    return route.abort('internetdisconnected');
+  });
+  await logInThroughModal(dialog);
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(alert).toContainText(/connection|verbindung/i);
+  await expect(alert).not.toContainText(/invalid|ungültig/i);
+
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+});
+
+for (const lang of ['ar', 'de']) {
+  test(`at 375px in ${lang} the window fits: no sideways scroll, submit in view`, async ({
+    page,
+  }) => {
+    await page.addInitScript((l) => localStorage.setItem('preferred-language', l), lang);
+    await openProvider(page, PHONES[1]);
+    const dialog = await openLoginFromConfirmControl(page);
+    const card = dialog.getByTestId('auth-dialog-card');
+    const overflow = await card.evaluate((el) => {
+      const scroller = el.querySelector('[data-auth-scroll]') as HTMLElement;
+      return {
+        card: el.scrollWidth - el.clientWidth,
+        scroller: scroller.scrollWidth - scroller.clientWidth,
+      };
+    });
+    expect(overflow).toEqual({ card: 0, scroller: 0 });
+    const submit = await box(dialog.locator('button[type="submit"]'));
+    console.log(`[${lang} 375] submit y=${submit.y} bottom=${submit.y + submit.height}`);
+    expect(submit.y + submit.height).toBeLessThanOrEqual(PHONES[1].height);
+  });
+}
+
+// Sign-up opens only from the header (desktop widths); resize after opening to measure the smaller layouts.
+test('the sign-up window fits at 1280, 768 and 375: no sideways scroll, submit reachable', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/');
+  await page
+    .locator('header')
+    .getByRole('button', { name: /^(register|registrieren)$/i })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  for (const size of [DESKTOP, { width: 768, height: 800 }, PHONES[1]]) {
+    await page.setViewportSize(size);
+    const card = dialog.getByTestId('auth-dialog-card');
+    const c = await box(card);
+    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    const submit = dialog.locator('button[type="submit"]');
+    await submit.scrollIntoViewIfNeeded();
+    const s = await box(submit);
+    console.log(
+      `[signup ${size.width}] card ${c.width}x${c.height} submit bottom=${s.y + s.height}`,
+    );
+    expect(s.y + s.height).toBeLessThanOrEqual(size.height);
+  }
+});
+
+test('after a real login from the header, focus lands on the profile menu, not the page body', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/');
+  await page
+    .locator('header')
+    .getByRole('button', { name: /^(login|anmelden)$/i })
+    .click();
+  const dialog = loginDialog(page);
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  await logInThroughModal(dialog);
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByTestId('profile-menu-trigger')).toBeFocused({ timeout: 15_000 });
+});

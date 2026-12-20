@@ -56,10 +56,10 @@ beforeEach(() => {
 });
 
 describe('when a screen reader reads it, it is announced as a dialog and the page behind is not reachable', () => {
-  it('is a modal dialog named Login', async () => {
+  it('is a modal dialog named by its visible heading', async () => {
     const { dialog } = await openLogin();
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByRole('dialog', { name: 'navigation.login' })).toBe(dialog);
+    expect(screen.getByRole('dialog', { name: 'login.welcomeTitle' })).toBe(dialog);
   });
 
   it('hides the page behind from assistive technology while open', async () => {
@@ -135,14 +135,14 @@ describe('when I open it over the provider pop-up and press Esc, the provider po
     const opener = within(provider).getByRole('button', { name: 'open login' });
     opener.focus();
     fireEvent.click(opener);
-    const login = await screen.findByRole('dialog', { name: 'navigation.login' });
+    const login = await screen.findByRole('dialog', { name: 'login.welcomeTitle' });
     await waitFor(() => expect(login.contains(document.activeElement)).toBe(true));
 
     fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
     fireEvent.keyUp(document.activeElement as Element, { key: 'Escape' });
 
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'navigation.login' })).toBeNull(),
+      expect(screen.queryByRole('dialog', { name: 'login.welcomeTitle' })).toBeNull(),
     );
     expect(screen.getByRole('dialog', { name: 'provider' })).toBe(provider);
     expect(document.activeElement).toBe(opener);
@@ -175,5 +175,42 @@ describe('when I try wrong credentials or the network fails, I see an error and 
     const { dialog } = await openLogin();
     await act(() => submit(dialog));
     expect(within(dialog).getByRole('button', { name: 'login.loginButtonLoading' })).toBeDisabled();
+  });
+});
+
+describe('a network failure is not reported as wrong credentials (#1173 review)', () => {
+  it.each([
+    ['the email pre-check could not reach the server', { message: 'NETWORK_ERROR' }],
+    [
+      'Supabase could not be reached',
+      { name: 'AuthRetryableFetchError', message: 'Failed to fetch' },
+    ],
+  ])('%s: shows the network message, not invalid credentials, and retry works', async (_l, err) => {
+    mocks.signIn.mockResolvedValueOnce({ data: null, error: err });
+    mocks.signIn.mockResolvedValueOnce({ data: { user: { id: 'u1' } }, error: null });
+    const { dialog } = await openLogin();
+    await act(() => submit(dialog));
+    expect(await within(dialog).findByText('login.networkError')).toBeInTheDocument();
+    expect(within(dialog).queryByText('login.invalidCredentials')).toBeNull();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'login.loginButton' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+describe('fields help password managers and screen readers (#1173 review)', () => {
+  it('email and password fields carry autocomplete hints', async () => {
+    const { dialog } = await openLogin();
+    expect(emailInput(dialog)).toHaveAttribute('autocomplete', 'email');
+    expect(dialog.querySelector('input[type="password"]')).toHaveAttribute(
+      'autocomplete',
+      'current-password',
+    );
+  });
+
+  it('the show/hide password toggle has a name that follows its state', async () => {
+    const { dialog } = await openLogin();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'login.showPassword' }));
+    expect(within(dialog).getByRole('button', { name: 'login.hidePassword' })).toBeInTheDocument();
   });
 });
