@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -9,6 +9,7 @@ import { useLanguage } from '@/providers/LanguageProvider';
 
 /** A retry can only succeed for these; the rest are permanent for this account or item. */
 const RETRYABLE = new Set(['RATE_LIMITED', 'UNKNOWN']);
+// PROVIDER_NOT_AVAILABLE and BADGE_NOT_FOUND (a race with an admin edit) use the generic text and no retry: a retry cannot help.
 
 const ERROR_KEYS: Record<string, string> = {
   OWNER_CANNOT_ENDORSE: 'badgeTrust.errOwner',
@@ -44,6 +45,13 @@ export function EndorseConfirmModal({
 }: EndorseConfirmModalProps) {
   const { t } = useLanguage();
   const reasonId = useId();
+  const alertRef = useRef<HTMLDivElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
+
+  // The focused button stops being usable while busy; after a failure put focus where the news is, inside the modal.
+  useEffect(() => {
+    if (errorCode) (retryRef.current ?? alertRef.current)?.focus();
+  }, [errorCode]);
   const blocked = !isConfirmed && !eligibility.ok;
   const reasonKey =
     !eligibility.ok &&
@@ -58,50 +66,62 @@ export function EndorseConfirmModal({
         >
           {itemLabel}
         </h2>
-        <p className="mt-1 text-sm text-content-muted">{levelLabel}</p>
+        <p className="mt-1 text-sm text-text-secondary">{levelLabel}</p>
         <p className="mt-4 text-base text-content">
           {isConfirmed ? t('badgeTrust.confirmed') : t('badgeTrust.confirmQuestion')}
         </p>
         {blocked && reasonKey && (
-          <p className="mt-2 text-sm text-content-muted" id={reasonId}>
+          <p className="mt-2 text-sm text-text-secondary" id={reasonId}>
             {t(reasonKey)}
           </p>
         )}
         {errorCode && (
           <div
-            className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-danger"
+            ref={alertRef}
+            className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-danger-dark"
             role="alert"
+            tabIndex={-1}
           >
             <span>{t(ERROR_KEYS[errorCode] ?? 'badgeTrust.errGeneric')}</span>
             {RETRYABLE.has(errorCode) && (
-              <Button size="text" type="button" variant="link" onClick={onConfirm}>
+              <Button
+                ref={retryRef}
+                className="min-h-11 px-2"
+                size="text"
+                type="button"
+                variant="link"
+                onClick={onConfirm}
+              >
                 {t('badgeTrust.retry')}
               </Button>
             )}
           </div>
         )}
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {/* DOM order is the drawn order: Cancel, then Confirm (stacked on a phone, side by side from sm). */}
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
           <Button
-            className="w-full sm:w-auto"
-            disabled={busy}
+            aria-disabled={busy || undefined}
+            className="w-full aria-disabled:opacity-50 sm:w-auto"
             type="button"
             variant="cancel"
             onClick={onClose}
           >
             {t('common.cancel')}
           </Button>
+          {/* aria-disabled, not disabled, while busy: a disabled button drops keyboard focus out of the modal. */}
           <Button
             aria-busy={busy}
             aria-describedby={blocked ? reasonId : undefined}
-            className="w-full sm:w-auto"
+            aria-disabled={busy || undefined}
+            className={`w-full aria-disabled:opacity-50 sm:w-auto ${isConfirmed ? 'bg-danger-dark' : ''}`}
             disabled={blocked}
-            loading={busy}
-            loadingText={t('badgeTrust.saving')}
             type="button"
             variant={isConfirmed ? 'danger' : 'primary'}
-            onClick={onConfirm}
+            onClick={busy ? undefined : onConfirm}
           >
-            {t(isConfirmed ? 'badgeTrust.removeConfirmation' : 'badgeTrust.confirmAction')}
+            {busy
+              ? t('badgeTrust.saving')
+              : t(isConfirmed ? 'badgeTrust.removeConfirmation' : 'badgeTrust.confirmAction')}
           </Button>
         </div>
       </div>

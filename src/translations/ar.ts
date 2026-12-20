@@ -1147,15 +1147,14 @@ export const ar = {
     needsAge: 'يجب أن يمضي على حسابك 7 أيام على الأقل لتأكيد الشارات.',
     retry: 'حاول مرة أخرى',
     errOwner: 'لا يمكنك تأكيد شارة في قائمتك الخاصة.',
-    errRateLimited: 'طلبات كثيرة جدًا. حاول لاحقًا.',
+    errRateLimited: 'طلبات كثيرة جدًا. انتظر قليلًا.',
     errSession: 'انتهت جلستك. سجّل الدخول وحاول مرة أخرى.',
     errIneligible: 'لا يمكن لحسابك تأكيد الشارات بعد.',
-    errGeneric: 'حدث خطأ ما. حاول مرة أخرى.',
+    errGeneric: 'حدث خطأ ما.',
     confirmQuestion: 'هل أنت متأكد أنك تريد تأكيد هذا؟',
     confirmAction: 'تأكيد',
     removeConfirmation: 'إزالة تأكيدي',
-    ariaAdd: 'تأكيد: {{item}}',
-    ariaConfirmed: 'لقد أكدت هذا: {{item}}',
+    confirmControl: 'تأكيد: {{item}}',
   },
   providerDetail: {
     sections: {

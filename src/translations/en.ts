@@ -1158,15 +1158,14 @@ export const en = {
     needsAge: 'Your account must be at least 7 days old to confirm badges.',
     retry: 'Try again',
     errOwner: 'You cannot confirm a badge on your own listing.',
-    errRateLimited: 'Too many requests. Try again later.',
+    errRateLimited: 'Too many requests. Wait a moment.',
     errSession: 'Your session expired. Log in and try again.',
     errIneligible: 'Your account cannot confirm badges yet.',
-    errGeneric: 'Something went wrong. Try again.',
+    errGeneric: 'Something went wrong.',
     confirmQuestion: 'Are you sure you want to confirm this?',
     confirmAction: 'Confirm',
     removeConfirmation: 'Remove my confirmation',
-    ariaAdd: 'Confirm: {{item}}',
-    ariaConfirmed: 'You confirmed this: {{item}}',
+    confirmControl: 'Confirm: {{item}}',
   },
   providerDetail: {
     sections: {

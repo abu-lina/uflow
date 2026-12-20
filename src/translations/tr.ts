@@ -1166,15 +1166,14 @@ export const tr = {
     needsAge: 'Rozetleri onaylamak için hesabın en az 7 günlük olmalı.',
     retry: 'Tekrar dene',
     errOwner: 'Kendi kaydındaki bir rozeti onaylayamazsın.',
-    errRateLimited: 'Çok fazla istek. Daha sonra tekrar dene.',
+    errRateLimited: 'Çok fazla istek. Biraz bekle.',
     errSession: 'Oturumun sona erdi. Giriş yapıp tekrar dene.',
     errIneligible: 'Hesabın henüz rozet onaylayamaz.',
-    errGeneric: 'Bir şeyler ters gitti. Tekrar dene.',
+    errGeneric: 'Bir şeyler ters gitti.',
     confirmQuestion: 'Bunu onaylamak istediğinden emin misin?',
     confirmAction: 'Onayla',
     removeConfirmation: 'Onayımı kaldır',
-    ariaAdd: 'Onayla: {{item}}',
-    ariaConfirmed: 'Bunu onayladın: {{item}}',
+    confirmControl: 'Onayla: {{item}}',
   },
   providerDetail: {
     sections: {

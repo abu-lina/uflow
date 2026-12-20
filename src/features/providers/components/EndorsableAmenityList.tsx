@@ -88,6 +88,10 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
   const changes =
     overlay.userId === userId && overlay.signature === signature ? overlay.byKey : NO_CHANGES;
   const [activeKey, setActiveKey] = useState<EndorsableBadgeKey | null>(null);
+  // What the modal says, captured when it opens, so its text does not change while it fades out.
+  const [shown, setShown] = useState<{ label: string; level: string; confirmed: boolean } | null>(
+    null,
+  );
   const [showLogin, setShowLogin] = useState(false);
   // The item the viewer was working on when the login prompt opened; reopened once they are signed in.
   const [pendingKey, setPendingKey] = useState<EndorsableBadgeKey | null>(null);
@@ -130,9 +134,6 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
     },
     [badges, changes, mine.data],
   );
-
-  const active = activeKey ? items.find((i) => i.badgeKey === activeKey) : undefined;
-  const activeView = viewOf(activeKey ?? undefined);
 
   const close = useCallback(() => {
     if (inFlight.current) return;
@@ -191,26 +192,39 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
     viewOf,
   ]);
 
+  const levelText = (trustLevel: string) => t(LEVEL_KEY[trustLevel] ?? 'badgeTrust.selfDeclared');
+
+  const openModal = (key: EndorsableBadgeKey) => {
+    const view = viewOf(key);
+    setShown({
+      label: items.find((i) => i.badgeKey === key)?.label ?? '',
+      level: levelText(view.trustLevel),
+      confirmed: view.confirmed,
+    });
+    setActiveKey(key);
+  };
+
   // Back to the same item once the login prompt is gone and a user is present. Without a user the wish
   // is dropped after a moment, so a later unrelated sign-in does not open a modal out of nowhere.
-  useEffect(() => {
-    if (!pendingKey || showLogin) return;
-    if (userId) {
-      setActiveKey(pendingKey);
-      setPendingKey(null);
-      return;
-    }
-    const timer = setTimeout(() => setPendingKey(null), 5000);
-    return () => clearTimeout(timer);
-  }, [pendingKey, showLogin, userId]);
+  useEffect(
+    () => {
+      if (!pendingKey || showLogin) return;
+      if (userId) {
+        openModal(pendingKey);
+        setPendingKey(null);
+        return;
+      }
+      const timer = setTimeout(() => setPendingKey(null), 5000);
+      return () => clearTimeout(timer);
+    }, // eslint-disable-next-line react-hooks/exhaustive-deps -- openModal only reads current render values
+    [pendingKey, showLogin, userId],
+  );
 
   const openFor = (key: EndorsableBadgeKey) => {
     if (!userId) return promptLogin(key);
     setErrorCode(null);
-    setActiveKey(key);
+    openModal(key);
   };
-
-  const levelText = (trustLevel: string) => t(LEVEL_KEY[trustLevel] ?? 'badgeTrust.selfDeclared');
 
   return (
     <>
@@ -222,12 +236,12 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
         const trailing = item.badgeKey ? (
           isAuthLoading ? (
             // Same footprint as the button, so the row does not jump when auth resolves.
-            <span aria-hidden="true" className="size-11" />
+            <span aria-hidden="true" className="h-8 w-8" />
           ) : (
             <>
               {view.count > 0 && (
                 <>
-                  <span aria-hidden="true" className="text-sm tabular-nums text-content-muted">
+                  <span aria-hidden="true" className="text-sm tabular-nums text-text-secondary">
                     {view.count}
                   </span>
                   <span className="sr-only">
@@ -242,12 +256,8 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
               )}
               {!isOwner && (
                 <IconButton
-                  aria-label={t(
-                    view.confirmed ? 'badgeTrust.ariaConfirmed' : 'badgeTrust.ariaAdd',
-                    {
-                      item: item.label,
-                    },
-                  )}
+                  aria-haspopup="dialog"
+                  aria-label={t('badgeTrust.confirmControl', { item: item.label })}
                   aria-pressed={view.confirmed}
                   // 32px shape, 44px hit area (6px of invisible padding on every side), focus ring in the same rounded shape.
                   className="relative after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -299,10 +309,10 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
         busy={busy}
         eligibility={eligibility}
         errorCode={errorCode}
-        isConfirmed={activeView.confirmed}
+        isConfirmed={shown?.confirmed ?? false}
         isOpen={activeKey !== null}
-        itemLabel={active?.label ?? ''}
-        levelLabel={levelText(activeView.trustLevel)}
+        itemLabel={shown?.label ?? ''}
+        levelLabel={shown?.level ?? ''}
         onClose={close}
         onConfirm={() => void run()}
       />

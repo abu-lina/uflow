@@ -1167,15 +1167,14 @@ export const ur = {
     needsAge: 'بیج کی تصدیق کے لیے آپ کا اکاؤنٹ کم از کم 7 دن پرانا ہونا چاہیے۔',
     retry: 'دوبارہ کوشش کریں',
     errOwner: 'آپ اپنی ہی لسٹنگ کے بیج کی تصدیق نہیں کر سکتے۔',
-    errRateLimited: 'بہت زیادہ درخواستیں۔ بعد میں دوبارہ کوشش کریں۔',
+    errRateLimited: 'بہت زیادہ درخواستیں۔ ذرا انتظار کریں۔',
     errSession: 'آپ کا سیشن ختم ہو گیا۔ لاگ ان کر کے دوبارہ کوشش کریں۔',
     errIneligible: 'آپ کا اکاؤنٹ ابھی بیج کی تصدیق نہیں کر سکتا۔',
-    errGeneric: 'کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔',
+    errGeneric: 'کچھ غلط ہو گیا۔',
     confirmQuestion: 'کیا آپ واقعی اس کی تصدیق کرنا چاہتے ہیں؟',
     confirmAction: 'تصدیق کریں',
     removeConfirmation: 'میری تصدیق ہٹائیں',
-    ariaAdd: 'تصدیق کریں: {{item}}',
-    ariaConfirmed: 'آپ نے اس کی تصدیق کی ہے: {{item}}',
+    confirmControl: 'تصدیق کریں: {{item}}',
   },
   providerDetail: {
     sections: {

@@ -1164,15 +1164,14 @@ export const ps = {
     needsAge: 'د نښانونو د تایید لپاره ستاسو حساب باید لږ تر لږه ۷ ورځې زوړ وي.',
     retry: 'بیا هڅه وکړئ',
     errOwner: 'تاسو د خپل لیست نښان نشئ تایید کولی.',
-    errRateLimited: 'ډیرې غوښتنې. وروسته بیا هڅه وکړئ.',
+    errRateLimited: 'ډیرې غوښتنې. لږ انتظار وکړئ.',
     errSession: 'ستاسو ناسته پای ته ورسیده. ننوځئ او بیا هڅه وکړئ.',
     errIneligible: 'ستاسو حساب لا نشي کولی نښانونه تایید کړي.',
-    errGeneric: 'یو څه ناسم شول. بیا هڅه وکړئ.',
+    errGeneric: 'یو څه ناسم شول.',
     confirmQuestion: 'ایا تاسو ډاډه یاست چې دا تایید کړئ؟',
     confirmAction: 'تایید کړئ',
     removeConfirmation: 'زما تایید لرې کړئ',
-    ariaAdd: 'تایید کړئ: {{item}}',
-    ariaConfirmed: 'تاسو دا تایید کړ: {{item}}',
+    confirmControl: 'تایید کړئ: {{item}}',
   },
   providerDetail: {
     sections: {

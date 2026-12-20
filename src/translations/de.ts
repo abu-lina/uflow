@@ -1180,15 +1180,14 @@ export const de = {
     needsAge: 'Dein Konto muss mindestens 7 Tage alt sein, um Badges zu bestätigen.',
     retry: 'Erneut versuchen',
     errOwner: 'Du kannst kein Badge bei deinem eigenen Eintrag bestätigen.',
-    errRateLimited: 'Zu viele Anfragen. Versuche es später erneut.',
+    errRateLimited: 'Zu viele Anfragen. Warte einen Moment.',
     errSession: 'Deine Sitzung ist abgelaufen. Melde dich an und versuche es erneut.',
     errIneligible: 'Dein Konto kann noch keine Badges bestätigen.',
-    errGeneric: 'Etwas ist schiefgelaufen. Versuche es erneut.',
+    errGeneric: 'Etwas ist schiefgelaufen.',
     confirmQuestion: 'Bist du sicher, dass du das bestätigen möchtest?',
     confirmAction: 'Bestätigen',
     removeConfirmation: 'Meine Bestätigung entfernen',
-    ariaAdd: 'Bestätigen: {{item}}',
-    ariaConfirmed: 'Du hast das bestätigt: {{item}}',
+    confirmControl: 'Bestätigen: {{item}}',
   },
   providerDetail: {
     sections: {

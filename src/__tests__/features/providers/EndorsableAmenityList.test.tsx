@@ -409,7 +409,7 @@ describe('sign-in prompt (PO checkpoint finding)', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
     );
     expect(await screen.findByTestId('login-modal')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: 'Prayer space' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Prayer space' })).toBeNull());
     expect(screen.queryByText('Your session expired. Log in and try again.')).toBeNull();
     expect(screen.getAllByTestId('login-modal')).toHaveLength(1);
   });

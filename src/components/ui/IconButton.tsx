@@ -11,11 +11,10 @@ const iconButtonVariants = cva(
         primary: 'bg-primary text-white hover:bg-primary-dark active:bg-primary-darker',
         secondary: 'bg-neutral-100 text-neutral-400 hover:bg-neutral-300',
         success: 'bg-primary-dark text-white hover:bg-primary-dark',
-        // Plain primary-coloured icon; the icon-tile tint shows only on hover, press and keyboard focus.
+        // Plain primary-coloured icon; the icon-tile tint shows on press and keyboard focus, and on hover only where
+        // hover exists, so it cannot stay stuck after a tap on a touch screen.
         quiet:
-          'bg-transparent text-primary hover:bg-icon-surface active:bg-icon-surface focus-visible:bg-icon-surface',
-        // The same tint all the time (a state that reads as "yours").
-        soft: 'bg-icon-surface text-primary hover:brightness-95 active:brightness-90',
+          'bg-transparent text-primary active:bg-icon-surface focus-visible:bg-icon-surface [@media(hover:hover)]:hover:bg-icon-surface',
       },
       size: {
         sm: 'h-8 w-8', // 32px
