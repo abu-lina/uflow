@@ -322,6 +322,7 @@ export function ProviderDetailSections({
               }))}
               ownerIds={[provider.provider_owner_id, provider.user_created_id]}
               providerId={provider.provider_id}
+              providerName={provider.provider_name}
             />
           )}
         </div>

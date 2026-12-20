@@ -191,7 +191,7 @@ describe('retry, loading feedback and the fade-out', () => {
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: /^Confirm: Prayer space/, hidden: true }),
-      ).toHaveAttribute('aria-pressed', 'false'),
+      ).not.toHaveAccessibleName(/you confirmed this/i),
     );
     if (document.body.contains(dialog)) {
       expect(dialog.textContent).toContain(

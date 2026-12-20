@@ -667,7 +667,7 @@ describe('copy and accessibility of the round-5 wording', () => {
     render(ui());
     fireEvent.click(await plus('Prayer space'));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).queryByText(/confirmation/)).toBeNull();
+    expect(within(dialog).queryByText(/^\d+ confirmations?$/)).toBeNull();
   });
 
   it('opens a dialog, so the check says so and no longer exposes a pressed state', async () => {

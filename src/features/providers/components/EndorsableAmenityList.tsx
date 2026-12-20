@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -41,6 +41,8 @@ interface BadgeLike {
 
 interface Props {
   providerId: string;
+  /** Named in the dialog: "Have you experienced this at {provider} yourself?" */
+  providerName: string;
   /** Existing badge rows; an item without a row is self-declared with no confirmations. */
   badges: BadgeLike[];
   items: AmenityRowItem[];
@@ -55,9 +57,9 @@ interface View {
   confirmed: boolean;
 }
 
+// An unconfirmed item has no level text at all; the legend line under the heading says it once for the whole section.
 const LEVEL_KEY: Record<string, string> = {
-  [TrustLevel.SELF_DECLARED]: 'badgeTrust.selfDeclared',
-  [TrustLevel.COMMUNITY_CONFIRMED]: 'badgeTrust.communityConfirmed',
+  [TrustLevel.COMMUNITY_CONFIRMED]: 'badgeTrust.communityLevel',
   [TrustLevel.UMMAH_FLOW_VERIFIED]: 'badgeTrust.verified',
 };
 
@@ -67,7 +69,14 @@ const NO_CHANGES: Record<string, View> = {};
  * The Values & Amenities rows. The five endorsable items get a quiet "+" (and a count once someone
  * confirmed); a confirm modal does the work. Counts and levels after a change come from the server response.
  */
-export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: Props) {
+export function EndorsableAmenityList({
+  providerId,
+  providerName,
+  badges,
+  items,
+  ownerIds,
+}: Props) {
+  const uid = useId();
   const { t } = useLanguage();
   const { user, isLoading: isAuthLoading } = useAuth();
   const queryClient = useQueryClient();
@@ -89,9 +98,12 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
     overlay.userId === userId && overlay.signature === signature ? overlay.byKey : NO_CHANGES;
   const [activeKey, setActiveKey] = useState<EndorsableBadgeKey | null>(null);
   // What the modal says, captured when it opens, so its text does not change while it fades out.
-  const [shown, setShown] = useState<{ label: string; level: string; confirmed: boolean } | null>(
-    null,
-  );
+  const [shown, setShown] = useState<{
+    label: string;
+    level: string | null;
+    count: number;
+    confirmed: boolean;
+  } | null>(null);
   const [showLogin, setShowLogin] = useState(false);
   // The item the viewer was working on when the login prompt opened; reopened once they are signed in.
   const [pendingKey, setPendingKey] = useState<EndorsableBadgeKey | null>(null);
@@ -216,7 +228,12 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
   ]);
 
   const levelText = useCallback(
-    (trustLevel: string) => t(LEVEL_KEY[trustLevel] ?? 'badgeTrust.selfDeclared'),
+    (trustLevel: string) => (LEVEL_KEY[trustLevel] ? t(LEVEL_KEY[trustLevel]) : null),
+    [t],
+  );
+  const countText = useCallback(
+    (count: number) =>
+      t(count === 1 ? 'badgeTrust.confirmationsOne' : 'badgeTrust.confirmationsOther', { count }),
     [t],
   );
 
@@ -226,6 +243,7 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
       setShown({
         label: items.find((i) => i.badgeKey === key)?.label ?? '',
         level: levelText(view.trustLevel),
+        count: view.count,
         confirmed: view.confirmed,
       });
       setActiveKey(key);
@@ -252,13 +270,22 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
     openModal(key);
   };
 
+  const isShielded = (trustLevel: string) =>
+    trustLevel === TrustLevel.COMMUNITY_CONFIRMED || trustLevel === TrustLevel.UMMAH_FLOW_VERIFIED;
+  // One plain line says what an unshielded row is, instead of a label on every row.
+  const showLegend = items.some((item) => !isShielded(viewOf(item.badgeKey).trustLevel));
+
   return (
     <>
-      {items.map((item) => {
+      {showLegend && (
+        <p className="px-2 pb-1 text-sm text-text-secondary">{t('badgeTrust.legend')}</p>
+      )}
+      {items.map((item, index) => {
         const view = viewOf(item.badgeKey);
-        const shielded =
-          view.trustLevel === TrustLevel.COMMUNITY_CONFIRMED ||
-          view.trustLevel === TrustLevel.UMMAH_FLOW_VERIFIED;
+        const shielded = isShielded(view.trustLevel);
+        const nameId = `${uid}-${index}-name`;
+        const countId = `${uid}-${index}-count`;
+        const mineId = `${uid}-${index}-mine`;
         const trailing = item.badgeKey ? (
           isAuthLoading ? (
             // Same footprint as the button, so the row does not jump when auth resolves.
@@ -270,21 +297,24 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
                   <span aria-hidden="true" className="text-sm tabular-nums text-text-secondary">
                     {view.count}
                   </span>
-                  <span className="sr-only">
-                    {t(
-                      view.count === 1
-                        ? 'badgeTrust.confirmationsOne'
-                        : 'badgeTrust.confirmationsOther',
-                      { count: view.count },
-                    )}
+                  <span className="sr-only" id={countId}>
+                    {countText(view.count)}
                   </span>
                 </>
               )}
               {!isOwner && (
                 <IconButton
+                  // The check opens a dialog, so it announces a dialog; the state is in the name, built by the browser from
+                  // the text it points to (item, count, "you confirmed this"), not glued together here.
+                  aria-haspopup="dialog"
                   aria-label={t('badgeTrust.confirmControl', { item: item.label })}
-                  // A toggle of the viewer's own confirmation (the dialog only asks first), so aria-pressed, not aria-haspopup.
-                  aria-pressed={view.confirmed}
+                  aria-labelledby={[
+                    nameId,
+                    view.count > 0 ? countId : null,
+                    view.confirmed ? mineId : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   // 32px shape, 44px hit area (6px of invisible padding on every side), focus ring in the same rounded shape.
                   className="relative after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   icon={
@@ -301,6 +331,18 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
                   variant="quiet"
                   onClick={() => openFor(item.badgeKey as EndorsableBadgeKey)}
                 />
+              )}
+              {!isOwner && (
+                <>
+                  <span className="sr-only" id={nameId}>
+                    {t('badgeTrust.confirmControl', { item: item.label })}
+                  </span>
+                  {view.confirmed && (
+                    <span className="sr-only" id={mineId}>
+                      {t('badgeTrust.youConfirmed')}
+                    </span>
+                  )}
+                </>
               )}
             </>
           )
@@ -322,8 +364,10 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
                     />
                   </span>
                 )}
-                {/* Always available to screen readers; never drawn on the row. */}
-                <span className="sr-only">{levelText(view.trustLevel)}</span>
+                {/* For screen readers only: what sighted users get from the legend line and the shield. */}
+                <span className="sr-only">
+                  {shielded ? levelText(view.trustLevel) : t('badgeTrust.listedByBusiness')}
+                </span>
               </>
             }
             trailing={trailing}
@@ -333,12 +377,14 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
 
       <EndorseConfirmModal
         busy={busy}
+        countLabel={shown && shown.count > 0 ? countText(shown.count) : null}
         eligibility={eligibility}
         errorCode={errorCode}
         isConfirmed={activeKey ? viewOf(activeKey).confirmed : (shown?.confirmed ?? false)}
         isOpen={activeKey !== null}
         itemLabel={shown?.label ?? ''}
-        levelLabel={shown?.level ?? ''}
+        levelLabel={shown?.level ?? null}
+        providerName={providerName}
         status={confirmationsStatus}
         onClose={close}
         onConfirm={() => void run()}

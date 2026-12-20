@@ -21,8 +21,12 @@ const ERROR_KEYS: Record<string, string> = {
 interface EndorseConfirmModalProps {
   isOpen: boolean;
   itemLabel: string;
-  /** Text for the current level, for example "Self-declared". */
-  levelLabel: string;
+  /** Named in the body: "Have you experienced this at {provider} yourself?" */
+  providerName: string;
+  /** "Confirmed by visitors" or "Verified"; null for an unconfirmed item (nothing is said about it). */
+  levelLabel: string | null;
+  /** For example "3 confirmations"; null when nobody confirmed. */
+  countLabel: string | null;
   /** The viewer already confirmed: offer removal instead. */
   isConfirmed: boolean;
   eligibility: EndorseEligibility;
@@ -38,7 +42,9 @@ interface EndorseConfirmModalProps {
 export function EndorseConfirmModal({
   isOpen,
   itemLabel,
+  providerName,
   levelLabel,
+  countLabel,
   isConfirmed,
   eligibility,
   busy,
@@ -57,6 +63,7 @@ export function EndorseConfirmModal({
   const refocusAction = useRef(false);
 
   const blocked = !isConfirmed && !eligibility.ok;
+  const title = t('badgeTrust.confirmControl', { item: itemLabel });
   const loadFailed = status === 'error';
   const showAlert = loadFailed || Boolean(errorCode);
 
@@ -83,19 +90,22 @@ export function EndorseConfirmModal({
     (eligibility.reason === 'EMAIL_NOT_VERIFIED' ? 'badgeTrust.needsEmail' : 'badgeTrust.needsAge');
 
   return (
-    <Modal isOpen={isOpen} title={itemLabel} onClose={onClose}>
+    <Modal isOpen={isOpen} title={title} onClose={onClose}>
       <div className="mx-4 max-w-md rounded-2xl bg-white p-5 shadow-xl sm:mx-auto sm:p-6">
         <h2
           aria-hidden="true"
           className="font-inter-tight text-lg font-semibold text-content-heading"
         >
-          {itemLabel}
+          {title}
         </h2>
-        <p className="mt-1 text-sm text-text-secondary">{levelLabel}</p>
         {/* Polite live region: the text changes from "Are you sure" to "You confirmed this" when the read arrives. */}
         <p aria-live="polite" className="mt-4 text-base text-content">
-          {isConfirmed ? t('badgeTrust.confirmed') : t('badgeTrust.confirmQuestion')}
+          {isConfirmed
+            ? t('badgeTrust.confirmedBody')
+            : t('badgeTrust.confirmBody', { provider: providerName })}
         </p>
+        {countLabel && <p className="mt-2 text-sm text-text-secondary">{countLabel}</p>}
+        {levelLabel && <p className="mt-1 text-sm text-text-secondary">{levelLabel}</p>}
         {status === 'loading' && (
           <p className="mt-2 text-sm text-text-secondary" role="status">
             {t('badgeTrust.loadingConfirmations')}
@@ -141,7 +151,7 @@ export function EndorseConfirmModal({
             variant="cancel"
             onClick={onClose}
           >
-            {t('common.cancel')}
+            {isConfirmed ? t('badgeTrust.closeAction') : t('common.cancel')}
           </Button>
           {/* aria-disabled, not disabled, while busy: a disabled button drops keyboard focus out of the modal. */}
           <Button
