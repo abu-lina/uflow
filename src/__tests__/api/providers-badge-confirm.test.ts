@@ -128,9 +128,24 @@ beforeEach(() => {
     },
   ];
   db.badge_types = [
-    { id: 'bt-prayer', badge_key: 'PRAYER_FRIENDLY', is_active: true },
-    { id: 'bt-muslim', badge_key: 'MUSLIM_OWNED', is_active: true },
-    { id: 'bt-parking', badge_key: 'HAS_PARKING', is_active: true },
+    {
+      id: 'bt-prayer',
+      badge_key: 'PRAYER_FRIENDLY',
+      provider_column_name: 'has_prayer_space',
+      is_active: true,
+    },
+    {
+      id: 'bt-muslim',
+      badge_key: 'MUSLIM_OWNED',
+      provider_column_name: 'muslim_owned',
+      is_active: true,
+    },
+    {
+      id: 'bt-parking',
+      badge_key: 'HAS_PARKING',
+      provider_column_name: 'has_parking',
+      is_active: true,
+    },
   ];
   db.provider_badges = [];
   db.badge_confirmations = [];
@@ -315,5 +330,25 @@ describe('POST /api/providers/:id/badges/confirm', () => {
   it('writes with the token that authenticated the user, which can be a refreshed one', async () => {
     await post({ badgeKey: 'PRAYER_FRIENDLY' });
     expect(callerClientFor).toHaveBeenCalledWith('session-token');
+  });
+
+  it('reads the provider boolean from badge_types.provider_column_name, not from a copy in code', async () => {
+    // Point the prayer badge type at a different column: now has_parking (false on this provider) decides.
+    db.badge_types[0].provider_column_name = 'has_parking';
+    const res = await post({ badgeKey: 'PRAYER_FRIENDLY' });
+    expect(res.status).toBe(404);
+    expect(db.provider_badges).toHaveLength(0);
+  });
+
+  it.each([
+    ['no mapped column', null],
+    ['an empty column name', ''],
+    ['a column name that is not a plain identifier', 'has_parking, provider_owner_id'],
+  ])('returns 404 PROVIDER_NOT_AVAILABLE when the badge type has %s', async (_n, column) => {
+    db.badge_types[0].provider_column_name = column;
+    const res = await post({ badgeKey: 'PRAYER_FRIENDLY' });
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe('PROVIDER_NOT_AVAILABLE');
+    expect(db.provider_badges).toHaveLength(0);
   });
 });

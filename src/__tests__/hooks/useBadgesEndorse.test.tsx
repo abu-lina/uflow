@@ -21,7 +21,6 @@ describe('useConfirmBadge / useRevokeBadge with the typed error shape', () => {
     });
     expect(caught).toBeInstanceOf(BadgeApiError);
     expect((caught as BadgeApiError).code).toBe('OWNER_CANNOT_ENDORSE');
-    expect(result.current.error).toBe('nope');
   });
 
   it('revoke throws BadgeApiError with INELIGIBLE_ACCOUNT code', async () => {

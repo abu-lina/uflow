@@ -1,25 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { ENDORSABLE_BADGES, isEndorsableKey } from '@/lib/badges/endorsable';
+import { ENDORSABLE_BADGE_KEYS, isEndorsableKey } from '@/lib/badges/endorsable';
 
-describe('endorsable badges (brief: five items, the rest stay self-declared)', () => {
+describe('endorsable badges: the one hard-coded rule is the five keys', () => {
   it('lists exactly prayer space, parking, family, women and children friendly', () => {
-    expect(ENDORSABLE_BADGES.map((b) => b.badgeKey).sort()).toEqual([
+    expect([...ENDORSABLE_BADGE_KEYS].sort()).toEqual([
       'CHILDREN_FRIENDLY',
       'FAMILY_FRIENDLY',
       'HAS_PARKING',
       'PRAYER_FRIENDLY',
       'WOMEN_FRIENDLY',
     ]);
-  });
-
-  it('maps each key to its provider boolean column', () => {
-    expect(Object.fromEntries(ENDORSABLE_BADGES.map((b) => [b.badgeKey, b.column]))).toEqual({
-      PRAYER_FRIENDLY: 'has_prayer_space',
-      HAS_PARKING: 'has_parking',
-      FAMILY_FRIENDLY: 'family_friendly',
-      WOMEN_FRIENDLY: 'women_friendly',
-      CHILDREN_FRIENDLY: 'children_friendly',
-    });
   });
 
   it.each(['PRAYER_FRIENDLY', 'HAS_PARKING'])('accepts %s', (k) => {
