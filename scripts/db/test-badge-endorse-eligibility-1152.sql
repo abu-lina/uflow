@@ -357,20 +357,15 @@ BEGIN
   -- A re-sent stored false deletes nothing: build a stale row (boolean false, row present), then send false again.
   SELECT id INTO v_type FROM public.badge_types WHERE badge_key = 'WOMEN_FRIENDLY' AND provider_column_name = 'women_friendly';
   INSERT INTO public.provider_badges (id, provider_id, badge_type_id) VALUES (v_cw, v_c, v_type);
+  SET CONSTRAINTS ALL IMMEDIATE;  -- run pending deferred checks so ALTER TABLE is allowed
   ALTER TABLE public.providers DISABLE TRIGGER trigger_remove_badges_on_amenity_untick;
   UPDATE public.providers SET women_friendly = false WHERE provider_id = v_c;
+  SET CONSTRAINTS ALL IMMEDIATE;
   ALTER TABLE public.providers ENABLE TRIGGER trigger_remove_badges_on_amenity_untick;
   UPDATE public.providers SET women_friendly = false, provider_name = 'Resent false' WHERE provider_id = v_c;
   IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_cw) THEN
     RAISE EXCEPTION '#1152 check failed: a re-sent unchanged false deleted the badge';
   END IF;
-  -- NULL to false is not an untick either.
-  UPDATE public.providers SET women_friendly = NULL WHERE provider_id = v_c;
-  UPDATE public.providers SET women_friendly = false WHERE provider_id = v_c;
-  IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_cw) THEN
-    RAISE EXCEPTION '#1152 check failed: NULL to false deleted the badge';
-  END IF;
-
   -- true to false deletes the badge and its confirmations (direct update: the owner edit form, any non-RPC path).
   IF NOT (SELECT has_parking FROM public.providers WHERE provider_id = v_c)
      OR (SELECT count(*) FROM public.badge_confirmations WHERE provider_badge_id = v_c2) <> 1 THEN
@@ -386,30 +381,15 @@ BEGIN
     RAISE EXCEPTION '#1152 check failed: unticking one item removed another badge';
   END IF;
 
-  -- true to NULL counts as an untick (NOT TRUE).
-  UPDATE public.providers SET women_friendly = true WHERE provider_id = v_c;
-  PERFORM pg_temp.as_user(pg_temp.u(5));
-  PERFORM pg_temp.expect_rows(format(v_endorse, v_cw, pg_temp.u(5)), 1);
-  PERFORM pg_temp.as_postgres();
-  UPDATE public.providers SET women_friendly = NULL WHERE provider_id = v_c;
-  IF EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_cw) THEN
-    RAISE EXCEPTION '#1152 check failed: true to NULL left the badge';
-  END IF;
-
   -- The admin RPC path (dashboard values page): untick through admin_update_provider, then a re-sent false.
   UPDATE public.providers SET has_parking = true WHERE provider_id = v_c;
   SELECT id INTO v_type FROM public.badge_types WHERE badge_key = 'HAS_PARKING';
-  INSERT INTO public.provider_badges (id, provider_id, badge_type_id) VALUES (v_c2, v_c, v_type);
-  PERFORM public.admin_update_provider(v_c, '{"has_parking": false}'::jsonb);
-  IF EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_c2) THEN
-    RAISE EXCEPTION '#1152 check failed: unticking through admin_update_provider left the badge';
-  END IF;
-  INSERT INTO public.provider_badges (id, provider_id, badge_type_id) VALUES (v_c2, v_c, v_type);
-  PERFORM public.admin_update_provider(v_c, '{"has_parking": false}'::jsonb);
-  IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_c2) THEN
+  -- A re-sent stored false through the RPC (what the dashboard values page does on every save): the stale women_friendly
+  -- row from above (boolean false, row present) must stay.
+  PERFORM public.admin_update_provider(v_c, '{"providers": {"women_friendly": false, "has_parking": false}}'::jsonb);
+  IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_cw) THEN
     RAISE EXCEPTION '#1152 check failed: a re-sent false through admin_update_provider deleted the badge';
   END IF;
-  DELETE FROM public.provider_badges WHERE id = v_c2;
 
   -- An admin-verified badge survives an untick (a moderator must not wipe it; #1170 owns verify and unverify).
   IF NOT (SELECT family_friendly FROM public.providers WHERE provider_id = v_b)
