@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
+import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react';
 
@@ -291,7 +292,8 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
         onClose={close}
         onConfirm={() => void run()}
       />
-      {showLogin && <LoginModal onClose={() => setShowLogin(false)} />}
+      {/* On document.body: inside the collapsible section its fixed layout is clipped (zero-width fields at 375px). */}
+      {showLogin && createPortal(<LoginModal onClose={() => setShowLogin(false)} />, document.body)}
     </>
   );
 }
