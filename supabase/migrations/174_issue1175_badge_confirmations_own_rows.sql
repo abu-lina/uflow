@@ -28,6 +28,10 @@ BEGIN
   IF extra IS NOT NULL THEN
     RAISE EXCEPTION '#1175: unexpected badge_confirmations policies: %; review and drop them first', extra;
   END IF;
+  -- With RLS off, policies do nothing and the baseline GRANT ALL leaves every row open.
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.badge_confirmations'::regclass) THEN
+    RAISE EXCEPTION '#1175: row level security is off on public.badge_confirmations; stop and report';
+  END IF;
 END $$;
 
 DROP POLICY IF EXISTS "Badge confirmations are viewable by everyone" ON public.badge_confirmations;
@@ -35,3 +39,25 @@ DROP POLICY IF EXISTS "Users can view their own confirmations" ON public.badge_c
 CREATE POLICY "Users can view their own confirmations" ON public.badge_confirmations
   FOR SELECT TO authenticated USING (user_id = (SELECT auth.uid()));
 
+-- Final state: exactly three own-row policies. A hand-patched DELETE USING (true) would expose other users' rows
+-- through DELETE ... RETURNING. Structural checks, not exact deparsed text, so a deparse difference cannot abort.
+DO $$
+DECLARE
+  p record;
+  v_expr text;
+BEGIN
+  IF (SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'badge_confirmations') <> 3
+     OR (SELECT array_agg(cmd ORDER BY cmd) FROM pg_policies
+          WHERE schemaname = 'public' AND tablename = 'badge_confirmations') <> ARRAY['DELETE', 'INSERT', 'SELECT'] THEN
+    RAISE EXCEPTION '#1175: expected exactly the INSERT, DELETE and own-row SELECT policies on badge_confirmations';
+  END IF;
+  FOR p IN SELECT policyname, cmd, roles, qual, with_check FROM pg_policies
+            WHERE schemaname = 'public' AND tablename = 'badge_confirmations' LOOP
+    v_expr := CASE p.cmd WHEN 'INSERT' THEN p.with_check ELSE p.qual END;
+    IF v_expr IS NULL OR btrim(v_expr) IN ('true', '(true)') OR v_expr NOT LIKE '%user_id%'
+       OR v_expr NOT LIKE '%auth.uid()%' OR (p.cmd = 'SELECT' AND p.roles <> '{authenticated}') THEN
+      RAISE EXCEPTION '#1175: policy "%" (%) is not limited to the caller''s own rows: roles %, %',
+        p.policyname, p.cmd, p.roles, coalesce(v_expr, 'no expression');
+    END IF;
+  END LOOP;
+END $$;
