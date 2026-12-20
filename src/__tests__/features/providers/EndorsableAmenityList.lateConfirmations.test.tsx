@@ -34,6 +34,7 @@ const ui = () => (
     items={[{ label: 'Prayer space', icon, badgeKey: 'PRAYER_FRIENDLY' }]}
     ownerIds={['owner']}
     providerId={PID}
+    providerName="Test Bakery"
   />
 );
 const ok = (data: unknown) => new Response(JSON.stringify({ data, error: null }));
@@ -63,7 +64,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 const openModal = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm: Prayer space' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Confirm: Prayer space/ }));
   return screen.findByRole('dialog');
 };
 const resolveRead = async (
@@ -90,12 +91,18 @@ describe('the modal when the viewer’s confirmations arrive late', () => {
     );
     render(ui());
     const dialog = await openModal();
-    expect(within(dialog).getByText('Are you sure you want to confirm this?')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        'Have you experienced this at Test Bakery yourself? Then confirm it. Other visitors only see the number of confirmations.',
+      ),
+    ).toBeInTheDocument();
     await resolveRead([{ provider_badge_id: 'b1' }]);
     const remove = await within(dialog).findByRole('button', { name: 'Remove my confirmation' });
     await waitFor(() => expect(remove).toBeEnabled());
     // The text and the action now say the same thing.
-    expect(within(dialog).getByText('You confirmed this')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('You confirmed this. Remove it if it is no longer true.'),
+    ).toBeInTheDocument();
     fireEvent.click(remove);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(fetchMock).toHaveBeenCalledWith(
@@ -165,7 +172,9 @@ describe('retry, loading feedback and the fade-out', () => {
     const live = dialog.querySelector('[aria-live="polite"]');
     expect(live).not.toBeNull();
     await resolveRead([{ provider_badge_id: 'b1' }]);
-    await waitFor(() => expect(live).toHaveTextContent('You confirmed this'));
+    await waitFor(() =>
+      expect(live).toHaveTextContent('You confirmed this. Remove it if it is no longer true.'),
+    );
   });
 
   it('after a late flip to Remove and a successful removal, the fade-out keeps the Remove wording', async () => {
@@ -181,12 +190,16 @@ describe('retry, loading feedback and the fade-out', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Confirm: Prayer space', hidden: true }),
+        screen.getByRole('button', { name: /^Confirm: Prayer space/, hidden: true }),
       ).toHaveAttribute('aria-pressed', 'false'),
     );
     if (document.body.contains(dialog)) {
-      expect(dialog.textContent).toContain('You confirmed this');
-      expect(dialog.textContent).not.toContain('Are you sure you want to confirm this?');
+      expect(dialog.textContent).toContain(
+        'You confirmed this. Remove it if it is no longer true.',
+      );
+      expect(dialog.textContent).not.toContain(
+        'Have you experienced this at Test Bakery yourself? Then confirm it. Other visitors only see the number of confirmations.',
+      );
     }
   });
 });

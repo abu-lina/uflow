@@ -53,11 +53,12 @@ const ui = (over: Partial<Parameters<typeof EndorsableAmenityList>[0]> = {}) => 
     items={items}
     ownerIds={['owner', 'creator']}
     providerId={PID}
+    providerName="Test Bakery"
     {...over}
   />
 );
-const plus = (item: string, _pressed = false) =>
-  screen.findByRole('button', { name: `Confirm: ${item}` });
+const plus = (item: string, _confirmed = false) =>
+  screen.findByRole('button', { name: new RegExp(`^Confirm: ${item}`) });
 
 const ok = (data: unknown) => new Response(JSON.stringify({ data, error: null }));
 const fail = (code: string, status = 403) =>
@@ -90,13 +91,17 @@ describe('rows', () => {
     expect(parking.textContent).not.toMatch(/\d/);
   });
 
-  it('keeps "Self-declared" for screen readers only, with no shield', async () => {
+  it('says "Listed by the business" to screen readers on every unconfirmed row and "Self-declared" nowhere', async () => {
     render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 2)] }));
     await plus('Prayer space');
-    const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
-    const hidden = within(row).getByText('Self-declared');
-    expect(hidden.className).toMatch(/sr-only/);
-    expect(row.querySelector('[data-shield]')).toBeNull();
+    const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-amenity-row]'));
+    expect(rows).toHaveLength(5);
+    for (const row of rows) {
+      expect(row.querySelector('[data-shield]')).toBeNull();
+      const hidden = within(row).getByText('Listed by the business');
+      expect(hidden.className).toMatch(/sr-only/);
+    }
+    expect(document.body.textContent).not.toMatch(/self-declared|selbst angegeben/i);
   });
 
   it.each(['COMMUNITY_CONFIRMED', 'UMMAH_FLOW_VERIFIED'])('shows a shield at %s', async (level) => {
@@ -105,7 +110,7 @@ describe('rows', () => {
     const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
     expect(row.querySelector('[data-shield]')).not.toBeNull();
     expect(
-      within(row).getByText(level === 'COMMUNITY_CONFIRMED' ? 'Community confirmed' : 'Verified'),
+      within(row).getByText(level === 'COMMUNITY_CONFIRMED' ? 'Confirmed by visitors' : 'Verified'),
     ).toBeInTheDocument();
   });
 
@@ -127,10 +132,9 @@ describe('rows', () => {
     auth.value = signedIn();
     mine.value = { data: new Set(['b1']), isLoading: false };
     render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 1)] }));
-    expect(await plus('Prayer space', true)).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Confirm: Parking' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
+    expect(await plus('Prayer space', true)).toHaveAccessibleName(/you confirmed this/i);
+    expect(screen.getByRole('button', { name: /^Confirm: Parking/ })).not.toHaveAccessibleName(
+      /you confirmed this/i,
     );
   });
 });
@@ -148,8 +152,12 @@ describe('confirm flow', () => {
     render(ui());
     fireEvent.click(await plus('Prayer space'));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Are you sure you want to confirm this?')).toBeInTheDocument();
-    expect(within(dialog).getByText('Self-declared')).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        'Have you experienced this at Test Bakery yourself? Then confirm it. Other visitors only see the number of confirmations.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/self-declared/i)).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(fetchMock).not.toHaveBeenCalled();
@@ -190,9 +198,8 @@ describe('confirm flow', () => {
     const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
     expect(within(row).getByText('5')).toBeInTheDocument();
     expect(row.querySelector('[data-shield]')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Confirm: Prayer space' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect(screen.getByRole('button', { name: /^Confirm: Prayer space/ })).toHaveAccessibleName(
+      /you confirmed this/i,
     );
   });
 
@@ -205,7 +212,11 @@ describe('confirm flow', () => {
     render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 3)] }));
     fireEvent.click(await plus('Prayer space', true));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('You confirmed this')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('You confirmed this. Remove it if it is no longer true.'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Cancel' })).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove my confirmation' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(fetchMock).toHaveBeenCalledWith(
@@ -214,9 +225,8 @@ describe('confirm flow', () => {
     );
     const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
     expect(within(row).getByText('2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Confirm: Prayer space' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
+    expect(screen.getByRole('button', { name: /^Confirm: Prayer space/ })).not.toHaveAccessibleName(
+      /you confirmed this/i,
     );
   });
 
@@ -241,10 +251,10 @@ describe('confirm flow', () => {
 
 describe('ineligible and failing', () => {
   it.each([
-    [{ email_confirmed_at: null }, 'Verify your email address to confirm badges.'],
+    [{ email_confirmed_at: null }, 'Verify your email address first.'],
     [
       { created_at: new Date().toISOString() },
-      'Your account must be at least 7 days old to confirm badges.',
+      'You can confirm once your account is 7 days old. This stops fake confirmations.',
     ],
   ])('tells the reason in the modal and disables Confirm (%j)', async (over, text) => {
     auth.value = signedIn(over);
@@ -268,9 +278,9 @@ describe('ineligible and failing', () => {
   });
 
   it.each([
-    ['OWNER_CANNOT_ENDORSE', 'You cannot confirm a badge on your own listing.', false],
-    ['INELIGIBLE_ACCOUNT', 'Your account cannot confirm badges yet.', false],
-    ['RATE_LIMITED', 'Too many requests. Wait a moment.', true],
+    ['OWNER_CANNOT_ENDORSE', 'You cannot confirm your own listing.', false],
+    ['INELIGIBLE_ACCOUNT', 'Your account cannot confirm yet.', false],
+    ['RATE_LIMITED', 'That was too fast. Try again in a minute.', true],
     ['UNKNOWN', 'Something went wrong.', true],
     ['PROVIDER_NOT_AVAILABLE', 'Something went wrong.', false],
   ])('shows a mapped alert for %s, no change behind it, retry=%s', async (code, text, retry) => {
@@ -290,8 +300,8 @@ describe('ineligible and failing', () => {
     ) as HTMLElement;
     expect(within(row).getByText('3')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Confirm: Prayer space', hidden: true }),
-    ).toHaveAttribute('aria-pressed', 'false');
+      screen.getByRole('button', { name: /^Confirm: Prayer space/, hidden: true }),
+    ).not.toHaveAccessibleName(/you confirmed this/i);
   });
 
   it('"Try again" repeats the call and closes the modal on success', async () => {
@@ -321,13 +331,12 @@ describe('ineligible and failing', () => {
     fireEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
     );
-    await screen.findByRole('button', { name: 'Confirm: Prayer space' });
+    await screen.findByRole('button', { name: /^Confirm: Prayer space/ });
     auth.value = signedIn({ id: 'someone-else' });
     rerender(ui());
-    expect(await screen.findByRole('button', { name: 'Confirm: Prayer space' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    expect(
+      await screen.findByRole('button', { name: /^Confirm: Prayer space/ }),
+    ).not.toHaveAccessibleName(/you confirmed this/i);
   });
 });
 
@@ -417,7 +426,11 @@ describe('sign-in prompt (PO checkpoint finding)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'close-login' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('Prayer space');
-    expect(within(dialog).getByText('Are you sure you want to confirm this?')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        'Have you experienced this at Test Bakery yourself? Then confirm it. Other visitors only see the number of confirmations.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('login-modal')).toBeNull();
   });
 
@@ -485,14 +498,16 @@ describe('the confirm control and modal (reviews)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Confirm: Prayer space', hidden: true }),
-      ).toHaveAttribute('aria-pressed', 'true'),
+        screen.getByRole('button', { name: /^Confirm: Prayer space/, hidden: true }),
+      ).toHaveAccessibleName(/you confirmed this/i),
     );
     // The result is in, the modal is still fading out: its text must not have changed.
     if (document.body.contains(dialog)) {
       expect(dialog.textContent).toContain('Prayer space');
-      expect(dialog.textContent).toContain('Are you sure you want to confirm this?');
-      expect(dialog.textContent).not.toContain('You confirmed this');
+      expect(dialog.textContent).toContain(
+        'Have you experienced this at Test Bakery yourself? Then confirm it. Other visitors only see the number of confirmations.',
+      );
+      expect(dialog.textContent).not.toContain('Remove it if it is no longer true');
     }
   });
 });
@@ -612,5 +627,103 @@ describe('keyboard and focus in the confirm dialog (measured in Chromium)', () =
     const control = await plus('Prayer space');
     expect(control.className).toContain('after:-inset-1.5');
     expect((control.parentElement as HTMLElement).className).toContain('gap-2');
+  });
+});
+
+describe('copy and accessibility of the round-5 wording', () => {
+  const rowOf = (label: string) =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-amenity-row]')).find((r) =>
+      r.textContent?.includes(label),
+    ) as HTMLElement;
+
+  it('titles the dialog "Confirm: {item}" and names the provider in the body', async () => {
+    auth.value = signedIn();
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleName('Confirm: Prayer space');
+    expect(
+      within(dialog).getByText(/Have you experienced this at Test Bakery yourself\?/),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the count inside the dialog only when it is above 0, and the community level line', async () => {
+    auth.value = signedIn();
+    const first = render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 3)] }));
+    fireEvent.click(await plus('Prayer space'));
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('3 confirmations')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Confirmed by visitors')).toBeNull();
+    first.unmount();
+    render(ui({ badges: [badge('b2', 'PRAYER_FRIENDLY', 'COMMUNITY_CONFIRMED', 5)] }));
+    fireEvent.click(await plus('Prayer space'));
+    dialog = (await screen.findAllByRole('dialog')).at(-1) as HTMLElement;
+    expect(within(dialog).getByText('5 confirmations')).toBeInTheDocument();
+    expect(within(dialog).getByText('Confirmed by visitors')).toBeInTheDocument();
+  });
+
+  it('shows no count line in the dialog for an item nobody confirmed', async () => {
+    auth.value = signedIn();
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByText(/confirmation/)).toBeNull();
+  });
+
+  it('opens a dialog, so the check says so and no longer exposes a pressed state', async () => {
+    auth.value = signedIn();
+    render(ui());
+    const control = await plus('Prayer space');
+    expect(control).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(control).not.toHaveAttribute('aria-pressed');
+  });
+
+  it('puts the count and "you confirmed" in the accessible name through referenced text, not code concatenation', async () => {
+    auth.value = signedIn();
+    mine.value = { data: new Set(['b1']), isLoading: false };
+    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 3)] }));
+    const control = await plus('Prayer space');
+    expect(control).toHaveAccessibleName(
+      /Confirm: Prayer space.*3 confirmations.*You confirmed this/,
+    );
+    const ids = (control.getAttribute('aria-labelledby') ?? '').split(' ');
+    expect(ids).toHaveLength(3);
+    for (const id of ids) expect(document.getElementById(id)).not.toBeNull();
+    const other = await screen.findByRole('button', { name: /^Confirm: Parking/ });
+    expect(other).toHaveAccessibleName('Confirm: Parking');
+  });
+
+  it('the visible number is muted, bare, and not left as a stray number for screen readers', async () => {
+    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 3)] }));
+    await plus('Prayer space');
+    const visible = within(rowOf('Prayer space')).getByText('3');
+    expect(visible).toHaveAttribute('aria-hidden', 'true');
+    expect(within(rowOf('Prayer space')).getByText('3 confirmations').className).toMatch(/sr-only/);
+  });
+
+  it('shows the legend line under the heading while any row has no shield, and hides it when every row has one', async () => {
+    const shielded = (id: string, key: string) => badge(id, key, 'COMMUNITY_CONFIRMED', 5);
+    const legend = 'Listed by the business. A shield marks items confirmed by visitors.';
+    const first = render(ui());
+    expect(await screen.findByText(legend)).toBeInTheDocument();
+    first.unmount();
+    // Even with both endorsable rows shielded, the non-confirmable rows never are.
+    const second = render(
+      ui({ badges: [shielded('b1', 'PRAYER_FRIENDLY'), shielded('b2', 'HAS_PARKING')] }),
+    );
+    expect(await screen.findByText(legend)).toBeInTheDocument();
+    second.unmount();
+    // Only rows that can all be shielded: the legend has nothing to explain.
+    render(
+      <EndorsableAmenityList
+        badges={[shielded('b1', 'PRAYER_FRIENDLY'), shielded('b2', 'HAS_PARKING')]}
+        items={items.filter((i) => i.badgeKey)}
+        ownerIds={['owner']}
+        providerId={PID}
+        providerName="Test Bakery"
+      />,
+    );
+    await screen.findByText('Prayer space');
+    expect(screen.queryByText(legend)).toBeNull();
   });
 });
