@@ -1183,6 +1183,7 @@ export const de = {
     errSession: 'Deine Sitzung ist abgelaufen. Melde dich an und versuche es erneut.',
     errIneligible: 'Dein Konto kann noch keine Badges bestätigen.',
     errGeneric: 'Etwas ist schiefgelaufen.',
+    errConfirmationsLoad: 'Konnte nicht prüfen, ob du das schon bestätigt hast.',
     confirmQuestion: 'Bist du sicher, dass du das bestätigen möchtest?',
     confirmAction: 'Bestätigen',
     removeConfirmation: 'Meine Bestätigung entfernen',

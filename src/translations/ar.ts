@@ -1150,6 +1150,7 @@ export const ar = {
     errSession: 'انتهت جلستك. سجّل الدخول وحاول مرة أخرى.',
     errIneligible: 'لا يمكن لحسابك تأكيد الشارات بعد.',
     errGeneric: 'حدث خطأ ما.',
+    errConfirmationsLoad: 'تعذر التحقق مما إذا كنت قد أكدت هذا من قبل.',
     confirmQuestion: 'هل أنت متأكد أنك تريد تأكيد هذا؟',
     confirmAction: 'تأكيد',
     removeConfirmation: 'إزالة تأكيدي',

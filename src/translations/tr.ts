@@ -1169,6 +1169,7 @@ export const tr = {
     errSession: 'Oturumun sona erdi. Giriş yapıp tekrar dene.',
     errIneligible: 'Hesabın henüz rozet onaylayamaz.',
     errGeneric: 'Bir şeyler ters gitti.',
+    errConfirmationsLoad: 'Bunu daha önce onaylayıp onaylamadığın kontrol edilemedi.',
     confirmQuestion: 'Bunu onaylamak istediğinden emin misin?',
     confirmAction: 'Onayla',
     removeConfirmation: 'Onayımı kaldır',

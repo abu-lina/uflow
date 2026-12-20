@@ -27,6 +27,9 @@ interface EndorseConfirmModalProps {
   isConfirmed: boolean;
   eligibility: EndorseEligibility;
   busy: boolean;
+  /** Whether the viewer's own confirmations are known: the action must not be offered before they are. */
+  status: 'ready' | 'loading' | 'error';
+  onRetryLoad: () => void;
   errorCode: string | null;
   onConfirm: () => void;
   onClose: () => void;
@@ -39,6 +42,8 @@ export function EndorseConfirmModal({
   isConfirmed,
   eligibility,
   busy,
+  status,
+  onRetryLoad,
   errorCode,
   onConfirm,
   onClose,
@@ -48,11 +53,14 @@ export function EndorseConfirmModal({
   const alertRef = useRef<HTMLDivElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
 
+  const blocked = !isConfirmed && !eligibility.ok;
+  const loadFailed = status === 'error';
+  const showAlert = loadFailed || Boolean(errorCode);
+
   // The focused button stops being usable while busy; after a failure put focus where the news is, inside the modal.
   useEffect(() => {
-    if (errorCode) (retryRef.current ?? alertRef.current)?.focus();
-  }, [errorCode]);
-  const blocked = !isConfirmed && !eligibility.ok;
+    if (showAlert) (retryRef.current ?? alertRef.current)?.focus();
+  }, [showAlert, errorCode]);
   const reasonKey =
     !eligibility.ok &&
     (eligibility.reason === 'EMAIL_NOT_VERIFIED' ? 'badgeTrust.needsEmail' : 'badgeTrust.needsAge');
@@ -75,22 +83,26 @@ export function EndorseConfirmModal({
             {t(reasonKey)}
           </p>
         )}
-        {errorCode && (
+        {showAlert && (
           <div
             ref={alertRef}
             className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-danger-dark"
             role="alert"
             tabIndex={-1}
           >
-            <span>{t(ERROR_KEYS[errorCode] ?? 'badgeTrust.errGeneric')}</span>
-            {RETRYABLE.has(errorCode) && (
+            <span>
+              {loadFailed
+                ? t('badgeTrust.errConfirmationsLoad')
+                : t(ERROR_KEYS[errorCode ?? ''] ?? 'badgeTrust.errGeneric')}
+            </span>
+            {(loadFailed || RETRYABLE.has(errorCode ?? '')) && (
               <Button
                 ref={retryRef}
                 className="min-h-11 px-2"
                 size="text"
                 type="button"
                 variant="link"
-                onClick={onConfirm}
+                onClick={loadFailed ? onRetryLoad : onConfirm}
               >
                 {t('badgeTrust.retry')}
               </Button>
@@ -114,7 +126,7 @@ export function EndorseConfirmModal({
             aria-describedby={blocked ? reasonId : undefined}
             aria-disabled={busy || undefined}
             className={`w-full aria-disabled:opacity-50 sm:w-auto ${isConfirmed ? 'bg-danger-dark' : ''}`}
-            disabled={blocked}
+            disabled={blocked || status !== 'ready'}
             type="button"
             variant={isConfirmed ? 'danger' : 'primary'}
             onClick={busy ? undefined : onConfirm}

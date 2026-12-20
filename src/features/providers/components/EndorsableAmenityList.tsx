@@ -135,6 +135,19 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
     [badges, changes, mine.data],
   );
 
+  // The modal's action depends on whether the viewer already confirmed, so it waits for that to be known. An item
+  // without a badge row has nothing to read, and our own result after an action is known too.
+  const activeBadgeKnown = activeKey
+    ? Boolean(changes[activeKey]) || !badges.some((b) => b.badge_type?.badge_key === activeKey)
+    : true;
+  const confirmationsStatus: 'ready' | 'loading' | 'error' = activeBadgeKnown
+    ? 'ready'
+    : mine.isLoading
+      ? 'loading'
+      : mine.isError
+        ? 'error'
+        : 'ready';
+
   const close = useCallback(() => {
     if (inFlight.current) return;
     setActiveKey(null);
@@ -309,12 +322,14 @@ export function EndorsableAmenityList({ providerId, badges, items, ownerIds }: P
         busy={busy}
         eligibility={eligibility}
         errorCode={errorCode}
-        isConfirmed={shown?.confirmed ?? false}
+        isConfirmed={activeKey ? viewOf(activeKey).confirmed : (shown?.confirmed ?? false)}
         isOpen={activeKey !== null}
         itemLabel={shown?.label ?? ''}
         levelLabel={shown?.level ?? ''}
+        status={confirmationsStatus}
         onClose={close}
         onConfirm={() => void run()}
+        onRetryLoad={mine.refetch}
       />
       {showLogin && <LoginModal onClose={() => setShowLogin(false)} />}
     </>

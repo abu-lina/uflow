@@ -1167,6 +1167,7 @@ export const ps = {
     errSession: 'ستاسو ناسته پای ته ورسیده. ننوځئ او بیا هڅه وکړئ.',
     errIneligible: 'ستاسو حساب لا نشي کولی نښانونه تایید کړي.',
     errGeneric: 'یو څه ناسم شول.',
+    errConfirmationsLoad: 'وګورو نه شو چې ایا تاسو دا مخکې تایید کړی دی.',
     confirmQuestion: 'ایا تاسو ډاډه یاست چې دا تایید کړئ؟',
     confirmAction: 'تایید کړئ',
     removeConfirmation: 'زما تایید لرې کړئ',

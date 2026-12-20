@@ -44,11 +44,12 @@ describe('useMyBadgeConfirmations', () => {
     expect(result.current.data.size).toBe(0);
   });
 
-  it('returns an empty set when the query errors, so the button stays usable', async () => {
+  it('reports a failed read instead of hiding it behind an empty set', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     eq.mockResolvedValue({ data: null, error: { code: 'x', message: 'boom' } });
     const { result } = renderHook(() => useMyBadgeConfirmations('u1', ['b1']), { wrapper });
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.isLoading).toBe(false);
     expect(result.current.data.size).toBe(0);
   });
 });

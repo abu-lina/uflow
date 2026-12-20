@@ -1161,6 +1161,7 @@ export const en = {
     errSession: 'Your session expired. Log in and try again.',
     errIneligible: 'Your account cannot confirm badges yet.',
     errGeneric: 'Something went wrong.',
+    errConfirmationsLoad: 'Could not check whether you already confirmed this.',
     confirmQuestion: 'Are you sure you want to confirm this?',
     confirmAction: 'Confirm',
     removeConfirmation: 'Remove my confirmation',
