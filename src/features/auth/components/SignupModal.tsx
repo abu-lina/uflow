@@ -133,7 +133,10 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
         {/* Error Message */}
         {error && (
           <div className="mt-2">
-            <div className="rounded-2xl border border-danger/20 bg-danger-soft p-4 shadow-sm">
+            <div
+              className="rounded-2xl border border-danger/20 bg-danger-soft p-4 shadow-sm"
+              role="alert"
+            >
               <p className="font-inter-tight text-sm leading-[19px] text-danger">{error}</p>
             </div>
           </div>

@@ -182,6 +182,21 @@ test('when I open the login window on desktop, it looks as before: a 1142x694 ro
   await expect(cardLocator).toHaveCSS('border-top-left-radius', '24px');
 });
 
+test('on a 1366x768 laptop the whole 694px card is visible, nothing clipped', async ({ page }) => {
+  await openProvider(page, { width: 1366, height: 768 });
+  const dialog = await openLoginFromConfirmControl(page);
+  const card = await box(dialog.getByTestId('auth-dialog-card'));
+  expect(card.height).toBe(694);
+  expect(card.y).toBeGreaterThanOrEqual(0);
+  expect(card.y + card.height).toBeLessThanOrEqual(768);
+  // Only the form column may scroll; the Modal content box around the card must not.
+  const outerScrolls = await page
+    .getByTestId('modal-content')
+    .last()
+    .evaluate((el) => el.scrollHeight > el.clientHeight);
+  expect(outerScrolls).toBe(false);
+});
+
 test('when I log in on desktop, I come back to where I was, signed in', async ({ page }) => {
   await openProvider(page, DESKTOP);
   const dialog = await openLoginFromConfirmControl(page);
@@ -193,6 +208,8 @@ test('when I log in on desktop, I come back to where I was, signed in', async ({
   ).toBeVisible({
     timeout: 15_000,
   });
+  const cookies = await page.context().cookies();
+  expect(cookies.some((c) => c.name === 'sb-access-token')).toBe(true);
 });
 
 test('when I open it over the provider pop-up and press Esc, only the login window closes', async ({
@@ -222,10 +239,17 @@ for (const name of [/^(login|anmelden)$/i, /^(register|registrieren)$/i]) {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
-    for (let i = 0; i < 12; i += 1) {
-      await page.keyboard.press(i % 2 ? 'Shift+Tab' : 'Tab');
+    const inside = () => dialog.evaluate((d) => d.contains(document.activeElement));
+    // Forward past the last control wraps to the first...
+    for (let i = 0; i < 15; i += 1) {
       await page.keyboard.press('Tab');
-      expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+      expect(await inside()).toBe(true);
+    }
+    // ...and Shift+Tab from the first control wraps to the last.
+    await dialog.locator('input[type="email"]').focus();
+    for (let i = 0; i < 3; i += 1) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await inside()).toBe(true);
     }
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
