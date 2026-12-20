@@ -1,14 +1,26 @@
 import { defineConfig, devices } from '@playwright/test';
 
 import { resolveSupabaseEnv } from './e2e/fixtures';
+import { assertLocalOrigin } from './e2e/local-supabase';
 
 // Override with PLAYWRIGHT_BASE_URL to point the suite at a server on a
 // non-default port (e.g. when :3000 is held by another worktree's server).
-// When set, start that server yourself — webServer still spawns `dev`/`start`
-// on the default port if nothing answers at baseURL.
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3000';
+// It must be local, like the Supabase URL (#1182).
+const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
+assertLocalOrigin(baseURL, 'PLAYWRIGHT_BASE_URL', 'Point it at http://127.0.0.1:<port>.');
 
 const supabase = resolveSupabaseEnv();
+
+// A reused server keeps its own env, e.g. `npm run dev:uat` on :3000 talks to UAT while the
+// guard above only saw the local test env. So never reuse unless asked; a busy port then fails.
+const reuseExistingServer = process.env.E2E_REUSE_SERVER === '1';
+if (reuseExistingServer) {
+  console.warn(
+    'E2E_REUSE_SERVER=1: reusing the server at ' +
+      baseURL +
+      '. Its Supabase target is not verified; make sure it was started against the local stack.',
+  );
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -44,7 +56,7 @@ export default defineConfig({
   webServer: {
     command: process.env.CI ? 'npm run start' : 'npm run dev',
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer,
     timeout: 300_000,
     env: {
       NEXT_PUBLIC_SUPABASE_URL: supabase.apiUrl,

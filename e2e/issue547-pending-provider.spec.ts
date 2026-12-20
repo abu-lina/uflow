@@ -26,9 +26,8 @@ import {
  * Requires migration 137 (provider_route_visibility) on the target project:
  * the local `supabase start` stack applies it automatically.
  *
- * This spec creates a real auth user, so it must never run against PROD:
- * `resolveSupabaseEnv()` prefers env vars, and one run with PROD
- * credentials exported would leave a permanent account behind.
+ * This spec creates a real auth user, so it only runs against the local
+ * stack: `resolveSupabaseEnv()` refuses any non-local Supabase URL (#1182).
  */
 
 // Generated per run — no credential, real or placeholder, lives in the

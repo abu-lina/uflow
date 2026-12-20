@@ -13,11 +13,11 @@ import { expect, test, resolveSupabaseEnv, type SupabaseEnv } from './fixtures';
  * answers the admin just confirmed were lost, and the halal gate ran on
  * stored (mostly import-defaulted) values — 0 of 914 rows passed.
  *
- * Prerequisite: migrations 129, 131 and 138 on the target project. A local
- * `supabase start` applies the whole directory; DEV must have been pushed
- * manually (see spec comment §0).
+ * Prerequisite: migrations 129, 131 and 138. The local `supabase start`
+ * stack applies the whole directory.
  *
- * Creates real auth users and provider rows — never run against PROD.
+ * Creates real auth users and provider rows, so it only runs against the local
+ * stack: `resolveSupabaseEnv()` refuses any non-local Supabase URL (#1182).
  */
 
 const ADMIN_EMAIL = `e2e-548-admin-${randomUUID()}@uflow.test`;

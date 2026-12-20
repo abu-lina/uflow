@@ -52,7 +52,7 @@ describe('#1182 e2e local-only Supabase guard', () => {
 
   it('the refusal says why and does not echo credentials', () => {
     expect(() => assertLocalSupabase('http://user:secret-pw@evil.example')).toThrow(
-      /not a local Supabase/,
+      /Supabase URL evil\.example is not local/,
     );
     for (const leaky of ['http://user:secret-pw@evil.example', 'secret-pw not a url']) {
       expect(() => assertLocalSupabase(leaky)).toThrow(

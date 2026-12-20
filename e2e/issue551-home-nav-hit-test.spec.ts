@@ -31,12 +31,9 @@ const session = {
   user,
 };
 
-const supabaseRef = new URL(
-  process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321',
-).hostname.split('.')[0];
-const storageKeys = Array.from(
-  new Set([`sb-${supabaseRef}-auth-token`, 'sb-localhost-auth-token', 'sb-127-auth-token']),
-);
+// supabase-js derives its storage key from the first hostname label. The e2e guard only allows a
+// local Supabase (#1182), so the key is one of these two; no need to read the URL env var.
+const storageKeys = ['sb-127-auth-token', 'sb-localhost-auth-token'];
 
 test('Home nav link hit-tests to itself across its full mobile target', async ({ page }) => {
   await page.addInitScript(
