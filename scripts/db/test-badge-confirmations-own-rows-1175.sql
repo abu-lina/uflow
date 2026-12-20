@@ -84,7 +84,7 @@ BEGIN
 END $f$;
 
 -- Row count of a query, as the current role.
-CREATE FUNCTION pg_temp.n(p_sql text) RETURNS bigint LANGUAGE plpgsql AS $f$
+CREATE FUNCTION pg_temp.row_count(p_sql text) RETURNS bigint LANGUAGE plpgsql AS $f$
 DECLARE v bigint;
 BEGIN
   EXECUTE format('SELECT count(*) FROM (%s) q', p_sql) INTO v;
@@ -92,7 +92,7 @@ BEGIN
 END $f$;
 
 CREATE FUNCTION pg_temp.expect(p_sql text, p_rows bigint, p_what text) RETURNS void LANGUAGE plpgsql AS $f$
-DECLARE v bigint := pg_temp.n(p_sql);
+DECLARE v bigint := pg_temp.row_count(p_sql);
 BEGIN
   IF v <> p_rows THEN
     RAISE EXCEPTION '#1175 check failed: % : expected % row(s), got % (as %): %', p_what, p_rows, v,
@@ -112,7 +112,7 @@ BEGIN
   END IF;
 END $f$;
 
-GRANT EXECUTE ON FUNCTION pg_temp.as_user(uuid), pg_temp.as_anon(), pg_temp.n(text), pg_temp.expect(text, bigint, text),
+GRANT EXECUTE ON FUNCTION pg_temp.as_user(uuid), pg_temp.as_anon(), pg_temp.row_count(text), pg_temp.expect(text, bigint, text),
   pg_temp.expect_rows(text, int, text) TO anon, authenticated, service_role;
 
 DO $$
