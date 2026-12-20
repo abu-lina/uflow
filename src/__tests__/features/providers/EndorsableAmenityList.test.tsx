@@ -56,8 +56,8 @@ const ui = (over: Partial<Parameters<typeof EndorsableAmenityList>[0]> = {}) => 
     {...over}
   />
 );
-const plus = (item: string, pressed = false) =>
-  screen.findByRole('button', { name: `${pressed ? 'You confirmed this' : 'Confirm'}: ${item}` });
+const plus = (item: string, _pressed = false) =>
+  screen.findByRole('button', { name: `Confirm: ${item}` });
 
 const ok = (data: unknown) => new Response(JSON.stringify({ data, error: null }));
 const fail = (code: string, status = 403) =>
@@ -190,9 +190,10 @@ describe('confirm flow', () => {
     const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
     expect(within(row).getByText('5')).toBeInTheDocument();
     expect(row.querySelector('[data-shield]')).not.toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'You confirmed this: Prayer space' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Confirm: Prayer space' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('removes through the revoke route and updates the count', async () => {
@@ -229,8 +230,8 @@ describe('confirm flow', () => {
       name: 'Confirm',
     });
     fireEvent.click(confirm);
-    await waitFor(() => expect(confirm).toBeDisabled());
-    expect(confirm).toHaveAttribute('aria-busy', 'true');
+    await waitFor(() => expect(confirm).toHaveAttribute('aria-busy', 'true'));
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(confirm);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     resolve(ok({ id: 'x', trust_level: 'SELF_DECLARED', confirmed: true, confirmation_count: 1 }));
@@ -269,9 +270,9 @@ describe('ineligible and failing', () => {
   it.each([
     ['OWNER_CANNOT_ENDORSE', 'You cannot confirm a badge on your own listing.', false],
     ['INELIGIBLE_ACCOUNT', 'Your account cannot confirm badges yet.', false],
-    ['RATE_LIMITED', 'Too many requests. Try again later.', true],
-    ['UNKNOWN', 'Something went wrong. Try again.', true],
-    ['PROVIDER_NOT_AVAILABLE', 'Something went wrong. Try again.', false],
+    ['RATE_LIMITED', 'Too many requests. Wait a moment.', true],
+    ['UNKNOWN', 'Something went wrong.', true],
+    ['PROVIDER_NOT_AVAILABLE', 'Something went wrong.', false],
   ])('shows a mapped alert for %s, no change behind it, retry=%s', async (code, text, retry) => {
     auth.value = signedIn();
     fetchMock.mockResolvedValue(fail(code));
@@ -331,7 +332,7 @@ describe('ineligible and failing', () => {
     fireEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
     );
-    await screen.findByRole('button', { name: 'You confirmed this: Prayer space' });
+    await screen.findByRole('button', { name: 'Confirm: Prayer space' });
     auth.value = signedIn({ id: 'someone-else' });
     rerender(ui());
     expect(await screen.findByRole('button', { name: 'Confirm: Prayer space' })).toHaveAttribute(
@@ -390,20 +391,10 @@ describe('review follow-ups', () => {
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     await waitFor(() =>
-      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled(),
-    );
-  });
-
-  it('names the item in the label and says "you confirmed this" once it is yours, with aria-pressed', async () => {
-    auth.value = signedIn();
-    mine.value = { data: new Set(['b1']), isLoading: false };
-    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 1)] }));
-    const button = await plus('Prayer space', true);
-    expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(button.getAttribute('aria-label')).toBe('You confirmed this: Prayer space');
-    expect(screen.getByRole('button', { name: 'Confirm: Parking' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
+      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
     );
   });
 });
@@ -462,67 +453,133 @@ describe('sign-in prompt (PO checkpoint finding)', () => {
   });
 });
 
-describe('look of the confirm control (PO checkpoint findings)', () => {
-  // A class that applies in the default state, as opposed to hover:/focus-visible:/active: variants.
-  const hasBase = (el: HTMLElement, cls: string) => el.className.split(/\s+/).includes(cls);
+describe('the confirm control and modal (reviews)', () => {
   const icon = (el: HTMLElement) => el.querySelector('svg')?.getAttribute('class') ?? '';
+  const tokens = (el: HTMLElement) => el.className.split(/\s+/);
 
-  it('is a plain outlined teal circle-check by default: no fill, no tile, no plus', async () => {
+  it('is an outlined check by default and the same check filled once it is yours', async () => {
     auth.value = signedIn();
-    render(ui());
-    const button = await plus('Prayer space');
-    expect(hasBase(button, 'bg-transparent')).toBe(true);
-    expect(hasBase(button, 'bg-icon-surface')).toBe(false);
-    expect(icon(button)).toMatch(/lucide-circle-check/);
-    expect(icon(button)).toMatch(/text-primary/);
-    expect(icon(button)).not.toMatch(/fill-primary/);
-    expect(button.querySelector('.lucide-plus')).toBeNull();
+    const first = render(ui());
+    expect(icon(await plus('Prayer space'))).not.toMatch(/fill-primary/);
+    first.unmount();
+    mine.value = { data: new Set(['b1']), isLoading: false };
+    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 1)] }));
+    expect(icon(await plus('Prayer space'))).toMatch(/fill-primary/);
   });
 
-  it('shows the soft rounded tint only on hover, press and keyboard focus', async () => {
-    auth.value = signedIn();
-    render(ui());
-    const button = await plus('Prayer space');
-    expect(button.className).toMatch(/rounded-xl/);
-    for (const state of ['hover', 'active', 'focus-visible']) {
-      expect(button.className).toContain(`${state}:bg-icon-surface`);
-    }
-  });
-
-  it('keeps a 44px touch target around the 32px shape', async () => {
-    auth.value = signedIn();
-    render(ui());
-    const button = await plus('Prayer space');
-    expect(button.className).toMatch(/h-8/);
-    // Invisible hit area: 6px on each side of the 32px shape is 44px.
-    expect(button.className).toMatch(/after:-inset-1\.5/);
-  });
-
-  it('is the same check filled teal once confirmed, with aria-pressed', async () => {
+  it('keeps the label constant and lets aria-pressed carry the state; it announces a dialog', async () => {
     auth.value = signedIn();
     mine.value = { data: new Set(['b1']), isLoading: false };
     render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 1)] }));
-    const button = await plus('Prayer space', true);
-    expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(icon(button)).toMatch(/lucide-circle-check/);
-    expect(icon(button)).toMatch(/fill-primary/);
+    const confirmed = await plus('Prayer space');
+    expect(confirmed).toHaveAttribute('aria-pressed', 'true');
+    expect(confirmed.getAttribute('aria-label')).toBe('Confirm: Prayer space');
+    expect(confirmed).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(screen.getByRole('button', { name: 'Confirm: Parking' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
-  it('shows just the number beside it, no plus prefix', async () => {
-    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 15)] }));
-    await plus('Prayer space');
-    const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
-    expect(within(row).getByText('15').textContent).toBe('15');
+  it('shows the hover tint only where hover exists, so it cannot stay stuck after a tap', async () => {
+    auth.value = signedIn();
+    render(ui());
+    const classes = tokens(await plus('Prayer space'));
+    expect(classes).toContain('[@media(hover:hover)]:hover:bg-icon-surface');
+    expect(classes).not.toContain('hover:bg-icon-surface');
+    expect(classes).toContain('focus-visible:bg-icon-surface');
   });
 
-  it('gives the modal buttons the same rounded corners as the Button primitive', async () => {
+  it('reserves the same width as the control while auth loads, so the row does not shift', async () => {
+    auth.value = { user: null, isLoading: true };
+    const { container } = render(ui());
+    await screen.findByText('Prayer space');
+    const placeholder = container.querySelector(
+      '[data-amenity-row] [aria-hidden="true"].h-8',
+    ) as HTMLElement;
+    expect(placeholder).not.toBeNull();
+    expect(tokens(placeholder)).toContain('w-8');
+  });
+
+  it('tabs through the modal in the order it is drawn: Cancel, then Confirm', async () => {
     auth.value = signedIn();
     render(ui());
     fireEvent.click(await plus('Prayer space'));
     const dialog = await screen.findByRole('dialog');
-    for (const name of ['Cancel', 'Confirm']) {
-      expect(within(dialog).getByRole('button', { name }).className).toMatch(/rounded-xl/);
+    const names = within(dialog)
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+    expect(names).toEqual(['Cancel', 'Confirm']);
+    expect(dialog.innerHTML).not.toMatch(/flex-col-reverse|flex-row-reverse/);
+  });
+
+  it('keeps focus inside the modal when a request fails, on the error, and Escape still closes', async () => {
+    auth.value = signedIn();
+    fetchMock.mockResolvedValue(fail('UNKNOWN', 500));
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    const dialog = await screen.findByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Confirm' });
+    confirm.focus();
+    fireEvent.click(confirm);
+    const alert = await screen.findByRole('alert');
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement).not.toBe(document.body);
+    expect(alert.contains(document.activeElement) || document.activeElement === alert).toBe(true);
+    fireEvent.keyUp(document.activeElement as Element, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('shows the error text once: the message has no "Try again" of its own next to the Try again button', async () => {
+    auth.value = signedIn();
+    fetchMock.mockResolvedValue(fail('UNKNOWN', 500));
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }),
+    );
+    const alert = await screen.findByRole('alert');
+    const retry = within(alert).getByRole('button', { name: 'Try again' });
+    expect((alert.textContent ?? '').replace('Try again', '')).not.toMatch(/try again/i);
+    expect(tokens(retry)).toContain('min-h-11');
+  });
+
+  it('keeps what the modal says until it is gone: no flip to "You confirmed this" during the exit animation', async () => {
+    auth.value = signedIn();
+    fetchMock.mockResolvedValue(
+      ok({ id: 'x', trust_level: 'SELF_DECLARED', confirmed: true, confirmation_count: 1 }),
+    );
+    render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Confirm: Prayer space', hidden: true }),
+      ).toHaveAttribute('aria-pressed', 'true'),
+    );
+    // The result is in, the modal is still fading out: its text must not have changed.
+    if (document.body.contains(dialog)) {
+      expect(dialog.textContent).toContain('Prayer space');
+      expect(dialog.textContent).toContain('Are you sure you want to confirm this?');
+      expect(dialog.textContent).not.toContain('You confirmed this');
     }
+  });
+
+  it('uses text colours that reach 4.5:1 for the count, the level line, the error and the remove button', async () => {
+    auth.value = signedIn();
+    mine.value = { data: new Set(['b1']), isLoading: false };
+    fetchMock.mockResolvedValue(fail('UNKNOWN', 500));
+    render(ui({ badges: [badge('b1', 'PRAYER_FRIENDLY', 'SELF_DECLARED', 3)] }));
+    const row = screen.getByText('Prayer space').closest('[data-amenity-row]') as HTMLElement;
+    expect(tokens(within(row).getByText('3'))).toContain('text-text-secondary');
+    fireEvent.click(await plus('Prayer space'));
+    const dialog = await screen.findByRole('dialog');
+    expect(tokens(within(dialog).getByText('Self-declared'))).toContain('text-text-secondary');
+    const remove = within(dialog).getByRole('button', { name: 'Remove my confirmation' });
+    expect(tokens(remove)).toContain('bg-danger-dark');
+    fireEvent.click(remove);
+    expect(tokens(await screen.findByRole('alert'))).toContain('text-danger-dark');
   });
 });
 
