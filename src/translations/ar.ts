@@ -1308,6 +1308,7 @@ export const ar = {
       communityServiceAlt: 'خدمة مجتمعية',
       ariaProviderDetails: 'تفاصيل المزود',
       ariaProviderDetailsLoaded: 'تم تحميل تفاصيل المزود',
+      detailsRegion: 'التفاصيل',
       previousImage: 'الصورة السابقة',
       nextImage: 'الصورة التالية',
       selectImage: 'اختر الصورة {{index}}',

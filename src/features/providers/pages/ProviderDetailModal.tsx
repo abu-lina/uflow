@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 
 import Image from 'next/image';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
@@ -357,6 +357,26 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
   // Check if any content is still loading
   const isLoading = isLoadingCommunityServices || !mainImagesLoaded[selectedImageIdx];
 
+  // #1172: the right column is the card's only scroller. Focus usually sits in the left column
+  // (the focus trap's first target), where these keys would scroll nothing, so pass them on.
+  const rightColumnRef = useRef<HTMLDivElement>(null);
+  const handleScrollKeys = (e: React.KeyboardEvent) => {
+    const column = rightColumnRef.current;
+    if (!column || column.contains(e.target as Node) || e.altKey || e.ctrlKey || e.metaKey) return;
+    const page = column.clientHeight * 0.9;
+    const top = {
+      PageDown: column.scrollTop + page,
+      PageUp: column.scrollTop - page,
+      ArrowDown: column.scrollTop + 40,
+      ArrowUp: column.scrollTop - 40,
+      Home: 0,
+      End: column.scrollHeight,
+    }[e.key];
+    if (top === undefined) return;
+    e.preventDefault();
+    column.scrollTo({ top });
+  };
+
   const headerAddress = formatHeaderAddress(selectedLocation, provider);
   const navAddress = formatNavigationAddress(selectedLocation, provider);
 
@@ -384,6 +404,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
             role="dialog"
             tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={handleScrollKeys}
           >
             {/* Screen reader announcement for loaded content */}
             <div aria-atomic="true" aria-live="polite" className="sr-only">
@@ -532,22 +553,29 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
                 )}
               </div>
             </div>
+            {/* Header row: admin action buttons + close button. Outside the scrolling column so it
+                stays put; before it in the DOM so the focus order is unchanged. */}
+            <div className="absolute right-12 top-9 z-10 flex items-center gap-2">
+              {customActionButtons && (
+                <div data-testid="admin-action-buttons">{customActionButtons}</div>
+              )}
+              <button
+                aria-label={t('providerDetail.popup.closeAria')}
+                className="flex size-10 items-center justify-center rounded-full text-content transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                type="button"
+                onClick={onClose}
+              >
+                <X aria-hidden className="size-5" />
+              </button>
+            </div>
             {/* Right Section */}
-            <div className="absolute left-[704px] top-0 inline-flex h-full w-[496px] flex-col items-start justify-start gap-4 overflow-y-auto bg-white py-36 pl-4 pr-12">
-              {/* Header row: admin action buttons + close button */}
-              <div className="absolute right-12 top-9 flex items-center gap-2">
-                {customActionButtons && (
-                  <div data-testid="admin-action-buttons">{customActionButtons}</div>
-                )}
-                <button
-                  aria-label={t('providerDetail.popup.closeAria')}
-                  className="flex size-10 items-center justify-center rounded-full text-content transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                  type="button"
-                  onClick={onClose}
-                >
-                  <X aria-hidden className="size-5" />
-                </button>
-              </div>
+            <div
+              ref={rightColumnRef}
+              aria-label={t('providerDetail.container.detailsRegion')}
+              className="absolute left-[704px] top-0 inline-flex h-full w-[496px] flex-col items-start justify-start gap-4 overflow-y-auto bg-white py-36 pl-4 pr-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+              role="region"
+              tabIndex={0}
+            >
               <div className="flex flex-col items-start justify-start gap-8 self-stretch">
                 {/* Barakah Effekt Section - with fade-in animation */}
                 {communityServices.length > 0 && (

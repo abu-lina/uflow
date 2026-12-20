@@ -156,8 +156,9 @@ export function ProviderDetailPageClient({
   // z-[999999], so a page-level banner renders underneath it on an otherwise
   // empty page. Mobile keeps the banner as a page-level sticky bar inside the
   // md:hidden branch; desktop gets the same amber bar as a prop and renders
-  // it inside the modal's own scroll container (sticky keeps it pinned at the
-  // top while the card scrolls).
+  // it at the top of the modal card, above the details, in a box capped at 40%
+  // of the card that scrolls on its own (sticky keeps the bar pinned while a
+  // long admin screening panel scrolls under it).
   const renderReviewBanner = (className: string) =>
     provider.review_status && provider.review_status !== 'approved' ? (
       <div

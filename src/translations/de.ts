@@ -1342,6 +1342,7 @@ export const de = {
       communityServiceAlt: 'Community Service',
       ariaProviderDetails: 'Provider details',
       ariaProviderDetailsLoaded: 'Provider details loaded',
+      detailsRegion: 'Details',
       previousImage: 'Vorheriges Bild',
       nextImage: 'Nächstes Bild',
       selectImage: 'Bild {{index}} auswählen',

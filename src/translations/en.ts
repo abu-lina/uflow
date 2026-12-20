@@ -1318,6 +1318,7 @@ export const en = {
       communityServiceAlt: 'Community service',
       ariaProviderDetails: 'Provider details',
       ariaProviderDetailsLoaded: 'Provider details loaded',
+      detailsRegion: 'Details',
       previousImage: 'Previous image',
       nextImage: 'Next image',
       selectImage: 'Select image {{index}}',
