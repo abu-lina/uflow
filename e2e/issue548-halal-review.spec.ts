@@ -13,14 +13,12 @@ import { expect, test, resolveSupabaseEnv, type SupabaseEnv } from './fixtures';
  * answers the admin just confirmed were lost, and the halal gate ran on
  * stored (mostly import-defaulted) values — 0 of 914 rows passed.
  *
- * Prerequisite: migrations 129, 131 and 138 on the target project. A local
- * `supabase start` applies the whole directory; DEV must have been pushed
- * manually (see spec comment §0).
+ * Prerequisite: migrations 129, 131 and 138. The local `supabase start`
+ * stack applies the whole directory.
  *
- * Creates real auth users and provider rows — never run against PROD.
+ * Creates real auth users and provider rows, so it only runs against the local
+ * stack: `resolveSupabaseEnv()` refuses any non-local Supabase URL (#1182).
  */
-
-const PROD_PROJECT_REF = 'rdtdtcfntopcxcigkqoq';
 
 const ADMIN_EMAIL = `e2e-548-admin-${randomUUID()}@uflow.test`;
 const USER_EMAIL = `e2e-548-user-${randomUUID()}@uflow.test`;
@@ -72,17 +70,6 @@ async function signIn(page: Page, email: string, password: string): Promise<void
   ]);
 }
 
-function assertNotProduction(apiUrl: string): void {
-  const projectRef = new URL(apiUrl).hostname.split('.')[0];
-  if (projectRef === PROD_PROJECT_REF) {
-    throw new Error(
-      `Refusing to run: resolved Supabase URL is PROD (${PROD_PROJECT_REF}). ` +
-        `This spec creates real auth users and provider rows. ` +
-        `Point NEXT_PUBLIC_SUPABASE_URL at DEV or run the local stack.`,
-    );
-  }
-}
-
 test.describe('issue 548 — halal check approve/reject', () => {
   let admin: SupabaseClient;
   let adminUserId: string;
@@ -91,7 +78,6 @@ test.describe('issue 548 — halal check approve/reject', () => {
 
   test.beforeAll(async () => {
     env = resolveSupabaseEnv();
-    assertNotProduction(env.apiUrl);
     admin = createClient(env.apiUrl, env.serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });

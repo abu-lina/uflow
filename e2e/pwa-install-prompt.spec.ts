@@ -51,16 +51,9 @@ const session = {
   user,
 };
 
-// supabase-js derives its storage key from the project ref (first hostname
-// label): http://127.0.0.1:54321 -> sb-127-auth-token. Seed the key matching
-// NEXT_PUBLIC_SUPABASE_URL plus the local-supabase variants so the spec works
-// against either backend.
-const supabaseRef = new URL(
-  process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321',
-).hostname.split('.')[0];
-const storageKeys = Array.from(
-  new Set([`sb-${supabaseRef}-auth-token`, 'sb-localhost-auth-token', 'sb-127-auth-token']),
-);
+// supabase-js derives its storage key from the first hostname label. The e2e guard only allows a
+// local Supabase (#1182), so the key is one of these two; no need to read the URL env var.
+const storageKeys = ['sb-127-auth-token', 'sb-localhost-auth-token'];
 
 test.describe('PWA install prompt (mobile)', () => {
   test('does not intercept taps on the Profile nav link', async ({ page }) => {
