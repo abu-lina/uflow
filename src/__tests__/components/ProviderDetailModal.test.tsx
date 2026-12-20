@@ -870,8 +870,8 @@ describe('ProviderDetailModal Component', () => {
       const banner = screen.getByTestId('review-banner');
       expect(banner).toBeInTheDocument();
       expect(screen.getByTestId('modal-content').contains(banner)).toBe(true);
-      // The banner is the first thing in the scroll container, above the card.
-      expect(screen.getByTestId('modal-content').firstElementChild).toBe(banner);
+      // The banner is the first thing in the card (#1172 wraps banner + details in one rounded card).
+      expect(screen.getByTestId('modal-content').firstElementChild?.firstElementChild).toBe(banner);
     });
 
     it('renders no banner markup when reviewBanner is not passed [regression]', () => {

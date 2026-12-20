@@ -195,7 +195,7 @@ export function ProviderDetailPageClient({
           provider={provider}
           reviewBanner={
             <>
-              {renderReviewBanner('w-[1200px] rounded-t-[48px]')}
+              {renderReviewBanner('w-[1200px]')}
               {screeningSlot ? <div className="w-[1200px]">{screeningSlot}</div> : null}
             </>
           }

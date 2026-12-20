@@ -71,6 +71,12 @@ async function openOpeningHours(content: Locator) {
   await content.getByRole('button', { name: /opening hours|öffnungszeiten/i }).click();
 }
 
+async function box(locator: Locator) {
+  const b = await locator.boundingBox();
+  if (!b) throw new Error('element has no layout box');
+  return b;
+}
+
 // Save is the bar's first button and starts expanded, so it has a name before anything is clicked.
 function actionBar(content: Locator): Locator {
   return content
@@ -97,9 +103,9 @@ for (const size of DESKTOP) {
       await expect(card).toHaveCSS('border-top-left-radius', LOGIN_MODAL_RADIUS);
       await expect(card).toHaveCSS('border-bottom-right-radius', LOGIN_MODAL_RADIUS);
       // All four corners on screen: the card fits the viewport instead of being cut by the scroll box.
-      const box = (await card.boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+      const cardBox = await box(card);
+      expect(cardBox.y).toBeGreaterThanOrEqual(0);
+      expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(size.height);
     });
 
     test('when I scroll inside the modal, only the right-hand column scrolls; the title and the image stay in place', async ({
@@ -112,8 +118,8 @@ for (const size of DESKTOP) {
       const titleBefore = await title.boundingBox();
       const imageBefore = await image.boundingBox();
 
-      const box = (await content.boundingBox())!;
-      await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
+      const modal = await box(content);
+      await page.mouse.move(modal.x + modal.width * 0.8, modal.y + modal.height / 2);
       await page.mouse.wheel(0, 2000);
 
       await expect.poll(() => rightColumnScrollTop(content)).toBeGreaterThan(0);
@@ -127,16 +133,16 @@ for (const size of DESKTOP) {
     }) => {
       const content = await openModal(page, size);
       await openOpeningHours(content);
-      const box = (await content.boundingBox())!;
-      await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
+      const modal = await box(content);
+      await page.mouse.move(modal.x + modal.width * 0.8, modal.y + modal.height / 2);
       await page.mouse.wheel(0, 5000);
 
       const bar = actionBar(content);
       const save = bar.locator('button').first();
       await expect.poll(() => rightColumnScrollTop(content)).toBeGreaterThan(0);
-      const b = (await bar.boundingBox())!;
-      expect(b.y).toBeGreaterThanOrEqual(box.y);
-      expect(b.y + b.height).toBeLessThanOrEqual(Math.min(box.y + box.height, size.height));
+      const b = await box(bar);
+      expect(b.y).toBeGreaterThanOrEqual(modal.y);
+      expect(b.y + b.height).toBeLessThanOrEqual(Math.min(modal.y + modal.height, size.height));
       // Not covered by anything: the hit test at the Save button centre lands on it.
       const onTop = await save.evaluate((el) => {
         const r = el.getBoundingClientRect();
