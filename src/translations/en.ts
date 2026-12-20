@@ -407,7 +407,6 @@ export const en = {
     donations: 'Donations',
     initiativesSupported: 'Initiatives supported',
     ourBarakahEffect: 'Our Barakah Effect',
-    noBadges: 'No Barakah Effects',
     selectCategory: 'Select category',
     adminFilterLabel: 'Admin Filter:',
     genericName: 'Provider',

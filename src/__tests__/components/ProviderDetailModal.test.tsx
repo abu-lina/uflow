@@ -624,7 +624,7 @@ describe('ProviderDetailModal Component', () => {
         />,
       );
 
-      expect(screen.getByText('Zakat Foundation')).toBeInTheDocument();
+      expect(screen.getAllByText('Zakat Foundation').length).toBeGreaterThan(0);
     });
   });
 

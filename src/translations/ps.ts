@@ -409,7 +409,6 @@ export const ps = {
     donations: 'خیرات',
     initiativesSupported: 'ملاتړ شوي نوښتونه',
     ourBarakahEffect: 'زموږ د برکت اغیزه',
-    noBadges: 'د برکت اغیزې نشته',
     selectCategory: 'کټګوري غوره کړئ',
     adminFilterLabel: 'د اډمین فلټر:',
     genericName: 'وړاندې کوونکی',

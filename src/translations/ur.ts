@@ -411,7 +411,6 @@ export const ur = {
     donations: 'عطیات',
     initiativesSupported: 'منصوبوں کی حمایت',
     ourBarakahEffect: 'ہمارا برکت اثر',
-    noBadges: 'کوئی برکت اثرات نہیں',
     selectCategory: 'زمرہ منتخب کریں',
     adminFilterLabel: 'ایڈمن فلٹر:',
     genericName: 'فراہم کنندہ',

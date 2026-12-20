@@ -406,7 +406,6 @@ export const ar = {
     donations: 'التبرعات',
     initiativesSupported: 'المبادرات المدعومة',
     ourBarakahEffect: 'تأثير البركة لدينا',
-    noBadges: 'لا توجد تأثيرات بركة',
     selectCategory: 'اختر الفئة',
     adminFilterLabel: 'فلتر المشرف:',
     genericName: 'مزود',

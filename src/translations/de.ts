@@ -410,7 +410,6 @@ export const de = {
     donations: 'Spenden',
     initiativesSupported: 'Initiativen unterstützt',
     ourBarakahEffect: 'Unser Barakah Effekt',
-    noBadges: 'Keine Barakah Effekte',
     selectCategory: 'Kategorie auswählen',
     adminFilterLabel: 'Admin-Filter:',
     genericName: 'Anbieter',

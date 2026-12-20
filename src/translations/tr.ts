@@ -407,7 +407,6 @@ export const tr = {
     donations: 'Bağışlar',
     initiativesSupported: 'Desteklenen girişimler',
     ourBarakahEffect: 'Bereket Etkimiz',
-    noBadges: 'Bereket etkisi yok',
     selectCategory: 'Kategori seç',
     adminFilterLabel: 'Yönetici filtresi:',
     genericName: 'Saglayici',

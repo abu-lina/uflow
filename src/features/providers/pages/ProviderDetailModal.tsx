@@ -28,7 +28,6 @@ import {
 } from '@/utils/navigationUtils';
 import { Skeleton } from '@/components/ui/skeleton/Skeleton';
 import { trackEvent } from '@/lib/analytics/plausible';
-import { BadgeLabel } from '@/components/ui/BadgeLabel';
 import { OpenStatusLine } from '@/features/providers/components/OpenStatusLine';
 import { ProviderDetailSections } from '@/features/providers/components/ProviderDetailSections';
 import { HalalTrustPopup } from '@/features/providers/components/HalalTrustPopup';
@@ -71,7 +70,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   const locations = useMemo(
     () => (provider.locations as Location[] | undefined) || [],
@@ -603,27 +602,6 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
                           {communityServices[0]?.community_service_name}
                         </div>
                       </button>
-                      {/* Divider */}
-                      <div className="mx-4 h-[120px] w-px bg-zinc-200" />
-                      {/* Right: Badge visuals */}
-                      <div className="flex min-h-[120px] flex-col flex-wrap items-start gap-2">
-                        {Array.isArray(provider.badges) && provider.badges.length > 0 ? (
-                          <div className="flex flex-col gap-2">
-                            {provider.badges.map((badge) => (
-                              <BadgeLabel
-                                key={badge.id}
-                                badge={badge}
-                                language={language === 'de' ? 'de' : 'en'}
-                                size="md"
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="font-inter text-base text-uFlowText2">
-                            {t('providers.noBadges')}
-                          </span>
-                        )}
-                      </div>
                     </div>
                   </div>
                 </div>
