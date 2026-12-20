@@ -51,6 +51,7 @@ DO $$ BEGIN
 END $$;
 
 \ir ../../supabase/migrations/171_issue1152_endorse_eligibility_and_claim_recount.sql
+\ir ../../supabase/migrations/172_issue1152_untick_removes_badge.sql
 
 CREATE FUNCTION pg_temp.as_user(p_uid uuid) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
@@ -337,6 +338,113 @@ BEGIN
   PERFORM pg_temp.expect_badge(1, 'SELF_DECLARED', 'ineligible first confirmation rejected', v_c2, 1);
 
   RAISE NOTICE '#1152 lazy create and untick checks: all passed';
+END $$;
+
+-- Untick removes the badge (migration 172): a trigger on providers, so every edit path is covered. Listing C starts with
+-- has_parking true and a confirmed badge (c2) from the block above.
+DO $$
+DECLARE
+  v_c constant uuid := '10000000-0000-0000-0000-00000000c152';
+  v_c2 constant uuid := '20000000-0000-0000-0000-0000000c2152';
+  v_b constant uuid := '10000000-0000-0000-0000-00000000b152';
+  v_bverified constant uuid := '20000000-0000-0000-0000-0000000b2152';
+  v_cw constant uuid := '20000000-0000-0000-0000-0000000c3152';
+  v_type uuid;
+  v_endorse constant text := 'INSERT INTO public.badge_confirmations (provider_badge_id, user_id) VALUES (%L, %L)';
+BEGIN
+  PERFORM pg_temp.as_postgres();
+
+  -- A re-sent stored false deletes nothing: build a stale row (boolean false, row present), then send false again.
+  SELECT id INTO v_type FROM public.badge_types WHERE badge_key = 'WOMEN_FRIENDLY' AND provider_column_name = 'women_friendly';
+  INSERT INTO public.provider_badges (id, provider_id, badge_type_id) VALUES (v_cw, v_c, v_type);
+  ALTER TABLE public.providers DISABLE TRIGGER trigger_remove_badges_on_amenity_untick;
+  UPDATE public.providers SET women_friendly = false WHERE provider_id = v_c;
+  ALTER TABLE public.providers ENABLE TRIGGER trigger_remove_badges_on_amenity_untick;
+  UPDATE public.providers SET women_friendly = false, provider_name = 'Resent false' WHERE provider_id = v_c;
+  IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_cw) THEN
+    RAISE EXCEPTION '#1152 check failed: a re-sent unchanged false deleted the badge';
+  END IF;
+  -- NULL to false is not an untick either.
+  UPDATE public.providers SET women_friendly = NULL WHERE provider_id = v_c;
+  UPDATE public.providers SET women_friendly = false WHERE provider_id = v_c;
+  IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_cw) THEN
+    RAISE EXCEPTION '#1152 check failed: NULL to false deleted the badge';
+  END IF;
+
+  -- true to false deletes the badge and its confirmations (direct update: the owner edit form, any non-RPC path).
+  IF NOT (SELECT has_parking FROM public.providers WHERE provider_id = v_c)
+     OR (SELECT count(*) FROM public.badge_confirmations WHERE provider_badge_id = v_c2) <> 1 THEN
+    RAISE EXCEPTION '#1152 test setup failed: listing C should have has_parking and one confirmation';
+  END IF;
+  UPDATE public.providers SET has_parking = false WHERE provider_id = v_c;
+  IF EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_c2)
+     OR EXISTS (SELECT 1 FROM public.badge_confirmations WHERE provider_badge_id = v_c2) THEN
+    RAISE EXCEPTION '#1152 check failed: true to false left the badge or its confirmations';
+  END IF;
+  -- Only that item: the other badge on the listing stays.
+  IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_cw) THEN
+    RAISE EXCEPTION '#1152 check failed: unticking one item removed another badge';
+  END IF;
+
+  -- true to NULL counts as an untick (NOT TRUE).
+  UPDATE public.providers SET women_friendly = true WHERE provider_id = v_c;
+  PERFORM pg_temp.as_user(pg_temp.u(5));
+  PERFORM pg_temp.expect_rows(format(v_endorse, v_cw, pg_temp.u(5)), 1);
+  PERFORM pg_temp.as_postgres();
+  UPDATE public.providers SET women_friendly = NULL WHERE provider_id = v_c;
+  IF EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_cw) THEN
+    RAISE EXCEPTION '#1152 check failed: true to NULL left the badge';
+  END IF;
+
+  -- The admin RPC path (dashboard values page): untick through admin_update_provider, then a re-sent false.
+  UPDATE public.providers SET has_parking = true WHERE provider_id = v_c;
+  SELECT id INTO v_type FROM public.badge_types WHERE badge_key = 'HAS_PARKING';
+  INSERT INTO public.provider_badges (id, provider_id, badge_type_id) VALUES (v_c2, v_c, v_type);
+  PERFORM public.admin_update_provider(v_c, '{"has_parking": false}'::jsonb);
+  IF EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_c2) THEN
+    RAISE EXCEPTION '#1152 check failed: unticking through admin_update_provider left the badge';
+  END IF;
+  INSERT INTO public.provider_badges (id, provider_id, badge_type_id) VALUES (v_c2, v_c, v_type);
+  PERFORM public.admin_update_provider(v_c, '{"has_parking": false}'::jsonb);
+  IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_c2) THEN
+    RAISE EXCEPTION '#1152 check failed: a re-sent false through admin_update_provider deleted the badge';
+  END IF;
+  DELETE FROM public.provider_badges WHERE id = v_c2;
+
+  -- An admin-verified badge survives an untick (a moderator must not wipe it; #1170 owns verify and unverify).
+  IF NOT (SELECT family_friendly FROM public.providers WHERE provider_id = v_b)
+     OR (SELECT trust_level::text FROM public.provider_badges WHERE id = v_bverified) <> 'UMMAH_FLOW_VERIFIED' THEN
+    RAISE EXCEPTION '#1152 test setup failed: listing B should carry a verified family-friendly badge';
+  END IF;
+  UPDATE public.providers SET family_friendly = false WHERE provider_id = v_b;
+  IF NOT EXISTS (SELECT 1 FROM public.provider_badges WHERE id = v_bverified) THEN
+    RAISE EXCEPTION '#1152 check failed: an untick removed a verified badge';
+  END IF;
+
+  -- First confirmation after an untick starts from nothing: new empty row, no old count.
+  UPDATE public.providers SET has_parking = true WHERE provider_id = v_c;
+  INSERT INTO public.provider_badges (id, provider_id, badge_type_id) VALUES (v_c2, v_c, v_type);
+  PERFORM pg_temp.as_user(pg_temp.u(6));
+  PERFORM pg_temp.expect_rows(format(v_endorse, v_c2, pg_temp.u(6)), 1);
+  PERFORM pg_temp.expect_badge(1, 'SELF_DECLARED', 'first confirmation after an untick', v_c2, 1);
+
+  -- Definer contract of the new function, and the trigger itself. Do not remove.
+  PERFORM pg_temp.as_postgres();
+  IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner
+                  WHERE p.oid = 'public.remove_badges_on_amenity_untick()'::regprocedure AND p.prosecdef
+                    AND p.proconfig @> ARRAY['search_path=""'] AND r.rolbypassrls) THEN
+    RAISE EXCEPTION '#1152 check failed: remove_badges_on_amenity_untick is not a BYPASSRLS-owned definer with empty search_path';
+  END IF;
+  IF has_function_privilege('anon', 'public.remove_badges_on_amenity_untick()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.remove_badges_on_amenity_untick()', 'EXECUTE')
+     OR has_function_privilege('public', 'public.remove_badges_on_amenity_untick()', 'EXECUTE') THEN
+    RAISE EXCEPTION '#1152 check failed: remove_badges_on_amenity_untick is executable by an API role';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trigger_remove_badges_on_amenity_untick' AND tgenabled = 'O') THEN
+    RAISE EXCEPTION '#1152 check failed: the untick trigger is missing or disabled';
+  END IF;
+
+  RAISE NOTICE '#1152 untick trigger checks: all passed';
 END $$;
 
 -- Deleting auth users: the endorser's row cascades and the count follows; the creator is SET NULL.
