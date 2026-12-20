@@ -371,8 +371,11 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
             scrolls it and the corners and action bar stay on screen; only the right column scrolls. */}
         <div className="flex h-[min(900px,90vh)] w-[1200px] flex-col overflow-hidden rounded-3xl">
           {/* Issue 568 — review banner lives inside the modal, first in the card
-            so it can never be covered by this dialog. */}
-          {reviewBanner}
+            so it can never be covered by this dialog. Capped and scrolling on its own so a long
+            admin screening panel can neither squeeze the details away nor get clipped. */}
+          {reviewBanner && (
+            <div className="max-h-[40%] shrink-0 overflow-y-auto">{reviewBanner}</div>
+          )}
           <section
             aria-busy={isLoading}
             aria-label={t('providerDetail.container.ariaProviderDetails')}
