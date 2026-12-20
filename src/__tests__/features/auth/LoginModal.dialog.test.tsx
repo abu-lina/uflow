@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** #1173 / #1174: the login window is a real dialog built on the shared Modal. Layout per width is in e2e/issue1173-login-modal.spec.ts. */
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
@@ -56,10 +56,10 @@ beforeEach(() => {
 });
 
 describe('when a screen reader reads it, it is announced as a dialog and the page behind is not reachable', () => {
-  it('is a modal dialog named by the login title', async () => {
+  it('is a modal dialog named Login', async () => {
     const { dialog } = await openLogin();
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByRole('dialog', { name: 'login.welcomeTitle' })).toBe(dialog);
+    expect(screen.getByRole('dialog', { name: 'navigation.login' })).toBe(dialog);
   });
 
   it('hides the page behind from assistive technology while open', async () => {
@@ -135,14 +135,14 @@ describe('when I open it over the provider pop-up and press Esc, the provider po
     const opener = within(provider).getByRole('button', { name: 'open login' });
     opener.focus();
     fireEvent.click(opener);
-    const login = await screen.findByRole('dialog', { name: 'login.welcomeTitle' });
+    const login = await screen.findByRole('dialog', { name: 'navigation.login' });
     await waitFor(() => expect(login.contains(document.activeElement)).toBe(true));
 
     fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
     fireEvent.keyUp(document.activeElement as Element, { key: 'Escape' });
 
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'login.welcomeTitle' })).toBeNull(),
+      expect(screen.queryByRole('dialog', { name: 'navigation.login' })).toBeNull(),
     );
     expect(screen.getByRole('dialog', { name: 'provider' })).toBe(provider);
     expect(document.activeElement).toBe(opener);

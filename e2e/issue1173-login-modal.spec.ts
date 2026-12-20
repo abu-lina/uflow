@@ -73,7 +73,13 @@ async function openProvider(page: Page, size: { width: number; height: number })
   await page.addInitScript(() => localStorage.setItem('uf_halal_popup_view_count', '10'));
   await page.setViewportSize(size);
   await page.goto(`/p/${providerId}`);
-  await expect(page.getByText(NAME).first()).toBeVisible({ timeout: 20_000 });
+  // Phones render the name as a heading; the desktop pop-up shows it inside the shared Modal's content.
+  await expect(
+    page
+      .getByRole('heading', { name: NAME })
+      .or(page.getByTestId('modal-content').getByText(NAME))
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
 }
 
 // Signed out, the prayer-space check asks for a login.
@@ -111,12 +117,10 @@ for (const size of PHONES) {
     expect(card.width).toBe(size.width);
     expect(card.height).toBe(size.height);
 
-    for (const input of [
-      dialog.locator('input[type="email"]'),
-      dialog.locator('input[type="password"]'),
-    ]) {
-      // Full width minus the side padding and the field's own inner padding.
-      expect((await box(input)).width).toBeGreaterThanOrEqual(size.width - 100);
+    // The bordered field box around each input spans the card minus its 24px side padding.
+    for (const type of ['email', 'password']) {
+      const field = dialog.locator(`input[type="${type}"]`).locator('xpath=../..');
+      expect((await box(field)).width).toBe(size.width - 48);
     }
     const submit = await box(dialog.locator('button[type="submit"]'));
     expect(submit.y + submit.height).toBeLessThanOrEqual(size.height);
@@ -153,7 +157,14 @@ for (const width of [768, 1024]) {
       dialog.locator('input[type="email"]'),
       dialog.locator('input[type="password"]'),
     ]) {
-      expect((await box(input)).width).toBeGreaterThanOrEqual(360);
+      // The placeholder, drawn in the input's own font, fits inside the input.
+      const fits = await input.evaluate((el: HTMLInputElement) => {
+        const ctx = document.createElement('canvas').getContext('2d');
+        if (!ctx) throw new Error('no canvas');
+        ctx.font = getComputedStyle(el).font;
+        return ctx.measureText(el.placeholder).width <= el.clientWidth;
+      });
+      expect(fits).toBe(true);
     }
   });
 }

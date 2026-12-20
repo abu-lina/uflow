@@ -14,9 +14,19 @@ interface ModalProps {
   onClose: () => void;
   children: React.ReactNode;
   title?: string;
+  /** Below md the content fills the screen instead of the 90vh box. */
+  fullScreenOnMobile?: boolean;
+  closeOnBackdropClick?: boolean;
 }
 
-export function Modal({ isOpen, onClose, children, title }: ModalProps) {
+export function Modal({
+  isOpen,
+  onClose,
+  children,
+  title,
+  fullScreenOnMobile = false,
+  closeOnBackdropClick = true,
+}: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -93,8 +103,9 @@ export function Modal({ isOpen, onClose, children, title }: ModalProps) {
         onClick={() => {
           // Gap 5: only close if mousedown also originated on the backdrop
           if (
-            mouseDownTargetRef.current === backdropRef.current ||
-            backdropRef.current?.contains(mouseDownTargetRef.current as Node)
+            closeOnBackdropClick &&
+            (mouseDownTargetRef.current === backdropRef.current ||
+              backdropRef.current?.contains(mouseDownTargetRef.current as Node))
           ) {
             onClose();
           }
@@ -104,7 +115,9 @@ export function Modal({ isOpen, onClose, children, title }: ModalProps) {
 
       {/* Modal Content — Gap 9: z-10 is higher than backdrop z-0 within same stacking context */}
       <div
-        className="hide-scrollbar relative z-10 mx-auto max-h-[90vh] w-full max-w-[1200px] overflow-y-auto"
+        className={`hide-scrollbar relative z-10 mx-auto w-full max-w-[1200px] overflow-y-auto ${
+          fullScreenOnMobile ? 'h-full md:h-auto md:max-h-[90vh]' : 'max-h-[90vh]'
+        }`}
         data-testid="modal-content"
       >
         {children}
