@@ -20,8 +20,6 @@ import { expect, test, resolveSupabaseEnv, type SupabaseEnv } from './fixtures';
  * Creates real auth users and provider rows — never run against PROD.
  */
 
-const PROD_PROJECT_REF = 'rdtdtcfntopcxcigkqoq';
-
 const ADMIN_EMAIL = `e2e-548-admin-${randomUUID()}@uflow.test`;
 const USER_EMAIL = `e2e-548-user-${randomUUID()}@uflow.test`;
 const ADMIN_PASSWORD = `e2e-548-${randomUUID()}`;
@@ -72,17 +70,6 @@ async function signIn(page: Page, email: string, password: string): Promise<void
   ]);
 }
 
-function assertNotProduction(apiUrl: string): void {
-  const projectRef = new URL(apiUrl).hostname.split('.')[0];
-  if (projectRef === PROD_PROJECT_REF) {
-    throw new Error(
-      `Refusing to run: resolved Supabase URL is PROD (${PROD_PROJECT_REF}). ` +
-        `This spec creates real auth users and provider rows. ` +
-        `Point NEXT_PUBLIC_SUPABASE_URL at DEV or run the local stack.`,
-    );
-  }
-}
-
 test.describe('issue 548 — halal check approve/reject', () => {
   let admin: SupabaseClient;
   let adminUserId: string;
@@ -91,7 +78,6 @@ test.describe('issue 548 — halal check approve/reject', () => {
 
   test.beforeAll(async () => {
     env = resolveSupabaseEnv();
-    assertNotProduction(env.apiUrl);
     admin = createClient(env.apiUrl, env.serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });

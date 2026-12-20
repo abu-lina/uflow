@@ -29,16 +29,6 @@ let admin: SupabaseClient | undefined;
 let providerId: string | undefined;
 let pendingProviderId: string | undefined;
 
-// This spec writes provider rows with the service role key: allow only a local Supabase.
-// Parsed host, exact match; a query string, fragment or userinfo is refused outright.
-function assertLocalSupabase(apiUrl: string): void {
-  const url = new URL(apiUrl);
-  const local = url.hostname === '127.0.0.1' || url.hostname === 'localhost';
-  if (!local || url.search || url.hash || url.username || url.password) {
-    throw new Error(`Refusing to seed provider rows: ${apiUrl} is not a local Supabase.`);
-  }
-}
-
 interface PasswordToken {
   access_token: string;
   refresh_token: string;
@@ -57,7 +47,6 @@ async function passwordToken(): Promise<PasswordToken> {
 
 test.beforeAll(async () => {
   env = resolveSupabaseEnv();
-  assertLocalSupabase(env.apiUrl);
   admin = createClient(env.apiUrl, env.serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });

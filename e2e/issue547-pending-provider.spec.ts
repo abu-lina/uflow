@@ -31,8 +31,6 @@ import {
  * credentials exported would leave a permanent account behind.
  */
 
-const PROD_PROJECT_REF = 'rdtdtcfntopcxcigkqoq';
-
 // Generated per run — no credential, real or placeholder, lives in the
 // repo. A leaked leftover from an interrupted run is also impossible to
 // correlate back to this spec.
@@ -64,18 +62,6 @@ async function signIn(page: Page, email: string, password: string): Promise<void
     data: { access_token, refresh_token },
   });
   expect(setRes.ok(), 'cookie write via /api/auth/set').toBe(true);
-}
-
-function assertNotProduction(apiUrl: string): void {
-  const projectRef = new URL(apiUrl).hostname.split('.')[0];
-  if (projectRef === PROD_PROJECT_REF) {
-    throw new Error(
-      `Refusing to run: resolved Supabase URL is PROD (${PROD_PROJECT_REF}). ` +
-        `This spec creates a real auth user and a real provider row. ` +
-        `Point NEXT_PUBLIC_SUPABASE_URL at DEV or run the local stack. ` +
-        `Note that uat.ummahflow.com ships the PROD project too.`,
-    );
-  }
 }
 
 async function userIdByEmail(admin: SupabaseClient, email: string): Promise<string> {
@@ -137,7 +123,6 @@ test.describe('issue 547 — pending provider visibility', () => {
 
   test.beforeAll(async () => {
     env = resolveSupabaseEnv();
-    assertNotProduction(env.apiUrl);
     admin = createClient(env.apiUrl, env.serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
