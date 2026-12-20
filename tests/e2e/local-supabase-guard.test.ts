@@ -2,8 +2,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createClient } from '@supabase/supabase-js';
+
 import { resolveSupabaseEnv } from '../../e2e/fixtures';
+import globalSetup from '../../e2e/global-setup';
 import { assertLocalSupabase } from '../../e2e/local-supabase';
+
+vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn() }));
 
 const e2eDir = path.resolve(__dirname, '../../e2e');
 
@@ -72,6 +77,19 @@ describe('#1182 e2e local-only Supabase guard', () => {
       anonKey: 'anon',
       serviceRoleKey: 'service',
     });
+  });
+
+  it.each([
+    'https://uat-project.supabase.co',
+    'http://localhost@evil.example',
+    'http://127.0.0.1?host=evil',
+  ])('global setup refuses %s before creating the shared e2e user', async (url) => {
+    vi.mocked(createClient).mockClear();
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', url);
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service');
+    await expect(globalSetup()).rejects.toThrow(/Refusing to run/);
+    expect(createClient).not.toHaveBeenCalled();
   });
 
   // Structural: the guard lives in resolveSupabaseEnv, so every admin client must be built from it.
