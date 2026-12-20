@@ -14,8 +14,6 @@ SELECT (:'HOST' IN ('127.0.0.1', 'localhost', '::1') OR :'HOST' LIKE '/%')
   DO $$ BEGIN RAISE EXCEPTION '#1069 test refused: not a local DB (loopback host required)'; END $$;
 \endif
 
-BEGIN;
-
 CREATE FUNCTION pg_temp.check_privileges(p_when text) RETURNS void LANGUAGE plpgsql AS $f$
 DECLARE
   v_role text;
@@ -55,10 +53,13 @@ END $f$;
 -- Checked on the migrated DB before re-applying 173: a later migration that re-grants fails here in CI.
 SELECT pg_temp.check_privileges('migrated DB');
 
--- Safe to re-run (it is hand-applied on UAT and prod).
+-- Safe to re-run (it is hand-applied on UAT and prod). 173 has its own BEGIN/COMMIT, so it runs outside the
+-- fixture transaction below; it only revokes, so on a migrated DB the re-run changes nothing.
 \ir ../../supabase/migrations/173_issue1069_revoke_provider_table_ddl_privileges.sql
 \ir ../../supabase/migrations/173_issue1069_revoke_provider_table_ddl_privileges.sql
 SELECT pg_temp.check_privileges('after re-run');
+
+BEGIN;
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-000000001069', 'owner-1069@example.com'),
