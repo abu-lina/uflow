@@ -525,3 +525,13 @@ describe('look of the confirm control (PO checkpoint findings)', () => {
     }
   });
 });
+
+describe('login prompt placement (found while taking 375px screenshots)', () => {
+  it('renders the login prompt on document.body, outside the collapsible section that would clip it', async () => {
+    const { container } = render(ui());
+    fireEvent.click(await plus('Prayer space'));
+    const login = await screen.findByTestId('login-modal');
+    expect(container.contains(login)).toBe(false);
+    expect(document.body.contains(login)).toBe(true);
+  });
+});
