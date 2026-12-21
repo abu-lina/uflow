@@ -24,5 +24,8 @@ const SIGNUP_ERROR_KEYS: Record<string, string> = {
 /** Translation key for a sign-up error; raw server text and codes are never shown. */
 export function signupErrorKey(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
-  return SIGNUP_ERROR_KEYS[code ?? ''] ?? 'signup.genericError';
+  // Object.hasOwn: codes like "constructor" or "__proto__" must not resolve to inherited values.
+  return code && Object.hasOwn(SIGNUP_ERROR_KEYS, code)
+    ? SIGNUP_ERROR_KEYS[code]
+    : 'signup.genericError';
 }
