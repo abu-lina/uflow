@@ -753,6 +753,10 @@ export const de = {
       'Bitte überprüfe deine E-Mail und bestätige deine Registrierung vor der Anmeldung.',
     emailNotFound: 'Diese E-Mail-Adresse ist nicht registriert. Bitte erstelle zuerst ein Konto.',
     invalidCredentials: 'Ungültige E-Mail oder Passwort. Bitte versuche es erneut.',
+    networkError:
+      'Keine Verbindung zum Server. Prüfe deine Internetverbindung und versuche es erneut.',
+    showPassword: 'Passwort anzeigen',
+    hidePassword: 'Passwort verbergen',
     loginFailedToast: 'Anmeldung fehlgeschlagen',
     loginFailedDescription: 'Bitte überprüfe deine Anmeldedaten und versuche es erneut.',
     unexpectedError: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.',
