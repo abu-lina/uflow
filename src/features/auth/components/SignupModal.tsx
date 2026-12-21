@@ -9,6 +9,7 @@ import { FormInputGroup } from '@/components/ui/FormInputGroup';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { signUpWithLanguage } from '@/lib/auth';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { signupErrorKey } from '@/features/auth/signupErrors';
 import {
   AUTH_FIELD_RING,
   AUTH_FOCUS_RING,
@@ -39,15 +40,12 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
 
     // Validation
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwörter stimmen nicht überein.');
+      setError(t('signup.passwordsMismatch'));
       return;
     }
 
     if (!termsAccepted || !privacyAccepted) {
-      setError(
-        t('legal.consentRequired') ||
-          'Sie müssen den Allgemeinen Geschäftsbedingungen und der Datenschutzrichtlinie zustimmen.',
-      );
+      setError(t('legal.consentRequired'));
       return;
     }
 
@@ -65,7 +63,7 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
       );
 
       if (signupError) {
-        setError(signupError.message || 'Ein Fehler ist aufgetreten. Bitte versuche es erneut.');
+        setError(t(signupErrorKey(signupError)));
         setIsLoading(false);
         return;
       }
@@ -75,19 +73,19 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
       }
     } catch (error) {
       console.error('Signup error:', error);
-      setError('Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.');
+      setError(t('signup.unexpectedError'));
       setIsLoading(false);
     }
   };
 
   return (
-    <AuthDialog title={t('login.welcomeTitle')} onClose={onClose}>
+    <AuthDialog title={t('signup.welcomeTitle')} onClose={onClose}>
       <div className="mb-8">
         <h1 className="font-inter-tight text-3xl font-semibold text-content-heading">
-          Willkommen bei Ummah Flow
+          {t('signup.welcomeTitle')}
         </h1>
         <p className="mt-4 font-inter text-lg text-content-muted">
-          Entdecke muslimische Angebote in deiner Nähe insha&apos;Allah.
+          {t('signup.welcomeDescription')}
         </p>
       </div>
       <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
@@ -97,8 +95,8 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
             autoComplete="email"
             containerClassName={AUTH_FIELD_RING}
             disabled={isLoading}
-            label="E-Mail"
-            placeholder="Email eingeben"
+            label={t('signup.emailLabel')}
+            placeholder={t('signup.emailPlaceholder')}
             type="email"
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -108,8 +106,8 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
             autoComplete="new-password"
             containerClassName={AUTH_FIELD_RING}
             disabled={isLoading}
-            label="Passwort"
-            placeholder="Mindestens 8 Zeichen, Buchstabe und Zahl"
+            label={t('signup.passwordLabel')}
+            placeholder={t('signup.passwordPlaceholder')}
             rightIcon={showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
             rightIconLabel={showPassword ? t('login.hidePassword') : t('login.showPassword')}
             type={showPassword ? 'text' : 'password'}
@@ -123,8 +121,8 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
             autoComplete="new-password"
             containerClassName={AUTH_FIELD_RING}
             disabled={isLoading}
-            label="Passwort bestätigen"
-            placeholder="Passwort wiederholen"
+            label={t('signup.confirmPasswordLabel')}
+            placeholder={t('signup.confirmPasswordPlaceholder')}
             rightIcon={
               showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />
             }
@@ -155,7 +153,7 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
           <label className="flex min-h-6 cursor-pointer items-center gap-2">
             <input
               required
-              aria-label={t('legal.acceptTerms') || 'Accept Terms of Service and Privacy Policy'}
+              aria-label={t('legal.acceptTerms')}
               aria-required="true"
               checked={termsAccepted && privacyAccepted}
               className="h-4 w-4 flex-shrink-0 rounded border-border text-primary focus:ring-2 focus:ring-primary"
@@ -167,17 +165,15 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
               }}
             />
             <span className="text-[11px] leading-[13px] text-content-muted">
-              {t('legal.acceptTermsText') || 'Ich akzeptiere die '}
+              {t('legal.acceptTermsText')}
               <Link className="underline hover:text-primary" href="/terms">
-                {t('legal.termsOfService') || 'Allgemeinen Geschäftsbedingungen'}
+                {t('legal.termsOfService')}
               </Link>{' '}
-              {t('legal.and') || 'und'}{' '}
+              {t('legal.and')}{' '}
               <Link className="underline hover:text-primary" href="/privacy-policy">
-                {t('legal.privacyPolicy') || 'Datenschutzrichtlinie'}
+                {t('legal.privacyPolicy')}
               </Link>
-              .{' '}
-              {t('legal.privacyStatement') ||
-                'Deine Privatsphäre und Werte sind uns wichtig – wir verkaufen deine Daten niemals.'}
+              . {t('legal.privacyStatement')}
             </span>
           </label>
         </div>
@@ -187,13 +183,13 @@ export function SignupModal({ onClose, onSwitchMode }: SignupModalProps) {
           disabled={isLoading}
           type="submit"
         >
-          {isLoading ? 'Wird registriert...' : 'Registrieren'}
+          {isLoading ? t('signup.signupButtonLoading') : t('signup.signupButton')}
         </button>
       </form>
       {onSwitchMode && (
         <div className="mt-8 flex w-full justify-center">
           <LinkButton className={AUTH_FOCUS_RING} type="button" onClick={onSwitchMode}>
-            Bereits ein Konto? Jetzt anmelden.
+            {t('signup.haveAccount')}
           </LinkButton>
         </div>
       )}
