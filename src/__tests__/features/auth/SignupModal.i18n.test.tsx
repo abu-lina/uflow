@@ -146,6 +146,13 @@ describe('sign-up window language (#1185)', () => {
     });
   });
 
+  it.each(['ar', 'tr', 'ur', 'ps'] as const)(
+    'has its own sign-up heading in %s, not the English one',
+    (locale) => {
+      expect(BUNDLES[locale].signup.welcomeTitle).not.toBe(en.signup.welcomeTitle);
+    },
+  );
+
   it.each(NON_GERMAN)('shows no German text when the language is %s', async (locale) => {
     mocks.signUp.mockReturnValue(new Promise(() => {}));
     const dialog = renderModal(locale);
