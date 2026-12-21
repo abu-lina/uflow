@@ -67,7 +67,21 @@ function syntheticIp(prefix: string, testInfo: TestInfo): string {
 export const test = base.extend({
   page: async ({ page }, use, testInfo) => {
     await page.setExtraHTTPHeaders({ 'x-forwarded-for': syntheticIp('10.231', testInfo) });
+    // A lane reads these from test-results/ (next to the failure screenshot) instead of re-running.
+    const consoleErrors: string[] = [];
+    const failedRequests: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
+    page.on('pageerror', (e) => consoleErrors.push(e.message));
+    page.on('requestfailed', (r) => failedRequests.push(`${r.method()} ${r.url()}`));
+    page.on(
+      'response',
+      (r) => r.status() >= 400 && failedRequests.push(`${r.status()} ${r.url()}`),
+    );
     await use(page);
+    if (testInfo.status !== testInfo.expectedStatus) {
+      await testInfo.attach('console-errors.txt', { body: consoleErrors.join('\n') || '(none)' });
+      await testInfo.attach('failed-requests.txt', { body: failedRequests.join('\n') || '(none)' });
+    }
   },
   // `request` needs the same treatment as `page`, and not having it is what put
   // CI run 37030165919 red: the built-in APIRequestContext sends no proxy header,

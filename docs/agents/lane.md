@@ -61,6 +61,17 @@ bash scripts/verify
 
 If you need the dev server, export `PORT` from `.env.lane` first: `set -a; source .env.lane; set +a`. Never use port 3000 directly.
 
+**Browser check (UI lanes).** If your diff touches `src/app`, `src/components` or `src/features` (`.tsx`/`.css`), run the changed flow in a real browser before you signal done. `area:db` lanes are excluded.
+
+```bash
+npm run lane:browser                              # home page; LANE_CHECK_PATH=/route for the changed route
+```
+
+- It starts your dev server on your lane port, uses the shared local Supabase (the e2e guards refuse UAT and prod), and runs at desktop and phone width. Never `supabase db reset` or apply migrations to the shared stack. A local pass is not proof of UAT behaviour.
+- It writes `.lane-evidence/desktop.png` and `mobile.png`. On failure, read `test-results/**/console-errors.txt`, `failed-requests.txt` and the screenshot, fix, and re-run.
+- For a flow beyond page load, add or extend an `e2e/` spec for it and run it with `npx playwright test e2e/<spec>`.
+- `scripts/verify` fails when UI files changed and the screenshots are missing. Attach them to the PR.
+
 ## 5. Push and PR
 
 Follow `docs/agents/pr-loop.md`. Short form:

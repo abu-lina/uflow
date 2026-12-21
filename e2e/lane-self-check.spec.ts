@@ -12,10 +12,26 @@ test('the page loads without console errors, failed requests or sideways scrolli
 }, testInfo) => {
   const consoleErrors: string[] = [];
   const failedRequests: string[] = [];
-  page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
+  // Third-party hosts (e.g. api.iconify.design) are out of scope: the fixture's x-forwarded-for header
+  // makes their CORS preflight fail in the test browser only, and Chrome reports that CORS error
+  // against our own page, so it is dropped by its text.
+  const fixtureCors = /CORS policy: Request header field x-forwarded-for/;
+  const ownOrigin = new URL(testInfo.project.use.baseURL!).origin;
+  const own = (url: string) => url.startsWith(ownOrigin);
+  page.on(
+    'console',
+    (m) =>
+      m.type() === 'error' &&
+      own(m.location().url) &&
+      !fixtureCors.test(m.text()) &&
+      consoleErrors.push(m.text()),
+  );
   page.on('pageerror', (e) => consoleErrors.push(e.message));
-  page.on('requestfailed', (r) => failedRequests.push(`${r.method()} ${r.url()}`));
-  page.on('response', (r) => r.status() >= 400 && failedRequests.push(`${r.status()} ${r.url()}`));
+  page.on('requestfailed', (r) => own(r.url()) && failedRequests.push(`${r.method()} ${r.url()}`));
+  page.on(
+    'response',
+    (r) => own(r.url()) && r.status() >= 400 && failedRequests.push(`${r.status()} ${r.url()}`),
+  );
 
   await page.goto(route);
   await page.waitForLoadState('networkidle');

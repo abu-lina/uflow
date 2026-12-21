@@ -9,6 +9,8 @@ import { assertLocalOrigin } from './e2e/local-supabase';
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
 assertLocalOrigin(baseURL, 'PLAYWRIGHT_BASE_URL', 'Point it at http://127.0.0.1:<port>.');
 
+const laneBrowser = process.env.LANE_BROWSER === '1';
+
 const supabase = resolveSupabaseEnv();
 
 // A reused server keeps its own env, e.g. `npm run dev:uat` on :3000 talks to UAT while the
@@ -52,7 +54,24 @@ export default defineConfig({
     // noise either way.
     serviceWorkers: 'block',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // The lane self-check (#1193) and the phone-width project exist only under `npm run lane:browser`
+  // (LANE_BROWSER=1), so the CI smoke suite is unchanged. The 14 older specs stay desktop only.
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: laneBrowser ? undefined : /lane-self-check\.spec\.ts/,
+    },
+    ...(laneBrowser
+      ? [
+          {
+            name: 'mobile',
+            use: { ...devices['Pixel 7'] },
+            testMatch: /lane-self-check\.spec\.ts/,
+          },
+        ]
+      : []),
+  ],
   webServer: {
     command: process.env.CI ? 'npm run start' : 'npm run dev',
     url: baseURL,
