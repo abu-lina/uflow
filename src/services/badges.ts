@@ -13,12 +13,10 @@ import type {
   BadgeType,
   ProviderBadge,
   ProviderBadgeWithType,
-  BadgeConfirmation,
   BadgeVerification,
   EntityType,
   CreateProviderBadgeInput,
   BadgeStats,
-  BadgeWithDetails,
 } from '@/types/badges';
 import { TrustLevel } from '@/types/badges';
 import { logSupabaseError } from '@/utils/errorUtils';
@@ -413,36 +411,6 @@ export async function revokeConfirmation(
   }
 }
 
-/**
- * Get all confirmations for a badge
- * @param badgeId - The badge ID
- * @param client - Optional Supabase client (use server client for API routes)
- */
-export async function getBadgeConfirmations(
-  badgeId: string,
-  client?: SupabaseClient,
-): Promise<BadgeConfirmation[]> {
-  try {
-    const supabase = getSupabaseClient(client);
-    const { data, error } = await supabase
-      .from('badge_confirmations')
-      .select('*')
-      .eq('provider_badge_id', badgeId)
-      .order('confirmed_at', { ascending: false })
-      .limit(200); // Confirmation history cap — 200 confirmations per badge is well above expected; prevents unbounded scan
-
-    if (error) {
-      logSupabaseError('getBadgeConfirmations', error);
-      throw error;
-    }
-
-    return data || [];
-  } catch (error) {
-    console.error('Error in getBadgeConfirmations:', error);
-    throw error;
-  }
-}
-
 // ============================================================================
 // BADGE VERIFICATIONS (ADMIN)
 // ============================================================================
@@ -576,45 +544,6 @@ export async function getBadgeVerifications(
     return data || [];
   } catch (error) {
     console.error('Error in getBadgeVerifications:', error);
-    throw error;
-  }
-}
-
-/**
- * Get badge with full details (confirmations and verifications)
- * Used for admin views
- * @param badgeId - The badge ID
- * @param client - Optional Supabase client (use server client for API routes)
- */
-export async function getBadgeWithDetails(
-  badgeId: string,
-  client?: SupabaseClient,
-): Promise<BadgeWithDetails | null> {
-  try {
-    const [badge, confirmations, verifications] = await Promise.all([
-      getProviderBadgeById(badgeId, client),
-      getBadgeConfirmations(badgeId, client),
-      getBadgeVerifications(badgeId, client),
-    ]);
-
-    if (!badge) {
-      return null;
-    }
-
-    // Count unique confirmers
-    const uniqueConfirmers = new Set(confirmations.map((c) => c.user_id)).size;
-
-    return {
-      ...badge,
-      confirmations,
-      verifications,
-      stats: {
-        confirmation_count: badge.confirmation_count,
-        unique_confirmers: uniqueConfirmers,
-      },
-    };
-  } catch (error) {
-    console.error('Error in getBadgeWithDetails:', error);
     throw error;
   }
 }
