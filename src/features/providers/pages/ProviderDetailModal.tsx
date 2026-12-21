@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { toast } from 'sonner';
@@ -39,6 +40,13 @@ import {
   hashId,
   parseCategoryImages,
 } from '@/utils/imageUtils';
+
+// Loaded on demand: only signed-out visitors who press Save need it.
+const LoginModal = dynamic(
+  () =>
+    import('@/features/auth/components/LoginModal').then((mod) => ({ default: mod.LoginModal })),
+  { ssr: false },
+);
 
 interface ProviderDetailModalProps {
   provider: Provider;
@@ -152,9 +160,12 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
     'save' | 'share' | 'call' | 'website' | 'instagram'
   >('save');
 
-  const { user } = useAuth();
+  const { user, isLoading: isAuthLoading } = useAuth();
   const [isSaved, setIsSaved] = useState(false);
   const [showHalalPopup, setShowHalalPopup] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+  // This pop-up's own dialog section; keys from any dialog that does not contain it belong to someone else.
+  const sectionRef = useRef<HTMLElement>(null);
 
   // Track image loading states for skeleton display
   const [mainImagesLoaded, setMainImagesLoaded] = useState<Record<number, boolean>>({});
@@ -224,6 +235,20 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
   // Keyboard navigation
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      // A window listener sees keys from every dialog. Real DOM, not the React tree (#1176): skip keys another
+      // handler used, keys typed in a field, and keys from a dialog that is not this pop-up (the login window).
+      const target = e.target instanceof Element ? e.target : null;
+      const dialog = target?.closest('[role="dialog"], [aria-modal="true"]');
+      if (
+        e.defaultPrevented ||
+        showLogin ||
+        target?.closest(
+          'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+        ) ||
+        (dialog && !(sectionRef.current && dialog.contains(sectionRef.current)))
+      ) {
+        return;
+      }
       if (e.key === 'Escape') {
         onClose();
       } else if (e.key === 'ArrowLeft') {
@@ -234,11 +259,14 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, goToNext, goToPrevious]);
+  }, [onClose, goToNext, goToPrevious, showLogin]);
 
   const handleBookmark = async () => {
+    // Session not known yet: a signed-in visitor must not be asked to log in.
+    if (isAuthLoading) return;
     if (!user) {
-      // Show login prompt
+      // Saving needs an account: ask for a login over this pop-up; the visitor presses Save again afterwards.
+      setShowLogin(true);
       return;
     }
 
@@ -412,6 +440,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
             <div className="max-h-[40%] shrink-0 overflow-y-auto">{reviewBanner}</div>
           )}
           <section
+            ref={sectionRef}
             aria-busy={isLoading}
             aria-label={t('providerDetail.container.ariaProviderDetails')}
             aria-modal="true"
@@ -790,6 +819,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
         </div>
       </Modal>
       <HalalTrustPopup isOpen={showHalalPopup} onClose={handleCloseHalalPopup} />
+      {showLogin && <LoginModal onClose={() => setShowLogin(false)} />}
     </>
   );
 };

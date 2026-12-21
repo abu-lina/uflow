@@ -297,3 +297,50 @@ describe('Modal — Escape keydown', () => {
     }
   });
 });
+
+describe('Modal — content box and backdrop options (#1173)', () => {
+  const DEFAULT_BOX = [
+    'hide-scrollbar',
+    'relative',
+    'z-10',
+    'mx-auto',
+    'max-h-[90vh]',
+    'w-full',
+    'max-w-[1200px]',
+    'overflow-y-auto',
+  ];
+
+  it('default callers keep the centred 90vh scrolling box', () => {
+    renderModal();
+    const box = screen.getByTestId('modal-content');
+    expect(box.className.split(/\s+/).filter(Boolean).sort()).toEqual([...DEFAULT_BOX].sort());
+  });
+
+  it('contentClassName replaces the default box, so the caller decides size and scrolling', () => {
+    renderModal({ contentClassName: 'relative z-10 h-dvh md:h-auto' });
+    const box = screen.getByTestId('modal-content');
+    expect(box.className).toBe('relative z-10 h-dvh md:h-auto');
+  });
+
+  it('a backdrop click closes by default', () => {
+    const { onClose } = renderModal();
+    const backdrop = screen
+      .getByRole('dialog')
+      .querySelector('[aria-hidden="true"]') as HTMLElement;
+    fireEvent.mouseDown(backdrop);
+    fireEvent.click(backdrop);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closeOnBackdropClick={false} ignores backdrop clicks but still closes on Escape', () => {
+    const { onClose } = renderModal({ closeOnBackdropClick: false });
+    const backdrop = screen
+      .getByRole('dialog')
+      .querySelector('[aria-hidden="true"]') as HTMLElement;
+    fireEvent.mouseDown(backdrop);
+    fireEvent.click(backdrop);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyUp(screen.getByTestId('inside-btn-1'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

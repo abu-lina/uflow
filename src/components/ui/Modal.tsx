@@ -14,9 +14,19 @@ interface ModalProps {
   onClose: () => void;
   children: React.ReactNode;
   title?: string;
+  /** Replaces the default content box (centred, max-w-[1200px], max-h-[90vh], scrolls). The caller then owns size and scrolling. */
+  contentClassName?: string;
+  closeOnBackdropClick?: boolean;
 }
 
-export function Modal({ isOpen, onClose, children, title }: ModalProps) {
+export function Modal({
+  isOpen,
+  onClose,
+  children,
+  title,
+  contentClassName,
+  closeOnBackdropClick = true,
+}: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -93,8 +103,9 @@ export function Modal({ isOpen, onClose, children, title }: ModalProps) {
         onClick={() => {
           // Gap 5: only close if mousedown also originated on the backdrop
           if (
-            mouseDownTargetRef.current === backdropRef.current ||
-            backdropRef.current?.contains(mouseDownTargetRef.current as Node)
+            closeOnBackdropClick &&
+            (mouseDownTargetRef.current === backdropRef.current ||
+              backdropRef.current?.contains(mouseDownTargetRef.current as Node))
           ) {
             onClose();
           }
@@ -104,7 +115,10 @@ export function Modal({ isOpen, onClose, children, title }: ModalProps) {
 
       {/* Modal Content — Gap 9: z-10 is higher than backdrop z-0 within same stacking context */}
       <div
-        className="hide-scrollbar relative z-10 mx-auto max-h-[90vh] w-full max-w-[1200px] overflow-y-auto"
+        className={
+          contentClassName ??
+          'hide-scrollbar relative z-10 mx-auto max-h-[90vh] w-full max-w-[1200px] overflow-y-auto'
+        }
         data-testid="modal-content"
       >
         {children}
