@@ -57,7 +57,7 @@ function renderModal(locale: Locale) {
 }
 
 function fill(dialog: HTMLElement, password: string, confirm: string) {
-  const [pw, pwConfirm] = dialog.querySelectorAll('input[autocomplete="new-password"]');
+  const [pw, pwConfirm] = Array.from(dialog.querySelectorAll('input[autocomplete="new-password"]'));
   fireEvent.change(dialog.querySelector('input[type="email"]') as HTMLInputElement, {
     target: { value: 'user@example.com' },
   });
@@ -71,7 +71,9 @@ function submit(dialog: HTMLElement) {
 }
 
 function visibleCopy(dialog: HTMLElement) {
-  const placeholders = [...dialog.querySelectorAll('input')].map((i) => i.placeholder).join(' ');
+  const placeholders = Array.from(dialog.querySelectorAll('input'))
+    .map((i) => i.placeholder)
+    .join(' ');
   return `${dialog.textContent} ${placeholders}`;
 }
 
