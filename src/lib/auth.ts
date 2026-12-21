@@ -133,8 +133,9 @@ export const signInWithEmailConfirmation = async (email: string, password: strin
     // If we can't verify email confirmation status, block login for security
     return {
       data: null,
+      // A code like EMAIL_NOT_FOUND, so the UI can say "check your connection" instead of "wrong password".
       error: {
-        message: 'Unable to verify email confirmation status. Please try again or contact support.',
+        message: 'NETWORK_ERROR',
       },
     };
   }
