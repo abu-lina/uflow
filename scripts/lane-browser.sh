@@ -13,5 +13,12 @@ if [[ -f .env.lane ]]; then
   set +a
 fi
 
+# Reusing a server skips the local-target check on its Supabase env (see playwright.config.ts). Playwright
+# must start its own server here, so your own dev server on the lane port has to be stopped first.
+if [[ "${E2E_REUSE_SERVER:-}" == "1" ]]; then
+  echo "lane:browser refuses E2E_REUSE_SERVER=1: the reused server's Supabase target is not verified. Unset it." >&2
+  exit 1
+fi
+
 rm -rf .lane-evidence
 LANE_BROWSER=1 exec npx playwright test e2e/lane-self-check.spec.ts "$@"

@@ -157,7 +157,7 @@ npm run dev          # uses .env.local; PORT from .env.lane inside a worktree
 npm run dev:uat      # UAT env
 npm test             # vitest watch; use `npx vitest run <path>` for one file
 npx playwright test  # needs the shared local Supabase stack; lanes may run specs against it, never reset or migrate it
-npm run lane:browser # UI lanes: desktop + phone self-check on your own port; leaves .lane-evidence/*.png for the PR
+npm run lane:browser # UI lanes, before verify: browser self-check, details in docs/agents/lane.md
 npm run db:test      # scripts/db SQL tests + definer allow-list; local Supabase, or set DB_URL
 ```
 

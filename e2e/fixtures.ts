@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-import { test as base, type TestInfo } from '@playwright/test';
+import { test as base, type Page, type TestInfo } from '@playwright/test';
 
 import { assertLocalSupabase } from './local-supabase';
 
@@ -64,24 +64,58 @@ function syntheticIp(prefix: string, testInfo: TestInfo): string {
   }`;
 }
 
-export const test = base.extend({
+// What a page reported: console errors and failed requests on our own origin. Third-party hosts are out
+// of scope: the x-forwarded-for header below makes their CORS preflight fail in the test browser only
+// (e.g. api.iconify.design), and Chrome reports that CORS error against our own page, so it is dropped
+// by its text. URLs are written without the query string.
+export type PageIssues = { consoleErrors: string[]; failedRequests: string[] };
+const issuesByPage = new WeakMap<Page, PageIssues>();
+const fixtureCors = /CORS policy: Request header field x-forwarded-for/;
+
+function watchPage(page: Page, baseURL: string | undefined): PageIssues {
+  const issues: PageIssues = { consoleErrors: [], failedRequests: [] };
+  const origin = baseURL ? new URL(baseURL).origin : '';
+  const own = (url: string) => url.startsWith(origin);
+  const bare = (url: string) => {
+    const u = new URL(url);
+    return u.origin + u.pathname;
+  };
+  page.on('console', (m) => {
+    if (m.type() === 'error' && own(m.location().url) && !fixtureCors.test(m.text()))
+      issues.consoleErrors.push(m.text());
+  });
+  page.on('pageerror', (e) => issues.consoleErrors.push(e.message));
+  page.on('requestfailed', (r) => {
+    if (own(r.url())) issues.failedRequests.push(`${r.method()} ${bare(r.url())}`);
+  });
+  page.on('response', (r) => {
+    if (own(r.url()) && r.status() >= 400)
+      issues.failedRequests.push(`${r.status()} ${bare(r.url())}`);
+  });
+  return issues;
+}
+
+export const test = base.extend<{ pageIssues: PageIssues }>({
   page: async ({ page }, use, testInfo) => {
     await page.setExtraHTTPHeaders({ 'x-forwarded-for': syntheticIp('10.231', testInfo) });
-    // A lane reads these from test-results/ (next to the failure screenshot) instead of re-running.
-    const consoleErrors: string[] = [];
-    const failedRequests: string[] = [];
-    page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
-    page.on('pageerror', (e) => consoleErrors.push(e.message));
-    page.on('requestfailed', (r) => failedRequests.push(`${r.method()} ${r.url()}`));
-    page.on(
-      'response',
-      (r) => r.status() >= 400 && failedRequests.push(`${r.status()} ${r.url()}`),
-    );
+    const issues = watchPage(page, testInfo.project.use.baseURL);
+    issuesByPage.set(page, issues);
     await use(page);
+    // A lane reads these from test-results/ (next to the failure screenshot) instead of re-running.
     if (testInfo.status !== testInfo.expectedStatus) {
-      await testInfo.attach('console-errors.txt', { body: consoleErrors.join('\n') || '(none)' });
-      await testInfo.attach('failed-requests.txt', { body: failedRequests.join('\n') || '(none)' });
+      await testInfo.attach('console-errors.txt', {
+        body: issues.consoleErrors.join('\n') || '(none)',
+      });
+      await testInfo.attach('failed-requests.txt', {
+        body: issues.failedRequests.join('\n') || '(none)',
+      });
     }
+  },
+  // Not automatic: only specs that ask for it get a page created for it.
+  pageIssues: async ({ page }, use) => {
+    const issues = issuesByPage.get(page);
+    if (!issues) throw new Error('pageIssues: the page fixture did not register this page');
+    await use(issues);
   },
   // `request` needs the same treatment as `page`, and not having it is what put
   // CI run 37030165919 red: the built-in APIRequestContext sends no proxy header,
