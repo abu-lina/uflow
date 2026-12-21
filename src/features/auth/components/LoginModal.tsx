@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Logo } from '@/components/ui/Logo';
 import { FormInput } from '@/components/ui/FormInput';
 import { FormInputGroup } from '@/components/ui/FormInputGroup';
 import { LinkButton } from '@/components/ui/LinkButton';
@@ -13,6 +12,11 @@ import { signInWithEmailConfirmation } from '@/lib/auth';
 import { requestAuthEmail } from '@/lib/auth-email-client';
 import { useLanguage } from '@/providers/LanguageProvider';
 import EmailVerificationAlert from '@/components/ui/EmailVerificationAlert';
+import {
+  AUTH_FIELD_RING,
+  AUTH_FOCUS_RING,
+  AuthDialog,
+} from '@/features/auth/components/AuthDialog';
 
 interface LoginModalProps {
   onClose: () => void;
@@ -46,6 +50,12 @@ export function LoginModal({ onClose, onSwitchMode }: LoginModalProps) {
         if (signInError.message === 'EMAIL_NOT_CONFIRMED') {
           setError(t('login.emailNotConfirmed'));
           setIsEmailConfirmationError(true);
+        } else if (
+          signInError.message === 'NETWORK_ERROR' ||
+          ('name' in signInError && signInError.name === 'AuthRetryableFetchError')
+        ) {
+          setError(t('login.networkError'));
+          setIsEmailConfirmationError(false);
         } else if (signInError.message === 'EMAIL_NOT_FOUND') {
           setError(t('login.emailNotFound'));
           setIsEmailConfirmationError(false);
@@ -111,126 +121,95 @@ export function LoginModal({ onClose, onSwitchMode }: LoginModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="relative flex h-[694px] w-[1142px] overflow-hidden rounded-3xl shadow-2xl">
-        {/* Left Section */}
-        <div className="relative flex h-full w-[571px] flex-col items-center justify-center rounded-l-3xl bg-gradient-to-b from-[#F5F5F5] to-[#FBFBFB] p-[52px_49px]">
-          {/* Logo and Decorative Elements */}
-          <div className="relative flex size-[384px] items-center justify-center">
-            <Logo
-              className="absolute left-[7.39px] top-[7.39px] size-[369.23px]"
-              height={369.23}
-              width={369.23}
-            />
-          </div>
-        </div>
-        {/* Right Section */}
-        <div className="flex h-full w-[571px] flex-col justify-center overflow-y-auto rounded-tr-[48px] bg-white p-16">
-          <div className="mb-8">
-            <h1 className="font-inter-tight text-3xl font-semibold text-content-heading">
-              {t('login.welcomeTitle')}
-            </h1>
-            <p className="mt-4 font-inter text-lg text-content-muted">
-              {t('login.welcomeDescription')}
-            </p>
-          </div>
-          <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-            <FormInputGroup gap="gap-3">
-              <FormInput
-                required
-                disabled={isLoading}
-                label={t('login.emailLabel')}
-                placeholder={t('login.emailPlaceholder')}
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              />
-              <FormInput
-                required
-                disabled={isLoading}
-                label={t('login.passwordLabel')}
-                placeholder={t('login.passwordPlaceholder')}
-                rightIcon={
-                  showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />
-                }
-                type={showPassword ? 'text' : 'password'}
-                value={formData.password}
-                variant="with-icon"
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                onRightIconClick={() => setShowPassword(!showPassword)}
-              />
-            </FormInputGroup>
+    <AuthDialog title={t('login.welcomeTitle')} onClose={onClose}>
+      <div className="mb-8">
+        <h1 className="font-inter-tight text-3xl font-semibold text-content-heading">
+          {t('login.welcomeTitle')}
+        </h1>
+        <p className="mt-4 font-inter text-lg text-content-muted">
+          {t('login.welcomeDescription')}
+        </p>
+      </div>
+      <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+        <FormInputGroup gap="gap-3">
+          <FormInput
+            required
+            autoComplete="email"
+            containerClassName={AUTH_FIELD_RING}
+            disabled={isLoading}
+            label={t('login.emailLabel')}
+            placeholder={t('login.emailPlaceholder')}
+            type="email"
+            value={formData.email}
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+          />
+          <FormInput
+            required
+            autoComplete="current-password"
+            containerClassName={AUTH_FIELD_RING}
+            disabled={isLoading}
+            label={t('login.passwordLabel')}
+            placeholder={t('login.passwordPlaceholder')}
+            rightIcon={showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            rightIconLabel={showPassword ? t('login.hidePassword') : t('login.showPassword')}
+            type={showPassword ? 'text' : 'password'}
+            value={formData.password}
+            variant="with-icon"
+            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+            onRightIconClick={() => setShowPassword(!showPassword)}
+          />
+        </FormInputGroup>
 
-            {error && (
-              <div className="mt-2">
-                {isEmailConfirmationError ? (
-                  <EmailVerificationAlert message={error} onResend={handleResendConfirmation} />
-                ) : (
-                  <div className="rounded-2xl border border-danger/20 bg-danger-soft p-4 shadow-sm">
-                    <div className="flex items-start">
-                      <div className="flex-shrink-0">
-                        <AlertCircle className="h-5 w-5 text-danger" />
-                      </div>
-                      <div className="ml-3 flex-1">
-                        <p className="font-inter-tight text-sm leading-[19px] text-danger">
-                          {error}
-                        </p>
-                      </div>
-                    </div>
+        {error && (
+          <div className="mt-2">
+            {isEmailConfirmationError ? (
+              <EmailVerificationAlert message={error} onResend={handleResendConfirmation} />
+            ) : (
+              <div
+                className="rounded-2xl border border-danger/20 bg-danger-soft p-4 shadow-sm"
+                role="alert"
+              >
+                <div className="flex items-start">
+                  <div className="flex-shrink-0">
+                    <AlertCircle className="h-5 w-5 text-danger" />
                   </div>
-                )}
+                  <div className="ms-3 flex-1">
+                    <p className="font-inter-tight text-sm leading-[19px] text-danger">{error}</p>
+                  </div>
+                </div>
               </div>
             )}
-
-            <button
-              className="mt-3 w-full rounded-2xl bg-primary py-4 text-base font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={isLoading}
-              type="submit"
-            >
-              {isLoading ? t('login.loginButtonLoading') : t('login.loginButton')}
-            </button>
-          </form>
-          <div className="mt-8 flex w-full flex-col items-center gap-3">
-            <p className="text-center text-[11px] leading-[13px] text-content-muted">
-              {t('legal.privacyStatement')}
-            </p>
-            <LinkButton
-              type="button"
-              onClick={() => {
-                onClose();
-                router.push('/forgot-password');
-              }}
-            >
-              {t('login.forgotPassword')}
-            </LinkButton>
-            {onSwitchMode && (
-              <LinkButton type="button" onClick={onSwitchMode}>
-                {t('login.noAccount')}
-              </LinkButton>
-            )}
           </div>
-        </div>
-        {/* Close Button */}
+        )}
+
         <button
-          className="absolute right-8 top-8 z-20 flex size-8 items-center justify-center rounded-full hover:bg-neutral-light"
-          onClick={onClose}
+          className={`mt-3 w-full rounded-2xl bg-primary py-4 text-base font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 ${AUTH_FOCUS_RING}`}
+          disabled={isLoading}
+          type="submit"
         >
-          <svg
-            className="size-8"
-            fill="none"
-            viewBox="0 0 32 32"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              d="M24 8L8 24M8 8l16 16"
-              stroke="#232323"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-            />
-          </svg>
+          {isLoading ? t('login.loginButtonLoading') : t('login.loginButton')}
         </button>
+      </form>
+      <div className="mt-8 flex w-full flex-col items-center gap-3">
+        <p className="text-center text-[11px] leading-[13px] text-content-muted">
+          {t('legal.privacyStatement')}
+        </p>
+        <LinkButton
+          className={AUTH_FOCUS_RING}
+          type="button"
+          onClick={() => {
+            onClose();
+            router.push('/forgot-password');
+          }}
+        >
+          {t('login.forgotPassword')}
+        </LinkButton>
+        {onSwitchMode && (
+          <LinkButton className={AUTH_FOCUS_RING} type="button" onClick={onSwitchMode}>
+            {t('login.noAccount')}
+          </LinkButton>
+        )}
       </div>
-    </div>
+    </AuthDialog>
   );
 }

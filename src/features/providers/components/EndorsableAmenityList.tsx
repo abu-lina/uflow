@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react';
 
@@ -11,7 +10,6 @@ import { TrustLevelIcon } from '@/components/ui/icons/TrustLevelIcon';
 import { DetailListItem } from '@/features/providers/components/DetailListItem';
 import { EndorseConfirmModal } from '@/features/providers/components/EndorseConfirmModal';
 import { BadgeApiError, useConfirmBadge, useRevokeBadge } from '@/hooks/useBadges';
-import { useIsMobile } from '@/hooks/useIsMobile';
 import { useMyBadgeConfirmations } from '@/hooks/useMyBadgeConfirmations';
 import type { EndorsableBadgeKey } from '@/lib/badges/endorsable';
 import { getEndorseEligibility } from '@/lib/badges/endorse-eligibility';
@@ -80,8 +78,6 @@ export function EndorsableAmenityList({
   const { t } = useLanguage();
   const { user, isLoading: isAuthLoading } = useAuth();
   const queryClient = useQueryClient();
-  const router = useRouter();
-  const isMobile = useIsMobile();
   const { confirmBadge } = useConfirmBadge();
   const { revokeBadge } = useRevokeBadge();
   const userId = user?.id ?? null;
@@ -111,20 +107,10 @@ export function EndorsableAmenityList({
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const inFlight = useRef(false);
 
-  // LoginModal is a fixed desktop card that cannot be used below the md breakpoint, so narrow viewports use the
-  // login page and come back to this page. Desktop keeps the modal and returns to the same item.
-  const promptLogin = useCallback(
-    (key: EndorsableBadgeKey) => {
-      if (isMobile) {
-        const here = `${window.location.pathname}${window.location.search}`;
-        router.push(`/login?returnUrl=${encodeURIComponent(here)}`);
-        return;
-      }
-      setPendingKey(key);
-      setShowLogin(true);
-    },
-    [isMobile, router],
-  );
+  const promptLogin = useCallback((key: EndorsableBadgeKey) => {
+    setPendingKey(key);
+    setShowLogin(true);
+  }, []);
 
   const badgeIds = useMemo(() => badges.map((b) => b.id), [badges]);
   const mine = useMyBadgeConfirmations(userId, badgeIds);
