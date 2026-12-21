@@ -148,9 +148,6 @@ export function SignupPageContent() {
       );
 
       if (error) {
-        // The API returns opaque sentinel codes; map them to translated
-        // strings. Unknown/missing codes get the generic translated message -
-        // raw server text and codes are never rendered to the user.
         setError(t(signupErrorKey(error)));
         setIsLoading(false);
         return;
