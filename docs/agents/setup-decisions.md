@@ -37,7 +37,7 @@ Context for future sessions. Written 2026-10-13 when the plan-ID pipeline was re
 - CI (`.github/workflows/ci.yml`, ~5 min): `Supply Chain IOC Scan` -> `Lint & Type Check`, `Run Tests`, `Build Verification`, `Security Audit`, `DB Tests`, `Playwright smoke suite`, then `CI Summary`, which passes only when every job above passed. `deploy-uat.yml` deploys on push to `main`; production deploy is manual.
 - Package manager: npm, Node >= 22.12, `node_modules` ~840 MB (APFS clone is seconds, `npm ci` is minutes). `prepare: husky`, pre-commit runs eslint --fix and prettier on staged files only.
 - Database: unit tests need none. Dev server needs `NEXT_PUBLIC_SUPABASE_URL` at boot and currently points at the shared remote project (issue #607 proposes local/UAT/prod tiers). Local Supabase (`supabase/config.toml`, `project_id = "uflow"`, ports 54321/54322) can run once per machine, so e2e is CI-only for lanes. Per-lane DB, when needed: copy `supabase/config.toml` with `project_id = uflow-<issue>` and offset ports, write the URL into the lane's `.env.local`. The hook for that is a commented line in `.env.lane`.
-- Ports: Next dev honours `PORT`. Playwright honours `PLAYWRIGHT_BASE_URL` but `webServer` defaults to 3000 with `reuseExistingServer` locally.
+- Ports: Next dev honours `PORT`. Playwright honours `PLAYWRIGHT_BASE_URL` (must be `http://127.0.0.1:<port>` or `http://localhost:<port>`, anything else is refused). `webServer` defaults to 3000 and never reuses a running server unless `E2E_REUSE_SERVER=1` is set; otherwise a busy port fails loudly.
 - `.worktrees/` is excluded from git, tsc, eslint, prettier and docker.
 
 ## GitHub settings (owner maintains)
