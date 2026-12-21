@@ -134,7 +134,7 @@ describe('Plan 123 Navbar Auth State Regression', () => {
     fireEvent.change(inputs[0], { target: { value: 'user@test.com' } });
     fireEvent.change(inputs[1], { target: { value: 'secret123' } });
 
-    fireEvent.submit(container.querySelector('form')!);
+    fireEvent.submit(document.body.querySelector('form')!);
 
     await waitFor(() => {
       expect(mockSignInWithEmailConfirmation).toHaveBeenCalledWith('user@test.com', 'secret123');
@@ -180,13 +180,14 @@ describe('Plan 123 Navbar Auth State Regression', () => {
   it('[pre-fix FAILS] LoginModal must close without router.push after successful submit', async () => {
     const onClose = vi.fn();
 
-    const { container } = render(<LoginModal onClose={onClose} />);
+    render(<LoginModal onClose={onClose} />);
 
-    const inputs = container.querySelectorAll('input');
+    // The login window renders in a portal on document.body (shared Modal, #1173).
+    const inputs = document.body.querySelectorAll('input');
     fireEvent.change(inputs[0], { target: { value: 'user@test.com' } });
     fireEvent.change(inputs[1], { target: { value: 'secret123' } });
 
-    fireEvent.submit(container.querySelector('form')!);
+    fireEvent.submit(document.body.querySelector('form')!);
 
     await waitFor(() => {
       expect(mockSignInWithEmailConfirmation).toHaveBeenCalledWith('user@test.com', 'secret123');

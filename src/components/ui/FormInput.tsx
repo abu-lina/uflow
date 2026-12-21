@@ -30,6 +30,8 @@ interface FormInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
    * Additional CSS classes for the label
    */
   labelClassName?: string;
+  /** Accessible name of the right icon button (e.g. show/hide password). */
+  rightIconLabel?: string;
   /**
    * Additional CSS classes for the input
    */
@@ -84,6 +86,7 @@ export const FormInput = forwardRef<HTMLInputElement, FormInputProps>(
       onRightIconClick,
       containerClassName = '',
       labelClassName = '',
+      rightIconLabel,
       inputClassName = '',
       iconClassName = '',
       className = '',
@@ -122,7 +125,8 @@ export const FormInput = forwardRef<HTMLInputElement, FormInputProps>(
           <div className={cn('px-3', iconClassName)}>
             {onRightIconClick ? (
               <button
-                className="flex h-6 w-6 items-center justify-center text-content-heading hover:text-content"
+                aria-label={rightIconLabel}
+                className="flex h-6 w-6 items-center justify-center rounded text-content-heading hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 type="button"
                 onClick={onRightIconClick}
               >
