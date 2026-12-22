@@ -157,6 +157,7 @@ imports/lottie/.temp-gif-frames/.flowbaby/
 .worktrees/
 .env.lane
 .lane-notes.md
+.lane-evidence/
 .lane-signal
 .lane-signal-sent
 .lane-signal-fallback
