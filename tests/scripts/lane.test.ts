@@ -49,7 +49,7 @@ printf '\\n' >> "$LINT_LOG"
 };
 
 type StartOptions = {
-  agent?: 'copilot';
+  agent?: 'copilot' | 'opencode';
   model?: string;
   issue?: string;
   slug?: string;
@@ -159,11 +159,6 @@ const commitFile = (root: string, file: string, contents: string, message: strin
   writeFileSync(join(root, file), contents);
   git(root, 'add', file);
   git(root, 'commit', '-m', message);
-};
-
-const argsAfterAgentStart = (rexArgs: string) => {
-  if (!existsSync(rexArgs)) return [];
-  return readFileSync(rexArgs, 'utf8').split('\n').filter(Boolean);
 };
 
 type DoneOptions = { prState?: string; lsofStatus?: number };
@@ -607,25 +602,18 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
     });
   });
 
-  it('preserves the scoped Copilot lane permissions', () => {
-    withFixture('lane-permissions-', (fixture) => {
-      const { result, rexArgs } = startCopilotLane(fixture, '', undefined, { agent: 'copilot' });
-      expect(result.status, result.stderr).toBe(0);
-      const args = argsAfterAgentStart(rexArgs);
-      for (const tool of ['write', 'shell(npm:*)', 'shell(npx:*)', 'shell(git:*)']) {
-        expect(args, tool).toContain(`--allow-tool=${tool}`);
-      }
-      for (const rule of [
-        'shell(git merge)',
-        'shell(git rebase)',
-        'write(.env.local)',
-        'shell(gh pr merge)',
-      ]) {
-        expect(args, rule).toContain(`--deny-tool=${rule}`);
-      }
-      expect(args).not.toContain('--sandbox');
-    });
-  });
+  it.each(['copilot', 'opencode'] as const)(
+    'refuses a %s lane with the Claude-only message and starts no lane',
+    (agent) => {
+      withFixture('lane-claude-only-', (fixture) => {
+        const { root, result, rexCalls } = startCopilotLane(fixture, '', undefined, { agent });
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('Lanes are Claude-only; use scripts/advisor for Copilot');
+        expect(rexCalls().some((call) => call.startsWith('split'))).toBe(false);
+        expect(existsSync(join(root, '.worktrees/640-placeholder-test'))).toBe(false);
+      });
+    },
+  );
 
   it('copies .env.local from the main checkout into the new worktree', () => {
     const fixture = mkdtempSync(join(tmpdir(), 'lane-env-allowlist-'));
@@ -639,76 +627,6 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
     } finally {
       rmSync(fixture, { recursive: true, force: true });
     }
-  });
-
-  it('starts Copilot lane agents with pass-cli shell access denied', () => {
-    const fixture = mkdtempSync(join(tmpdir(), 'lane-pass-cli-denied-'));
-    try {
-      const { rexArgs, result } = startCopilotLane(fixture, '', undefined, { agent: 'copilot' });
-      expect(result.status, result.stderr).toBe(0);
-      const args = argsAfterAgentStart(rexArgs);
-      expect(args).toContain('--deny-tool=shell(pass-cli:*)');
-    } finally {
-      rmSync(fixture, { recursive: true, force: true });
-    }
-  });
-
-  describe('Copilot lane read-only shell allow list (#660)', () => {
-    const startedArgs = () => {
-      const fixture = mkdtempSync(join(tmpdir(), 'lane-readonly-allow-'));
-      try {
-        const { rexArgs, result } = startCopilotLane(fixture, '', undefined, { agent: 'copilot' });
-        expect(result.status, result.stderr).toBe(0);
-        return argsAfterAgentStart(rexArgs);
-      } finally {
-        rmSync(fixture, { recursive: true, force: true });
-      }
-    };
-    const allowedShell = (args: string[]) => {
-      return args
-        .filter((a) => a.startsWith('--allow-tool=shell('))
-        .map((a) => a.slice('--allow-tool=shell('.length, -1).replace(/:\*$/, ''));
-    };
-
-    it('criterion 1: allows the read-only command set', () => {
-      const allowed = allowedShell(startedArgs());
-      for (const cmd of [
-        'pwd',
-        'ls',
-        'cat',
-        'head',
-        'tail',
-        'wc',
-        'command -v',
-        'which',
-        'diff',
-        'grep',
-        'gh pr view',
-        'gh pr diff',
-        'gh run view',
-      ]) {
-        expect(allowed, cmd).toContain(cmd);
-      }
-    });
-
-    it('criterion 2: keeps write and code-running commands off the allow list', () => {
-      const allowed = allowedShell(startedArgs());
-      for (const cmd of ['sed', 'awk', 'tee', 'xargs', 'bash', 'sh', 'zsh', 'env', 'find', 'rg']) {
-        expect(allowed, cmd).not.toContain(cmd);
-      }
-    });
-
-    it('criterion 3: keeps the existing deny rules', () => {
-      const args = startedArgs();
-      for (const rule of [
-        'shell(git merge)',
-        'shell(git rebase)',
-        'write(.env.local)',
-        'shell(gh pr merge)',
-      ]) {
-        expect(args, rule).toContain(`--deny-tool=${rule}`);
-      }
-    });
   });
 
   it('writes only lane ports and clones dependencies without copying environment files', () => {
@@ -1054,31 +972,6 @@ describe('lane worktree git hooks (#655)', { timeout: spawnTestTimeoutMs }, () =
   });
 });
 
-describe('lane agent options', { timeout: spawnTestTimeoutMs }, () => {
-  const startArgs = (options: StartOptions) => {
-    let args: string[] = [];
-    withFixture('lane-agent-options-', (fixture) => {
-      const { result, rexArgs } = startCopilotLane(fixture, '', undefined, options);
-      expect(result.status, result.stderr).toBe(0);
-      args = argsAfterAgentStart(rexArgs);
-    });
-    return args;
-  };
-  const optionValue = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
-
-  it('passes a reasoning effort to a Copilot lane', () => {
-    const args = startArgs({ agent: 'copilot', model: 'high' });
-    expect(optionValue(args, '--reasoning-effort')).toBe('high');
-    expect(args).not.toContain('--model');
-  });
-
-  it('passes a model name to a Copilot lane', () => {
-    const args = startArgs({ agent: 'copilot', model: 'gpt-5' });
-    expect(optionValue(args, '--model')).toBe('gpt-5');
-    expect(args).not.toContain('--reasoning-effort');
-  });
-});
-
 describe('Removed agent paths (#980)', { timeout: spawnTestTimeoutMs }, () => {
   // Built at runtime so this file does not count as a hit itself.
   const removedAgent = ['dev', 'in'].join('');
@@ -1120,7 +1013,7 @@ describe('Removed agent paths (#980)', { timeout: spawnTestTimeoutMs }, () => {
       encoding: 'utf8',
     });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('agent must be claude, copilot, or opencode');
+    expect(result.stderr).toContain('agent must be claude');
   });
 
   it('git-ignores .lane-notes.md so lane done does not see it as uncommitted', () => {
