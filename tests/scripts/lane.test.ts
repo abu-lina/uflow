@@ -50,7 +50,6 @@ printf '\\n' >> "$LINT_LOG"
 
 type StartOptions = {
   agent?: 'copilot' | 'opencode';
-  model?: string;
   issue?: string;
   slug?: string;
 };
@@ -70,7 +69,6 @@ const startCopilotLane = (
   const ghCalls = join(fixture, 'gh-calls.log');
   const tmuxLog = join(fixture, 'tmux.log');
   const rexLog = join(fixture, 'rex.log');
-  const rexArgs = join(fixture, 'rex-args.log');
   const rexPrompt = join(fixture, 'rex-prompt.txt');
   const { root } = createLaneRepo(fixture);
   mkdirSync(bin);
@@ -79,8 +77,7 @@ const startCopilotLane = (
   prepareRoot?.(root);
   writeStub(bin, 'gh', ghStub);
   writeStub(bin, 'tmux', `#!/bin/sh\nprintf '%s\\n' "$*" >> "$TMUX_LOG"\n`);
-  // Rex stub: returns a fake block_id on split, an instant shell prompt on capture,
-  // and logs the agent command args (one per line) so tests can assert on flags.
+  // Rex stub: returns a fake block_id on split and an instant shell prompt on capture.
   writeStub(
     bin,
     'rex',
@@ -88,19 +85,6 @@ const startCopilotLane = (
 { printf '%s' "$*" | tr '\\n' ' '; printf '\\n'; } >> "$REX_LOG"
 case "$1" in
   split)
-    # Find args after -- (which are: bash -c <agent_cmd>)
-    while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done
-    # $1=-- $2=bash $3=-c $4=agent_cmd
-    if [ "$#" -ge 4 ]; then
-      shift 3  # skip -- bash -c
-      agent_cmd="$1"
-      # Strip the leading "cd /path && " to get the agent command and its flags
-      agent_part="\${agent_cmd#* && }"
-      # Use eval to properly unquote shell-escaped flags, then log each arg
-      eval "set -- \$agent_part"
-      shift  # skip binary name (copilot/claude)
-      for arg do printf '%s\\n' "\$arg"; done >> "$REX_ARGS"
-    fi
     printf '%s\\n' '{"block_ids":["${TEST_REX_LANE_BLOCK}"]}'
     ;;
   capture)
@@ -113,8 +97,8 @@ case "$1" in
 esac
 `,
   );
-  const { agent, model, issue = '640', slug = 'placeholder-test' } = options;
-  const args = ['start', issue, slug, ...(agent ? [agent] : []), ...(model ? [model] : [])];
+  const { agent, issue = '640', slug = 'placeholder-test' } = options;
+  const args = ['start', issue, slug, ...(agent ? [agent] : [])];
   const result = spawnSync('bash', [laneEntrypoint, ...args], {
     cwd: root,
     encoding: 'utf8',
@@ -125,7 +109,6 @@ esac
       GH_CALLS: ghCalls,
       TMUX_LOG: tmuxLog,
       REX_LOG: rexLog,
-      REX_ARGS: rexArgs,
       REX_PROMPT: rexPrompt,
       TMPDIR: join(fixture, 'tmp'),
       REPO_ROOT: root,
@@ -135,7 +118,6 @@ esac
     existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
   return {
     root,
-    rexArgs,
     rexPrompt,
     result,
     ghCalls: () => lines(ghCalls),
@@ -607,7 +589,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
     (agent) => {
       withFixture('lane-claude-only-', (fixture) => {
         const { root, result, rexCalls } = startCopilotLane(fixture, '', undefined, { agent });
-        expect(result.status).toBe(1);
+        expect(result.status, result.stderr).toBe(1);
         expect(result.stderr).toContain('Lanes are Claude-only; use scripts/advisor for Copilot');
         expect(rexCalls().some((call) => call.startsWith('split'))).toBe(false);
         expect(existsSync(join(root, '.worktrees/640-placeholder-test'))).toBe(false);
@@ -1013,7 +995,7 @@ describe('Removed agent paths (#980)', { timeout: spawnTestTimeoutMs }, () => {
       encoding: 'utf8',
     });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('agent must be claude');
+    expect(result.stderr.trim()).toBe('agent must be claude');
   });
 
   it('git-ignores .lane-notes.md so lane done does not see it as uncommitted', () => {
