@@ -41,6 +41,7 @@ export function BookmarkButton({
   className = '',
 }: BookmarkButtonProps) {
   const { isPressed, ...pressedHandlers } = usePressedState();
+  const isLoading = state === 'loading';
 
   return (
     <div
@@ -50,10 +51,12 @@ export function BookmarkButton({
         WebkitTouchCallout: 'none',
       }}
     >
-      <motion.div
-        className="relative size-full cursor-pointer"
+      {/* aria-disabled, not disabled: loading starts right after a press and disabled would drop focus. */}
+      <motion.button
+        aria-disabled={isLoading || undefined}
+        className="relative size-full cursor-pointer rounded-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
         style={{
-          pointerEvents: state === 'loading' ? 'none' : 'auto',
+          pointerEvents: isLoading ? 'none' : 'auto',
           WebkitTapHighlightColor: 'transparent',
           WebkitTouchCallout: 'none',
           WebkitTransform: 'translateZ(0)',
@@ -61,8 +64,9 @@ export function BookmarkButton({
           willChange: 'transform',
         }}
         transition={{ duration: 0.15 }}
+        type="button"
         whileTap={{ scale: 0.98 }}
-        onClick={onClick}
+        onClick={isLoading ? undefined : onClick}
         onHoverEnd={onHoverEnd}
         onHoverStart={onHoverStart}
         {...pressedHandlers}
@@ -233,7 +237,7 @@ export function BookmarkButton({
             </div>
           </motion.div>
         )}
-      </motion.div>
+      </motion.button>
     </div>
   );
 }
