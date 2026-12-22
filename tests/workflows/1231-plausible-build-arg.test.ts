@@ -8,13 +8,14 @@ const builderStage = (): string => read('Dockerfile').split(/^FROM .* AS runner$
 
 const buildArgs = (wf: string): string => wf.match(/build-args: \|\n((?: {12}.+\n?)+)/)?.[1] ?? '';
 
-// NEXT_PUBLIC names src may read without a Dockerfile ARG, and why.
+// NEXT_PUBLIC names src and next.config.js may read without a Dockerfile ARG, and why.
 const NO_BUILD_ARG_NEEDED: Record<string, string> = {
   NEXT_PUBLIC_APP_URL: 'fallback after NEXT_PUBLIC_SITE_URL in outreachDispatcher',
   NEXT_PUBLIC_MAWAQIT_API_URL: 'code defaults to https://api.mawaqit.net',
   NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:
     'not deployed today; BusinessSearch shows a not-configured error',
-  NEXT_PUBLIC_FEATURE_: 'dynamic prefix in feature-flags.ts; flags default off',
+  NEXT_PUBLIC_FEATURE_:
+    'dynamic prefix in feature-flags.ts; flags default off; names read via process.env[key] are invisible to this scan',
 };
 
 const sourceFiles = (dir: string): string[] =>
@@ -28,7 +29,10 @@ const sourceFiles = (dir: string): string[] =>
 
 const publicNamesInSrc = (): Set<string> =>
   new Set(
-    sourceFiles(resolve(process.cwd(), 'src')).flatMap((file) =>
+    [
+      ...sourceFiles(resolve(process.cwd(), 'src')),
+      resolve(process.cwd(), 'next.config.js'),
+    ].flatMap((file) =>
       Array.from(readFileSync(file, 'utf8').matchAll(/NEXT_PUBLIC_[A-Z0-9_]+/g), (m) => m[0]),
     ),
   );
@@ -66,5 +70,10 @@ describe('#1231 Plausible domain is baked into the production and UAT images', (
         !(name in NO_BUILD_ARG_NEEDED) && !new RegExp(`^ARG ${name}(=.*)?$`, 'm').test(builder),
     );
     expect(missing).toEqual([]);
+  });
+
+  it('criterion 5: every allow-list entry is still read somewhere, so a stale exemption cannot hide a new use', () => {
+    const names = publicNamesInSrc();
+    expect(Object.keys(NO_BUILD_ARG_NEEDED).filter((name) => !names.has(name))).toEqual([]);
   });
 });
