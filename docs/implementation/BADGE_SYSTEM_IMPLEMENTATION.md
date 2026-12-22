@@ -48,7 +48,6 @@ The badge and trust system has been fully implemented according to the approved 
 - `BadgeType` - Badge definition
 - `ProviderBadge` - Badge instance
 - `BadgeWithConfirmationStatus` - Badge with user's confirmation state
-- `BadgeWithDetails` - Full badge info for admin views
 
 ### ✅ Phase 3: Service Layer
 
@@ -63,7 +62,6 @@ The badge and trust system has been fully implemented according to the approved 
 
 **Provider Badges**:
 - `getBadgesForEntity(entityId, entityType)` - Get all badges for entity
-- `getProviderBadgeById(badgeId)` - Get specific badge
 - `createProviderBadge(input)` - Create new badge
 - `deleteProviderBadge(badgeId)` - Delete badge
 - `getBadgeStatsForEntity()` - Get badge statistics
@@ -71,13 +69,10 @@ The badge and trust system has been fully implemented according to the approved 
 **Confirmations**:
 - Confirming goes through `POST /api/providers/:id/badges/confirm` (see `src/lib/badges/confirm-endorsable.ts`), not a service call
 - `revokeConfirmation(badgeId, userId)` - User revokes confirmation
-- `getBadgeConfirmations(badgeId)` - Get all confirmations
 
 **Admin Verifications**:
 - `verifyBadge(badgeId, adminUserId, reason?)` - Admin verifies badge
 - `unverifyBadge(badgeId)` - Admin removes verification
-- `getBadgeVerifications(badgeId)` - Get verification history
-- `getBadgeWithDetails(badgeId)` - Full badge details for admin
 
 **Configuration**:
 - `getConfirmationThreshold()` - Get confirmation threshold from config

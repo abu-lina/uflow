@@ -2,7 +2,7 @@
 
 You are the crew for exactly one GitHub issue. Everything you do happens inside your worktree under `.worktrees/<issue>-<slug>/`. Read `AGENTS.md` first; this file is the step order.
 
-Supported agents: **Claude Code** and **Copilot CLI**. Both follow this workflow. Differences (hooks, skills, Rex integration, `-p` vs interactive mode) in `docs/agents/supported-agents.md`.
+Lane agents are Claude Code only.
 
 ## 0. Orient (read, don't write)
 
@@ -60,6 +60,8 @@ bash scripts/verify
 ```
 
 If you need the dev server, export `PORT` from `.env.lane` first: `set -a; source .env.lane; set +a`. Never use port 3000 directly.
+
+If your own `PORT=<n> npm run dev` is on the port `PLAYWRIGHT_BASE_URL` points at, `npx playwright test` fails loudly with "is already used". Either point `PLAYWRIGHT_BASE_URL` at a free port so Playwright starts its own server against the local Supabase, or set `E2E_REUSE_SERVER=1` to reuse yours. With reuse, the reused server's Supabase target is NOT verified, so make sure it was started against the local stack.
 
 ## 5. Push and PR
 

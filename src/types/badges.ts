@@ -85,16 +85,6 @@ export interface ProviderBadge {
 }
 
 /**
- * Badge Confirmation - A user's confirmation of a badge
- */
-export interface BadgeConfirmation {
-  id: string;
-  provider_badge_id: string;
-  user_id: string;
-  confirmed_at: string;
-}
-
-/**
  * Badge Verification - Admin verification audit record
  */
 export interface BadgeVerification {
@@ -246,16 +236,4 @@ export interface BadgeStats {
   community_confirmed: number;
   ummah_flow_verified: number;
   total_confirmations: number;
-}
-
-/**
- * Badge with confirmation details (for admin views)
- */
-export interface BadgeWithDetails extends ProviderBadgeWithType {
-  confirmations: BadgeConfirmation[];
-  verifications: BadgeVerification[];
-  stats: {
-    confirmation_count: number;
-    unique_confirmers: number;
-  };
 }
