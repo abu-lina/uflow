@@ -13,12 +13,13 @@ test('a server redirect to another origin fails the lane self-check navigation',
   page,
   baseURL,
 }) => {
+  if (!baseURL) throw new Error('baseURL is not set in playwright.config.ts');
   await page.route('**/lane-check-redirect', (r) =>
-    r.fulfill({ status: 302, headers: { location: `${otherOrigin(baseURL!)}/` } }),
+    r.fulfill({ status: 302, headers: { location: `${otherOrigin(baseURL)}/` } }),
   );
 
-  await expect(gotoSameOrigin(page, '/lane-check-redirect', baseURL!)).rejects.toThrow(
-    `is not on ${new URL(baseURL!).origin}`,
+  await expect(gotoSameOrigin(page, '/lane-check-redirect', baseURL)).rejects.toThrow(
+    `is not on ${new URL(baseURL).origin}`,
   );
 });
 
@@ -26,7 +27,8 @@ test('a delayed client-side redirect is blocked and fails the check before the s
   page,
   baseURL,
 }) => {
-  const other = otherOrigin(baseURL!);
+  if (!baseURL) throw new Error('baseURL is not set in playwright.config.ts');
+  const other = otherOrigin(baseURL);
   await page.route('**/lane-check-delayed', (r) =>
     r.fulfill({
       contentType: 'text/html',
@@ -35,8 +37,8 @@ test('a delayed client-side redirect is blocked and fails the check before the s
   );
   const offOrigin = page.waitForEvent('requestfailed', (req) => req.url().startsWith(other));
 
-  const assertStillOnOrigin = await gotoSameOrigin(page, '/lane-check-delayed', baseURL!);
+  const assertStillOnOrigin = await gotoSameOrigin(page, '/lane-check-delayed', baseURL);
   await offOrigin; // the browser aborted the request instead of sending it
 
-  expect(() => assertStillOnOrigin()).toThrow(`is not on ${new URL(baseURL!).origin}`);
+  expect(() => assertStillOnOrigin()).toThrow(`is not on ${new URL(baseURL).origin}`);
 });

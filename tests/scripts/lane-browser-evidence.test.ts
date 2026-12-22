@@ -196,7 +196,7 @@ describe('lane:browser runner preflight (#1225)', () => {
     const r = spawnSync('/bin/bash', [RUNNER], {
       cwd: tmp(),
       encoding: 'utf8',
-      env: { HOME: process.env.HOME, PATH: `${bin}:/usr/bin:/bin` },
+      env: { NODE_ENV: 'test', HOME: process.env.HOME, PATH: `${bin}:/usr/bin:/bin` },
     });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('supabase CLI is not installed');

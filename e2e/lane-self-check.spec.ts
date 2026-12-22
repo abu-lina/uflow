@@ -14,9 +14,10 @@ test('the page loads without console errors, failed requests or sideways scrolli
   pageIssues,
   baseURL,
 }, testInfo) => {
+  if (!baseURL) throw new Error('baseURL is not set in playwright.config.ts');
   test.setTimeout(120_000); // a cold dev-server route compiles on first load
   // Refuses other origins before, during and after load (#1225).
-  const assertStillOnOrigin = await gotoSameOrigin(page, route, baseURL!);
+  const assertStillOnOrigin = await gotoSameOrigin(page, route, baseURL);
   await page.waitForLoadState('networkidle');
 
   expect(pageIssues.consoleErrors, 'console errors').toEqual([]);
