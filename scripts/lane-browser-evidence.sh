@@ -3,21 +3,20 @@
 # stdin: changed paths, one per line (run from the repo root; scripts/verify feeds it git diff).
 # $1: evidence dir (default .lane-evidence).
 # Exit 1 when UI files changed and desktop.png or mobile.png is missing, or older than a changed UI file.
-# It checks freshness only, not which route the screenshots show. Migration lanes are skipped.
+# It is a forgetting guard, not an integrity check: it checks that screenshots exist and are newer than
+# the UI files, not which route they show or that a passing run wrote them (a lane can touch the PNGs).
 
 set -euo pipefail
 
 dir="${1:-.lane-evidence}"
 changed="$(cat)"
 
-# Case patterns, not `grep -q` in a pipeline: an early-exiting reader would SIGPIPE the writer and, under
-# pipefail, turn a match into a pass on a large diff.
-[[ $'\n'"$changed" == *$'\n'supabase/migrations/* ]] && exit 0
-
 # A leading quote is how git writes non-ASCII paths when core.quotepath is on; accept it so that fails closed.
-ui_re='^"?src/(app|components|features)/.*\.(tsx|css)"?$'
-test_re='(\.(test|spec)\.|/__tests__/|/__mocks__/)'
-ui="$(grep -E "$ui_re" <<<"$changed" | grep -Ev "$test_re" || true)"
+# Not `grep -q`: an early-exiting reader would SIGPIPE the writer and, under pipefail, pass a large diff.
+ui_re='^"?(src/(app|components|features)/.*\.(tsx|css)|src/app/.*\.ts|src/styles/.*|public/.*|tailwind\.config\..*|(.*/)?globals\.css)"?$'
+# Route handlers under src/app/api render nothing.
+not_ui_re='(\.(test|spec)\.|/__tests__/|/__mocks__/|^"?src/app/api/)'
+ui="$(grep -E "$ui_re" <<<"$changed" | grep -Ev "$not_ui_re" || true)"
 [[ -z "$ui" ]] && exit 0
 
 stale=0

@@ -26,7 +26,8 @@ if (reuseExistingServer) {
 
 export default defineConfig({
   testDir: './e2e',
-  globalSetup: './e2e/global-setup.ts',
+  // The lane self-check signs no one in, so it skips the service-role test-user setup (#1225).
+  globalSetup: laneBrowser ? undefined : './e2e/global-setup.ts',
   retries: 0,
   reporter: [['list'], ['html']],
   use: {

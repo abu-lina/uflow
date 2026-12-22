@@ -12,4 +12,8 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_ci_build_placeholder_not_a_real_key
 npm run build
 
 # UI lanes must leave desktop + mobile screenshots (`npm run lane:browser`) before signalling done (#1193).
-git -c core.quotepath=false diff --name-only origin/main...HEAD | bash scripts/lane-browser-evidence.sh
+# Committed, uncommitted and untracked files all count (#1225).
+{
+  git -c core.quotepath=false diff --name-only "$(git merge-base origin/main HEAD)"
+  git -c core.quotepath=false ls-files -o --exclude-standard
+} | bash scripts/lane-browser-evidence.sh

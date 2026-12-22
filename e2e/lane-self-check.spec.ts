@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 
 import { expect, test } from './fixtures';
+import { sameOriginUrl } from './lane-check-path';
 
 // #1193: the check a UI lane runs on its own work (`npm run lane:browser`). It runs on the desktop and
 // the mobile project and loads one page. The screenshots in .lane-evidence/ are written only after every
@@ -11,9 +12,12 @@ const route = process.env.LANE_CHECK_PATH || '/';
 test('the page loads without console errors, failed requests or sideways scrolling', async ({
   page,
   pageIssues,
+  baseURL,
 }, testInfo) => {
-  await page.goto(route);
+  test.setTimeout(120_000); // a cold dev-server route compiles on first load
+  await page.goto(sameOriginUrl(route, baseURL!).href);
   await page.waitForLoadState('networkidle');
+  sameOriginUrl(page.url(), baseURL!); // a redirect off the lane's origin fails the check (#1225)
 
   expect(pageIssues.consoleErrors, 'console errors').toEqual([]);
   expect(pageIssues.failedRequests, 'failed requests').toEqual([]);
