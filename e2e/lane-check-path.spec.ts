@@ -27,6 +27,22 @@ test('a server redirect to another origin fails the lane self-check navigation',
   );
 });
 
+test('a server redirect to an address that never answers fails fast, not on a timeout', async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('baseURL is not set in playwright.config.ts');
+  test.setTimeout(15_000);
+  // 10.255.255.1 is unroutable: a browser waiting for its load event would hang until the timeout.
+  await page.route('**/lane-check-blackhole', (r) =>
+    r.fulfill({ status: 302, headers: { location: 'http://10.255.255.1/' } }),
+  );
+
+  await expect(gotoSameOrigin(page, '/lane-check-blackhole', baseURL)).rejects.toThrow(
+    `is not on ${new URL(baseURL).origin}`,
+  );
+});
+
 test('a delayed client-side redirect is blocked and fails the check before the screenshot', async ({
   page,
   baseURL,
