@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
-import { sameOriginUrl } from '../../e2e/lane-check-path';
+import { isSameOrigin, sameOriginUrl } from '../../e2e/lane-check-path';
 
 // #1225: LANE_CHECK_PATH must stay on the lane's own origin, before and after navigation.
 const BASE = 'http://127.0.0.1:3193';
@@ -28,5 +31,24 @@ describe('lane self-check route', () => {
 
   it('fails on a port that only shares a prefix with the lane port', () => {
     expect(() => sameOriginUrl('http://127.0.0.1:31930/', BASE)).toThrow(/not on/);
+  });
+});
+
+// The fixture's own-origin collectors use the same rule (one rule, one place).
+describe('isSameOrigin', () => {
+  it.each([
+    ['http://127.0.0.1:3193/x', true],
+    ['http://127.0.0.1:31930/x', false],
+    ['http://localhost:3193/x', false],
+    ['', false],
+    ['about:blank', false],
+  ])('%s → %s', (url, expected) => {
+    expect(isSameOrigin(url, BASE)).toBe(expected);
+  });
+
+  it('the fixture collectors and the self-check spec go through the shared helpers', () => {
+    const read = (f: string) => readFileSync(path.resolve(__dirname, '../../e2e', f), 'utf8');
+    expect(read('fixtures.ts')).toMatch(/isSameOrigin\(/);
+    expect(read('lane-self-check.spec.ts')).toMatch(/gotoSameOrigin\(/);
   });
 });
