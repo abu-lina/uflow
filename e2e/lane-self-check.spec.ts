@@ -1,13 +1,13 @@
 import { mkdirSync } from 'node:fs';
 
 import { expect, test } from './fixtures';
-import { gotoSameOrigin } from './lane-check-path';
+import { gotoSameOrigin, laneCheckRoute } from './lane-check-path';
 
 // #1193: the check a UI lane runs on its own work (`npm run lane:browser`). It runs on the desktop and
 // the mobile project and loads one page. The screenshots in .lane-evidence/ are written only after every
 // assertion passed, so a failing run cannot satisfy the gate in scripts/lane-browser-evidence.sh.
 // Point LANE_CHECK_PATH at the changed route to check it instead of the home page.
-const route = process.env.LANE_CHECK_PATH || '/';
+const route = laneCheckRoute(process.env.LANE_CHECK_PATH);
 
 test('the page loads without console errors, failed requests or sideways scrolling', async ({
   page,
@@ -15,7 +15,8 @@ test('the page loads without console errors, failed requests or sideways scrolli
   baseURL,
 }, testInfo) => {
   test.setTimeout(120_000); // a cold dev-server route compiles on first load
-  await gotoSameOrigin(page, route, baseURL!); // refuses other origins, before and after redirects (#1225)
+  // Refuses other origins before, during and after load (#1225).
+  const assertStillOnOrigin = await gotoSameOrigin(page, route, baseURL!);
   await page.waitForLoadState('networkidle');
 
   expect(pageIssues.consoleErrors, 'console errors').toEqual([]);
@@ -27,5 +28,8 @@ test('the page loads without console errors, failed requests or sideways scrolli
 
   mkdirSync('.lane-evidence', { recursive: true });
   const name = testInfo.project.name === 'mobile' ? 'mobile' : 'desktop';
+
+  // Last origin check right before the evidence is written: catches a delayed client-side redirect.
+  assertStillOnOrigin();
   await page.screenshot({ path: `.lane-evidence/${name}.png`, fullPage: true });
 });

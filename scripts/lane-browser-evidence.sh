@@ -13,7 +13,7 @@ changed="$(cat)"
 
 # A leading quote is how git writes non-ASCII paths when core.quotepath is on; accept it so that fails closed.
 # Not `grep -q`: an early-exiting reader would SIGPIPE the writer and, under pipefail, pass a large diff.
-ui_re='^"?(src/(app|components|features)/.*\.(tsx|css)|src/app/.*\.ts|src/styles/.*|public/.*|tailwind\.config\..*|(.*/)?globals\.css)"?$'
+ui_re='^"?(src/(app|components|features)/.*\.(tsx|css)|src/app/.*(page|layout|template|loading|error|not-found)\.ts|src/styles/.*|public/.*|tailwind\.config\..*|(.*/)?globals\.css)"?$'
 # Route handlers under src/app/api render nothing.
 not_ui_re='(\.(test|spec)\.[jt]sx?"?$|/__tests__/|/__mocks__/|^"?src/app/api/)'
 ui="$(grep -E "$ui_re" <<<"$changed" | grep -Ev "$not_ui_re" || true)"
@@ -22,8 +22,9 @@ ui="$(grep -E "$ui_re" <<<"$changed" | grep -Ev "$not_ui_re" || true)"
 stale=0
 for name in desktop mobile; do
   png="$dir/$name.png"
-  if [[ ! -f "$png" ]]; then
-    echo "Browser evidence missing: $png" >&2
+  # A regular, non-empty file written by the run, not a symlink to an old one.
+  if [[ ! -f "$png" || -L "$png" || ! -s "$png" ]]; then
+    echo "Browser evidence missing, empty or a symlink: $png" >&2
     stale=1
     continue
   fi

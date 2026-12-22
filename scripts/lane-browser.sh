@@ -10,6 +10,10 @@ set -euo pipefail
 if [[ -f .env.lane ]]; then
   while IFS="=" read -r key value || [[ -n "$key" ]]; do
     value="${value%$'\r'}"
+    # One pair of surrounding quotes, as a shell would strip them.
+    if [[ ${#value} -ge 2 && ( "$value" == \"*\" || "$value" == \'*\' ) ]]; then
+      value="${value:1:${#value}-2}"
+    fi
     [[ "$key" == PORT || "$key" == PLAYWRIGHT_BASE_URL ]] && export "$key=$value"
   done <.env.lane
 fi
@@ -21,8 +25,12 @@ if [[ "${E2E_REUSE_SERVER:-}" == "1" ]]; then
   exit 1
 fi
 
+if ! command -v supabase >/dev/null 2>&1; then
+  echo "The supabase CLI is not installed: brew install supabase/tap/supabase" >&2
+  exit 1
+fi
 if ! supabase status >/dev/null 2>&1; then
-  echo "Local Supabase is not running (or the supabase CLI is missing): start it with 'supabase start', never reset it (other lanes share it)." >&2
+  echo "Local Supabase is not running: start it with 'supabase start', never reset it (other lanes share it)." >&2
   exit 1
 fi
 
