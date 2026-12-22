@@ -62,7 +62,6 @@ The badge and trust system has been fully implemented according to the approved 
 
 **Provider Badges**:
 - `getBadgesForEntity(entityId, entityType)` - Get all badges for entity
-- `getProviderBadgeById(badgeId)` - Get specific badge
 - `createProviderBadge(input)` - Create new badge
 - `deleteProviderBadge(badgeId)` - Delete badge
 - `getBadgeStatsForEntity()` - Get badge statistics
@@ -74,7 +73,6 @@ The badge and trust system has been fully implemented according to the approved 
 **Admin Verifications**:
 - `verifyBadge(badgeId, adminUserId, reason?)` - Admin verifies badge
 - `unverifyBadge(badgeId)` - Admin removes verification
-- `getBadgeVerifications(badgeId)` - Get verification history
 
 **Configuration**:
 - `getConfirmationThreshold()` - Get confirmation threshold from config

@@ -229,7 +229,7 @@ export async function getBadgesForEntities(
  * @param badgeId - The badge ID
  * @param client - Optional Supabase client (use server client for API routes)
  */
-export async function getProviderBadgeById(
+async function getProviderBadgeById(
   badgeId: string,
   client?: SupabaseClient,
 ): Promise<ProviderBadgeWithType | null> {
@@ -514,36 +514,6 @@ export async function unverifyBadge(
     };
   } catch (error) {
     console.error('Error in unverifyBadge:', error);
-    throw error;
-  }
-}
-
-/**
- * Get all verifications for a badge
- * @param badgeId - The badge ID
- * @param client - Optional Supabase client (use server client for API routes)
- */
-export async function getBadgeVerifications(
-  badgeId: string,
-  client?: SupabaseClient,
-): Promise<BadgeVerification[]> {
-  try {
-    const supabase = getSupabaseClient(client);
-    const { data, error } = await supabase
-      .from('badge_verifications')
-      .select('*')
-      .eq('provider_badge_id', badgeId)
-      .order('verified_at', { ascending: false })
-      .limit(200); // Verification history cap — 200 verifications per badge is well above expected; prevents unbounded scan
-
-    if (error) {
-      logSupabaseError('getBadgeVerifications', error);
-      throw error;
-    }
-
-    return data || [];
-  } catch (error) {
-    console.error('Error in getBadgeVerifications:', error);
     throw error;
   }
 }
