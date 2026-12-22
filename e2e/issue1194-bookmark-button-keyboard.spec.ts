@@ -59,7 +59,7 @@ async function openProvider(page: Page) {
   await expect(page.getByText(NAME).first()).toBeVisible({ timeout: 20_000 });
 }
 
-async function tabTo(page: Page, name: RegExp) {
+async function tabTo(page: Page, name: string) {
   const target = page.getByRole('button', { name, exact: true });
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press('Tab');
@@ -75,22 +75,33 @@ async function tabTo(page: Page, name: RegExp) {
 
 test('Tab reaches Save and it is announced as a button named Save', async ({ page }) => {
   await openProvider(page);
-  await tabTo(page, /^save$/i);
+  await tabTo(page, 'Save');
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeFocused();
 });
 
-test('Enter opens the login like a tap when signed out', async ({ page }) => {
-  await openProvider(page);
-  await tabTo(page, /^save$/i);
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog')).toBeVisible();
-});
+for (const key of ['Enter', 'Space']) {
+  test(`${key} opens the login like a tap when signed out`, async ({ page }) => {
+    await openProvider(page);
+    await tabTo(page, 'Save');
+    await page.keyboard.press(key);
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+}
 
-test('Enter saves and Space unsaves after logging in, focus stays on the button', async ({
+// toHaveText reads the visible label: during the barik/loading transitions the accessible name is
+// already Saved/Save but presses are ignored, so wait for the real end state before the next key.
+async function pressAndExpect(page: Page, key: string, label: 'Save' | 'Saved') {
+  await page.keyboard.press(key);
+  const button = page.getByRole('button', { name: label, exact: true });
+  await expect(button).toHaveText(label, { timeout: 10_000 });
+  await expect(button).toBeFocused();
+}
+
+test('Enter and Space both save and unsave after logging in, focus stays on the button', async ({
   page,
 }) => {
   await openProvider(page);
-  await tabTo(page, /^save$/i);
+  await tabTo(page, 'Save');
   await page.keyboard.press('Enter');
 
   // Log in through the modal Save opened: the client session is what the Save handler reads.
@@ -100,14 +111,9 @@ test('Enter saves and Space unsaves after logging in, focus stays on the button'
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 
-  await tabTo(page, /^save$/i);
-  await page.keyboard.press('Enter');
-  const saved = page.getByRole('button', { name: 'Saved', exact: true });
-  await expect(saved).toBeVisible({ timeout: 10_000 });
-  await expect(saved).toBeFocused();
-
-  await page.keyboard.press('Space');
-  const save = page.getByRole('button', { name: 'Save', exact: true });
-  await expect(save).toBeVisible({ timeout: 10_000 });
-  await expect(save).toBeFocused();
+  await tabTo(page, 'Save');
+  await pressAndExpect(page, 'Enter', 'Saved');
+  await pressAndExpect(page, 'Space', 'Save');
+  await pressAndExpect(page, 'Space', 'Saved');
+  await pressAndExpect(page, 'Enter', 'Save');
 });
