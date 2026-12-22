@@ -61,7 +61,7 @@ describe('#1231 Plausible domain is baked into the production and UAT images', (
     expect(names).toContain('NEXT_PUBLIC_PLAUSIBLE_DOMAIN');
 
     const builder = builderStage();
-    const missing = [...names].filter(
+    const missing = Array.from(names).filter(
       (name) =>
         !(name in NO_BUILD_ARG_NEEDED) && !new RegExp(`^ARG ${name}(=.*)?$`, 'm').test(builder),
     );
