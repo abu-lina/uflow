@@ -52,24 +52,6 @@ test.afterAll(async () => {
   expect(data?.length, 'seeded provider row deleted').toBe(1);
 });
 
-// Same cookie contract as e2e/issue1172-provider-modal-layout.spec.ts.
-async function signIn(page: Page): Promise<void> {
-  const res = await fetch(`${env.apiUrl}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: { apikey: env.anonKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD }),
-  });
-  if (!res.ok) throw new Error(`sign-in for ${TEST_EMAIL} failed: ${res.status}`);
-  const { access_token, refresh_token } = (await res.json()) as {
-    access_token: string;
-    refresh_token: string;
-  };
-  const setRes = await page.context().request.post('/api/auth/set', {
-    data: { access_token, refresh_token },
-  });
-  expect(setRes.ok(), 'cookie write via /api/auth/set').toBe(true);
-}
-
 async function openProvider(page: Page) {
   // HalalTrustPopup auto-opens for the first 10 views and would take focus.
   await page.addInitScript(() => localStorage.setItem('uf_halal_popup_view_count', '10'));
@@ -81,7 +63,12 @@ async function tabTo(page: Page, name: RegExp) {
   const target = page.getByRole('button', { name, exact: true });
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press('Tab');
-    if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+    // count() first: evaluate() would wait for a button that does not exist (the old div).
+    if (
+      (await target.count()) > 0 &&
+      (await target.evaluate((el) => el === document.activeElement))
+    )
+      return;
   }
   throw new Error(`Tab never reached the button named ${name}`);
 }
@@ -99,13 +86,21 @@ test('Enter opens the login like a tap when signed out', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
-test('Enter saves and Space unsaves when signed in, focus stays on the button', async ({
+test('Enter saves and Space unsaves after logging in, focus stays on the button', async ({
   page,
 }) => {
-  await signIn(page);
   await openProvider(page);
   await tabTo(page, /^save$/i);
+  await page.keyboard.press('Enter');
 
+  // Log in through the modal Save opened: the client session is what the Save handler reads.
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('input[type="email"]').fill(TEST_EMAIL);
+  await dialog.locator('input[type="password"]').fill(TEST_PASSWORD);
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+  await tabTo(page, /^save$/i);
   await page.keyboard.press('Enter');
   const saved = page.getByRole('button', { name: 'Saved', exact: true });
   await expect(saved).toBeVisible({ timeout: 10_000 });
