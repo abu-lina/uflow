@@ -51,18 +51,6 @@ If a criterion is UI-only and not unit-testable, say so in the commit body and c
 
 Only with green tests. Remove duplication you introduced, name things, delete dead code you touched. Don't widen scope; file a new issue instead (`gh issue create`) and mention it in the PR.
 
-**Browser check (UI lanes), before step 4.** If your diff touches `.tsx` or `.css` files under `src/app`, `src/components` or `src/features`, run the page in a real browser before you verify. `area:db` lanes (any `supabase/migrations/` change) are excluded.
-
-```bash
-npm run lane:browser                              # home page; LANE_CHECK_PATH=/route to load the changed route
-```
-
-- Stop your own dev server on the lane port first. Playwright starts its own on that port and fails with "port already used" otherwise. `lane:browser` refuses `E2E_REUSE_SERVER=1`, because a reused server skips the local-target check.
-- It uses the shared local Supabase (the e2e guards refuse UAT and prod) and runs at desktop and phone width. Never `supabase db reset` or apply migrations to the shared stack. A local pass is not proof of UAT behaviour.
-- It writes `.lane-evidence/desktop.png` and `mobile.png` only after the page loaded with no console errors, no failed requests on our own origin and no sideways scrolling. On failure, read `test-results/**/console-errors.txt`, `failed-requests.txt` and the screenshot, fix, and re-run.
-- It loads one page. For a flow beyond page load (clicks, forms, a modal), add or extend an `e2e/` spec and run it with `npx playwright test e2e/<spec>`.
-- The gate lives in `scripts/verify` (`scripts/lane-browser-evidence.sh`). It fails when UI files changed and either screenshot is missing or older than a changed UI file. It checks freshness only; it cannot tell which route the screenshots show, so set `LANE_CHECK_PATH` to the route you changed. Attach both screenshots to the PR.
-
 ## 4. Verify
 
 Run all checks inside the worktree. All must pass before you push.
