@@ -96,7 +96,6 @@ jobs:
             NEXT_PUBLIC_SITE_URL=https://uat.ummahflow.com
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
             NEXT_PUBLIC_VAPID_PUBLIC_KEY=${{ secrets.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
-            NEXT_PUBLIC_PLAUSIBLE_DOMAIN=uat.ummahflow.com
             DISABLE_PWA=false
           platforms: linux/amd64
 
