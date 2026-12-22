@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 
 import { expect, test } from './fixtures';
-import { gotoSameOrigin, laneCheckRoute } from './lane-check-path';
+import { gotoSameOrigin, laneCheckRoute, screenshotOnOrigin } from './lane-check-path';
 
 // #1193: the check a UI lane runs on its own work (`npm run lane:browser`). It runs on the desktop and
 // the mobile project and loads one page. The screenshots in .lane-evidence/ are written only after every
@@ -30,7 +30,6 @@ test('the page loads without console errors, failed requests or sideways scrolli
   mkdirSync('.lane-evidence', { recursive: true });
   const name = testInfo.project.name === 'mobile' ? 'mobile' : 'desktop';
 
-  // Last origin check right before the evidence is written: catches a delayed client-side redirect.
-  assertStillOnOrigin();
-  await page.screenshot({ path: `.lane-evidence/${name}.png`, fullPage: true });
+  // Checks the origin again first: catches a delayed client-side redirect.
+  await screenshotOnOrigin(page, assertStillOnOrigin, `.lane-evidence/${name}.png`);
 });

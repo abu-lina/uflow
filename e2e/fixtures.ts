@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 
 import { test as base, type Page, type TestInfo } from '@playwright/test';
 
-import { isSameOrigin } from './lane-check-path';
+import { ownUrl } from './lane-check-path';
 import { assertLocalSupabase } from './local-supabase';
 
 export const TEST_EMAIL = 'e2e-smoke@uflow.test';
@@ -75,8 +75,7 @@ const fixtureCors = /CORS policy: Request header field x-forwarded-for/;
 
 function watchPage(page: Page, baseURL: string | undefined): PageIssues {
   const issues: PageIssues = { consoleErrors: [], failedRequests: [] };
-  // Exact origin: a prefix test let :3193 match :31930 (#1225).
-  const own = (url: string) => !!baseURL && isSameOrigin(url, baseURL);
+  const own = ownUrl(baseURL);
   const bare = (url: string) => {
     const u = new URL(url);
     return u.origin + u.pathname;
