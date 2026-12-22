@@ -1,5 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -39,6 +48,12 @@ describe('lane browser evidence gate', () => {
     ['only the mobile screenshot', ['src/components/ui/button.tsx'], ['mobile.png']],
     ['a git-quoted non-ASCII path', ['"src/components/\\303\\274ber.tsx"'], []],
     ['a non-ASCII path', ['src/components/über.tsx'], []],
+    ['a UI file next to a migration (#1225)', ['supabase/migrations/175_x.sql', UI], []],
+    ['a route .ts file under src/app', ['src/app/(public)/sitemap/page.ts'], []],
+    ['a stylesheet under src/styles', ['src/styles/tokens.css'], []],
+    ['a public asset', ['public/icons/logo.svg'], []],
+    ['the tailwind config', ['tailwind.config.ts'], []],
+    ['a globals.css outside src/app', ['src/globals.css'], []],
   ])('refuses %s, and names the command to run', (_name, changed, evidence) => {
     const r = run(lines(changed), evidence);
     expect(r.status).toBe(1);
@@ -59,7 +74,8 @@ describe('lane browser evidence gate', () => {
     ['empty input', ''],
     ['no UI files', lines(['docs/agents/lane.md', 'scripts/verify', 'src/lib/utils/format.ts'])],
     ['only UI test files', lines(['src/features/providers/components/ProviderCard.test.tsx'])],
-    ['a migration lane, even with UI files', lines(['supabase/migrations/175_x.sql', UI])],
+    ['a migration with no UI files', lines(['supabase/migrations/175_x.sql'])],
+    ['an API route handler', lines(['src/app/api/health/route.ts'])],
   ])('passes %s', (_name, input) => {
     expect(run(input).status).toBe(0);
   });
@@ -110,5 +126,110 @@ describe('lane:browser runner', () => {
     });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('E2E_REUSE_SERVER');
+  });
+});
+
+// Stub commands on PATH: each name maps to a shell body.
+function stubBin(stubs: Record<string, string>) {
+  const bin = tmp();
+  for (const [name, body] of Object.entries(stubs)) {
+    writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`);
+    chmodSync(path.join(bin, name), 0o755);
+  }
+  return bin;
+}
+
+function runRunner(cwd: string, stubs: Record<string, string>) {
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${stubBin(stubs)}:${process.env.PATH}` };
+  for (const key of ['E2E_REUSE_SERVER', 'PORT', 'PLAYWRIGHT_BASE_URL', 'OTHER']) delete env[key];
+  return spawnSync('bash', [RUNNER], { cwd, encoding: 'utf8', env });
+}
+
+describe('lane:browser runner preflight (#1225)', () => {
+  it('refuses with a clear message when local Supabase is not running, before it starts playwright', () => {
+    const r = runRunner(tmp(), { supabase: 'echo stack dump >&2; exit 1', npx: 'exit 99' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('Local Supabase is not running');
+    expect(r.stderr).toContain('never reset');
+  });
+
+  it('reads only PORT and PLAYWRIGHT_BASE_URL from .env.lane, without running it', () => {
+    const cwd = tmp();
+    writeFileSync(
+      path.join(cwd, '.env.lane'),
+      'PORT=3193\nPLAYWRIGHT_BASE_URL=http://127.0.0.1:3193\nOTHER=$(touch pwned)\n',
+    );
+    const r = runRunner(cwd, {
+      supabase: 'exit 0',
+      npx: 'echo "PORT=$PORT URL=$PLAYWRIGHT_BASE_URL OTHER=${OTHER:-unset}"',
+    });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('PORT=3193 URL=http://127.0.0.1:3193 OTHER=unset');
+    expect(existsSync(path.join(cwd, 'pwned'))).toBe(false);
+  });
+});
+
+// #1225: scripts/verify must feed the gate uncommitted and untracked files too, not only commits.
+describe('scripts/verify evidence gate input', () => {
+  const VERIFY = path.resolve(__dirname, '../../scripts/verify');
+  const git = (cwd: string, ...args: string[]) => {
+    const r = spawnSync(
+      'git',
+      ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
+      { cwd, encoding: 'utf8' },
+    );
+    if (r.status !== 0) throw new Error(r.stderr);
+  };
+
+  // A repo whose origin/main already has src/components/a.tsx, with the real verify + gate scripts.
+  function repo() {
+    const cwd = tmp();
+    mkdirSync(path.join(cwd, 'scripts'));
+    copyFileSync(VERIFY, path.join(cwd, 'scripts/verify'));
+    copyFileSync(SCRIPT, path.join(cwd, 'scripts/lane-browser-evidence.sh'));
+    mkdirSync(path.join(cwd, 'src/components'), { recursive: true });
+    writeFileSync(path.join(cwd, 'src/components/a.tsx'), 'a');
+    git(cwd, 'init', '-q', '-b', 'feature');
+    git(cwd, 'add', '.');
+    git(cwd, 'commit', '-qm', 'base');
+    git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    return cwd;
+  }
+  // npm and npx stubbed so only the gate decides the exit code.
+  const verify = (cwd: string) =>
+    spawnSync('bash', ['scripts/verify'], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${stubBin({ npm: 'exit 0', npx: 'exit 0' })}:${process.env.PATH}`,
+      },
+    });
+
+  it('passes a lane with no UI changes (the stubs work)', () => {
+    expect(verify(repo()).status).toBe(0);
+  });
+
+  it('fails on an untracked UI file with no screenshots', () => {
+    const cwd = repo();
+    writeFileSync(path.join(cwd, 'src/components/b.tsx'), 'b');
+    const r = verify(cwd);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('npm run lane:browser');
+  });
+
+  it('fails on an uncommitted change to a UI file with no screenshots', () => {
+    const cwd = repo();
+    writeFileSync(path.join(cwd, 'src/components/a.tsx'), 'changed');
+    const r = verify(cwd);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('npm run lane:browser');
+  });
+
+  it('still fails on a committed UI change with no screenshots', () => {
+    const cwd = repo();
+    writeFileSync(path.join(cwd, 'src/components/a.tsx'), 'changed');
+    git(cwd, 'commit', '-qam', 'ui');
+    expect(verify(cwd).status).toBe(1);
   });
 });
