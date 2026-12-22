@@ -49,8 +49,8 @@ printf '\\n' >> "$LINT_LOG"
 };
 
 type StartOptions = {
-  agent?: 'copilot';
-  model?: string;
+  // Refused agents only: lane.sh starts Claude lanes when no agent is passed.
+  agent?: 'copilot' | 'opencode';
   issue?: string;
   slug?: string;
 };
@@ -60,7 +60,7 @@ const TEST_REX_SESSION = 'session:test-rex';
 const TEST_REX_BLOCK = 'block:test-foreman';
 const TEST_REX_LANE_BLOCK = 'block:test-123';
 
-const startCopilotLane = (
+const startLane = (
   fixture: string,
   rootEnv = '',
   prepareRoot?: (root: string) => void,
@@ -70,7 +70,6 @@ const startCopilotLane = (
   const ghCalls = join(fixture, 'gh-calls.log');
   const tmuxLog = join(fixture, 'tmux.log');
   const rexLog = join(fixture, 'rex.log');
-  const rexArgs = join(fixture, 'rex-args.log');
   const rexPrompt = join(fixture, 'rex-prompt.txt');
   const { root } = createLaneRepo(fixture);
   mkdirSync(bin);
@@ -79,8 +78,7 @@ const startCopilotLane = (
   prepareRoot?.(root);
   writeStub(bin, 'gh', ghStub);
   writeStub(bin, 'tmux', `#!/bin/sh\nprintf '%s\\n' "$*" >> "$TMUX_LOG"\n`);
-  // Rex stub: returns a fake block_id on split, an instant shell prompt on capture,
-  // and logs the agent command args (one per line) so tests can assert on flags.
+  // Rex stub: returns a fake block_id on split and an instant shell prompt on capture.
   writeStub(
     bin,
     'rex',
@@ -88,19 +86,6 @@ const startCopilotLane = (
 { printf '%s' "$*" | tr '\\n' ' '; printf '\\n'; } >> "$REX_LOG"
 case "$1" in
   split)
-    # Find args after -- (which are: bash -c <agent_cmd>)
-    while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done
-    # $1=-- $2=bash $3=-c $4=agent_cmd
-    if [ "$#" -ge 4 ]; then
-      shift 3  # skip -- bash -c
-      agent_cmd="$1"
-      # Strip the leading "cd /path && " to get the agent command and its flags
-      agent_part="\${agent_cmd#* && }"
-      # Use eval to properly unquote shell-escaped flags, then log each arg
-      eval "set -- \$agent_part"
-      shift  # skip binary name (copilot/claude)
-      for arg do printf '%s\\n' "\$arg"; done >> "$REX_ARGS"
-    fi
     printf '%s\\n' '{"block_ids":["${TEST_REX_LANE_BLOCK}"]}'
     ;;
   capture)
@@ -113,8 +98,8 @@ case "$1" in
 esac
 `,
   );
-  const { agent, model, issue = '640', slug = 'placeholder-test' } = options;
-  const args = ['start', issue, slug, ...(agent ? [agent] : []), ...(model ? [model] : [])];
+  const { agent, issue = '640', slug = 'placeholder-test' } = options;
+  const args = ['start', issue, slug, ...(agent ? [agent] : [])];
   const result = spawnSync('bash', [laneEntrypoint, ...args], {
     cwd: root,
     encoding: 'utf8',
@@ -125,7 +110,6 @@ esac
       GH_CALLS: ghCalls,
       TMUX_LOG: tmuxLog,
       REX_LOG: rexLog,
-      REX_ARGS: rexArgs,
       REX_PROMPT: rexPrompt,
       TMPDIR: join(fixture, 'tmp'),
       REPO_ROOT: root,
@@ -135,7 +119,6 @@ esac
     existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
   return {
     root,
-    rexArgs,
     rexPrompt,
     result,
     ghCalls: () => lines(ghCalls),
@@ -159,11 +142,6 @@ const commitFile = (root: string, file: string, contents: string, message: strin
   writeFileSync(join(root, file), contents);
   git(root, 'add', file);
   git(root, 'commit', '-m', message);
-};
-
-const argsAfterAgentStart = (rexArgs: string) => {
-  if (!existsSync(rexArgs)) return [];
-  return readFileSync(rexArgs, 'utf8').split('\n').filter(Boolean);
 };
 
 type DoneOptions = { prState?: string; lsofStatus?: number };
@@ -477,7 +455,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
       expect(file).not.toContain('tmux');
     }
     withFixture('lane-no-tmux-', (fixture) => {
-      const { result, rexCalls, tmuxCalls } = startCopilotLane(fixture);
+      const { result, rexCalls, tmuxCalls } = startLane(fixture);
 
       expect(result.status, result.stderr).toBe(0);
       expect(rexCalls().some((call) => call.startsWith('split'))).toBe(true);
@@ -487,7 +465,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 
   it('bases a lane branch on origin/main rather than an unpushed local commit', () => {
     withFixture('lane-base-', (fixture) => {
-      const { root, result } = startCopilotLane(fixture, '', (repo) => {
+      const { root, result } = startLane(fixture, '', (repo) => {
         git(repo, 'checkout', '-q', '-b', 'local-work');
         commitFile(repo, 'local-only.txt', 'unpushed\n', 'local-only commit');
       });
@@ -502,7 +480,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
   it('fetches origin/main before resolving the lane base', () => {
     withFixture('lane-base-fetch-', (fixture) => {
       let baseCommit = '';
-      const { root, result } = startCopilotLane(fixture, '', (repo) => {
+      const { root, result } = startLane(fixture, '', (repo) => {
         baseCommit = git(repo, 'rev-parse', 'HEAD');
         commitFile(repo, 'remote-only.txt', 'remote\n', 'new origin main');
         git(repo, 'push', '-q', 'origin', 'main');
@@ -518,7 +496,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 
   it('refuses to start when local main has unpushed commits and names them', () => {
     withFixture('lane-main-ahead-', (fixture) => {
-      const { root, result, ghCalls, rexCalls } = startCopilotLane(fixture, '', (repo) =>
+      const { root, result, ghCalls, rexCalls } = startLane(fixture, '', (repo) =>
         commitFile(repo, 'local-only.txt', 'unpushed\n', 'unpushed main marker'),
       );
 
@@ -534,7 +512,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
   it('criterion 1: the new lane branch tracks origin/<branch>, never origin/main', () => {
     const fixture = mkdtempSync(join(tmpdir(), 'lane-upstream-'));
     try {
-      const { root, result } = startCopilotLane(fixture);
+      const { root, result } = startLane(fixture);
       expect(result.status).toBe(0);
       const dir = join(root, '.worktrees', '640-placeholder-test');
       const branch = git(dir, 'branch', '--show-current');
@@ -551,7 +529,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
   it('criterion 2: with push.default=upstream a bare git push cannot update main', () => {
     const fixture = mkdtempSync(join(tmpdir(), 'lane-push-upstream-'));
     try {
-      const { root, result } = startCopilotLane(fixture);
+      const { root, result } = startLane(fixture);
       expect(result.status).toBe(0);
       git(root, 'config', 'push.default', 'upstream');
       const dir = join(root, '.worktrees', '640-placeholder-test');
@@ -573,7 +551,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 
   it('creates the linked branch and worktree and opens a Rex pane', () => {
     withFixture('lane-worktree-', (fixture) => {
-      const { root, result, ghCalls, rexCalls } = startCopilotLane(fixture);
+      const { root, result, ghCalls, rexCalls } = startLane(fixture);
       const dir = join(root, '.worktrees/640-placeholder-test');
 
       expect(result.status, result.stderr).toBe(0);
@@ -586,7 +564,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 
   it('reuses an existing remote branch instead of creating a linked branch', () => {
     withFixture('lane-existing-branch-', (fixture) => {
-      const { result, ghCalls } = startCopilotLane(fixture, '', (repo) =>
+      const { result, ghCalls } = startLane(fixture, '', (repo) =>
         git(repo, 'push', '-q', 'origin', 'main:refs/heads/fix/640-placeholder-test'),
       );
 
@@ -597,7 +575,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 
   it('starts the selected agent in a Rex pane and sends the lane prompt', () => {
     withFixture('lane-agent-start-', (fixture) => {
-      const { result, rexCalls, rexPrompt } = startCopilotLane(fixture);
+      const { result, rexCalls, rexPrompt } = startLane(fixture);
 
       expect(result.status, result.stderr).toBe(0);
       expect(rexCalls().some((call) => call.startsWith('split'))).toBe(true);
@@ -607,30 +585,23 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
     });
   });
 
-  it('preserves the scoped Copilot lane permissions', () => {
-    withFixture('lane-permissions-', (fixture) => {
-      const { result, rexArgs } = startCopilotLane(fixture, '', undefined, { agent: 'copilot' });
-      expect(result.status, result.stderr).toBe(0);
-      const args = argsAfterAgentStart(rexArgs);
-      for (const tool of ['write', 'shell(npm:*)', 'shell(npx:*)', 'shell(git:*)']) {
-        expect(args, tool).toContain(`--allow-tool=${tool}`);
-      }
-      for (const rule of [
-        'shell(git merge)',
-        'shell(git rebase)',
-        'write(.env.local)',
-        'shell(gh pr merge)',
-      ]) {
-        expect(args, rule).toContain(`--deny-tool=${rule}`);
-      }
-      expect(args).not.toContain('--sandbox');
-    });
-  });
+  it.each(['copilot', 'opencode'] as const)(
+    'refuses a %s lane with the Claude-only message and starts no lane',
+    (agent) => {
+      withFixture('lane-claude-only-', (fixture) => {
+        const { root, result, rexCalls } = startLane(fixture, '', undefined, { agent });
+        expect(result.status, result.stderr).toBe(1);
+        expect(result.stderr).toContain('Lanes are Claude-only; use scripts/advisor for Copilot');
+        expect(rexCalls().some((call) => call.startsWith('split'))).toBe(false);
+        expect(existsSync(join(root, '.worktrees/640-placeholder-test'))).toBe(false);
+      });
+    },
+  );
 
   it('copies .env.local from the main checkout into the new worktree', () => {
     const fixture = mkdtempSync(join(tmpdir(), 'lane-env-allowlist-'));
     try {
-      const { root, result } = startCopilotLane(
+      const { root, result } = startLane(
         fixture,
         'SUPABASE_SERVICE_ROLE_KEY=owner-secret\nRESEND_API_KEY=owner-secret\n',
       );
@@ -641,79 +612,9 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
     }
   });
 
-  it('starts Copilot lane agents with pass-cli shell access denied', () => {
-    const fixture = mkdtempSync(join(tmpdir(), 'lane-pass-cli-denied-'));
-    try {
-      const { rexArgs, result } = startCopilotLane(fixture, '', undefined, { agent: 'copilot' });
-      expect(result.status, result.stderr).toBe(0);
-      const args = argsAfterAgentStart(rexArgs);
-      expect(args).toContain('--deny-tool=shell(pass-cli:*)');
-    } finally {
-      rmSync(fixture, { recursive: true, force: true });
-    }
-  });
-
-  describe('Copilot lane read-only shell allow list (#660)', () => {
-    const startedArgs = () => {
-      const fixture = mkdtempSync(join(tmpdir(), 'lane-readonly-allow-'));
-      try {
-        const { rexArgs, result } = startCopilotLane(fixture, '', undefined, { agent: 'copilot' });
-        expect(result.status, result.stderr).toBe(0);
-        return argsAfterAgentStart(rexArgs);
-      } finally {
-        rmSync(fixture, { recursive: true, force: true });
-      }
-    };
-    const allowedShell = (args: string[]) => {
-      return args
-        .filter((a) => a.startsWith('--allow-tool=shell('))
-        .map((a) => a.slice('--allow-tool=shell('.length, -1).replace(/:\*$/, ''));
-    };
-
-    it('criterion 1: allows the read-only command set', () => {
-      const allowed = allowedShell(startedArgs());
-      for (const cmd of [
-        'pwd',
-        'ls',
-        'cat',
-        'head',
-        'tail',
-        'wc',
-        'command -v',
-        'which',
-        'diff',
-        'grep',
-        'gh pr view',
-        'gh pr diff',
-        'gh run view',
-      ]) {
-        expect(allowed, cmd).toContain(cmd);
-      }
-    });
-
-    it('criterion 2: keeps write and code-running commands off the allow list', () => {
-      const allowed = allowedShell(startedArgs());
-      for (const cmd of ['sed', 'awk', 'tee', 'xargs', 'bash', 'sh', 'zsh', 'env', 'find', 'rg']) {
-        expect(allowed, cmd).not.toContain(cmd);
-      }
-    });
-
-    it('criterion 3: keeps the existing deny rules', () => {
-      const args = startedArgs();
-      for (const rule of [
-        'shell(git merge)',
-        'shell(git rebase)',
-        'write(.env.local)',
-        'shell(gh pr merge)',
-      ]) {
-        expect(args, rule).toContain(`--deny-tool=${rule}`);
-      }
-    });
-  });
-
   it('writes only lane ports and clones dependencies without copying environment files', () => {
     withFixture('lane-ports-', (fixture) => {
-      const { root, result } = startCopilotLane(fixture, '', (repo) => {
+      const { root, result } = startLane(fixture, '', (repo) => {
         mkdirSync(join(repo, 'node_modules/dep'), { recursive: true });
         writeFileSync(join(repo, 'node_modules/dep/index.js'), 'dependency\n');
         for (const file of ['.env', '.env.production', '.env.development.local']) {
@@ -941,7 +842,7 @@ describe('lane worktree git hooks (#655)', { timeout: spawnTestTimeoutMs }, () =
   ) => {
     const fixture = realpathSync(mkdtempSync(join(tmpdir(), 'lane-hooks-')));
     try {
-      const { root, result } = startCopilotLane(fixture, '', huskyRoot(hooksPath));
+      const { root, result } = startLane(fixture, '', huskyRoot(hooksPath));
       expect(result.status, result.stderr).toBe(0);
       check({
         fixture,
@@ -980,7 +881,7 @@ describe('lane worktree git hooks (#655)', { timeout: spawnTestTimeoutMs }, () =
     check: (ctx: { root: string; dir: string; stderr: string; entries: string[] }) => void,
   ) =>
     withFixture('lane-hooks-config-', (fixture) => {
-      const { root, result } = startCopilotLane(fixture, '', prepare);
+      const { root, result } = startLane(fixture, '', prepare);
       const dir = join(root, '.worktrees/640-placeholder-test');
       expect(result.status, result.stderr).toBe(0);
       check({ root, dir, stderr: result.stderr, entries: readdirSync(dir).sort() });
@@ -1054,31 +955,6 @@ describe('lane worktree git hooks (#655)', { timeout: spawnTestTimeoutMs }, () =
   });
 });
 
-describe('lane agent options', { timeout: spawnTestTimeoutMs }, () => {
-  const startArgs = (options: StartOptions) => {
-    let args: string[] = [];
-    withFixture('lane-agent-options-', (fixture) => {
-      const { result, rexArgs } = startCopilotLane(fixture, '', undefined, options);
-      expect(result.status, result.stderr).toBe(0);
-      args = argsAfterAgentStart(rexArgs);
-    });
-    return args;
-  };
-  const optionValue = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
-
-  it('passes a reasoning effort to a Copilot lane', () => {
-    const args = startArgs({ agent: 'copilot', model: 'high' });
-    expect(optionValue(args, '--reasoning-effort')).toBe('high');
-    expect(args).not.toContain('--model');
-  });
-
-  it('passes a model name to a Copilot lane', () => {
-    const args = startArgs({ agent: 'copilot', model: 'gpt-5' });
-    expect(optionValue(args, '--model')).toBe('gpt-5');
-    expect(args).not.toContain('--reasoning-effort');
-  });
-});
-
 describe('Removed agent paths (#980)', { timeout: spawnTestTimeoutMs }, () => {
   // Built at runtime so this file does not count as a hit itself.
   const removedAgent = ['dev', 'in'].join('');
@@ -1120,7 +996,7 @@ describe('Removed agent paths (#980)', { timeout: spawnTestTimeoutMs }, () => {
       encoding: 'utf8',
     });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('agent must be claude, copilot, or opencode');
+    expect(result.stderr.trim()).toBe('agent must be claude');
   });
 
   it('git-ignores .lane-notes.md so lane done does not see it as uncommitted', () => {
