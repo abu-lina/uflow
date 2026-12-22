@@ -56,7 +56,7 @@ export function BookmarkButton({
         aria-disabled={isLoading || undefined}
         // Barik ("Allahuma Barik") follows a save, loading follows an unsave: name the state they end in.
         aria-label={state === 'barik' ? savedText : isLoading ? saveText : undefined}
-        className="relative size-full cursor-pointer rounded-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+        className="relative block size-full cursor-pointer rounded-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
         style={{
           pointerEvents: isLoading ? 'none' : 'auto',
           WebkitTapHighlightColor: 'transparent',
