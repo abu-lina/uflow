@@ -14,3 +14,14 @@ describe('#1188 unused badge confirmation readers', () => {
     expect(badges).not.toHaveProperty('getBadgeWithDetails');
   });
 });
+
+// #1207: no callers outside badges.ts after #1188; getProviderBadgeById stays as a private helper.
+describe('#1207 unused badge readers', () => {
+  it('getBadgeVerifications is deleted', () => {
+    expect(badges).not.toHaveProperty('getBadgeVerifications');
+  });
+
+  it('getProviderBadgeById is no longer exported', () => {
+    expect(badges).not.toHaveProperty('getProviderBadgeById');
+  });
+});
