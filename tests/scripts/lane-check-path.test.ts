@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { isSameOrigin, laneCheckRoute, sameOriginUrl } from '../../e2e/lane-check-path';
+import { isSameOrigin, laneCheckRoute, ownUrl, sameOriginUrl } from '../../e2e/lane-check-path';
 
 // #1225: LANE_CHECK_PATH must stay on the lane's own origin, before and after navigation.
 const BASE = 'http://127.0.0.1:3193';
@@ -45,15 +45,49 @@ describe('isSameOrigin', () => {
   ])('%s → %s', (url, expected) => {
     expect(isSameOrigin(url, BASE)).toBe(expected);
   });
+});
 
-  it('the fixture collectors and the self-check spec go through the shared helpers', () => {
-    const read = (f: string) => readFileSync(path.resolve(__dirname, '../../e2e', f), 'utf8');
-    expect(read('fixtures.ts')).toMatch(/isSameOrigin\(/);
-    const spec = read('lane-self-check.spec.ts');
+// e2e/fixtures.ts builds its own-origin collectors from this predicate (#1225).
+describe('ownUrl', () => {
+  it.each([
+    ['http://127.0.0.1:3193/_next/x.js', true],
+    ['http://127.0.0.1:31930/x', false],
+    ['http://127.0.0.1:319/x', false],
+    ['http://localhost:3193/x', false],
+    ['http://127.0.0.1:3193@evil.test/x', false],
+    ['https://127.0.0.1:3193/x', false],
+    ['', false],
+  ])('%s → %s', (url, expected) => {
+    expect(ownUrl(BASE)(url)).toBe(expected);
+  });
+
+  it('treats a trailing-dot hostname as another origin', () => {
+    expect(ownUrl('http://localhost:3193')('http://localhost.:3193/x')).toBe(false);
+  });
+
+  it('owns nothing when there is no baseURL', () => {
+    expect(ownUrl(undefined)('http://127.0.0.1:3193/x')).toBe(false);
+  });
+});
+
+// Comments are stripped first, so commented-out code cannot satisfy these.
+describe('self-check wiring', () => {
+  const code = (f: string) =>
+    readFileSync(path.resolve(__dirname, '../../e2e', f), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .replace(/\s\/\/ .*$/gm, '');
+
+  it('the fixture collectors use ownUrl', () => {
+    expect(code('fixtures.ts')).toMatch(/const own = ownUrl\(baseURL\)/);
+  });
+
+  it('the self-check spec navigates and screenshots only through the origin helpers', () => {
+    const spec = code('lane-self-check.spec.ts');
     expect(spec).toMatch(/laneCheckRoute\(process\.env\.LANE_CHECK_PATH\)/);
     expect(spec).toMatch(/= await gotoSameOrigin\(/);
-    // A delayed client-side redirect is caught right before the screenshot.
-    expect(spec).toMatch(/assertStillOnOrigin\(\);\s*await page\.screenshot\(/);
+    expect(spec).toMatch(/await screenshotOnOrigin\(/);
+    expect(spec).not.toMatch(/page\.(goto|screenshot)\(/);
   });
 });
 
