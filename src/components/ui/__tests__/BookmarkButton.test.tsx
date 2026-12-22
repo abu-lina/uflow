@@ -7,7 +7,7 @@ import { BookmarkButton } from '@/components/ui/BookmarkButton';
 // #1194: Save on the phone provider page was a div with onClick. jsdom does not turn Enter/Space
 // into a click, so the real key presses are covered in e2e/issue1194-bookmark-button-keyboard.spec.ts.
 describe('BookmarkButton', () => {
-  it('is reached with Tab and announced as a button named Save/Saved in the UI language', () => {
+  it('is a focusable button (tabIndex 0) named Save/Saved in the UI language', () => {
     const { rerender } = render(
       <BookmarkButton saveText="Speichern" savedText="Gespeichert" state="idle" />,
     );
