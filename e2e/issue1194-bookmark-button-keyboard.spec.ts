@@ -12,8 +12,7 @@ import {
 
 // #1194: on the phone provider page Save was a div with onClick: not reachable with Tab, no button
 // role, Enter/Space did nothing. Phone width without the lane-only `mobile` project, so CI runs it.
-const { defaultBrowserType: _ignored, ...pixel7 } = devices['Pixel 7'];
-test.use(pixel7);
+test.use(devices['Pixel 7']);
 
 const NAME = 'E2E Bookmark Keyboard 1194';
 
