@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import Link from 'next/link';
 import { motion } from 'motion/react';
 
 import { Bismillah } from '@/components/ui/Bismillah';
@@ -9,6 +10,7 @@ import { Logo } from '@/components/ui/Logo';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useSplash } from '@/providers/splash-provider';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { trackEvent } from '@/lib/analytics/plausible';
 
 interface SplashContentProps {
   onContinue?: () => void;
@@ -153,11 +155,22 @@ export function SplashContent({ onContinue }: SplashContentProps) {
               className="h-12 w-full rounded-md"
               icon="lucide:store"
               variant="primary"
-              onClick={onContinue}
+              onClick={() => {
+                trackEvent('landing_cta_tap', { location: 'splash' });
+                onContinue?.();
+              }}
             >
               {t('splash.discoverProviders')}
             </Button>
           </motion.div>
+
+          <Link
+            className="-mt-4 font-inter text-sm text-content underline underline-offset-4"
+            href="/signup"
+            onClick={() => trackEvent('landing_signup_tap', { location: 'splash' })}
+          >
+            {t('splash.signup')}
+          </Link>
         </div>
       </div>
     </motion.div>
