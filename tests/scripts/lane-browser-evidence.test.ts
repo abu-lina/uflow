@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -66,6 +67,39 @@ describe('lane browser evidence gate', () => {
     expect(run(lines(many)).status).toBe(1);
   });
 
+  it.each([['loading.ts'], ['not-found.ts'], ['layout.ts']])(
+    'refuses a rendering %s under src/app',
+    (f) => {
+      expect(run(lines([`src/app/(public)/x/${f}`])).status).toBe(1);
+    },
+  );
+
+  it('refuses an empty screenshot', () => {
+    const dir = tmp();
+    writeFileSync(path.join(dir, 'desktop.png'), '');
+    writeFileSync(path.join(dir, 'mobile.png'), 'png');
+    const r = spawnSync('bash', [SCRIPT, dir], {
+      input: lines([UI]),
+      cwd: tmp(),
+      encoding: 'utf8',
+    });
+    expect(r.status).toBe(1);
+  });
+
+  it('refuses a symlinked screenshot', () => {
+    const dir = tmp();
+    const real = path.join(tmp(), 'real.png');
+    writeFileSync(real, 'png');
+    symlinkSync(real, path.join(dir, 'desktop.png'));
+    writeFileSync(path.join(dir, 'mobile.png'), 'png');
+    const r = spawnSync('bash', [SCRIPT, dir], {
+      input: lines([UI]),
+      cwd: tmp(),
+      encoding: 'utf8',
+    });
+    expect(r.status).toBe(1);
+  });
+
   it('passes a UI change that has desktop and mobile screenshots', () => {
     expect(run(lines(['src/app/(public)/page.tsx']), BOTH).status).toBe(0);
   });
@@ -76,6 +110,10 @@ describe('lane browser evidence gate', () => {
     ['only UI test files', lines(['src/features/providers/components/ProviderCard.test.tsx'])],
     ['a migration with no UI files', lines(['supabase/migrations/175_x.sql'])],
     ['an API route handler', lines(['src/app/api/health/route.ts'])],
+    [
+      'non-rendering .ts files under src/app',
+      lines(['src/app/sitemap.ts', 'src/app/(public)/x/actions.ts', 'src/app/manifest.ts']),
+    ],
   ])('passes %s', (_name, input) => {
     expect(run(input).status).toBe(0);
   });
@@ -151,6 +189,31 @@ describe('lane:browser runner preflight (#1225)', () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('Local Supabase is not running');
     expect(r.stderr).toContain('never reset');
+  });
+
+  it('says the supabase CLI is missing when it is not installed, before it starts playwright', () => {
+    const bin = stubBin({ npx: 'exit 99' });
+    const r = spawnSync('/bin/bash', [RUNNER], {
+      cwd: tmp(),
+      encoding: 'utf8',
+      env: { HOME: process.env.HOME, PATH: `${bin}:/usr/bin:/bin` },
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('supabase CLI is not installed');
+    expect(r.stderr).not.toContain('not running');
+  });
+
+  it('reads quoted and CRLF values from .env.lane', () => {
+    const cwd = tmp();
+    writeFileSync(
+      path.join(cwd, '.env.lane'),
+      'PORT="3193"\r\nPLAYWRIGHT_BASE_URL=\'http://127.0.0.1:3193\'\r\n',
+    );
+    const r = runRunner(cwd, {
+      supabase: 'exit 0',
+      npx: 'printf "PORT=[%s] URL=[%s]" "$PORT" "$PLAYWRIGHT_BASE_URL"',
+    });
+    expect(r.stdout).toBe('PORT=[3193] URL=[http://127.0.0.1:3193]');
   });
 
   it('reads only PORT and PLAYWRIGHT_BASE_URL from .env.lane, without running it', () => {

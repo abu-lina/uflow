@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { isSameOrigin, sameOriginUrl } from '../../e2e/lane-check-path';
+import { isSameOrigin, laneCheckRoute, sameOriginUrl } from '../../e2e/lane-check-path';
 
 // #1225: LANE_CHECK_PATH must stay on the lane's own origin, before and after navigation.
 const BASE = 'http://127.0.0.1:3193';
@@ -49,6 +49,27 @@ describe('isSameOrigin', () => {
   it('the fixture collectors and the self-check spec go through the shared helpers', () => {
     const read = (f: string) => readFileSync(path.resolve(__dirname, '../../e2e', f), 'utf8');
     expect(read('fixtures.ts')).toMatch(/isSameOrigin\(/);
-    expect(read('lane-self-check.spec.ts')).toMatch(/gotoSameOrigin\(/);
+    const spec = read('lane-self-check.spec.ts');
+    expect(spec).toMatch(/laneCheckRoute\(process\.env\.LANE_CHECK_PATH\)/);
+    expect(spec).toMatch(/= await gotoSameOrigin\(/);
+    // A delayed client-side redirect is caught right before the screenshot.
+    expect(spec).toMatch(/assertStillOnOrigin\(\);\s*await page\.screenshot\(/);
+  });
+});
+
+describe('LANE_CHECK_PATH value', () => {
+  it('checks the home page when unset', () => {
+    expect(laneCheckRoute(undefined)).toBe('/');
+  });
+
+  it.each([[''], ['   '], ['\t']])(
+    'refuses an empty or blank value %j with a clear message',
+    (v) => {
+      expect(() => laneCheckRoute(v)).toThrow(/LANE_CHECK_PATH is set but empty/);
+    },
+  );
+
+  it('passes a path through', () => {
+    expect(laneCheckRoute('/providers')).toBe('/providers');
   });
 });
