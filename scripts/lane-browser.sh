@@ -9,6 +9,7 @@ set -euo pipefail
 # Only these two keys, read as data: sourcing would run whatever else the file holds (#1225).
 if [[ -f .env.lane ]]; then
   while IFS="=" read -r key value || [[ -n "$key" ]]; do
+    value="${value%$'\r'}"
     [[ "$key" == PORT || "$key" == PLAYWRIGHT_BASE_URL ]] && export "$key=$value"
   done <.env.lane
 fi
@@ -21,7 +22,7 @@ if [[ "${E2E_REUSE_SERVER:-}" == "1" ]]; then
 fi
 
 if ! supabase status >/dev/null 2>&1; then
-  echo "Local Supabase is not running: start it with 'supabase start', never reset it (other lanes share it)." >&2
+  echo "Local Supabase is not running (or the supabase CLI is missing): start it with 'supabase start', never reset it (other lanes share it)." >&2
   exit 1
 fi
 

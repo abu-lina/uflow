@@ -15,7 +15,7 @@ changed="$(cat)"
 # Not `grep -q`: an early-exiting reader would SIGPIPE the writer and, under pipefail, pass a large diff.
 ui_re='^"?(src/(app|components|features)/.*\.(tsx|css)|src/app/.*\.ts|src/styles/.*|public/.*|tailwind\.config\..*|(.*/)?globals\.css)"?$'
 # Route handlers under src/app/api render nothing.
-not_ui_re='(\.(test|spec)\.|/__tests__/|/__mocks__/|^"?src/app/api/)'
+not_ui_re='(\.(test|spec)\.[jt]sx?"?$|/__tests__/|/__mocks__/|^"?src/app/api/)'
 ui="$(grep -E "$ui_re" <<<"$changed" | grep -Ev "$not_ui_re" || true)"
 [[ -z "$ui" ]] && exit 0
 
