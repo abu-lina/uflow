@@ -54,6 +54,8 @@ export function BookmarkButton({
       {/* aria-disabled, not disabled: loading starts right after a press and disabled would drop focus. */}
       <motion.button
         aria-disabled={isLoading || undefined}
+        // Barik ("Allahuma Barik") follows a save, loading follows an unsave: name the state they end in.
+        aria-label={state === 'barik' ? savedText : isLoading ? saveText : undefined}
         className="relative size-full cursor-pointer rounded-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
         style={{
           pointerEvents: isLoading ? 'none' : 'auto',
