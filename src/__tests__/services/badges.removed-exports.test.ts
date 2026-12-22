@@ -15,7 +15,7 @@ describe('#1188 unused badge confirmation readers', () => {
   });
 });
 
-// #1207: no callers left after #1188; getProviderBadgeById stays as a private helper.
+// #1207: no callers outside badges.ts after #1188; getProviderBadgeById stays as a private helper.
 describe('#1207 unused badge readers', () => {
   it('getBadgeVerifications is deleted', () => {
     expect(badges).not.toHaveProperty('getBadgeVerifications');
