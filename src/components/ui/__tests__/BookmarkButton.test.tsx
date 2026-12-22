@@ -40,6 +40,16 @@ describe('BookmarkButton', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('keeps a Save/Saved name while the barik and loading transitions show', () => {
+    const { rerender } = render(
+      <BookmarkButton saveText="Speichern" savedText="Gespeichert" state="barik" />,
+    );
+    expect(screen.getByRole('button', { name: 'Gespeichert' })).toBeInTheDocument();
+
+    rerender(<BookmarkButton saveText="Speichern" savedText="Gespeichert" state="loading" />);
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeInTheDocument();
+  });
+
   it('has no button nested inside it in the barik state', () => {
     render(<BookmarkButton state="barik" />);
     expect(screen.getAllByRole('button')).toHaveLength(1);
