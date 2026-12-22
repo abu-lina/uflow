@@ -14,7 +14,8 @@ import {
 // role, Enter/Space did nothing. Phone width without the lane-only `mobile` project, so CI runs it.
 test.use(devices['Pixel 7']);
 
-const NAME = 'E2E Bookmark Keyboard 1194';
+// Random suffix so a row left behind by a killed run never matches this run's NAME.
+const NAME = `E2E Bookmark Keyboard 1194 ${crypto.randomUUID().slice(0, 8)}`;
 
 let env: SupabaseEnv;
 let admin: SupabaseClient | undefined;
