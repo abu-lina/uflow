@@ -49,6 +49,7 @@ printf '\\n' >> "$LINT_LOG"
 };
 
 type StartOptions = {
+  // Refused agents only: lane.sh starts Claude lanes when no agent is passed.
   agent?: 'copilot' | 'opencode';
   issue?: string;
   slug?: string;
@@ -59,7 +60,7 @@ const TEST_REX_SESSION = 'session:test-rex';
 const TEST_REX_BLOCK = 'block:test-foreman';
 const TEST_REX_LANE_BLOCK = 'block:test-123';
 
-const startCopilotLane = (
+const startLane = (
   fixture: string,
   rootEnv = '',
   prepareRoot?: (root: string) => void,
@@ -454,7 +455,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
       expect(file).not.toContain('tmux');
     }
     withFixture('lane-no-tmux-', (fixture) => {
-      const { result, rexCalls, tmuxCalls } = startCopilotLane(fixture);
+      const { result, rexCalls, tmuxCalls } = startLane(fixture);
 
       expect(result.status, result.stderr).toBe(0);
       expect(rexCalls().some((call) => call.startsWith('split'))).toBe(true);
@@ -464,7 +465,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 
   it('bases a lane branch on origin/main rather than an unpushed local commit', () => {
     withFixture('lane-base-', (fixture) => {
-      const { root, result } = startCopilotLane(fixture, '', (repo) => {
+      const { root, result } = startLane(fixture, '', (repo) => {
         git(repo, 'checkout', '-q', '-b', 'local-work');
         commitFile(repo, 'local-only.txt', 'unpushed\n', 'local-only commit');
       });
@@ -479,7 +480,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
   it('fetches origin/main before resolving the lane base', () => {
     withFixture('lane-base-fetch-', (fixture) => {
       let baseCommit = '';
-      const { root, result } = startCopilotLane(fixture, '', (repo) => {
+      const { root, result } = startLane(fixture, '', (repo) => {
         baseCommit = git(repo, 'rev-parse', 'HEAD');
         commitFile(repo, 'remote-only.txt', 'remote\n', 'new origin main');
         git(repo, 'push', '-q', 'origin', 'main');
@@ -495,7 +496,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 
   it('refuses to start when local main has unpushed commits and names them', () => {
     withFixture('lane-main-ahead-', (fixture) => {
-      const { root, result, ghCalls, rexCalls } = startCopilotLane(fixture, '', (repo) =>
+      const { root, result, ghCalls, rexCalls } = startLane(fixture, '', (repo) =>
         commitFile(repo, 'local-only.txt', 'unpushed\n', 'unpushed main marker'),
       );
 
@@ -511,7 +512,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
   it('criterion 1: the new lane branch tracks origin/<branch>, never origin/main', () => {
     const fixture = mkdtempSync(join(tmpdir(), 'lane-upstream-'));
     try {
-      const { root, result } = startCopilotLane(fixture);
+      const { root, result } = startLane(fixture);
       expect(result.status).toBe(0);
       const dir = join(root, '.worktrees', '640-placeholder-test');
       const branch = git(dir, 'branch', '--show-current');
@@ -528,7 +529,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
   it('criterion 2: with push.default=upstream a bare git push cannot update main', () => {
     const fixture = mkdtempSync(join(tmpdir(), 'lane-push-upstream-'));
     try {
-      const { root, result } = startCopilotLane(fixture);
+      const { root, result } = startLane(fixture);
       expect(result.status).toBe(0);
       git(root, 'config', 'push.default', 'upstream');
       const dir = join(root, '.worktrees', '640-placeholder-test');
@@ -550,7 +551,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 
   it('creates the linked branch and worktree and opens a Rex pane', () => {
     withFixture('lane-worktree-', (fixture) => {
-      const { root, result, ghCalls, rexCalls } = startCopilotLane(fixture);
+      const { root, result, ghCalls, rexCalls } = startLane(fixture);
       const dir = join(root, '.worktrees/640-placeholder-test');
 
       expect(result.status, result.stderr).toBe(0);
@@ -563,7 +564,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 
   it('reuses an existing remote branch instead of creating a linked branch', () => {
     withFixture('lane-existing-branch-', (fixture) => {
-      const { result, ghCalls } = startCopilotLane(fixture, '', (repo) =>
+      const { result, ghCalls } = startLane(fixture, '', (repo) =>
         git(repo, 'push', '-q', 'origin', 'main:refs/heads/fix/640-placeholder-test'),
       );
 
@@ -574,7 +575,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 
   it('starts the selected agent in a Rex pane and sends the lane prompt', () => {
     withFixture('lane-agent-start-', (fixture) => {
-      const { result, rexCalls, rexPrompt } = startCopilotLane(fixture);
+      const { result, rexCalls, rexPrompt } = startLane(fixture);
 
       expect(result.status, result.stderr).toBe(0);
       expect(rexCalls().some((call) => call.startsWith('split'))).toBe(true);
@@ -588,7 +589,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
     'refuses a %s lane with the Claude-only message and starts no lane',
     (agent) => {
       withFixture('lane-claude-only-', (fixture) => {
-        const { root, result, rexCalls } = startCopilotLane(fixture, '', undefined, { agent });
+        const { root, result, rexCalls } = startLane(fixture, '', undefined, { agent });
         expect(result.status, result.stderr).toBe(1);
         expect(result.stderr).toContain('Lanes are Claude-only; use scripts/advisor for Copilot');
         expect(rexCalls().some((call) => call.startsWith('split'))).toBe(false);
@@ -600,7 +601,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
   it('copies .env.local from the main checkout into the new worktree', () => {
     const fixture = mkdtempSync(join(tmpdir(), 'lane-env-allowlist-'));
     try {
-      const { root, result } = startCopilotLane(
+      const { root, result } = startLane(
         fixture,
         'SUPABASE_SERVICE_ROLE_KEY=owner-secret\nRESEND_API_KEY=owner-secret\n',
       );
@@ -613,7 +614,7 @@ typeset -p worktree branch pr_info > "$VARIABLE_DECLARATIONS" 2>&1 || true`,
 
   it('writes only lane ports and clones dependencies without copying environment files', () => {
     withFixture('lane-ports-', (fixture) => {
-      const { root, result } = startCopilotLane(fixture, '', (repo) => {
+      const { root, result } = startLane(fixture, '', (repo) => {
         mkdirSync(join(repo, 'node_modules/dep'), { recursive: true });
         writeFileSync(join(repo, 'node_modules/dep/index.js'), 'dependency\n');
         for (const file of ['.env', '.env.production', '.env.development.local']) {
@@ -841,7 +842,7 @@ describe('lane worktree git hooks (#655)', { timeout: spawnTestTimeoutMs }, () =
   ) => {
     const fixture = realpathSync(mkdtempSync(join(tmpdir(), 'lane-hooks-')));
     try {
-      const { root, result } = startCopilotLane(fixture, '', huskyRoot(hooksPath));
+      const { root, result } = startLane(fixture, '', huskyRoot(hooksPath));
       expect(result.status, result.stderr).toBe(0);
       check({
         fixture,
@@ -880,7 +881,7 @@ describe('lane worktree git hooks (#655)', { timeout: spawnTestTimeoutMs }, () =
     check: (ctx: { root: string; dir: string; stderr: string; entries: string[] }) => void,
   ) =>
     withFixture('lane-hooks-config-', (fixture) => {
-      const { root, result } = startCopilotLane(fixture, '', prepare);
+      const { root, result } = startLane(fixture, '', prepare);
       const dir = join(root, '.worktrees/640-placeholder-test');
       expect(result.status, result.stderr).toBe(0);
       check({ root, dir, stderr: result.stderr, entries: readdirSync(dir).sort() });
