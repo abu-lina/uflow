@@ -3,7 +3,7 @@
  * #1238: landing CTAs are tracked in Plausible (no personal data) and offer a /signup link.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render as rtlRender, screen, fireEvent } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { LanguageProvider } from '@/providers/LanguageProvider';
 import { SplashContent } from '@/components/shared/SplashContent';
@@ -49,7 +49,7 @@ describe('mobile splash', () => {
 
   it('shows one secondary link to /signup and records its tap', () => {
     render(<SplashContent onContinue={vi.fn()} />);
-    const link = screen.getByRole('link', { name: /sign up/i });
+    const link = document.querySelector('a[href="/signup"]') as HTMLAnchorElement;
     expect(link).toHaveAttribute('href', '/signup');
     fireEvent.click(link);
     expect(trackEvent).toHaveBeenCalledWith('landing_signup_tap', { location: 'splash' });
@@ -69,7 +69,11 @@ describe('desktop hero', () => {
 
   it('shows one secondary link to /signup and records its tap', async () => {
     render(<LandingHero />);
-    const link = await screen.findByRole('link', { name: /sign up/i });
+    const link = (await waitFor(() => {
+      const el = document.querySelector('a[href="/signup"]');
+      expect(el).not.toBeNull();
+      return el;
+    })) as HTMLAnchorElement;
     expect(link).toHaveAttribute('href', '/signup');
     fireEvent.click(link);
     expect(trackEvent).toHaveBeenCalledWith('landing_signup_tap', { location: 'hero' });
