@@ -117,4 +117,20 @@ describe('Dependabot alerts (#1230)', () => {
     expect(versions.length).toBeGreaterThan(0);
     for (const v of versions) expect(atLeast(v, '7.8.6'), v).toBe(true);
   });
+
+  it('every parse5 copy is at least 8.1.1', () => {
+    const versions = versionsOf('parse5');
+    expect(versions.length).toBeGreaterThan(0);
+    for (const v of versions) expect(atLeast(v, '8.1.1'), v).toBe(true);
+  });
+
+  it('cheerio parses two consecutive low surrogates without throwing', () => {
+    expect(() => load('<p>\uDC00\uDC00</p>')).not.toThrow();
+  });
+
+  it('cheerio selectors still work on the parse5 8 override', () => {
+    const $ = load('<ul><li class="a">one</li><li>two</li></ul>');
+    expect($('li:not(.a)').text()).toBe('two');
+    expect($.html()).toContain('<li class="a">one</li>');
+  });
 });
