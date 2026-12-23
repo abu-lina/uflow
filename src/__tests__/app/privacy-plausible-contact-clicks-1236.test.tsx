@@ -110,7 +110,9 @@ describe('#1236 Plausible entry names the anonymous count of contact-button clic
     '%s: the entry no longer claims it only counts visits, and names no Google',
     (locale) => {
       const bullet = plausibleBullet(locale);
-      expect(bullet).not.toMatch(/only counts visits in total|nur Besuche insgesamt|Google/i);
+      expect(bullet).not.toMatch(
+        /only counts visits in total|nur Besuche insgesamt|totals only|nur anonyme|Google/i,
+      );
       expect(bullet).not.toMatch(/provider id|provider_id|Anbieter-ID/i);
     },
   );
