@@ -110,3 +110,11 @@ describe('Dependabot alerts (#1075)', () => {
     expect($('li:nth-child(2)').text()).toBe('two');
   });
 });
+
+describe('Dependabot alerts (#1230)', () => {
+  it('every semver 7.x copy is at least 7.8.6', () => {
+    const versions = versionsOf('semver').filter((v) => v.startsWith('7.'));
+    expect(versions.length).toBeGreaterThan(0);
+    for (const v of versions) expect(atLeast(v, '7.8.6'), v).toBe(true);
+  });
+});
