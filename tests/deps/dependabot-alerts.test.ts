@@ -143,7 +143,7 @@ describe('Dependabot alerts (#1246)', () => {
 
   // Any cheerio specifier (require, import(), re-export, subpath) must sit in an `import type` statement.
   const valueUses = (code: string) =>
-    [...code.matchAll(/['"]cheerio(\/[\w-]+)?['"]/g)].filter((m) => {
+    Array.from(code.matchAll(/['"]cheerio(\/[\w-]+)?['"]/g)).filter((m) => {
       const statement = code
         .slice(code.lastIndexOf(';', m.index) + 1, m.index)
         .replace(/^\s*\/\/.*$/gm, '')
