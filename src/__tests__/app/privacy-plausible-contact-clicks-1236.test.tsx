@@ -20,47 +20,78 @@ import { PrivacyPolicyContent } from '@/app/(public)/privacy-policy/PrivacyPolic
 const LOCALES = ['en', 'de', 'ar', 'tr', 'ur', 'ps'] as const;
 type Locale = (typeof LOCALES)[number];
 
+type Phrases = {
+  plausible: string;
+  contactButtons: string;
+  signupButtons: string;
+  profileCompleted: string;
+  pageItHappenedOn: string;
+  city: string;
+  unlinked: string;
+  legalBasis: string;
+};
+
 // Hand-written per locale, so a locale that falls back to English fails.
-const PHRASES: Record<
-  Locale,
-  { plausible: string; clicks: string; city: string; unlinked: string }
-> = {
+const PHRASES: Record<Locale, Phrases> = {
   en: {
     plausible: 'Plausible (visitor statistics)',
-    clicks: 'how often the call, website and Instagram buttons on a provider are pressed',
+    contactButtons: 'the call, website and Instagram buttons on a provider',
+    signupButtons: 'the sign-up buttons on the start page',
+    profileCompleted: 'how often a provider profile is completed',
+    pageItHappenedOn: 'the page it happened on',
     city: "the provider's city",
     unlinked: 'None of this is linked to a person',
+    legalBasis: 'Legal basis: Art. 6(1)(f) GDPR',
   },
   de: {
     plausible: 'Plausible (Besucherstatistik)',
-    clicks:
-      'wie oft die Schaltflächen für Anruf, Website und Instagram bei einem Anbieter gedrückt werden',
+    contactButtons: 'Anruf-, Website- und Instagram-Schaltfläche bei einem Anbieter',
+    signupButtons: 'die Registrierungs-Schaltflächen auf der Startseite',
+    profileCompleted: 'wie oft ein Anbieterprofil vervollständigt wird',
+    pageItHappenedOn: 'mit der Seite erfasst, auf der sie stattfand',
     city: 'Stadt des Anbieters',
     unlinked: 'Nichts davon wird mit einer Person verknüpft',
+    legalBasis: 'Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO',
   },
   ar: {
     plausible: 'Plausible (إحصاءات الزوار)',
-    clicks: 'عدد مرات الضغط على أزرار الاتصال والموقع الإلكتروني وإنستغرام',
-    city: 'مدينة المزوّد',
+    contactButtons: 'أزرار الاتصال والموقع الإلكتروني وإنستغرام لدى مزوّد الخدمة',
+    signupButtons: 'أزرار التسجيل في الصفحة الرئيسية',
+    profileCompleted: 'عدد مرات إكمال ملف مزوّد الخدمة',
+    pageItHappenedOn: 'مع الصفحة التي حدث فيها',
+    city: 'ومدينة المزوّد',
     unlinked: 'لا شيء من ذلك يُربط بشخص',
+    legalBasis: 'الأساس القانوني: المادة 6(1)(f) من GDPR',
   },
   tr: {
     plausible: 'Plausible (ziyaretçi istatistikleri)',
-    clicks: 'arama, web sitesi ve Instagram düğmelerine kaç kez basıldığını',
+    contactButtons: 'arama, web sitesi ve Instagram düğmeleri',
+    signupButtons: 'başlangıç sayfasındaki kayıt düğmeleri',
+    profileCompleted: 'bir sağlayıcı profilinin kaç kez tamamlandığını',
+    pageItHappenedOn: 'gerçekleştiği sayfayla',
     city: 'sağlayıcının şehri',
     unlinked: 'Bunların hiçbiri bir kişiyle ilişkilendirilmez',
+    legalBasis: 'Hukuki dayanak: GDPR Madde 6(1)(f)',
   },
   ur: {
     plausible: 'Plausible (وزیٹر کے اعداد و شمار)',
-    clicks: 'کال، ویب سائٹ اور انسٹاگرام کے بٹن کتنی بار دبائے گئے',
+    contactButtons: 'کال، ویب سائٹ اور انسٹاگرام کے بٹن',
+    signupButtons: 'سائن اپ کے بٹن',
+    profileCompleted: 'پروفائل کتنی بار مکمل کیا گیا',
+    pageItHappenedOn: 'اس صفحے کے ساتھ درج ہوتی ہے جہاں وہ ہوئی',
     city: 'فراہم کنندہ کے شہر',
     unlinked: 'ان میں سے کچھ بھی کسی شخص سے منسلک نہیں کیا جاتا',
+    legalBasis: 'قانونی بنیاد: GDPR آرٹیکل 6(1)(f)',
   },
   ps: {
     plausible: 'Plausible (د لیدونکو احصایې)',
-    clicks: 'د زنګ، ویب پاڼې او انسټاګرام تڼۍ څو ځله فشار شوي',
+    contactButtons: 'د زنګ، ویب پاڼې او انسټاګرام تڼۍ',
+    signupButtons: 'د نوم لیکنې تڼۍ',
+    profileCompleted: 'د یو ورکوونکي پروفایل څو ځله بشپړ شوی',
+    pageItHappenedOn: 'هغې پاڼې سره ثبتېږي چې پکې پېښه شوې',
     city: 'د ورکوونکي ښار',
     unlinked: 'له دې څخه هېڅ یو له کوم کس سره نه تړل کېږي',
+    legalBasis: 'قانوني بنسټ: د GDPR 6(1)(f) ماده',
   },
 };
 
@@ -83,13 +114,15 @@ function plausibleBullet(locale: Locale) {
 
 afterEach(() => cleanup());
 
-describe('#1236 Plausible entry names the anonymous count of contact-button clicks', () => {
+describe('#1236 Plausible entry names every anonymous count the site sends', () => {
   it.each(LOCALES)(
-    '%s: the Plausible entry mentions anonymous counts of contact-button clicks',
+    '%s: the entry names the contact buttons, sign-up buttons and completed provider profiles',
     (locale) => {
       const bullet = plausibleBullet(locale);
       expect(bullet).not.toBe('');
-      expect(bullet).toContain(PHRASES[locale].clicks);
+      expect(bullet).toContain(PHRASES[locale].contactButtons);
+      expect(bullet).toContain(PHRASES[locale].signupButtons);
+      expect(bullet).toContain(PHRASES[locale].profileCompleted);
     },
   );
 
@@ -98,22 +131,28 @@ describe('#1236 Plausible entry names the anonymous count of contact-button clic
   });
 
   it.each(LOCALES)(
-    '%s: the entry says what is recorded (button type, provider city) and that it is unlinked',
+    '%s: the entry says each count carries the page, the provider city, and is unlinked',
     (locale) => {
       const bullet = plausibleBullet(locale);
+      expect(bullet).toContain(PHRASES[locale].pageItHappenedOn);
       expect(bullet).toContain(PHRASES[locale].city);
       expect(bullet).toContain(PHRASES[locale].unlinked);
     },
   );
 
-  it.each(LOCALES)(
-    '%s: the entry no longer claims it only counts visits, and names no Google',
-    (locale) => {
-      const bullet = plausibleBullet(locale);
-      expect(bullet).not.toMatch(
-        /only counts visits in total|nur Besuche insgesamt|totals only|nur anonyme|Google/i,
-      );
-      expect(bullet).not.toMatch(/provider id|provider_id|Anbieter-ID/i);
-    },
-  );
+  it.each(LOCALES)('%s: the legal-basis sentence is still in the Plausible entry', (locale) => {
+    expect(plausibleBullet(locale)).toContain(PHRASES[locale].legalBasis);
+  });
+
+  it.each(LOCALES)('%s: names no Google and no provider id', (locale) => {
+    const bullet = plausibleBullet(locale);
+    expect(bullet).not.toMatch(/Google/i);
+    expect(bullet).not.toMatch(/provider id|provider_id|Anbieter-ID/i);
+  });
+
+  it.each(['en', 'de'] as const)('%s: nothing calls the list exhaustive with "only"', (locale) => {
+    expect(plausibleBullet(locale)).not.toMatch(
+      /only counts|totals only|nur Besuche|nur anonyme|zählt nur/i,
+    );
+  });
 });
