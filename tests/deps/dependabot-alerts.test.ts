@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { load } from 'cheerio';
 import { describe, expect, it } from 'vitest';
@@ -132,5 +132,46 @@ describe('Dependabot alerts (#1230)', () => {
     const $ = load('<ul><li class="a">one</li><li>two</li></ul>');
     expect($('li:not(.a)').text()).toBe('two');
     expect($.html()).toContain('<li class="a">one</li>');
+  });
+});
+
+describe('Dependabot alerts (#1246)', () => {
+  it('cheerio is a devDependency, not a runtime dependency', () => {
+    expect(pkg.dependencies.cheerio).toBeUndefined();
+    expect(pkg.devDependencies.cheerio).toBeDefined();
+  });
+
+  // Any cheerio specifier (require, import(), re-export, subpath) must sit in an `import type` statement.
+  const valueUses = (code: string) =>
+    Array.from(code.matchAll(/['"]cheerio(\/[\w-]+)?['"]/g)).filter((m) => {
+      const statement = code
+        .slice(code.lastIndexOf(';', m.index) + 1, m.index)
+        .replace(/^\s*\/\/.*$/gm, '')
+        .trim();
+      return !/^import\s+type\b/.test(statement);
+    }).length;
+
+  it('runtime code under src and scripts imports cheerio only as a type', () => {
+    const offenders = ['src', 'scripts'].flatMap((dir) =>
+      readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
+        .filter((f) => /\.(ts|tsx|js|mjs|cjs)$/.test(f) && !/(__tests__|\.test\.)/.test(f))
+        .map((f) => join(dir, f))
+        .filter((f) => valueUses(readFileSync(join(root, f), 'utf8')) > 0),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('the cheerio guard flags value imports and allows type imports', () => {
+    for (const code of [
+      "import { load } from 'cheerio';",
+      "  import * as c from 'cheerio';",
+      "const c = require('cheerio');",
+      "const c = await import('cheerio');",
+      "export { load } from 'cheerio';",
+      "import 'cheerio/slim';",
+    ])
+      expect(valueUses(code), code).toBe(1);
+    expect(valueUses("import type * as cheerio from 'cheerio';")).toBe(0);
+    expect(valueUses("import type {\n  CheerioAPI,\n} from 'cheerio';")).toBe(0);
   });
 });
