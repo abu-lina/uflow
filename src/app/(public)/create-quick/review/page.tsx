@@ -15,7 +15,7 @@ import { supabase } from '@/lib/supabase/client';
 function ReviewPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const source = searchParams.get('source'); // 'google' or 'instagram'
+  const source = searchParams.get('source');
   const { user } = useAuth();
   const { formData, clearFormData } = useFormData();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -142,16 +142,11 @@ function ReviewPageContent() {
           <PageContentWrapper maxWidth="full" padding="lg-safe">
             <div className="flex flex-col gap-6 pb-32">
               {/* Source Badge */}
-              {source && (
+              {source === 'instagram' && (
                 <div className="flex items-center gap-2 text-sm">
                   <div className="flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1">
-                    <Icon
-                      className="h-4 w-4 text-primary"
-                      icon={source === 'google' ? 'mdi:google' : 'mdi:instagram'}
-                    />
-                    <span className="font-medium text-primary">
-                      Imported from {source === 'google' ? 'Google' : 'Instagram'}
-                    </span>
+                    <Icon className="h-4 w-4 text-primary" icon="mdi:instagram" />
+                    <span className="font-medium text-primary">Imported from Instagram</span>
                   </div>
                 </div>
               )}

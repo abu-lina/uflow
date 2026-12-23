@@ -101,7 +101,6 @@ Use this checklist to ensure all secrets are configured:
 
 - [ ] `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
 - [ ] `TURNSTILE_SECRET_KEY`
-- [ ] `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`
 - [ ] Any other API keys your app uses
 
 ---

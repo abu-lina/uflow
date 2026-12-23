@@ -1,8 +1,10 @@
 # 🚀 Quick Create Implementation Summary
 
+> The Google Places import was removed in #1235 (no Google Maps). Instagram is the only import method.
+
 ## ✅ Complete! Ready to Test
 
-I've successfully implemented a **parallel quick creation flow** that lets you test both **Google Places API** and **Instagram scraping** without touching your existing creation process.
+I've successfully implemented a **parallel quick creation flow** that lets you test **Instagram scraping** without touching your existing creation process.
 
 ## 🚦 Feature Flag Status
 
@@ -21,17 +23,6 @@ npm run dev
 
 ## 📦 What Was Built
 
-### 1. **Google Places Integration** 🗺️
-Automatically imports business data from Google:
-- ✅ Business name
-- ✅ Full address (street, city, ZIP, country)  
-- ✅ Phone number
-- ✅ Website
-- ✅ Business type
-- ✅ Photos (ready for future implementation)
-
-**Time saved:** From 10 minutes → 30 seconds
-
 ### 2. **Instagram Import** 📸
 Scrapes public Instagram profiles:
 - ✅ Business name
@@ -48,7 +39,7 @@ Scrapes public Instagram profiles:
 Smart confirmation page:
 - ✅ Shows all imported data
 - ✅ Editable fields
-- ✅ Source indicator (Google/Instagram badge)
+- ✅ Source indicator (Instagram badge)
 - ✅ One-click publish
 - ✅ Validation
 
@@ -74,10 +65,10 @@ Smart confirmation page:
 ┌─────────────────────────────────────┐
 │     /create-quick (Choose)          │
 │                                     │
-│  ┌──────────┐    ┌──────────┐      │
-│  │  Google  │    │Instagram │      │  ← Choose method
-│  │    🗺️    │    │    📸    │      │
-│  └──────────┘    └──────────┘      │
+│  ┌──────────┐                      │
+│  │Instagram │                      │  ← Choose method
+│  │    📸    │                      │
+│  └──────────┘                      │
 └─────────────────────────────────────┘
          │                │
          ▼                ▼
@@ -116,7 +107,6 @@ Smart confirmation page:
 ### New Components
 ```
 src/components/create/
-├── BusinessSearch.tsx        ← Google Places autocomplete
 └── InstagramImport.tsx       ← Instagram profile scraper
 ```
 
@@ -148,7 +138,6 @@ QUICK_CREATE_SUMMARY.md       ← This file
 
 | Component | Technology | Why |
 |-----------|-----------|-----|
-| Google Places | `@googlemaps/js-api-loader` | Official library, reliable |
 | Instagram Scraping | Native fetch + HTML parsing | No API key needed |
 | Form State | Existing `FormProvider` | Reuses your context |
 | UI Components | Existing UI library | Consistent design |
@@ -161,7 +150,6 @@ QUICK_CREATE_SUMMARY.md       ← This file
 | Service | Cost | Free Tier | Recommendation |
 |---------|------|-----------|----------------|
 | **Instagram** | FREE | Unlimited* | ✅ Use as primary |
-| **Google Places** | $0.02/search | $200/month (~10k searches) | ✅ Use for testing |
 
 *Rate limited to ~100-200 requests/hour
 
@@ -175,7 +163,6 @@ QUICK_CREATE_SUMMARY.md       ← This file
 |--------|------|-------|----------------|
 | **Traditional Form** | 5-10 min | 4 pages | 15+ fields |
 | **Instagram Import** | 1 min | 2 pages | 3-5 fields |
-| **Google Places** | 30 sec | 2 pages | 0-2 fields |
 
 ### User Experience
 
@@ -212,21 +199,10 @@ http://localhost:3000/create
 - Click "Search"
 - Review imported data
 - Click "Publish"
-
-# 5. Test Google Places (optional, requires API key)
-- Click "Google" tab  
-- Search: "Starbucks Berlin"
-- Review auto-filled data
-- Click "Publish"
 ```
 
 ### Instagram Works Immediately! ✨
 No configuration needed - just test it now.
-
-### For Google Places:
-1. Get API key from Google Cloud Console (5 min)
-2. Add to `.env.local`: `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=...`
-3. Restart server
 
 **Full setup guide:** See `QUICK_CREATE_SETUP.md`
 
@@ -262,23 +238,6 @@ No configuration needed - just test it now.
 
 ## 🎨 Design Decisions
 
-### Why Two Methods?
-
-**Google Places:**
-- ✅ Most accurate data
-- ✅ Instant auto-fill
-- ❌ Costs money (after free tier)
-- ❌ Google dependency
-
-**Instagram:**
-- ✅ Completely free
-- ✅ No API keys needed
-- ✅ Most relevant for your audience (Muslim businesses often use Instagram)
-- ❌ Manual address entry still needed
-- ❌ Rate limiting concerns
-
-**Solution:** Offer both, let users choose!
-
 ### Why Parallel Implementation?
 
 Instead of replacing the existing flow, I created a separate `/create-quick` route so you can:
@@ -294,8 +253,7 @@ Instead of replacing the existing flow, I created a separate `/create-quick` rou
 
 ### Immediate (Testing Phase)
 1. Test Instagram import (works now!)
-2. Get Google Maps API key (optional)
-3. Test both import methods
+2. Test the import
 4. Try creating a few providers
 5. Check data quality
 
@@ -331,11 +289,7 @@ Once deployed, monitor:
    - Average time from start to publish
    - Target: <2 minutes
 
-4. **Source Breakdown**
-   - Google vs Instagram usage
-   - Helps inform investment decisions
-
-5. **Error Rate**
+4. **Error Rate**
    - Failed imports by type
    - Target: <5%
 
@@ -381,7 +335,6 @@ Then visit: `http://localhost:3000/create` and click **"Try Quick Import (Beta)"
 
 - **Setup:** See `QUICK_CREATE_SETUP.md`
 - **Technical details:** See `docs/QUICK_CREATE_FEATURE.md`
-- **API key help:** Google Cloud Console documentation
 - **Troubleshooting:** Check browser console for errors
 
 ---

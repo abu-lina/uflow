@@ -1,8 +1,10 @@
 # Quick Create - Testing Guide
 
+> The Google Places import was removed in #1235 (no Google Maps). Instagram is the only import method.
+
 ## ✅ Implementation Complete!
 
-I've created a **parallel creation flow** that lets you test Google Places and Instagram import without affecting your existing creation process.
+I've created a **parallel creation flow** that lets you test Instagram import without affecting your existing creation process.
 
 ## 🚦 Feature Flag Status
 
@@ -29,7 +31,6 @@ src/
 │       └── instagram/scrape/route.ts  ← NEW: Instagram API
 └── components/
     └── create/
-        ├── BusinessSearch.tsx         ← NEW: Google Places
         └── InstagramImport.tsx        ← NEW: Instagram import
 
 docs/
@@ -38,8 +39,6 @@ docs/
 
 ### Modified Files
 - `/src/app/(public)/create/page.tsx` - Added "Try Quick Import" button
-- `/env.template` - Added Google Maps API key documentation
-- `/package.json` - Added `@googlemaps/js-api-loader`
 
 ## 🚀 Quick Start (Testing Without API Keys)
 
@@ -73,57 +72,6 @@ http://localhost:3000/create
 
 ---
 
-## 🗺️ Option 2: Test Google Places (Requires API Key)
-
-### Get Google Maps API Key (5 minutes)
-
-1. **Go to:** https://console.cloud.google.com/
-
-2. **Create/Select Project:**
-   - Click "Select a project" → "New Project"
-   - Name it: "UFlow Development"
-
-3. **Enable APIs:**
-   - Go to "APIs & Services" → "Library"
-   - Search and enable:
-     - ✅ **Places API**
-     - ✅ **Geocoding API**
-
-4. **Create API Key:**
-   - Go to "Credentials" → "Create Credentials" → "API Key"
-   - Copy the API key
-
-5. **Restrict API Key (Recommended):**
-   - Click on your API key
-   - Under "Application restrictions":
-     - Choose "HTTP referrers"
-     - Add: `localhost:*` and `http://localhost:*`
-   - Under "API restrictions":
-     - Choose "Restrict key"
-     - Select: Places API, Geocoding API
-   - Click "Save"
-
-6. **Add to your project:**
-   ```bash
-   # Create or edit .env.local
-   echo "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=YOUR_API_KEY_HERE" >> .env.local
-   ```
-
-7. **Restart your dev server:**
-   ```bash
-   npm run dev
-   ```
-
-### Test Google Places
-
-1. Navigate to: `http://localhost:3000/create`
-2. Click "Try Quick Import"
-3. Click "Google" tab
-4. Search for: "Starbucks Berlin" or any business
-5. Watch it auto-fill everything! 🎉
-
----
-
 ## 📱 Test Flow Overview
 
 ```
@@ -132,8 +80,6 @@ http://localhost:3000/create
     │ [NEW BUTTON: "Try Quick Import (Beta)"]
     │
     └─> /create-quick
-            │
-            ├─> [Google Tab]  → Search business → Auto-fill → Review → Publish
             │
             └─> [Instagram Tab] → Enter @username → Import data → Review → Publish
 ```
@@ -159,13 +105,8 @@ http://localhost:3000/create
 - Try any private account
 - ✅ Should show error: "Profile not found or is private"
 
-### Test 4: Google Places Search
-- Search: "McDonald's Berlin Alexanderplatz"
-- ✅ Should auto-fill: name, full address, phone, website
-- ✅ Should show photos in future versions
-
 ### Test 5: Review Page Editing
-- Import from Instagram or Google
+- Import from Instagram
 - Edit any field in review page
 - ✅ Changes should save
 - ✅ Submit should create provider
@@ -183,19 +124,11 @@ http://localhost:3000/create
 - **Limit:** ~100-200 requests/hour (Instagram rate limiting)
 - **No API key needed**
 
-### Google Places API
-- **Free tier:** $200 credit/month = ~10,000 searches free
-- **Cost per search:** ~$0.02 (after free tier)
-- **For testing:** Completely free (you won't hit limits)
-
----
-
 ## 🎯 Expected Results
 
 ### Time Comparison
 - **Traditional form:** ~5-10 minutes per provider
 - **Instagram import:** ~1 minute (search, review, publish)
-- **Google import:** ~30 seconds (search, auto-fills everything)
 
 ### Success Metrics
 - ✅ 80-90% reduction in form completion time
@@ -205,9 +138,6 @@ http://localhost:3000/create
 ---
 
 ## 🐛 Troubleshooting
-
-### "Google Maps API key not configured"
-- **Solution:** Add API key to `.env.local` and restart server
 
 ### "Failed to fetch Instagram data"
 - **Cause:** Rate limiting or private account
@@ -232,7 +162,6 @@ After testing, you can decide:
 3. **Iterate on quick create** (add more features)
 
 ### Possible Improvements
-- [ ] Auto-map Google categories to your categories
 - [ ] Upload imported photos to Supabase storage
 - [ ] Add website scraping as third option
 - [ ] Add OpenStreetMap as Google-free alternative
@@ -253,7 +182,7 @@ TOTAL: 4 pages, 15+ fields, 5-10 minutes
 
 ### After (Quick Create)
 ```
-Step 1: Search (Google or Instagram)
+Step 1: Search (Instagram)
 Step 2: Review & Edit (optional tweaks)
 TOTAL: 2 pages, 0-3 fields, 30 seconds - 1 minute
 ```
@@ -278,7 +207,7 @@ npm run dev
 open http://localhost:3000/create
 
 # Click "Try Quick Import (Beta)"
-# Choose Instagram or Google
+# Choose Instagram
 # Import a business in seconds! 🚀
 ```
 
