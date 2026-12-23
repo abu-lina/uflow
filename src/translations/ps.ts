@@ -1432,8 +1432,7 @@ export const ps = {
   },
   createPage: {
     quickImportTitle: 'Quick Import (Beta)',
-    quickImportDescription:
-      'Importiere von Google oder Instagram und fülle alles in Sekunden automatisch aus!',
+    quickImportDescription: 'Importiere von Instagram und fülle alles in Sekunden automatisch aus!',
     quickImportButton: 'Quick Import ausprobieren',
   },
   createHalal: {

@@ -144,9 +144,6 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 # Resend API Key (use same as dev, or create UAT key)
 RESEND_API_KEY=[your-resend-api-key]
 
-# Optional: Google Maps API Key
-NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=[your-google-maps-key]
-
 # Optional: Push Notifications (VAPID Keys)
 # NEXT_PUBLIC_VAPID_PUBLIC_KEY=[your-vapid-public-key]
 # VAPID_PRIVATE_KEY=[your-vapid-private-key]

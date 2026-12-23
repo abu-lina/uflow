@@ -12,8 +12,6 @@ const buildArgs = (wf: string): string => wf.match(/build-args: \|\n((?: {12}.+\
 const NO_BUILD_ARG_NEEDED: Record<string, string> = {
   NEXT_PUBLIC_APP_URL: 'fallback after NEXT_PUBLIC_SITE_URL in outreachDispatcher',
   NEXT_PUBLIC_MAWAQIT_API_URL: 'code defaults to https://api.mawaqit.net',
-  NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:
-    'listed in the env templates but not baked into any image today; tracked separately',
   NEXT_PUBLIC_FEATURE_:
     'dynamic prefix in feature-flags.ts; flags default off; names read via process.env[key] are invisible to this scan',
 };

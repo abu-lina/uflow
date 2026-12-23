@@ -7,7 +7,6 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { HeaderSpacer } from '@/components/layout/HeaderSpacer';
 import { PageLayout } from '@/components/layout/PageLayout';
 import { PageContentWrapper } from '@/components/layout/PageContentWrapper';
-import { BusinessSearch, type PlaceData } from '@/components/create/BusinessSearch';
 import { InstagramImport, type InstagramData } from '@/components/create/InstagramImport';
 import { useAuth } from '@/providers/auth-provider';
 import { useFormData } from '@/providers/form-provider';
@@ -15,7 +14,7 @@ import { useLanguage } from '@/providers/LanguageProvider';
 import { Button } from '@/components/ui/Button';
 import { IconWithTitle } from '@/components/ui/IconWithTitle';
 
-type ImportMethod = 'google' | 'instagram' | null;
+type ImportMethod = 'instagram' | null;
 
 export default function QuickCreatePage() {
   const [selectedMethod, setSelectedMethod] = useState<ImportMethod>(null);
@@ -23,27 +22,6 @@ export default function QuickCreatePage() {
   const { user, isLoading } = useAuth();
   const { updateFormData } = useFormData();
   const { t } = useLanguage();
-
-  const handleGoogleSelect = (placeData: PlaceData) => {
-    console.log('Google Place selected:', placeData);
-
-    // Map Google data to form data
-    updateFormData({
-      title: placeData.name,
-      street: placeData.street,
-      city: placeData.city,
-      zip: placeData.zip,
-      country: placeData.country,
-      phone: placeData.phone || '',
-      website: placeData.website || '',
-      description: '', // Will be filled in review page
-      isOnlineBusiness: false,
-      showAddress: true,
-    });
-
-    // Navigate to review page
-    router.push('/create-quick/review?source=google');
-  };
 
   const handleInstagramImport = (instagramData: InstagramData) => {
     console.log('Instagram data imported:', instagramData);
@@ -142,19 +120,6 @@ export default function QuickCreatePage() {
             <div className="grid grid-cols-2 gap-3">
               <button
                 className="flex flex-col items-center gap-3 rounded-2xl border-2 border-[#D4D4D4] bg-white p-6 transition-all hover:border-primary hover:bg-primary/5"
-                onClick={() => setSelectedMethod('google')}
-              >
-                <div className="rounded-full bg-[#4285F4]/10 p-3">
-                  <Icon className="h-8 w-8 text-[#4285F4]" icon="mdi:google" />
-                </div>
-                <div className="text-center">
-                  <p className="text-sm font-semibold text-content-heading">Google</p>
-                  <p className="mt-1 text-xs text-[#7A7A7A]">Search business</p>
-                </div>
-              </button>
-
-              <button
-                className="flex flex-col items-center gap-3 rounded-2xl border-2 border-[#D4D4D4] bg-white p-6 transition-all hover:border-primary hover:bg-primary/5"
                 onClick={() => setSelectedMethod('instagram')}
               >
                 <div className="rounded-full bg-[#E4405F]/10 p-3">
@@ -177,11 +142,6 @@ export default function QuickCreatePage() {
               <Icon className="h-4 w-4" icon="mdi:arrow-left" />
               <span>Choose different method</span>
             </button>
-          )}
-
-          {/* Google Places Search */}
-          {selectedMethod === 'google' && (
-            <BusinessSearch onManualCreate={handleManualCreate} onSelect={handleGoogleSelect} />
           )}
 
           {/* Instagram Import */}
