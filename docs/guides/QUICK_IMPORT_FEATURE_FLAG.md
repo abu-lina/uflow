@@ -80,7 +80,6 @@ The Quick Import button is **hidden**, and you only see:
 When the feature flag is `true`:
 - ✅ "Try Quick Import" button on `/create` page
 - ✅ Access to `/create-quick` route
-- ✅ Google Places search
 - ✅ Instagram import
 - ✅ Review page
 
@@ -145,7 +144,7 @@ const isQuickImportEnabled = getFeatureFlag('enableQuickImport');
 **A:** Yes, but they won't see the button in the UI. Direct URL access still works for testing purposes.
 
 ### Q: What happens if I enable it without API keys?
-**A:** Instagram import works without any API keys. Google Places will show an error message but won't break the app.
+**A:** Instagram import needs no API keys. The Google Places import was removed (#1235).
 
 ### Q: How do I enable it for specific users only?
 **A:** Currently it's an all-or-nothing flag. For gradual rollout, you'd need to implement user-based feature flags (e.g., using a service like LaunchDarkly, or custom logic in the feature flag getter).

@@ -1425,7 +1425,7 @@ export const en = {
   // Plan 255 C6 (#415): /create chooser extras
   createPage: {
     quickImportTitle: 'Quick Import (Beta)',
-    quickImportDescription: 'Import from Google or Instagram and auto-fill everything in seconds!',
+    quickImportDescription: 'Import from Instagram and auto-fill everything in seconds!',
     quickImportButton: 'Try Quick Import',
   },
   // Plan 255 C6 (#415): /create/halal page

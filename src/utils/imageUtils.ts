@@ -34,7 +34,6 @@ export const ALLOWED_IMAGE_HOSTS: readonly string[] = [
   '**.cdninstagram.com',
   '**.fbcdn.net',
   'scontent.cdninstagram.com',
-  'maps.googleapis.com',
   'lh3.googleusercontent.com',
   'gz0.googleusercontent.com',
 ];

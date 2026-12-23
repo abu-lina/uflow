@@ -218,11 +218,7 @@ const nextConfig = {
         protocol: 'https',
         hostname: 'scontent.cdninstagram.com',
       },
-      // Google Places/Maps images
-      {
-        protocol: 'https',
-        hostname: 'maps.googleapis.com',
-      },
+      // Google-hosted images
       {
         protocol: 'https',
         hostname: 'lh3.googleusercontent.com',

@@ -1,24 +1,16 @@
 # Quick Create Feature - Documentation
 
+> The Google Places import was removed in #1235 (no Google Maps). Instagram is the only import method.
+
 ## Overview
 
-The **Quick Create** feature dramatically reduces the time it takes users to add businesses to UFlow by auto-importing data from Google Places or Instagram.
+The **Quick Create** feature dramatically reduces the time it takes users to add businesses to UFlow by auto-importing data from Instagram.
 
 **Time Savings:**
 - Traditional form: ~5-10 minutes
 - Quick Create: ~30 seconds - 1 minute
 
 ## Features
-
-### 1. Google Places Import ⭐
-Auto-fills business data from Google's database:
-- Business name
-- Full address (street, city, ZIP, country)
-- Phone number
-- Website
-- Business category/type
-- Geographic coordinates
-- Photos (up to 5 images)
 
 ### 2. Instagram Import ⭐
 Scrapes public Instagram profile data:
@@ -47,7 +39,6 @@ src/
 │               └── route.ts          # Instagram scraping API
 └── components/
     └── create/
-        ├── BusinessSearch.tsx         # NEW: Google Places search
         ├── InstagramImport.tsx        # NEW: Instagram import
         └── ProviderOptionCard.tsx     # Existing
 ```
@@ -62,11 +53,6 @@ src/
     ├─> Try Quick Import (NEW)
     │       │
     │       ├─> /create-quick
-    │       │       │
-    │       │       ├─> Choose: Google or Instagram
-    │       │       │
-    │       │       ├─> Google Places Search
-    │       │       │       └─> Auto-fill data
     │       │       │
     │       │       └─> Instagram Import
     │       │               └─> Auto-fill data
@@ -83,27 +69,6 @@ src/
 ```
 
 ## Setup Instructions
-
-### 1. Google Maps API (Optional)
-
-**Cost:** ~$17 per 1,000 searches (generous free tier: $200 credit/month)
-
-**Steps:**
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project (or select existing)
-3. Enable APIs:
-   - **Places API** (required)
-   - **Geocoding API** (required)
-4. Create credentials (API key)
-5. Restrict API key (recommended):
-   - HTTP referrers: `ummahflow.com/*`, `localhost/*`
-   - API restrictions: Places API, Geocoding API
-6. Add to `.env.local`:
-```bash
-NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your_api_key_here
-```
-
-**Without API key:** Google Places search will show an error, but Instagram import will still work.
 
 ### 2. Instagram Scraping (No API Key Needed)
 
@@ -123,24 +88,6 @@ Instagram scraping uses public data and requires **no authentication or API keys
 The scraper includes fallback methods if Instagram blocks requests. Consider adding caching or proxies for production.
 
 ## Technical Implementation
-
-### Google Places Search
-
-```typescript
-import { Loader } from '@googlemaps/js-api-loader';
-
-// Initialize Google Maps
-const loader = new Loader({
-  apiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
-  libraries: ['places'],
-});
-
-// Autocomplete returns full business data
-const autocomplete = new google.maps.places.Autocomplete(input, {
-  types: ['establishment'],
-  fields: ['name', 'address_components', 'phone', 'website', 'photos'],
-});
-```
 
 ### Instagram Scraping
 
@@ -175,13 +122,7 @@ npm run dev
 
 3. **Click:** "Try Quick Import" button
 
-4. **Test Google Places:**
-   - Click "Google" tab
-   - Search for: "Starbucks Berlin"
-   - Verify auto-filled data
-   - Review and publish
-
-5. **Test Instagram:**
+4. **Test Instagram:**
    - Click "Instagram" tab
    - Enter: `natgeo` (or any public business account)
    - Verify imported data
@@ -192,8 +133,6 @@ npm run dev
 
 | Test Case | Expected Result |
 |-----------|----------------|
-| Google search (existing business) | All fields auto-filled |
-| Google search (no results) | Error message shown |
 | Instagram (public account) | Profile data imported |
 | Instagram (private account) | Error: "Profile not found or is private" |
 | Instagram (invalid username) | Error message |
@@ -203,21 +142,19 @@ npm run dev
 
 ## Comparison: Traditional vs Quick Create
 
-| Metric | Traditional Form | Quick Create (Google) | Quick Create (Instagram) |
-|--------|------------------|----------------------|--------------------------|
-| **Steps** | 4 pages | 2 pages | 2 pages |
-| **Fields to fill** | 15+ fields | 0-3 fields | 1-5 fields |
-| **Time** | 5-10 minutes | 30 seconds | 1 minute |
-| **Photos** | Manual upload | Auto-imported | Auto-imported |
-| **Address** | Manual entry | Auto-filled | Manual entry |
-| **Accuracy** | User-dependent | High (Google data) | Medium (bio parsing) |
+| Metric | Traditional Form | Quick Create (Instagram) |
+|--------|------------------|--------------------------|
+| **Steps** | 4 pages | 2 pages |
+| **Fields to fill** | 15+ fields | 1-5 fields |
+| **Time** | 5-10 minutes | 1 minute |
+| **Photos** | Manual upload | Auto-imported |
+| **Address** | Manual entry | Manual entry |
+| **Accuracy** | User-dependent | Medium (bio parsing) |
 
 ## Deployment Checklist
 
 ### Before deploying to production:
 
-- [ ] Add `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` to Hetzner server environment variables
-- [ ] Test Google Places import on production domain
 - [ ] Test Instagram scraping (may need proxy/caching)
 - [ ] Add analytics tracking for quick create usage
 - [ ] Monitor Instagram rate limiting
@@ -228,7 +165,6 @@ npm run dev
 
 ### Optional Improvements
 
-- [ ] Add category auto-mapping (Google types → your categories)
 - [ ] Implement image upload from imported photos
 - [ ] Add website scraping as third option
 - [ ] Cache Instagram profiles (reduce rate limiting)
@@ -238,16 +174,6 @@ npm run dev
 - [ ] Support multiple languages for descriptions
 
 ## Cost Analysis
-
-### Google Places API
-
-**Pricing (as of 2024):**
-- Place Autocomplete (per session): $2.83 per 1,000
-- Place Details: $17 per 1,000
-- **Total per import:** ~$0.02
-
-**Free tier:**
-- $200 credit/month = ~10,000 imports/month free
 
 ### Instagram Scraping
 
@@ -259,18 +185,9 @@ npm run dev
 
 ### Recommendation
 
-Start with **Instagram primary** (free, most relevant for your users) and **Google secondary** (use free tier). Monitor usage and add payment method if needed.
+Instagram is free and most relevant for your users.
 
 ## Troubleshooting
-
-### Google Places not working
-
-**Error:** "Google Maps API key not configured"
-- **Solution:** Add `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` to `.env.local`
-
-**Error:** "Failed to load Google Maps"
-- **Solution:** Check API is enabled in Google Cloud Console
-- Verify API key restrictions (allow your domain)
 
 ### Instagram scraping fails
 
@@ -311,7 +228,6 @@ Track these metrics to measure success:
 - **Completion time:** Average time to create provider
 - **Success rate:** % of successful imports
 - **Error rate:** Failed imports by type
-- **Source breakdown:** Google vs Instagram usage
 - **Conversion rate:** Import → Published providers
 
 ## Support & Feedback
