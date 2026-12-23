@@ -32,7 +32,7 @@ describe('#1235 Google Maps import is gone', () => {
 
     const hits = files.flatMap((file) => {
       const text = readFileSync(file, 'utf8');
-      return /GOOGLE_MAPS_API_KEY|maps\.googleapis|BusinessSearch|google\.maps"/.test(text)
+      return /GOOGLE_MAPS_API_KEY|maps\.googleapis|BusinessSearch|google\.maps/.test(text)
         ? [file.slice(root.length + 1)]
         : [];
     });
