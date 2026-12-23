@@ -2,12 +2,14 @@
 
 import { useState, useEffect, useRef } from 'react';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/providers/LanguageProvider';
 
 import { motion, AnimatePresence } from 'motion/react';
 
 import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { trackEvent } from '@/lib/analytics/plausible';
 import { Button } from '@/components/ui/Button';
 import { Bismillah } from '@/components/ui/Bismillah';
 
@@ -199,17 +201,27 @@ export function LandingHero() {
             {shouldRenderButton && (
               <motion.div
                 animate="visible"
-                className="flex justify-center"
+                className="flex flex-col items-center gap-3"
                 initial={effectiveFirstVisit ? 'hidden' : 'visible'}
                 variants={fadeInVariants}
               >
                 <Button
                   className="h-10 px-4 text-base sm:h-12 sm:px-8 sm:text-lg"
                   variant="primary"
-                  onClick={() => router.push('/food')}
+                  onClick={() => {
+                    trackEvent('landing_cta_tap', { location: 'hero' });
+                    router.push('/food');
+                  }}
                 >
                   {t('landing.hero.getStarted')}
                 </Button>
+                <Link
+                  className="inline-flex min-h-11 items-center px-4 font-inter text-base text-content underline underline-offset-4 focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  href="/signup"
+                  onClick={() => trackEvent('landing_signup_tap', { location: 'hero' })}
+                >
+                  {t('landing.hero.signup')}
+                </Link>
               </motion.div>
             )}
           </AnimatePresence>

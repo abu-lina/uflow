@@ -89,6 +89,7 @@ export function MobileSplashScreen() {
   }, [currentState, setOnboardingStep]);
 
   // The first button or link press on the splash marks it as seen, so the navbar is not hidden again.
+  // Links marked data-keep-splash (the /signup link) leave the page without seeing the splash.
   // Later states (about, waitlist, ...) are not the splash and must not dismiss it.
   const withSplashDismiss = (node: React.ReactNode) => (
     <div
@@ -97,7 +98,7 @@ export function MobileSplashScreen() {
         if (
           isSplashVisible &&
           currentState === 'splash' &&
-          (e.target as HTMLElement).closest('button, a')
+          (e.target as HTMLElement).closest('button, a:not([data-keep-splash])')
         ) {
           dismissSplash();
         }
