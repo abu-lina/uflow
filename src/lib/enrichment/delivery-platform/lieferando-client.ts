@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import type * as cheerio from 'cheerio';
 import type { Browser, Page } from 'playwright';
 import type {
   LieferandoSearchResult,
