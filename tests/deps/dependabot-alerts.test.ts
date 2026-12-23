@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { load } from 'cheerio';
 import { describe, expect, it } from 'vitest';
@@ -132,5 +132,24 @@ describe('Dependabot alerts (#1230)', () => {
     const $ = load('<ul><li class="a">one</li><li>two</li></ul>');
     expect($('li:not(.a)').text()).toBe('two');
     expect($.html()).toContain('<li class="a">one</li>');
+  });
+});
+
+describe('Dependabot alerts (#1246)', () => {
+  it('cheerio is a devDependency, not a runtime dependency', () => {
+    expect(pkg.dependencies.cheerio).toBeUndefined();
+    expect(pkg.devDependencies.cheerio).toBeDefined();
+  });
+
+  it('runtime code under src imports cheerio only as a type', () => {
+    const runtime = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter(
+      (f) => /\.(ts|tsx)$/.test(f) && !/(__tests__|\.test\.)/.test(f),
+    );
+    const valueImports = runtime.filter((f) =>
+      /^import\s+(?!type\b)[^;]*from\s+['"]cheerio['"]/m.test(
+        readFileSync(join(root, 'src', f), 'utf8'),
+      ),
+    );
+    expect(valueImports).toEqual([]);
   });
 });
