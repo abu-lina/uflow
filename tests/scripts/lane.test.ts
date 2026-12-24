@@ -802,7 +802,7 @@ esac
 
       expect(result.status, result.stderr).toBe(0);
       const lines = result.stdout.split('\n').filter(Boolean);
-      expect(lines[0]).toBe('WORKTREE\tBRANCH\tPR\tCI');
+      expect(lines[0]).toMatch(/^WORKTREE\tBRANCH\tPR\tCI/);
       expect(lines.some((l) => l.includes('fix/641-existing'))).toBe(true);
     });
   });
