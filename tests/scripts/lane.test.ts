@@ -802,7 +802,7 @@ esac
 
       expect(result.status, result.stderr).toBe(0);
       const lines = result.stdout.split('\n').filter(Boolean);
-      expect(lines[0]).toBe('WORKTREE\tBRANCH\tPR\tCI');
+      expect(lines[0]).toBe('WORKTREE\tBRANCH\tPR\tCI\tSIGNAL\tMODE\tMAIN');
       expect(lines.some((l) => l.includes('fix/641-existing'))).toBe(true);
     });
   });
@@ -1012,13 +1012,17 @@ describe('Removed agent paths (#980)', { timeout: spawnTestTimeoutMs }, () => {
     expect(tracked).toBe('');
   });
 
-  it.each(['.lane-signal', '.lane-signal-sent', '.lane-signal-fallback'])(
-    'git-ignores %s so lane done works without --force after the Stop hook runs',
-    (file) => {
-      const result = spawnSync('git', ['check-ignore', '-q', '--no-index', file], {
-        cwd: repoRoot,
-      });
-      expect(result.status).toBe(0);
-    },
-  );
+  it.each([
+    '.lane-signal',
+    '.lane-signal-sent',
+    '.lane-signal-fallback',
+    '.lane.log',
+    '.lane-signal-undelivered',
+    '.lane-reply.lock/',
+  ])('git-ignores %s so lane done works without --force after the Stop hook runs', (file) => {
+    const result = spawnSync('git', ['check-ignore', '-q', '--no-index', file], {
+      cwd: repoRoot,
+    });
+    expect(result.status).toBe(0);
+  });
 });

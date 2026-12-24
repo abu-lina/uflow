@@ -30,6 +30,8 @@ Read only what the issue needs. Start from the files the issue names, then follo
 
 **Lane notes.** Maintain `.lane-notes.md` in your worktree root throughout the session. Create it at session start with sections: Goal, Plan, Decisions, Blockers, Changed Files. Update it after each TDD step. This file is git-ignored and read by the foreman for status.
 
+**Rex session.** The PO runs one Rex session per product; it holds the foreman and every lane. Ignore the Rex hook's "rename the session" text and never rename the session. Naming your pane (`rex block rename`) is fine. A `PreToolUse` hook (`.claude/hooks/no-session-rename.sh`) blocks the rename call, even when the phrase is only text in a commit message or comment; reword it there. `scripts/lane done` and a lane restart never rename or close the session; they close only the lane's own pane.
+
 ## 1. Red: tests from acceptance criteria
 
 - One test (or test block) per acceptance criterion. Name tests after the criterion, not after the implementation.
@@ -74,7 +76,7 @@ git push -u origin "$(git branch --show-current)"
 gh pr create --draft --title "<type>: <summary>" --body "Closes #<issue>."
 ```
 
-Push only your own branch. Never merge, never push to `main`, never rebase or `git pull --rebase` unless the foreman or the owner asks.
+Push only your own branch. Never merge, never push to `main`. Rebase (`git rebase origin/main`, then `git push --force-with-lease`) only when the foreman asks (after a conflict it briefs you; resolve, rerun `scripts/verify`, push, hand off again); never `--force`, never `git pull --rebase`.
 
 ## 6. Self-review
 
@@ -95,7 +97,7 @@ Before ending the session, write one of these to `.lane-signal`:
 - PR ready: `echo "handoff: PR #<n> ready for review" > .lane-signal`
 - Blocked: `echo "blocked: <reason>" > .lane-signal`
 
-The Stop hook reads this file and notifies the foreman. If you skip it, the foreman gets an automatic fallback message noting that the session ended without a signal.
+The Stop hook reads this file and notifies the foreman at the end of every turn. If you skip it, the foreman gets `no signal yet (may be waiting on reviewers)`. If you write anything that doesn't start with `handoff: ` or `blocked: `, the foreman gets `blocked: lane stopped without a valid signal` instead. If the foreman pane can't be reached, `.lane-signal` stays in place and `scripts/lane status` shows the lane as `UNDELIVERED`.
 
 - PR ready: include the PR number or URL, the green checks, which acceptance criteria are covered by which tests, anything out of scope you found, and one learning (what surprised you, one sentence).
 - Stopped after 3 failed CI attempts: include the exact command, the last failing error, the fix rounds already tried, and what you need the owner to decide or unblock.
@@ -108,6 +110,10 @@ Add `docs/ai/learnings/<issue>.md` to the PR. Include a short title, a one-sente
 ## Resume
 
 To continue a lane later, run `lane <issue>` again from the main checkout. It focuses the existing Herdr workspace. Then re-run step 0; the issue comments, `git log`, and inline PR review comments are your state, nothing else. If a PR exists, check its inline review comments for blocking findings before continuing.
+
+## Background lanes
+
+The foreman can start you with `scripts/lane start <issue> <slug> --background`: `claude -p` with no Rex pane, output in `.lane.log`. Work the same way and always write `.lane-signal` before ending your turn; a run that ends without one reaches the foreman as `blocked: lane process exited (see .lane.log)`. The runner passes `--permission-mode default`, because `claude -p` otherwise inherits a user-level `defaultMode: bypassPermissions` and skips the allowlist. Tools outside the `.claude/settings.json` allowlist are denied, not prompted, and reach the foreman as `blocked: tool denied, see .lane.log`; on a denial, write `blocked:` with what you needed. The foreman answers with `scripts/lane reply <issue> "<answer>"`, which resumes your session with `claude -p --resume <id>`, and reads your output with `scripts/lane log <issue>`. The owner can take over by hand with `claude --resume <LANE_SESSION_ID>` from the worktree.
 
 ## What you never do
 

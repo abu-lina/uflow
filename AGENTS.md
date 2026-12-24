@@ -51,7 +51,7 @@ See `docs/agents/skills.md` — full stage-to-skill mapping, install commands, a
 
 ## Git rules
 
-1. MUST: Work only inside your own worktree. NEVER: touch `main` or another lane's branch.
+1. MUST: Work only inside your own worktree. NEVER: touch `main` or another lane's branch. The one exception: the foreman rebases an idle lane's branch (rule 5).
    why: a lane touching another lane's branch silently corrupts work in progress with no recovery path.
 2. NEVER: `git add -A`, `git add .` or `git commit -a`. Stage by explicit path: `git add <file>`.
    why: broad staging has committed .env secrets and unrelated migration files in past incidents.
@@ -59,7 +59,7 @@ See `docs/agents/skills.md` — full stage-to-skill mapping, install commands, a
    why: secrets committed to git cannot be uncommitted — rotation is the only fix, which blocks the whole team.
 4. NEVER: push to `main`. Push only your own feature branch (`<type>/<issue>-<slug>`).
    why: main auto-deploys to UAT; a direct push bypasses all review and CI gates.
-5. NEVER: merge, rebase, `git pull --rebase`, or force-push, unless the owner asks in this session. The owner merges, one PR at a time.
+5. NEVER: merge, rebase, `git pull --rebase`, or force-push. Only the foreman may rebase a lane branch onto `origin/main` and push it with `--force-with-lease`; never `--force`, never `main`. A lane rebases only when the foreman asks. The owner merges, one PR at a time.
    why: rebasing a shared branch rewrites history for every other lane tracking that branch.
 6. Open the PR as a draft at first push with `Closes #<issue>` in the body.
 7. Conventional commits: `fix:`, `feat:`, `refactor:`, `test:`, `chore:`, `docs:`, `ci:`. Scope is the `area:*` label without the prefix.

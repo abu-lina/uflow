@@ -161,6 +161,9 @@ imports/lottie/.temp-gif-frames/.flowbaby/
 .lane-signal
 .lane-signal-sent
 .lane-signal-fallback
+.lane.log
+.lane-signal-undelivered
+.lane-reply.lock/
 # Reviewer output written into lane worktrees (findings, finish-review captures)
 .review-results/
 .impeccable/review/
