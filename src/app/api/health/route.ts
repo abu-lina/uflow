@@ -34,6 +34,10 @@ import { NextResponse } from 'next/server';
  *                   type: string
  *                   nullable: true
  *                   example: "abcd1234"
+ *                 localSupabaseOrigin:
+ *                   type: string
+ *                   nullable: true
+ *                   example: "http://127.0.0.1:54321"
  *                 version:
  *                   type: string
  *                   example: "1.0.0"
@@ -70,6 +74,17 @@ function getSupabaseProjectRef(): string | null {
   }
 }
 
+// For the e2e reused-server guard (#1261). Origin only, so userinfo, path and query never leak,
+// and null for any remote project so this reveals nothing beyond supabaseProjectRef.
+function getLocalSupabaseOrigin(): string | null {
+  try {
+    const { hostname, origin } = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '');
+    return hostname === '127.0.0.1' || hostname === 'localhost' ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
   try {
     // Basic health check
@@ -80,6 +95,7 @@ export async function GET() {
       environment: process.env.NODE_ENV,
       appEnv: getAppEnv(),
       supabaseProjectRef: getSupabaseProjectRef(),
+      localSupabaseOrigin: getLocalSupabaseOrigin(),
       version: process.env.npm_package_version || '1.0.0',
     };
 

@@ -15,19 +15,16 @@ const supabase = resolveSupabaseEnv();
 
 // A reused server keeps its own env, e.g. `npm run dev:uat` on :3000 talks to UAT while the
 // guard above only saw the local test env. So never reuse unless asked; a busy port then fails.
+// When asked, reused-server-guard refuses unless that server reports a local Supabase (#1261).
 const reuseExistingServer = process.env.E2E_REUSE_SERVER === '1';
-if (reuseExistingServer) {
-  console.warn(
-    'E2E_REUSE_SERVER=1: reusing the server at ' +
-      baseURL +
-      '. Its Supabase target is not verified; make sure it was started against the local stack.',
-  );
-}
 
 export default defineConfig({
   testDir: './e2e',
-  // The lane self-check signs no one in, so it skips the service-role test-user setup (#1225).
-  globalSetup: laneBrowser ? undefined : './e2e/global-setup.ts',
+  globalSetup: [
+    ...(reuseExistingServer ? ['./e2e/reused-server-guard.ts'] : []),
+    // The lane self-check signs no one in, so it skips the service-role test-user setup (#1225).
+    ...(laneBrowser ? [] : ['./e2e/global-setup.ts']),
+  ],
   retries: 0,
   reporter: [['list'], ['html']],
   use: {
@@ -77,13 +74,16 @@ export default defineConfig({
     command: process.env.CI ? 'npm run start' : 'npm run dev',
     url: baseURL,
     // "is already used" error here: a server is on baseURL. Stop it, pick another PLAYWRIGHT_BASE_URL
-    // port, or set E2E_REUSE_SERVER=1 (that server's Supabase target is then not verified).
+    // port, or set E2E_REUSE_SERVER=1 (refused unless that server reports a local Supabase).
     reuseExistingServer,
     timeout: 300_000,
     env: {
       NEXT_PUBLIC_SUPABASE_URL: supabase.apiUrl,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: supabase.anonKey,
       SUPABASE_SERVICE_ROLE_KEY: supabase.serviceRoleKey,
+      // No real email from specs (#1261). Empty, not absent: @next/env never overrides a defined
+      // var with .env.local, and the email services throw on an empty key instead of sending.
+      RESEND_API_KEY: '',
     },
   },
 });

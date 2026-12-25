@@ -224,7 +224,7 @@ describe('#1261 reused server must report a local Supabase', () => {
   ])('refuses a reused server reporting %s before any spec', async (origin) => {
     serve({ localSupabaseOrigin: origin, supabaseProjectRef: 'local' });
     await expect(reusedServerGuard(config)).rejects.toThrow(
-      /Refusing to run e2e: E2E_REUSE_SERVER=1 .*127\.0\.0\.1:3261.* not .*local Supabase/,
+      /Refusing to run e2e: E2E_REUSE_SERVER=1.*127\.0\.0\.1:3261.* not .*local Supabase/,
     );
   });
 
