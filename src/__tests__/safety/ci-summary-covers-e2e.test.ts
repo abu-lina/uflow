@@ -39,9 +39,6 @@ function requireStep(job: Job, label: string, match: (s: Step) => boolean): Step
   }
   return steps[0];
 }
-const GUARD = 'Require a passing IOC scan';
-const requireGuard = (job: Job) => requireStep(job, `"${GUARD}"`, (s) => s.name === GUARD);
-
 const E2E = 'e2e-smoke';
 const summary = requireJob('ci-summary');
 const e2e = requireJob(E2E);
@@ -81,44 +78,19 @@ describe('CI Summary covers the Playwright smoke suite (#1030)', () => {
     // The ruleset waits on these names; a rename would leave it waiting forever.
     expect(summary.name).toBe('CI Summary');
     expect(e2e.name).toBe('Playwright smoke suite');
-    for (const id of [E2E, 'supply-chain-ioc-scan', 'ci-summary']) {
+    for (const id of [E2E, 'test', 'ci-summary']) {
       expect(requireJob(id)['continue-on-error'], id).toBeUndefined();
     }
   });
 
   it('the Playwright smoke suite always reports on PRs to main', () => {
-    // A skipped required check counts as passing, so the job must never skip.
-    expect(runsAlways(e2e)).toBe(true);
+    // A skipped required check counts as passing, so the job must never skip: it needs no other
+    // job and has no if:. The IOC scan is its own first step (#1252, ci-minutes.test.ts).
+    expect(e2e.needs).toBeUndefined();
+    expect(e2e.if).toBeUndefined();
     const pr = ci.on?.pull_request as { branches?: string[]; paths?: unknown } | undefined;
     expect(pr?.branches).toContain('main');
     expect(pr?.paths).toBeUndefined();
-  });
-
-  it('when the IOC scan fails, is skipped or cancelled, the Playwright smoke suite fails', () => {
-    expect(e2e.needs).toEqual(['supply-chain-ioc-scan']);
-    const gate = requireGuard(e2e);
-    expect(runStep(gate, {}).status).toBe(0);
-    for (const result of ['failure', 'cancelled', 'skipped']) {
-      expect(runStep(gate, { 'supply-chain-ioc-scan': result }).status, result).not.toBe(0);
-    }
-  });
-
-  it('the guard is found by name, and an if:, continue-on-error, shell or duplicate guard fails', () => {
-    const gate = requireGuard(e2e);
-    const steps = e2e.steps ?? [];
-    const withSteps = (list: Step[]): Job => ({ ...e2e, steps: list });
-    const patched = (patch: Step) =>
-      withSteps(steps.map((s) => (s === gate ? { ...s, ...patch } : s)));
-    expect(requireGuard(withSteps([{ name: 'Inserted', run: 'true' }, ...steps]))).toBe(gate);
-    const bad: [Job, RegExp][] = [
-      [patched({ if: 'always()' }), /set if:/],
-      [patched({ 'continue-on-error': true }), /set continue-on-error:/],
-      [patched({ shell: 'true {0}' }), /set shell:/],
-      [withSteps([gate, ...steps]), /expected one .* found 2/],
-      [withSteps(steps.filter((s) => s !== gate)), /expected one .* found 0/],
-    ];
-    for (const [input, error] of bad)
-      expect(() => requireGuard(input), String(error)).toThrow(error);
   });
 
   it('Playwright runs once per PR', () => {
