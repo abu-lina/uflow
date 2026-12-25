@@ -38,6 +38,9 @@ import { NextResponse } from 'next/server';
  *                   type: string
  *                   nullable: true
  *                   example: "http://127.0.0.1:54321"
+ *                 localResendKeySet:
+ *                   type: boolean
+ *                   nullable: true
  *                 version:
  *                   type: string
  *                   example: "1.0.0"
@@ -64,22 +67,10 @@ function getAppEnv(): (typeof APP_ENVS)[number] {
   return APP_ENVS.find((env) => env === value) ?? 'development';
 }
 
-function getSupabaseProjectRef(): string | null {
+function getSupabaseUrl(): { url: URL; local: boolean } | null {
   try {
-    const { hostname } = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '');
-    if (hostname === '127.0.0.1' || hostname === 'localhost') return 'local';
-    return hostname.split('.')[0] || null;
-  } catch {
-    return null;
-  }
-}
-
-// For the e2e reused-server guard (#1261). Origin only, so userinfo, path and query never leak,
-// and null for any remote project so this reveals nothing beyond supabaseProjectRef.
-function getLocalSupabaseOrigin(): string | null {
-  try {
-    const { hostname, origin } = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '');
-    return hostname === '127.0.0.1' || hostname === 'localhost' ? origin : null;
+    const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '');
+    return { url, local: url.hostname === '127.0.0.1' || url.hostname === 'localhost' };
   } catch {
     return null;
   }
@@ -87,6 +78,7 @@ function getLocalSupabaseOrigin(): string | null {
 
 export async function GET() {
   try {
+    const supabase = getSupabaseUrl();
     // Basic health check
     const healthCheck = {
       status: 'healthy',
@@ -94,8 +86,11 @@ export async function GET() {
       uptime: process.uptime(),
       environment: process.env.NODE_ENV,
       appEnv: getAppEnv(),
-      supabaseProjectRef: getSupabaseProjectRef(),
-      localSupabaseOrigin: getLocalSupabaseOrigin(),
+      supabaseProjectRef: supabase?.local ? 'local' : supabase?.url.hostname.split('.')[0] || null,
+      // For the e2e reused-server guard (#1261): local Supabase only, null for any remote project,
+      // so prod and UAT reveal nothing new. Origin drops userinfo, path and query.
+      localSupabaseOrigin: supabase?.local ? supabase.url.origin : null,
+      localResendKeySet: supabase?.local ? Boolean(process.env.RESEND_API_KEY) : null,
       version: process.env.npm_package_version || '1.0.0',
     };
 
