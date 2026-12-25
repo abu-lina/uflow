@@ -66,6 +66,49 @@ describe('GET /api/health', () => {
     expect((await body()).json.supabaseProjectRef).toBeNull();
   });
 
+  // #1261: the e2e reused-server guard reads this field.
+  it('reports localSupabaseOrigin as the origin only for a local Supabase', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://user:secret-pw@127.0.0.1:54321/rest/v1?x=1');
+    const { json } = await body();
+    expect(json.localSupabaseOrigin).toBe('http://127.0.0.1:54321');
+    expect(JSON.stringify(json)).not.toContain('secret-pw');
+  });
+
+  it.each([
+    'https://abcd1234.supabase.co',
+    'https://local.evil.example',
+    'http://127.0.0.1.evil.example:54321',
+    'http://localhost@evil.example',
+    'not a url',
+    '',
+  ])('reports localSupabaseOrigin null for non-local %s', async (url) => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', url);
+    expect((await body()).json.localSupabaseOrigin).toBeNull();
+  });
+
+  it.each([
+    ['re_real_looking', true],
+    ['', false],
+  ])('reports localResendKeySet for a local Supabase (key %j)', async (key, expected) => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://127.0.0.1:54321');
+    vi.stubEnv('RESEND_API_KEY', key);
+    const { json } = await body();
+    expect(json.localResendKeySet).toBe(expected);
+    expect(JSON.stringify(json)).not.toContain('re_real_looking');
+  });
+
+  it('reports localResendKeySet false for a local Supabase when RESEND_API_KEY is absent', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://127.0.0.1:54321');
+    vi.stubEnv('RESEND_API_KEY', undefined);
+    expect((await body()).json.localResendKeySet).toBe(false);
+  });
+
+  it('reports localResendKeySet null for a remote Supabase, so prod reveals nothing', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abcd1234.supabase.co');
+    vi.stubEnv('RESEND_API_KEY', 're_real_looking');
+    expect((await body()).json.localResendKeySet).toBeNull();
+  });
+
   it('never exposes the full URL or any key on success', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abcd1234.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', SECRET);

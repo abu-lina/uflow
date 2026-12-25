@@ -1,12 +1,16 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createClient } from '@supabase/supabase-js';
 
 import { resolveSupabaseEnv } from '../../e2e/fixtures';
 import globalSetup from '../../e2e/global-setup';
 import { assertLocalSupabase } from '../../e2e/local-supabase';
+import reusedServerGuard from '../../e2e/reused-server-guard';
+import type { FullConfig } from '@playwright/test';
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn() }));
 
@@ -168,10 +172,167 @@ describe('#1182 playwright app server is local and never silently reused', () =>
     expect(config.webServer).toMatchObject({ reuseExistingServer: false });
   });
 
-  it('E2E_REUSE_SERVER=1 reuses and warns that the server is not verified', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('E2E_REUSE_SERVER=1 reuses and checks the server first in global setup (#1261)', async () => {
     const config = await loadConfig({ E2E_REUSE_SERVER: '1' });
     expect(config.webServer).toMatchObject({ reuseExistingServer: true });
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/not verified/));
+    expect(config.globalSetup).toEqual(['./e2e/reused-server-guard.ts', './e2e/global-setup.ts']);
+  });
+
+  it('E2E_REUSE_SERVER=1 under lane:browser still checks the server (#1261)', async () => {
+    const config = await loadConfig({ E2E_REUSE_SERVER: '1', LANE_BROWSER: '1' });
+    expect(config.globalSetup).toEqual(['./e2e/reused-server-guard.ts']);
+  });
+
+  it('without E2E_REUSE_SERVER the server check is not added (#1261)', async () => {
+    const config = await loadConfig({});
+    expect(config.globalSetup).toEqual(['./e2e/global-setup.ts']);
+  });
+
+  it('the Playwright dev server never gets a real RESEND_API_KEY (#1261)', async () => {
+    const config = await loadConfig({ RESEND_API_KEY: 're_real_looking_key_1261' });
+    const webServer = config.webServer as { env?: Record<string, string> };
+    // Empty, not absent: @next/env does not override a defined var from .env.local.
+    expect(webServer.env?.RESEND_API_KEY).toBe('');
+  });
+});
+
+describe('#1261 reused server must report the test stack Supabase', () => {
+  const url = 'http://127.0.0.1:3261';
+  const config = { webServer: { url } } as unknown as FullConfig;
+  const stack = 'http://127.0.0.1:54321';
+
+  function serve(body: unknown, status = 200) {
+    return vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(body), { status }));
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', stack);
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  const local = { localSupabaseOrigin: stack, localResendKeySet: false };
+
+  it('allows a reused server on the test stack Supabase', async () => {
+    const fetchSpy = serve(local);
+    await expect(reusedServerGuard(config)).resolves.toBeUndefined();
+    // redirect: 'error', so a redirect cannot hand the check to a different server.
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `${url}/api/health`,
+      expect.objectContaining({ redirect: 'error' }),
+    );
+  });
+
+  it('strips a trailing slash from the base URL before appending /api/health', async () => {
+    const fetchSpy = serve(local);
+    const slashed = { webServer: { url: `${url}/` } } as unknown as FullConfig;
+    await expect(reusedServerGuard(slashed)).resolves.toBeUndefined();
+    expect(fetchSpy).toHaveBeenCalledWith(`${url}/api/health`, expect.anything());
+  });
+
+  it.each([true, undefined, null, 'false', 0])(
+    'refuses a reused server whose localResendKeySet is %j (real email)',
+    async (resend) => {
+      serve({ ...local, localResendKeySet: resend });
+      await expect(reusedServerGuard(config)).rejects.toThrow(
+        /Refusing to run e2e: E2E_REUSE_SERVER=1.*127\.0\.0\.1:3261.*RESEND_API_KEY/,
+      );
+    },
+  );
+
+  it.each([
+    null,
+    'https://uat-project.supabase.co',
+    'http://127.0.0.1.evil.example',
+    'http://localhost@evil.example',
+    'http://127.0.0.1:54321/?host=evil',
+    'local',
+    // local, but not this run's stack (another lane's Supabase) or a different spelling
+    'http://127.0.0.1:55321',
+    'http://localhost:54321',
+    'https://127.0.0.1:54321',
+    'http://[::1]:54321',
+    'http://0.0.0.0:54321',
+    'http://LOCALHOST:54321',
+    'http://127.0.0.1:54321/',
+  ])('refuses a reused server reporting %s before any spec', async (origin) => {
+    serve({ localSupabaseOrigin: origin, localResendKeySet: false, supabaseProjectRef: 'local' });
+    await expect(reusedServerGuard(config)).rejects.toThrow(
+      /Refusing to run e2e: E2E_REUSE_SERVER=1.*127\.0\.0\.1:3261.* not on .*Supabase/,
+    );
+  });
+
+  it('refuses a reused server whose health check omits the field (older build)', async () => {
+    serve({ status: 'healthy', localResendKeySet: false, supabaseProjectRef: 'local' });
+    await expect(reusedServerGuard(config)).rejects.toThrow(/Refusing to run e2e/);
+  });
+
+  it('refuses when the health check fails', async () => {
+    serve({ status: 'unhealthy' }, 500);
+    await expect(reusedServerGuard(config)).rejects.toThrow(/Refusing to run e2e/);
+  });
+
+  it('refuses a null body', async () => {
+    serve(null);
+    await expect(reusedServerGuard(config)).rejects.toThrow(/Refusing to run e2e/);
+  });
+
+  it('refuses a non-JSON body', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html>ok</html>'));
+    await expect(reusedServerGuard(config)).rejects.toThrow(/Refusing to run e2e/);
+  });
+
+  it('refuses when the server cannot be reached', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed'));
+    await expect(reusedServerGuard(config)).rejects.toThrow(/Refusing to run e2e/);
+  });
+});
+
+// The webServer env sets RESEND_API_KEY: ''. Prove with the real loader that .env.local cannot
+// fill it back in, and that the same file does load when the var is absent (so the test can fail).
+// A child process per case: @next/env snapshots process.env once per Node process.
+describe('#1261 @next/env keeps an empty RESEND_API_KEY over .env.local', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'e2e-1261-'));
+    writeFileSync(path.join(dir, '.env.local'), 'RESEND_API_KEY=re_real_looking_key_1261\n');
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function load(resend: string | undefined): string | null {
+    const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: 'development' }; // test mode skips .env.local
+    delete env.__NEXT_PROCESSED_ENV;
+    delete env.RESEND_API_KEY;
+    if (resend !== undefined) env.RESEND_API_KEY = resend;
+    const script =
+      "const { loadEnvConfig } = require('@next/env');" +
+      `loadEnvConfig(${JSON.stringify(dir)}, true, { info() {}, error() {} });` +
+      'process.stdout.write(JSON.stringify(process.env.RESEND_API_KEY ?? null));';
+    return JSON.parse(
+      execFileSync(process.execPath, ['-e', script], {
+        cwd: path.resolve(__dirname, '../..'),
+        env,
+        encoding: 'utf-8',
+      }),
+    );
+  }
+
+  it("keeps RESEND_API_KEY='' when .env.local holds a real-looking key", () => {
+    expect(load('')).toBe('');
+  });
+
+  it('control: loads the key from .env.local when RESEND_API_KEY is absent', () => {
+    expect(load(undefined)).toBe('re_real_looking_key_1261');
   });
 });
