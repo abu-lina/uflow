@@ -66,6 +66,26 @@ describe('GET /api/health', () => {
     expect((await body()).json.supabaseProjectRef).toBeNull();
   });
 
+  // #1261: the e2e reused-server guard reads this field.
+  it('reports localSupabaseOrigin as the origin only for a local Supabase', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://user:secret-pw@127.0.0.1:54321/rest/v1?x=1');
+    const { json } = await body();
+    expect(json.localSupabaseOrigin).toBe('http://127.0.0.1:54321');
+    expect(JSON.stringify(json)).not.toContain('secret-pw');
+  });
+
+  it.each([
+    'https://abcd1234.supabase.co',
+    'https://local.evil.example',
+    'http://127.0.0.1.evil.example:54321',
+    'http://localhost@evil.example',
+    'not a url',
+    '',
+  ])('reports localSupabaseOrigin null for non-local %s', async (url) => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', url);
+    expect((await body()).json.localSupabaseOrigin).toBeNull();
+  });
+
   it('never exposes the full URL or any key on success', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abcd1234.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', SECRET);

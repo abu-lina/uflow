@@ -7,6 +7,8 @@ import { createClient } from '@supabase/supabase-js';
 import { resolveSupabaseEnv } from '../../e2e/fixtures';
 import globalSetup from '../../e2e/global-setup';
 import { assertLocalSupabase } from '../../e2e/local-supabase';
+import reusedServerGuard from '../../e2e/reused-server-guard';
+import type { FullConfig } from '@playwright/test';
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn() }));
 
@@ -168,10 +170,76 @@ describe('#1182 playwright app server is local and never silently reused', () =>
     expect(config.webServer).toMatchObject({ reuseExistingServer: false });
   });
 
-  it('E2E_REUSE_SERVER=1 reuses and warns that the server is not verified', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('E2E_REUSE_SERVER=1 reuses and checks the server first in global setup (#1261)', async () => {
     const config = await loadConfig({ E2E_REUSE_SERVER: '1' });
     expect(config.webServer).toMatchObject({ reuseExistingServer: true });
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/not verified/));
+    expect(config.globalSetup).toEqual(['./e2e/reused-server-guard.ts', './e2e/global-setup.ts']);
+  });
+
+  it('E2E_REUSE_SERVER=1 under lane:browser still checks the server (#1261)', async () => {
+    const config = await loadConfig({ E2E_REUSE_SERVER: '1', LANE_BROWSER: '1' });
+    expect(config.globalSetup).toEqual(['./e2e/reused-server-guard.ts']);
+  });
+
+  it('without E2E_REUSE_SERVER the server check is not added (#1261)', async () => {
+    const config = await loadConfig({});
+    expect(config.globalSetup).toEqual(['./e2e/global-setup.ts']);
+  });
+
+  it('the Playwright dev server never gets a real RESEND_API_KEY (#1261)', async () => {
+    const config = await loadConfig({ RESEND_API_KEY: 're_real_looking_key_1261' });
+    const webServer = config.webServer as { env?: Record<string, string> };
+    // Empty, not absent: @next/env does not override a defined var from .env.local.
+    expect(webServer.env?.RESEND_API_KEY).toBe('');
+  });
+});
+
+describe('#1261 reused server must report a local Supabase', () => {
+  const url = 'http://127.0.0.1:3261';
+  const config = { webServer: { url } } as unknown as FullConfig;
+
+  function serve(body: unknown, status = 200) {
+    return vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(body), { status }));
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('allows a reused server on the local Supabase', async () => {
+    const fetchSpy = serve({ localSupabaseOrigin: 'http://127.0.0.1:54321' });
+    await expect(reusedServerGuard(config)).resolves.toBeUndefined();
+    expect(fetchSpy).toHaveBeenCalledWith(`${url}/api/health`, expect.anything());
+  });
+
+  it.each([
+    null,
+    'https://uat-project.supabase.co',
+    'http://127.0.0.1.evil.example',
+    'http://localhost@evil.example',
+    'http://127.0.0.1:54321/?host=evil',
+    'local',
+  ])('refuses a reused server reporting %s before any spec', async (origin) => {
+    serve({ localSupabaseOrigin: origin, supabaseProjectRef: 'local' });
+    await expect(reusedServerGuard(config)).rejects.toThrow(
+      /Refusing to run e2e: E2E_REUSE_SERVER=1 .*127\.0\.0\.1:3261.* not .*local Supabase/,
+    );
+  });
+
+  it('refuses a reused server whose health check omits the field (older build)', async () => {
+    serve({ status: 'healthy', supabaseProjectRef: 'local' });
+    await expect(reusedServerGuard(config)).rejects.toThrow(/Refusing to run e2e/);
+  });
+
+  it('refuses when the health check fails', async () => {
+    serve({ status: 'unhealthy' }, 500);
+    await expect(reusedServerGuard(config)).rejects.toThrow(/Refusing to run e2e/);
+  });
+
+  it('refuses when the server cannot be reached', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed'));
+    await expect(reusedServerGuard(config)).rejects.toThrow(/Refusing to run e2e/);
   });
 });
