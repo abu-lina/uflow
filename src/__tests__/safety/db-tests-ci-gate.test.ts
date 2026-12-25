@@ -1,34 +1,17 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-// #1007: scripts/db SQL tests run in CI through one runner and gate CI Summary.
-type Step = { run?: string; env?: Record<string, string> };
-type Job = { needs?: string[]; steps?: Step[] };
+// #1007: scripts/db SQL tests run in CI through one runner, in a required job.
+type Step = { run?: string; if?: unknown; 'continue-on-error'?: unknown };
+type Job = { name?: string; if?: unknown; 'continue-on-error'?: unknown; steps?: Step[] };
 type Workflow = { jobs: Record<string, Job> };
 
 const root = process.cwd();
 const ci = parse(readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8')) as Workflow;
 const runner = path.join(root, 'scripts/db/run-all.sh');
-
-// Runs the CI Summary check step with every job succeeding except the ones in `overrides`.
-function runSummary(overrides: Record<string, string>) {
-  const summary = ci.jobs['ci-summary'];
-  const step = (summary.steps ?? []).find((s) => s.run?.includes('exit 1'));
-  if (!step?.run) throw new Error('CI Summary has no pass/fail step');
-  const env: typeof process.env = {
-    ...process.env,
-    GITHUB_STEP_SUMMARY: path.join(mkdtempSync(path.join(tmpdir(), 'ci-summary-')), 'summary.md'),
-  };
-  for (const [name, expr] of Object.entries(step.env ?? {})) {
-    const job = /needs\.([\w-]+)\.result/.exec(expr)?.[1];
-    env[name] = job ? (overrides[job] ?? 'success') : expr;
-  }
-  return spawnSync('bash', ['-e', '-c', step.run], { env, encoding: 'utf8' });
-}
 
 function runRunner(dbUrl: string) {
   return spawnSync('bash', [runner], {
@@ -39,17 +22,19 @@ function runRunner(dbUrl: string) {
 }
 
 describe('db tests in CI (#1007)', () => {
-  it('when the job running the DB tests fails or does not run, CI Summary does not report success', () => {
-    // #1252: the DB tests share the Playwright job's Supabase stack.
-    const dbJobs = Object.entries(ci.jobs).filter(([, job]) =>
-      (job.steps ?? []).some((s) => s.run?.includes('npm run db:test')),
+  it('the DB tests run in a required job, in a step that cannot be skipped or ignored', () => {
+    // #1252: they share the Playwright job's Supabase stack; that job is a required check.
+    const found = Object.values(ci.jobs).flatMap((job) =>
+      (job.steps ?? [])
+        .filter((s) => s.run?.includes('npm run db:test'))
+        .map((step) => ({ job, step })),
     );
-    expect(dbJobs).toHaveLength(1);
-    const [dbJob] = dbJobs[0];
-    expect(ci.jobs['ci-summary'].needs).toContain(dbJob);
-    expect(runSummary({}).status).toBe(0);
-    for (const result of ['failure', 'cancelled', 'skipped']) {
-      expect(runSummary({ [dbJob]: result }).status, result).not.toBe(0);
+    expect(found).toHaveLength(1);
+    const [{ job, step }] = found;
+    expect(job.name).toBe('Playwright smoke suite');
+    for (const key of ['if', 'continue-on-error'] as const) {
+      expect(step[key], key).toBeUndefined();
+      expect(job[key], key).toBeUndefined();
     }
   });
 

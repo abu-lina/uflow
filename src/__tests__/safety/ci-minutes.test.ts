@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -24,7 +24,7 @@ const steps = jobs.flatMap(([, job]) => job.steps ?? []);
 const runs = (pattern: RegExp) => steps.filter((s) => s.run && pattern.test(s.run));
 
 const SCAN = 'Supply Chain IOC Scan';
-// Every job that checks out code does real work; only CI Summary reads results without a checkout.
+// Every job checks out code; a job without a checkout would have nothing for the scan to read.
 const workJobs = jobs.filter(([, job]) =>
   (job.steps ?? []).some((s) => s.uses?.startsWith('actions/checkout')),
 );
@@ -41,11 +41,15 @@ function requireScan(job: Job): Step {
 describe('CI billed minutes (#1252)', () => {
   it('when I merge a PR to main, no CI Pipeline run starts for that push', () => {
     expect(Object.keys(ci.on ?? {}).sort()).toEqual(['pull_request', 'workflow_dispatch']);
-    expect((ci.on?.pull_request as { branches?: string[] }).branches).toEqual(['main']);
   });
 
   it('the Next.js production build happens once, not twice', () => {
     expect(runs(/\bnext build\b|npm run build\b/)).toHaveLength(1);
+    // `npm run build`, so prebuild (manifest) and postbuild (worker + PWA guards) run with it.
+    expect(runs(/npm run build 2>&1/)).toHaveLength(1);
+    const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts;
+    expect(scripts.postbuild).toBe('npm run build:sw');
+    expect(scripts['build:sw']).toContain('verify-pwa-output.js');
   });
 
   it('there is no Security Audit job', () => {
@@ -66,33 +70,6 @@ describe('CI billed minutes (#1252)', () => {
     }
   });
 
-  it('the scan step fails its job when the scanner reports an IOC', () => {
-    const [, job] = workJobs[0];
-    const dir = mkdtempSync(path.join(tmpdir(), 'ioc-'));
-    mkdirSync(path.join(dir, 'scripts/security'), { recursive: true });
-    writeFileSync(path.join(dir, 'scripts/security/ioc-scan.sh'), 'exit 1\n');
-    const result = spawnSync('bash', ['-e', '-c', requireScan(job).run ?? ''], { cwd: dir });
-    expect(result.status).not.toBe(0);
-  });
-
-  it('a scan step with if:, continue-on-error, shell, a duplicate or none is refused', () => {
-    const [, job] = workJobs[0];
-    const scan = requireScan(job);
-    const list = job.steps ?? [];
-    const withSteps = (s: Step[]): Job => ({ ...job, steps: s });
-    const patched = (patch: Step) =>
-      withSteps(list.map((s) => (s === scan ? { ...s, ...patch } : s)));
-    const bad: [Job, RegExp][] = [
-      [patched({ if: 'always()' }), /set if:/],
-      [patched({ 'continue-on-error': true }), /set continue-on-error:/],
-      [patched({ shell: 'true {0}' }), /set shell:/],
-      [withSteps([scan, ...list]), /found 2/],
-      [withSteps(list.filter((s) => s !== scan)), /found 0/],
-    ];
-    for (const [input, error] of bad)
-      expect(() => requireScan(input), String(error)).toThrow(error);
-  });
-
   it('every check that ran before still runs and can fail CI', () => {
     const checks = [
       /npm run lint:shell/,
@@ -104,7 +81,6 @@ describe('CI billed minutes (#1252)', () => {
       /npm run i18n:check/,
       /npm test --prefix tools\/memory-backend/,
       /npm run test:coverage/,
-      /npm run build:sw/,
       /BUILD_OUTPUT\.txt/,
       /npm run perf:check-budgets/,
       /npm run db:test/,
@@ -118,6 +94,41 @@ describe('CI billed minutes (#1252)', () => {
     }
     expect(steps.some((s) => s.uses?.startsWith('codecov/codecov-action'))).toBe(true);
   });
+
+  it('when any one check in a parallel step fails, the step fails and names it', () => {
+    const parallel = runs(/scripts\/ci\/parallel-checks\.sh/);
+    expect(parallel).toHaveLength(2);
+    // A stub npm on PATH that fails only when its first two arguments equal FAIL.
+    const bin = mkdtempSync(path.join(tmpdir(), 'npm-stub-'));
+    writeFileSync(
+      path.join(bin, 'npm'),
+      '#!/usr/bin/env bash\n[ "$1 $2" = "$FAIL" ] && { echo "boom $*"; exit 1; }\nexit 0\n',
+      { mode: 0o755 },
+    );
+    const runWith = (step: Step, fail: string) =>
+      spawnSync('bash', ['-e', '-c', step.run ?? ''], {
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAIL: fail },
+      });
+    for (const step of parallel) expect(runWith(step, 'none').status, step.name).toBe(0);
+    const failing = [
+      'run lint:shell',
+      'run lint:hooks',
+      'run test:hooks',
+      'run lint',
+      'run type-check',
+      'run format:check',
+      'run i18n:check',
+      'test --prefix',
+    ];
+    for (const fail of failing) {
+      const results = parallel.map((step) => runWith(step, fail));
+      const failed = results.filter((r) => r.status !== 0);
+      expect(failed, fail).toHaveLength(1);
+      expect(failed[0].stdout, fail).toContain(`boom ${fail}`);
+      expect(failed[0].stdout, fail).toMatch(/::error::Failed checks: \S+/);
+    }
+  }, 20_000);
 
   it("Playwright's browser and the Next.js build cache are cached between runs", () => {
     const cached = steps

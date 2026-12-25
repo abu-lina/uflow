@@ -37,14 +37,12 @@ This repository uses a **best-practice, two-tier workflow architecture** designe
 
 ## Required checks
 
-The active ruleset "CI gates for main" blocks a merge to `main` until these checks pass. All four run in `ci.yml`:
+The active ruleset "CI gates for main" blocks a merge to `main` until these checks pass. They are the only two jobs in `ci.yml` (#1252):
 
-- `Run Tests`
-- `Lint & Type Check`
-- `Build Verification`
-- `Playwright smoke suite`
+- `Run Tests`: IOC scan, unit tests with coverage (Codecov), memory-backend tests, shell lint, i18n
+- `Playwright smoke suite`: IOC scan, ESLint (warning cap), type check, formatting, hook tests, DB tests, the production build with PWA output checks and performance budgets, Playwright smoke suite
 
-`CI Summary`, `Security Audit` and `DB Tests` are not required by the ruleset; the required set is tracked in #544. `CI Summary` still goes red when any job it needs (including `Playwright smoke suite`) ends as anything other than `success`. `Playwright smoke suite` waits for `Supply Chain IOC Scan` and fails when the scan does not succeed; it never skips, because a skipped required check counts as passing. Don't rename a required job: the ruleset matches on the exact check name.
+There is no `CI Summary` job and no CI run on push to `main`. Each job runs the Supply Chain IOC scan as its first step after checkout. Neither job has `needs`, `if:` or `continue-on-error`, and the `pull_request` trigger has no branch or path filter, because a skipped required check counts as passing. Don't rename or add a job without updating the ruleset: it matches on the exact check name (`src/__tests__/safety/ci-required-checks.test.ts`).
 
 ## 🎯 Best Practices Implemented
 
