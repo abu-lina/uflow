@@ -5,27 +5,19 @@
 // fragment or path are refused (#1007).
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost'];
 
-function parse(raw: string): URL | undefined {
+export function assertLocalOrigin(raw: string, what: string, fix: string): void {
+  let url: URL | undefined;
   try {
-    return new URL(raw);
+    url = new URL(raw);
   } catch {
-    return undefined;
+    // fall through to the refusal
   }
-}
-
-export function isLocalOrigin(raw: string): boolean {
-  const url = parse(raw);
-  return (
+  const local =
     url !== undefined &&
     url.protocol === 'http:' &&
     LOCAL_HOSTS.includes(url.hostname) &&
-    raw === url.origin
-  );
-}
-
-export function assertLocalOrigin(raw: string, what: string, fix: string): void {
-  if (!isLocalOrigin(raw)) {
-    const url = parse(raw);
+    raw === url.origin;
+  if (!local) {
     throw new Error(
       `Refusing to run e2e: ${what} ${url ? url.host : '<unparseable>'} is not local. ` +
         `Only http://127.0.0.1 or http://localhost (any port, no path, trailing slash, query, fragment or userinfo) is allowed, ` +
