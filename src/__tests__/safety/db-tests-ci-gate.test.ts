@@ -39,11 +39,17 @@ function runRunner(dbUrl: string) {
 }
 
 describe('db tests in CI (#1007)', () => {
-  it('when db-tests fails or does not run, CI Summary does not report success', () => {
-    expect(ci.jobs['ci-summary'].needs).toContain('db-tests');
+  it('when the job running the DB tests fails or does not run, CI Summary does not report success', () => {
+    // #1252: the DB tests share the Playwright job's Supabase stack.
+    const dbJobs = Object.entries(ci.jobs).filter(([, job]) =>
+      (job.steps ?? []).some((s) => s.run?.includes('npm run db:test')),
+    );
+    expect(dbJobs).toHaveLength(1);
+    const [dbJob] = dbJobs[0];
+    expect(ci.jobs['ci-summary'].needs).toContain(dbJob);
     expect(runSummary({}).status).toBe(0);
     for (const result of ['failure', 'cancelled', 'skipped']) {
-      expect(runSummary({ 'db-tests': result }).status, result).not.toBe(0);
+      expect(runSummary({ [dbJob]: result }).status, result).not.toBe(0);
     }
   });
 
