@@ -1,4 +1,5 @@
 /// <reference types="vitest" />
+import os from 'os';
 import path from 'path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
@@ -11,9 +12,11 @@ export default defineConfig({
     clearMocks: false,
     environment: 'node',
     pool: 'forks',
-    // CI runners (ubuntu-latest) have 7 GB RAM. Each jsdom-env fork can use ~2 GB.
-    // Cap at 2 forks in CI to stay within memory; local dev uses all cores.
-    maxWorkers: process.env.CI ? 2 : undefined,
+    // Each jsdom-env fork can use ~2 GB. In CI, one fork per core and per 3 GB of RAM: 4 on a
+    // public-repo runner (4 cores, 16 GB), 2 on a private-repo one (2 cores, 7 GB). Local dev uses all cores.
+    maxWorkers: process.env.CI
+      ? Math.max(1, Math.min(os.availableParallelism(), Math.floor(os.totalmem() / 3e9)))
+      : undefined,
     setupFiles: ['src/__tests__/setup.ts'],
     include: ['./src/**/*.{test,spec}.{js,jsx,ts,tsx}', './tests/**/*.{test,spec}.{js,jsx,ts,tsx}'],
     coverage: {
