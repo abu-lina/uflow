@@ -208,11 +208,27 @@ describe('#1261 reused server must report a local Supabase', () => {
     vi.restoreAllMocks();
   });
 
+  const local = { localSupabaseOrigin: 'http://127.0.0.1:54321', localResendKeySet: false };
+
   it('allows a reused server on the local Supabase', async () => {
-    const fetchSpy = serve({ localSupabaseOrigin: 'http://127.0.0.1:54321' });
+    const fetchSpy = serve(local);
     await expect(reusedServerGuard(config)).resolves.toBeUndefined();
-    expect(fetchSpy).toHaveBeenCalledWith(`${url}/api/health`, expect.anything());
+    // redirect: 'error', so a redirect cannot hand the check to a different server.
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `${url}/api/health`,
+      expect.objectContaining({ redirect: 'error' }),
+    );
   });
+
+  it.each([true, undefined, null])(
+    'refuses a local reused server whose localResendKeySet is %s (real email)',
+    async (resend) => {
+      serve({ ...local, localResendKeySet: resend });
+      await expect(reusedServerGuard(config)).rejects.toThrow(
+        /Refusing to run e2e: E2E_REUSE_SERVER=1.*127\.0\.0\.1:3261.*RESEND_API_KEY/,
+      );
+    },
+  );
 
   it.each([
     null,
@@ -222,14 +238,14 @@ describe('#1261 reused server must report a local Supabase', () => {
     'http://127.0.0.1:54321/?host=evil',
     'local',
   ])('refuses a reused server reporting %s before any spec', async (origin) => {
-    serve({ localSupabaseOrigin: origin, supabaseProjectRef: 'local' });
+    serve({ localSupabaseOrigin: origin, localResendKeySet: false, supabaseProjectRef: 'local' });
     await expect(reusedServerGuard(config)).rejects.toThrow(
       /Refusing to run e2e: E2E_REUSE_SERVER=1.*127\.0\.0\.1:3261.* not .*local Supabase/,
     );
   });
 
   it('refuses a reused server whose health check omits the field (older build)', async () => {
-    serve({ status: 'healthy', supabaseProjectRef: 'local' });
+    serve({ status: 'healthy', localResendKeySet: false, supabaseProjectRef: 'local' });
     await expect(reusedServerGuard(config)).rejects.toThrow(/Refusing to run e2e/);
   });
 

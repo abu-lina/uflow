@@ -86,6 +86,23 @@ describe('GET /api/health', () => {
     expect((await body()).json.localSupabaseOrigin).toBeNull();
   });
 
+  it.each([
+    ['re_real_looking', true],
+    ['', false],
+  ])('reports localResendKeySet for a local Supabase (key %j)', async (key, expected) => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://127.0.0.1:54321');
+    vi.stubEnv('RESEND_API_KEY', key);
+    const { json } = await body();
+    expect(json.localResendKeySet).toBe(expected);
+    expect(JSON.stringify(json)).not.toContain('re_real_looking');
+  });
+
+  it('reports localResendKeySet null for a remote Supabase, so prod reveals nothing', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abcd1234.supabase.co');
+    vi.stubEnv('RESEND_API_KEY', 're_real_looking');
+    expect((await body()).json.localResendKeySet).toBeNull();
+  });
+
   it('never exposes the full URL or any key on success', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abcd1234.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', SECRET);
