@@ -1,0 +1,187 @@
+/**
+ * #1277 AC10 — admins change a listing's address on the dashboard edit page; refusals from part 1
+ * show as a clear message; moderators don't see the control. Layout, states and copy: foreman design
+ * brief on #1277 (2026-12-26).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+
+import { en } from '@/translations/en';
+
+const h = vi.hoisted(() => ({
+  role: 'admin' as string | null,
+  toastSuccess: vi.fn(),
+}));
+
+vi.mock('@/providers/auth-provider', () => ({
+  useAuth: () => ({ role: h.role, isLoading: false }),
+}));
+vi.mock('sonner', () => ({ toast: { success: h.toastSuccess, error: vi.fn() } }));
+vi.mock('@/providers/LanguageProvider', () => ({
+  useLanguage: () => ({
+    language: 'en',
+    t: (key: string, vars?: Record<string, string>) => {
+      let v: unknown = en;
+      for (const part of key.split('.')) v = (v as Record<string, unknown>)?.[part];
+      let s = typeof v === 'string' ? v : key;
+      for (const [k, val] of Object.entries(vars ?? {})) s = s.split(`{{${k}}}`).join(val);
+      return s;
+    },
+  }),
+}));
+
+import { ListingAddressField } from '@/features/admin/components/ListingAddressField';
+
+const UUID = '11111111-2222-3333-4444-555555555555';
+
+function setup(props: Partial<Parameters<typeof ListingAddressField>[0]> = {}) {
+  return render(
+    <ListingAddressField
+      listingAddress="antep-sofrasi-stuttgart"
+      listingType="food"
+      providerId={UUID}
+      {...props}
+    />,
+  );
+}
+
+function mockFetch(status: number, body: unknown) {
+  const fn = vi.fn(async () => new Response(JSON.stringify(body), { status }));
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
+async function submit(value: string) {
+  fireEvent.change(screen.getByLabelText('Web address'), { target: { value } });
+  fireEvent.click(screen.getByRole('button', { name: 'Change address' }));
+}
+
+async function confirm() {
+  const dialog = screen.getByRole('alertdialog');
+  await act(async () => {
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change address' }));
+  });
+}
+
+describe('#1277 ListingAddressField', () => {
+  beforeEach(() => {
+    h.role = 'admin';
+    h.toastSuccess.mockReset();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['moderator', 'owner', 'user', null])('a %s does not see the control at all', (role) => {
+    h.role = role;
+    const { container } = setup();
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('an admin sees the label, the fixed prefix, the input (ltr) and the live link', () => {
+    setup();
+    const input = screen.getByLabelText('Web address');
+    expect(input).toHaveValue('antep-sofrasi-stuttgart');
+    expect(input).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByText('/p/')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open page' })).toHaveAttribute(
+      'href',
+      '/p/antep-sofrasi-stuttgart',
+    );
+  });
+
+  it('a community service shows the /community-services/ prefix', () => {
+    setup({ listingType: 'ummah', listingAddress: 'tafel-stuttgart' });
+    expect(screen.getByText('/community-services/')).toBeInTheDocument();
+  });
+
+  it('a listing without an address shows read-only text and no input', () => {
+    setup({ listingAddress: null });
+    expect(screen.getByText('Gets a web address when approved.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Web address')).toBeNull();
+  });
+
+  it('the button is disabled while the value is empty or unchanged', () => {
+    setup();
+    const button = screen.getByRole('button', { name: 'Change address' });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Web address'), { target: { value: '' } });
+    expect(button).toBeDisabled();
+  });
+
+  it('a bad value is refused inline before sending, linked to the input', async () => {
+    const fetchSpy = mockFetch(200, {});
+    setup();
+    await submit('Antep Sofrasi');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Use only lowercase letters, numbers and hyphens (max 100).');
+    expect(screen.getByLabelText('Web address').getAttribute('aria-describedby')).toContain(
+      alert.id,
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('confirm first; on success the toast shows and the field and link show the new address', async () => {
+    const fetchSpy = mockFetch(200, {
+      data: { listing_address: 'antep-stuttgart', listing_type: 'food' },
+    });
+    setup();
+    await submit('antep-stuttgart');
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent(
+      "Change the address to /p/antep-stuttgart? The old address /p/antep-sofrasi-stuttgart will keep working and redirect here. You can't switch back to /p/antep-sofrasi-stuttgart later.",
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+    await confirm();
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith('Address changed'));
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/admin/listing-address',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ providerId: UUID, listingAddress: 'antep-stuttgart' }),
+      }),
+    );
+    expect(screen.getByLabelText('Web address')).toHaveValue('antep-stuttgart');
+    expect(screen.getByRole('link', { name: 'Open page' })).toHaveAttribute(
+      'href',
+      '/p/antep-stuttgart',
+    );
+  });
+
+  it('cancel closes the dialog without sending and returns focus to the button', async () => {
+    const fetchSpy = mockFetch(200, {});
+    setup();
+    await submit('antep-stuttgart');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Change address' })).toHaveFocus();
+  });
+
+  it.each([
+    [409, '23505', 'This address is in use or was used before. Choose another.'],
+    [400, '23514', 'Use only lowercase letters, numbers and hyphens (max 100).'],
+    [403, '42501', 'Only admins can change the address.'],
+    [500, undefined, "Couldn't save the address. Try again."],
+  ])('a %i (%s) refusal shows inline and the button works again', async (status, code, text) => {
+    mockFetch(status, { error: 'x', code });
+    setup();
+    await submit('antep-stuttgart');
+    await confirm();
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(screen.getByRole('button', { name: 'Change address' })).toBeEnabled();
+  });
+
+  it('a network failure shows the generic message', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('offline');
+      }),
+    );
+    setup();
+    await submit('antep-stuttgart');
+    await confirm();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't save the address. Try again.",
+    );
+  });
+});
