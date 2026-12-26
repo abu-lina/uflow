@@ -65,6 +65,14 @@ describe('#1277 AC8 — sitemap uses readable listing addresses', () => {
         category_id: null,
       },
       {
+        provider_id: '55555555-2222-3333-4444-555555555555',
+        listing_type: 'store',
+        review_status: 'approved',
+        listing_address: 'some-shop-stuttgart',
+        address_city: 'Stuttgart',
+        category_id: null,
+      },
+      {
         provider_id: '66666666-2222-3333-4444-555555555555',
         listing_type: 'food',
         review_status: 'rejected',
@@ -86,6 +94,10 @@ describe('#1277 AC8 — sitemap uses readable listing addresses', () => {
 
   it('lists the approved community service at /community-services/<address>', async () => {
     expect(await urls()).toContain(`${SITE_URL}/community-services/tafel-stuttgart`);
+  });
+
+  it('leaves out stores and any other listing type (PO decision: food and community services only)', async () => {
+    expect((await urls()).some((u) => u.includes('some-shop'))).toBe(false);
   });
 
   it('lists no ID addresses and no hidden listings', async () => {
