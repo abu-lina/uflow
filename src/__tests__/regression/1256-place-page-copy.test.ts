@@ -41,6 +41,13 @@ describe('#1256 place page copy', () => {
     expect(englishHeadingsIn(de)).toEqual([]);
   });
 
+  it('when I open a place page in German, the values rows and their empty state are German', () => {
+    expect(de.providerDetail.amenities.muslimOwned).toBe('Muslimisch geführt');
+    expect(de.providerDetail.empty.noValuesAmenities).toBe(
+      'Keine Werte oder Ausstattung hinterlegt.',
+    );
+  });
+
   it('when I read the Halal Check, I see one spelling for the on-site level everywhere', () => {
     expect(de.providerDetail.proofTier.tier2Title).toBe('Vor Ort geprüft');
     expect(de.providerDetail.proofTier.checkMenuReviewedOnsite).toBe(
@@ -52,6 +59,13 @@ describe('#1256 place page copy', () => {
 
   it('when I read the Halal Check headings, they are correct German', () => {
     expect(de.providerDetail.proofTier.whatWeVerified).toBe('Was wir geprüft haben');
+  });
+
+  it('when I read the Halal Check lines, they are correct German', () => {
+    expect(de.providerDetail.proofTier.checkSellsNoAlcohol).toBe('Verkauft keinen Alkohol');
+    expect(de.providerDetail.proofTier.checkSellsProcessNoAlcohol).toBe(
+      'Verkauft und verarbeitet keinen Alkohol',
+    );
   });
 
   describe('I can check the same three points in the other locales', () => {
@@ -78,6 +92,16 @@ describe('#1256 place page copy', () => {
       expect(
         strings(ar.providerDetail.proofTier).filter((s) => /في الموقع|ميدانيًا/.test(s)),
       ).toEqual([]);
+      const p = ar.providerDetail.proofTier;
+      const onsiteKeys = {
+        tier2Title: p.tier2Title,
+        sealAltSilver: p.sealAltSilver,
+        summarySilver: p.summarySilver,
+        summaryGoldCert: p.summaryGoldCert,
+        checkMenuReviewedOnsite: p.checkMenuReviewedOnsite,
+        checkOnsiteVisit: p.checkOnsiteVisit,
+      };
+      expect(Object.entries(onsiteKeys).filter(([, s]) => s.includes('الموقع'))).toEqual([]);
     });
 
     it('Urdu: the on-site level uses one wording (موقع پر) in the Halal Check', () => {
