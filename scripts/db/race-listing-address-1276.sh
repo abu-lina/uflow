@@ -34,26 +34,45 @@ cleanup
 q -c "INSERT INTO public.providers (provider_id, provider_name, address_city, listing_type)
       VALUES ('$A', 'Race Imbiss 1276', 'Testort', 'ummah'), ('$B', 'Race Imbiss 1276', 'Testort', 'ummah');" >/dev/null
 
-# A approves and holds its transaction open; B approves the twin while A is still open, so B's reservation of the
-# same address has to wait for A's commit and then take the next suffix.
-q -c "BEGIN; UPDATE public.providers SET review_status = 'approved' WHERE provider_id = '$A';
-      SELECT pg_sleep(2); COMMIT;" >/dev/null &
+# A approves and holds its transaction open (pg_sleep). B starts only once A is seen sleeping, so A's reservation
+# of the address is already in place; B must then wait on A's lock, and take the next suffix after A commits.
+# poll <sql> <tries>: true as soon as the query returns t (every 0.05 s).
+poll() {
+  local i
+  for (( i = 0; i < $2; i++ )); do
+    [[ "$(q -c "$1")" == "t" ]] && return 0
+    sleep 0.05
+  done
+  return 1
+}
+PGAPPNAME=race1276a q -c "BEGIN; UPDATE public.providers SET review_status = 'approved' WHERE provider_id = '$A';
+      SELECT pg_sleep(3); COMMIT;" >/dev/null &
 pid_a=$!
-sleep 0.7
-start=$(date +%s)
-q -c "BEGIN; UPDATE public.providers SET review_status = 'approved' WHERE provider_id = '$B'; COMMIT;" >/dev/null
-waited=$(( $(date +%s) - start ))
+if ! poll "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                           WHERE application_name = 'race1276a' AND wait_event = 'PgSleep')" 100; then
+  echo "FAIL #1276 race: session A never reached pg_sleep" >&2
+  exit 1
+fi
+PGAPPNAME=race1276b q -c "BEGIN; UPDATE public.providers SET review_status = 'approved' WHERE provider_id = '$B';
+      COMMIT;" >/dev/null &
+pid_b=$!
+# B must be seen blocked on a lock while A still sleeps (otherwise the approvals did not overlap).
+saw_lock=no
+if poll "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                         WHERE application_name = 'race1276b' AND wait_event_type = 'Lock')" 40; then
+  saw_lock=yes
+fi
 wait "$pid_a"
+wait "$pid_b"
+if [[ "$saw_lock" != yes ]]; then
+  echo "FAIL #1276 race: session B was never seen waiting on a lock held by A" >&2
+  exit 1
+fi
 
 got=$(q -c "SELECT string_agg(coalesce(listing_address, 'NULL'), ',' ORDER BY provider_id)
             FROM public.providers WHERE provider_id IN ('$A', '$B');")
 if [[ "$got" != "race-imbiss-1276-testort,race-imbiss-1276-testort-2" ]]; then
   echo "FAIL #1276 race: expected race-imbiss-1276-testort,race-imbiss-1276-testort-2, got $got" >&2
-  exit 1
-fi
-# B must have waited on A (otherwise the two approvals did not overlap and the test proves nothing).
-if (( waited < 1 )); then
-  echo "FAIL #1276 race: second approval did not overlap the first (waited ${waited}s)" >&2
   exit 1
 fi
 echo "#1276 race checks: all passed"
