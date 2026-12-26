@@ -46,4 +46,10 @@ fi
 echo "  ${allow//$'\n'/$'\n'  }"
 
 for f in test-*.sql; do run "$f"; done
+# Two-session test (not test-*: that glob is for single-file tests and named skips).
+echo "run race-listing-address-1276.sh"
+if ! DB_URL="$DB_URL" bash race-listing-address-1276.sh; then
+  echo "FAIL race-listing-address-1276.sh" >&2
+  exit 1
+fi
 echo "db tests: all passed"

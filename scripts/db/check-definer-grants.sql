@@ -19,6 +19,8 @@ BEGIN
     ('public.update_waitlist_entry_with_token(text,text,text,boolean,boolean)', ARRAY['anon', 'authenticated']),
     -- needs the outreach token hash; owner decision page
     ('public.validate_outreach_token(text)', ARRAY['anon', 'authenticated']),
+    -- listing address or ID to the current address (#1276); approved listings only, reads the private history
+    ('public.resolve_listing_address(text)', ARRAY['anon', 'authenticated']),
     -- checks provider ownership against auth.uid()
     ('public.owner_update_provider_categories(uuid,uuid[])', ARRAY['authenticated'])
   )
