@@ -203,6 +203,19 @@ describe('#1277 ListingAddressField', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('opened with Enter, Cancel still returns focus to the button (the brief), not the input', async () => {
+    setup({ variant: 'card' });
+    const input = screen.getByLabelText('Web address');
+    fireEvent.change(input, { target: { value: 'antep-stuttgart' } });
+    input.focus();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Change address' })).toHaveFocus(),
+    );
+  });
+
   it('the card goes grey only while the input is read-only (busy), not at rest', () => {
     setup({ variant: 'card' });
     const card = screen.getByLabelText('Web address').closest('.rounded-2xl') as HTMLElement;
