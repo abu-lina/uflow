@@ -1226,7 +1226,7 @@ export const ar = {
       sectionTitle: 'فحص الحلال',
       tier1Title: 'تم الفحص عبر الإنترنت',
       tier1Detail: 'تم التأكد من معايير الحلال من خلال مراجعة القائمة والموقع قبل الإدراج.',
-      tier2Title: 'تم الفحص في الموقع',
+      tier2Title: 'تم الفحص ميدانياً',
       tier2Detail: 'قمنا بزيارة هذا المطعم والتحدث مع المالك للتأكد من ممارسات الحلال.',
       tier3Title: 'شهادة مقدمة',
       tier3Detail: 'قدم هذا المطعم شهادة حلال من جهة معترف بها.',
@@ -1241,7 +1241,7 @@ export const ar = {
         'تم التحقق من هذا المزود {{highlight}}عبر الإنترنت{{/highlight}} وقدّم {{highlight}}شهادة حلال{{/highlight}}.',
       whatWeVerified: 'ما الذي تحققنا منه؟',
       checkMenuReviewed: 'تمت مراجعة القائمة عبر الإنترنت',
-      checkMenuReviewedOnsite: 'تم مراجعة القائمة في الموقع',
+      checkMenuReviewedOnsite: 'تمت مراجعة القائمة ميدانياً',
       checkSellsNoAlcohol: 'لا يبيع الكحول',
       checkSellsNoPork: 'لا يبيع لحم الخنزير',
       checkClaimsMeatHalal: 'يدّعي أن اللحوم حلال',
@@ -1250,14 +1250,14 @@ export const ar = {
       checkMeatIsHalal: 'اللحوم حلال',
       checkCertificateOnFile: 'شهادة حلال محفوظة',
       viewCertificate: 'عرض الشهادة',
-      checkOnsiteVisit: 'تمت زيارة الموقع',
+      checkOnsiteVisit: 'تمت الزيارة ميدانياً',
       checkOwnerConfirmed: 'المالك أكد ممارسات الحلال',
       whatsMissing: 'ما الذي ينقص للوصول إلى {{nextTier}}؟',
       howWeCheck: 'كيف نتحقق؟',
       howWeCheckBronze:
         'نتحقق من موقع المزوّد الإلكتروني وملفه على Google وملفات تطبيقات التوصيل بحثًا عن ادعاءات ومؤشرات حلال.',
       howWeCheckSilver:
-        'بالإضافة إلى الفحص عبر الإنترنت، نزور الموقع ونتحدث مع المالك ونفحص القائمة ميدانيًا ونتحقق من ملصقات الموردين.',
+        'بالإضافة إلى الفحص عبر الإنترنت، نزور الموقع ونتحدث مع المالك ونفحص القائمة ميدانياً ونتحقق من ملصقات الموردين.',
       howWeCheckGold:
         'نطلب شهادة الحلال مباشرة من المزوّد ونتواصل مع الجهة المصدرة للتأكد من صلاحيتها.',
       disclaimer:

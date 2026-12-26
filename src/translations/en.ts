@@ -1250,9 +1250,9 @@ export const en = {
         'This provider was checked {{highlight}}on-site{{/highlight}} and has provided a {{highlight}}Halal certificate{{/highlight}}.',
       summaryGoldCertOnly:
         'This provider was checked {{highlight}}online{{/highlight}} and has provided a {{highlight}}Halal certificate{{/highlight}}.',
-      whatWeVerified: 'What we verified?',
+      whatWeVerified: 'What we verified',
       checkMenuReviewed: 'Menu reviewed online',
-      checkMenuReviewedOnsite: 'Menu reviewed onsite',
+      checkMenuReviewedOnsite: 'Menu reviewed on-site',
       checkSellsNoAlcohol: 'Sells no Alcohol',
       checkSellsNoPork: 'Sells no pork',
       checkClaimsMeatHalal: 'Claims meat is halal',
