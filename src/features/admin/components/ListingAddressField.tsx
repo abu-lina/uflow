@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/Button';
@@ -51,6 +51,14 @@ export function ListingAddressField({
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  // The page has a sticky Save bar; an error shown right under the input can land behind it. Bring it into view.
+  useEffect(() => {
+    if (!error) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    errorRef.current?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  }, [error]);
 
   if (!canEdit) return null;
 
@@ -189,17 +197,18 @@ export function ListingAddressField({
           type="button"
           onClick={requestChange}
         >
-          {busy && (
-            <span
-              aria-hidden="true"
-              className="me-2 inline-block h-4 w-4 rounded-full border-2 border-white border-t-transparent align-[-2px] motion-safe:animate-spin"
-            />
-          )}
+          {/* Always rendered so the button keeps its width; visible and spinning only while busy. */}
+          <span
+            aria-hidden="true"
+            className={`me-2 inline-block h-4 w-4 rounded-full border-2 border-white border-t-transparent align-[-2px] ${
+              busy ? 'motion-safe:animate-spin' : 'invisible'
+            }`}
+          />
           {t('listingAddress.change')}
         </Button>
       </div>
       {error && (
-        <p className="mt-1 text-sm text-danger-dark" id={errorId} role="alert">
+        <p ref={errorRef} className="mt-1 text-sm text-danger-dark" id={errorId} role="alert">
           {error}
         </p>
       )}
