@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /**
- * #1238: landing CTAs are tracked in Plausible (no personal data) and offer a /signup link.
+ * #1238: landing CTAs are tracked in Plausible (no personal data).
+ * #1265: no secondary /signup link under the CTA (the header Register button covers it).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { LanguageProvider } from '@/providers/LanguageProvider';
 import { SplashContent } from '@/components/shared/SplashContent';
@@ -47,12 +48,10 @@ describe('mobile splash', () => {
     expect(trackEvent).toHaveBeenCalledWith('landing_cta_tap', { location: 'splash' });
   });
 
-  it('shows one secondary link to /signup and records its tap', () => {
+  it('#1265: shows no Sign up link under the main button', () => {
     render(<SplashContent onContinue={vi.fn()} />);
-    const link = document.querySelector('a[href="/signup"]') as HTMLAnchorElement;
-    expect(link).toHaveAttribute('href', '/signup');
-    fireEvent.click(link);
-    expect(trackEvent).toHaveBeenCalledWith('landing_signup_tap', { location: 'splash' });
+    expect(screen.getByRole('button', { name: /Discover Muslim Providers/i })).toBeInTheDocument();
+    expect(document.querySelector('a[href="/signup"]')).toBeNull();
   });
 });
 
@@ -67,16 +66,10 @@ describe('desktop hero', () => {
     expect(trackEvent).toHaveBeenCalledWith('landing_cta_tap', { location: 'hero' });
   });
 
-  it('shows one secondary link to /signup and records its tap', async () => {
+  it('#1265: shows "Discover your Ummah" and no Sign up link under it', async () => {
     render(<LandingHero />);
-    const link = (await waitFor(() => {
-      const el = document.querySelector('a[href="/signup"]');
-      expect(el).not.toBeNull();
-      return el;
-    })) as HTMLAnchorElement;
-    expect(link).toHaveAttribute('href', '/signup');
-    fireEvent.click(link);
-    expect(trackEvent).toHaveBeenCalledWith('landing_signup_tap', { location: 'hero' });
+    await screen.findByRole('button', { name: /Discover your Ummah/i });
+    expect(document.querySelector('a[href="/signup"]')).toBeNull();
   });
 });
 
