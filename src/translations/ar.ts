@@ -1231,12 +1231,12 @@ export const ar = {
       tier3Title: 'شهادة مقدمة',
       tier3Detail: 'قدم هذا المطعم شهادة حلال من جهة معترف بها.',
       sealAltBronze: 'ختم برونزي – تم التحقق عبر الإنترنت',
-      sealAltSilver: 'ختم فضي – تم التحقق ميدانياً',
+      sealAltSilver: 'ختم فضي – تم الفحص في الموقع',
       sealAltGold: 'ختم ذهبي – شهادة حلال موثقة',
       summaryBronze: 'تم التحقق من هذا المزود {{highlight}}عبر الإنترنت{{/highlight}}.',
-      summarySilver: 'تم التحقق من هذا المزود {{highlight}}ميدانياً{{/highlight}}.',
+      summarySilver: 'تم التحقق من هذا المزود {{highlight}}في الموقع{{/highlight}}.',
       summaryGoldCert:
-        'تم التحقق من هذا المزود {{highlight}}ميدانياً{{/highlight}} وقدّم {{highlight}}شهادة حلال{{/highlight}}.',
+        'تم التحقق من هذا المزود {{highlight}}في الموقع{{/highlight}} وقدّم {{highlight}}شهادة حلال{{/highlight}}.',
       summaryGoldCertOnly:
         'تم التحقق من هذا المزود {{highlight}}عبر الإنترنت{{/highlight}} وقدّم {{highlight}}شهادة حلال{{/highlight}}.',
       whatWeVerified: 'ما الذي تحققنا منه؟',
@@ -1257,7 +1257,7 @@ export const ar = {
       howWeCheckBronze:
         'نتحقق من موقع المزوّد الإلكتروني وملفه على Google وملفات تطبيقات التوصيل بحثًا عن ادعاءات ومؤشرات حلال.',
       howWeCheckSilver:
-        'بالإضافة إلى الفحص عبر الإنترنت، نزور الموقع ونتحدث مع المالك ونفحص القائمة ميدانيًا ونتحقق من ملصقات الموردين.',
+        'بالإضافة إلى الفحص عبر الإنترنت، نزور الموقع ونتحدث مع المالك ونفحص القائمة في الموقع ونتحقق من ملصقات الموردين.',
       howWeCheckGold:
         'نطلب شهادة الحلال مباشرة من المزوّد ونتواصل مع الجهة المصدرة للتأكد من صلاحيتها.',
       disclaimer:

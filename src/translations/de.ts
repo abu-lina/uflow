@@ -1201,8 +1201,8 @@ export const de = {
   },
   providerDetail: {
     sections: {
-      valuesAmenities: 'Values & Amenities',
-      menu: 'Menu',
+      valuesAmenities: 'Werte & Ausstattung',
+      menu: 'Speisekarte',
       offers: 'Angebote',
       openingHours: 'Öffnungszeiten',
       furtherLocations: 'Weitere Standorte',
@@ -1261,13 +1261,13 @@ export const de = {
       tier1Title: 'Online geprüft',
       tier1Detail:
         'Halal-Kriterien vor der Aufnahme über Speisekarte und Online-Recherche bestätigt.',
-      tier2Title: 'Vor-Ort geprüft',
+      tier2Title: 'Vor Ort geprüft',
       tier2Detail:
         'Wir haben dieses Restaurant besucht und mit dem Inhaber über die Halal-Praktiken gesprochen.',
       tier3Title: 'Zertifikat vorhanden',
       tier3Detail: 'Dieses Restaurant hat ein Halal-Zertifikat einer anerkannten Stelle vorgelegt.',
       sealAltBronze: 'Bronze-Siegel – Online geprüft',
-      sealAltSilver: 'Silber-Siegel – Vor-Ort geprüft',
+      sealAltSilver: 'Silber-Siegel – Vor Ort geprüft',
       sealAltGold: 'Gold-Siegel – Zertifikat bestätigt',
       summaryBronze: 'Dieser Anbieter wurde {{highlight}}Online{{/highlight}} geprüft.',
       summarySilver: 'Dieser Anbieter wurde {{highlight}}Vor Ort{{/highlight}} geprüft.',
@@ -1275,7 +1275,7 @@ export const de = {
         'Dieser Anbieter wurde {{highlight}}Vor Ort{{/highlight}} geprüft und hat ein {{highlight}}Halal-Zertifikat{{/highlight}} nachgewiesen.',
       summaryGoldCertOnly:
         'Dieser Anbieter wurde {{highlight}}Online{{/highlight}} geprüft und hat ein {{highlight}}Halal-Zertifikat{{/highlight}} nachgewiesen.',
-      whatWeVerified: 'Was wir geprüft haben?',
+      whatWeVerified: 'Was wir geprüft haben',
       checkMenuReviewed: 'Speisekarte online geprüft',
       checkMenuReviewedOnsite: 'Vor Ort geprüftes Menü',
       checkSellsNoAlcohol: 'Verkauft kein Alkohol',
