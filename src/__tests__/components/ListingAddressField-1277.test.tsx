@@ -143,13 +143,32 @@ describe('#1277 ListingAddressField', () => {
     }
   });
 
-  it('the button keeps its width while busy (the spinner space is always reserved)', () => {
+  it('spinner and label share one grid cell: idle label centred, width kept while busy, name kept', async () => {
+    let finish: (r: Response) => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((r) => (finish = r))),
+    );
     setup();
-    const spinner = screen
-      .getByRole('button', { name: 'Change address' })
-      .querySelector('span[aria-hidden="true"]');
-    expect(spinner).not.toBeNull();
-    expect(spinner?.className).toContain('invisible');
+    const button = screen.getByRole('button', { name: 'Change address' });
+    const spinner = button.querySelector('span[aria-hidden="true"]') as HTMLElement;
+    const label = Array.from(button.querySelectorAll('span')).find(
+      (el) => el.textContent === 'Change address' && el.children.length === 0,
+    ) as HTMLElement;
+    // Idle: both in grid-area 1/1 of one inline-grid (no side-by-side offset), spinner hidden.
+    expect(spinner.parentElement).toBe(label.parentElement);
+    expect(spinner.parentElement?.className).toContain('inline-grid');
+    expect(spinner.className).toContain('[grid-area:1/1]');
+    expect(label.className).toContain('[grid-area:1/1]');
+    expect(spinner.className).toContain('invisible');
+    expect(spinner.className).not.toContain('me-2');
+    // Busy: spinner shown, label transparent but still the button's accessible name.
+    await submit('antep-stuttgart');
+    await confirm();
+    expect(spinner.className).not.toContain('invisible');
+    expect(label.className).toContain('opacity-0');
+    expect(screen.getByRole('button', { name: 'Change address' })).toBe(button);
+    finish(new Response(JSON.stringify({ data: { listing_address: 'antep-stuttgart' } })));
   });
 
   it('confirm first; on success the toast shows and the field and link show the new address', async () => {
