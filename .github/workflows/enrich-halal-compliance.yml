@@ -46,7 +46,7 @@ concurrency:
 jobs:
   enrich:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment || 'production' }}
+    environment: ${{ inputs.environment }}
     timeout-minutes: 120
 
     steps:
@@ -78,7 +78,7 @@ jobs:
       - name: Step summary
         if: always()
         env:
-          INPUT_ENVIRONMENT: ${{ inputs.environment || 'production' }}
+          INPUT_ENVIRONMENT: ${{ inputs.environment }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           {

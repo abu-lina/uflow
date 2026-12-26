@@ -20,6 +20,10 @@
 # Security:
 #   - Uses SUPABASE_SERVICE_ROLE_KEY from GitHub Secrets (never exposed in logs)
 #   - Manual runs are dry-run by default to prevent unintended writes
+#   - Scheduled runs are insert-only: new providers are added as pending, existing providers
+#     (including their delivery links) are never changed
+#   - Manual runs can only target production or uat; prod-discovery is for the schedule
+#   - Only the discovery step can read secrets
 #   - Scheduled runs use the prod-discovery environment: no required reviewers, deployment
 #     branches limited to main, and only NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY
 #     for prod. Deploys keep the approval rule on the production environment.
@@ -57,12 +61,23 @@ on:
 
 jobs:
   discover-wolt:
-    name: "Wolt Discovery (${{ inputs.mode || 'dry-run' }})"
+    name: "Wolt Discovery (${{ github.event_name == 'schedule' && 'write' || inputs.mode }})"
     runs-on: ubuntu-latest
     environment: ${{ github.event_name == 'schedule' && 'prod-discovery' || inputs.environment }}
     timeout-minutes: 60
 
     steps:
+      - name: Check target environment
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          # prod-discovery is for the schedule only; a manual run must pick production or uat.
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$TARGET_ENV" != "production" ] && [ "$TARGET_ENV" != "uat" ]; then
+            echo "::error::Manual runs must target production or uat, got '$TARGET_ENV'"
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -85,7 +100,16 @@ jobs:
           MODE="$INPUT_MODE"
           LIMIT="$INPUT_LIMIT"
 
-          if [ "$EVENT_NAME" = "schedule" ] || [ "$MODE" = "write" ]; then
+          # The limit goes into the script's argument list, so it must be a plain number.
+          if [ -n "$LIMIT" ] && ! [[ "$LIMIT" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::limit must be a positive whole number, got '$LIMIT'"
+            exit 1
+          fi
+
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            # Scheduled runs insert new pending providers only and never touch existing ones.
+            ARGS="--write --insert-only"
+          elif [ "$MODE" = "write" ]; then
             ARGS="--write"
           else
             ARGS="--dry-run"

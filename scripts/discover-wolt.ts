@@ -9,6 +9,7 @@
  *   npx tsx scripts/discover-wolt.ts --dry-run          # default, preview only
  *   npx tsx scripts/discover-wolt.ts --write            # actually upsert
  *   npx tsx scripts/discover-wolt.ts --write --limit 5  # limit to first 5 cities
+ *   npx tsx scripts/discover-wolt.ts --write --insert-only  # scheduled: never touch existing providers
  *
  * Environment variables (from .env.local):
  *   NEXT_PUBLIC_SUPABASE_URL       (required)
@@ -23,12 +24,13 @@ import { StaticCityGeocoder } from '../src/lib/enrichment/delivery-platform/geoc
 import { createWoltClient } from '../src/lib/enrichment/delivery-platform/wolt-client';
 import type { WoltVenue } from '../src/lib/enrichment/delivery-platform/wolt-client';
 import {
-  buildExistingIndex,
+  allCitiesFailed,
   formatSummaryLine,
+  loadExistingProviders,
   makeProviderKey,
-  toPendingProviderRecord,
+  writeDiscovered,
 } from '../src/lib/enrichment/delivery-platform/discovery';
-import type { ExistingProviderRow } from '../src/lib/enrichment/delivery-platform/discovery';
+import type { DiscoveredVenue } from '../src/lib/enrichment/delivery-platform/discovery';
 
 // ─── Env setup ────────────────────────────────────────────────────────────────
 
@@ -52,14 +54,13 @@ const supabase = createClient(SUPABASE_URL!, SERVICE_ROLE_KEY!, {
 const IMPORT_BOT_UUID = '00000000-0000-0000-0000-000225000001';
 const IMPORT_BOT_EMAIL = 'import-bot-wolt-discovery@system.internal';
 
-/** Supabase upsert batch size */
-const BATCH_SIZE = 50;
-
 // ─── CLI args ─────────────────────────────────────────────────────────────────
 
 const args = process.argv.slice(2);
 const isWrite = args.includes('--write');
 const isDryRun = !isWrite;
+// Scheduled runs: insert new pending providers only, leave existing providers untouched
+const insertOnly = args.includes('--insert-only');
 const limitArg = getArgValue('--limit');
 const limit = limitArg ? parseInt(limitArg, 10) : undefined;
 
@@ -69,20 +70,6 @@ function getArgValue(flag: string): string | undefined {
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-interface DiscoveredVenue {
-  name: string;
-  slug: string;
-  address: string | null;
-  city: string;
-  lat: number | null;
-  lon: number | null;
-  shortDescription: string | null;
-  online: boolean;
-  woltUrl: string;
-  isNew: boolean;
-  existingProviderId: string | null;
-}
 
 interface CityResult {
   city: string;
@@ -123,36 +110,6 @@ async function ensureImportBotUser(): Promise<boolean> {
 
   console.log(`  Import-bot user created (${IMPORT_BOT_EMAIL})`);
   return true;
-}
-
-// ─── Deduplication ────────────────────────────────────────────────────────────
-
-/**
- * Loads every existing provider, whatever its review_status (approved, pending, rejected),
- * so a provider the owner rejected is not inserted again. Throws on error: a partial list
- * in write mode would re-insert known providers.
- */
-async function loadExistingProviders() {
-  const rows: ExistingProviderRow[] = [];
-  let offset = 0;
-  const pageSize = 1000;
-
-  while (true) {
-    const { data, error } = await supabase
-      .from('providers')
-      .select('provider_id, provider_name, address_city, review_status')
-      .order('provider_id')
-      .range(offset, offset + pageSize - 1);
-
-    if (error) throw new Error(`Could not load existing providers: ${error.message}`);
-    if (!data || data.length === 0) break;
-
-    rows.push(...(data as ExistingProviderRow[]));
-    if (data.length < pageSize) break;
-    offset += pageSize;
-  }
-
-  return buildExistingIndex(rows);
 }
 
 // ─── Halal detection ──────────────────────────────────────────────────────────
@@ -217,7 +174,7 @@ async function main(): Promise<void> {
 
   // 2. Load existing providers for dedup
   console.log('  Loading existing providers for dedup...');
-  const { dedupSet, keyToId } = await loadExistingProviders();
+  const { dedupSet, keyToId } = await loadExistingProviders(supabase);
   console.log(`  ${dedupSet.size} existing provider keys loaded\n`);
 
   // 3. Init Wolt client
@@ -354,6 +311,12 @@ async function main(): Promise<void> {
     }
   }
 
+  // A run where Wolt failed everywhere found nothing; do not report it as a green run.
+  if (allCitiesFailed(cityResults)) {
+    console.error('\n  Every city failed to fetch from Wolt. Exiting nonzero.');
+    process.exit(1);
+  }
+
   // Sample new venues
   if (newVenues.length > 0) {
     console.log(`\n  Sample new venues (first 10):`);
@@ -376,163 +339,24 @@ async function main(): Promise<void> {
     return;
   }
 
-  // ── Write new providers ───────────────────────────────────────────────────
-  let insertedCount = 0;
-  if (newVenues.length > 0) {
-    console.log(`\n  Inserting ${newVenues.length} new providers...`);
-
-    let failedCount = 0;
-
-    for (let i = 0; i < newVenues.length; i += BATCH_SIZE) {
-      const batch = newVenues.slice(i, i + BATCH_SIZE);
-      const records = batch.map((v) => toPendingProviderRecord(v, IMPORT_BOT_UUID));
-
-      const { data, error } = await supabase
-        .from('providers')
-        .upsert(records, {
-          onConflict: 'import_source,import_source_id',
-          ignoreDuplicates: true,
-        })
-        .select('provider_id, import_source_id');
-
-      if (error) {
-        console.error(`    Batch ${Math.floor(i / BATCH_SIZE) + 1} failed: ${error.message}`);
-        failedCount += batch.length;
-      } else {
-        const count = data?.length ?? 0;
-        insertedCount += count;
-
-        if (data && data.length > 0) {
-          // Build a slug lookup from the batch for safe index-independent mapping
-          const slugToVenue = new Map(batch.map((v) => [v.slug, v]));
-
-          // Create food_providers extension rows
-          const foodRows = data.map((row) => ({
-            provider_id: row.provider_id,
-            no_alcohol: false,
-            no_pork: false,
-          }));
-
-          const { error: foodError } = await supabase
-            .from('food_providers')
-            .upsert(foodRows, { onConflict: 'provider_id' });
-
-          if (foodError) {
-            console.error(`    food_providers batch failed: ${foodError.message}`);
-          }
-
-          // Create delivery links using returned import_source_id (slug)
-          const deliveryLinks = data
-            .map((row) => {
-              const venue = slugToVenue.get(row.import_source_id);
-              if (!venue) return null;
-              return {
-                provider_id: row.provider_id,
-                platform: 'wolt' as const,
-                platform_url: venue.woltUrl,
-                platform_slug: row.import_source_id,
-                is_active: venue.online,
-                last_verified_at: new Date().toISOString(),
-              };
-            })
-            .filter((link): link is NonNullable<typeof link> => link !== null);
-
-          if (deliveryLinks.length > 0) {
-            const { error: linkError } = await supabase
-              .from('provider_delivery_links')
-              .upsert(deliveryLinks, {
-                onConflict: 'provider_id,platform',
-                ignoreDuplicates: false,
-              });
-
-            if (linkError) {
-              console.error(`    Delivery link batch failed: ${linkError.message}`);
-            }
-          }
-
-          // Create primary location rows for newly inserted providers
-          // (the UI reads from locations, so skeleton providers need one)
-          for (const row of data) {
-            const venue = slugToVenue.get(row.import_source_id);
-            if (!venue) continue;
-
-            // Only insert if no primary location exists yet
-            const { data: existingLoc } = await supabase
-              .from('locations')
-              .select('location_id')
-              .eq('provider_id', row.provider_id)
-              .eq('is_primary', true)
-              .limit(1)
-              .maybeSingle();
-
-            if (existingLoc) continue;
-
-            const { error: locError } = await supabase.from('locations').insert({
-              provider_id: row.provider_id,
-              address_street: venue.address || null,
-              address_city: venue.city,
-              address_country: 'DE',
-              location_latitude: venue.lat,
-              location_longitude: venue.lon,
-              is_primary: true,
-              show_address: true,
-            });
-
-            if (locError) {
-              console.error(`    Location insert failed for ${venue.name}: ${locError.message}`);
-            }
-          }
-        }
-      }
-    }
-
-    console.log(`  Inserted: ${insertedCount}, Failed: ${failedCount}`);
-  }
-
-  // ── Upsert delivery links for existing providers ──────────────────────────
-  if (existingVenues.length > 0) {
-    console.log(`\n  Upserting delivery links for ${existingVenues.length} existing providers...`);
-
-    let linkedCount = 0;
-    let linkFailCount = 0;
-
-    for (let i = 0; i < existingVenues.length; i += BATCH_SIZE) {
-      const batch = existingVenues.slice(i, i + BATCH_SIZE);
-      const links = batch
-        .filter((v) => v.existingProviderId !== null)
-        .map((v) => ({
-          provider_id: v.existingProviderId!,
-          platform: 'wolt' as const,
-          platform_url: v.woltUrl,
-          platform_slug: v.slug,
-          is_active: v.online,
-          last_verified_at: new Date().toISOString(),
-        }));
-
-      if (links.length === 0) continue;
-
-      const { error } = await supabase.from('provider_delivery_links').upsert(links, {
-        onConflict: 'provider_id,platform',
-        ignoreDuplicates: false,
-      });
-
-      if (error) {
-        console.error(`    Delivery link batch failed: ${error.message}`);
-        linkFailCount += links.length;
-      } else {
-        linkedCount += links.length;
-      }
-    }
-
-    console.log(`  Linked: ${linkedCount}, Failed: ${linkFailCount}`);
-  }
+  const { inserted, failures } = await writeDiscovered(supabase, {
+    newVenues,
+    existingVenues,
+    insertOnly,
+    botUserId: IMPORT_BOT_UUID,
+  });
 
   console.log(`\n  Write complete.`);
-  console.log(formatSummaryLine(summary(insertedCount)));
+  console.log(formatSummaryLine(summary(inserted)));
   console.log(`  Query imported records:`);
   console.log(
     `    SELECT * FROM providers WHERE import_source = 'wolt' AND user_created_id = '${IMPORT_BOT_UUID}';`,
   );
+
+  if (failures > 0) {
+    console.error(`\n  ${failures} write(s) failed. Exiting nonzero.`);
+    process.exit(1);
+  }
 }
 
 main().catch((err) => {
