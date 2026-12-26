@@ -7,7 +7,8 @@
 # removed in #830 (blocked by Cloudflare since #828).
 #
 # Triggers:
-#   - Weekly schedule (Monday 06:00 UTC) in dry-run mode
+#   - Weekly schedule (Monday 06:00 UTC) in write mode (#1253). New providers land as
+#     review_status = 'pending'; nothing is public until the owner approves them.
 #   - Manual dispatch with configurable mode, limit, environment
 #
 # Usage:
@@ -18,8 +19,10 @@
 #
 # Security:
 #   - Uses SUPABASE_SERVICE_ROLE_KEY from GitHub Secrets (never exposed in logs)
-#   - Dry-run is the default to prevent unintended writes
-#   - Scheduled runs are always dry-run
+#   - Manual runs are dry-run by default to prevent unintended writes
+#   - Scheduled runs use the prod-discovery environment: no required reviewers, deployment
+#     branches limited to main, and only NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY
+#     for prod. Deploys keep the approval rule on the production environment.
 
 name: Halal Discovery Pipeline
 
@@ -56,7 +59,7 @@ jobs:
   discover-wolt:
     name: "Wolt Discovery (${{ inputs.mode || 'dry-run' }})"
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment || 'production' }}
+    environment: ${{ github.event_name == 'schedule' && 'prod-discovery' || inputs.environment }}
     timeout-minutes: 60
 
     steps:
@@ -82,7 +85,7 @@ jobs:
           MODE="$INPUT_MODE"
           LIMIT="$INPUT_LIMIT"
 
-          if [ "$MODE" = "write" ] && [ "$EVENT_NAME" != "schedule" ]; then
+          if [ "$EVENT_NAME" = "schedule" ] || [ "$MODE" = "write" ]; then
             ARGS="--write"
           else
             ARGS="--dry-run"
@@ -98,34 +101,40 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          INPUT_ENVIRONMENT: ${{ inputs.environment || 'production' }}
+          INPUT_ENVIRONMENT: ${{ github.event_name == 'schedule' && 'prod-discovery' || inputs.environment }}
           CLI_ARGS: ${{ steps.args.outputs.cli_args }}
         run: |
+          set -o pipefail
           echo "Running Wolt discovery against $INPUT_ENVIRONMENT"
           echo "  Args: $CLI_ARGS"
           echo ""
-          npx tsx scripts/discover-wolt.ts $CLI_ARGS
+          npx tsx scripts/discover-wolt.ts $CLI_ARGS 2>&1 | tee /tmp/discovery.log
 
       - name: Step summary
         if: always()
         env:
-          INPUT_ENVIRONMENT: ${{ inputs.environment || 'production' }}
-          INPUT_MODE: ${{ inputs.mode || 'dry-run' }}
+          INPUT_ENVIRONMENT: ${{ github.event_name == 'schedule' && 'prod-discovery' || inputs.environment }}
           CLI_ARGS: ${{ steps.args.outputs.cli_args }}
           ACTOR: ${{ github.actor }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          echo "## Wolt Discovery" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Field | Value |" >> $GITHUB_STEP_SUMMARY
-          echo "|-------|-------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Platform | Wolt |" >> $GITHUB_STEP_SUMMARY
-          echo "| Environment | $INPUT_ENVIRONMENT |" >> $GITHUB_STEP_SUMMARY
-          echo "| Mode | $INPUT_MODE |" >> $GITHUB_STEP_SUMMARY
-          echo "| Args | \`$CLI_ARGS\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Triggered by | $ACTOR ($EVENT_NAME) |" >> $GITHUB_STEP_SUMMARY
-          echo "| Timestamp | $(date -u +%Y-%m-%dT%H:%M:%SZ) |" >> $GITHUB_STEP_SUMMARY
-          if [ "$INPUT_MODE" = "write" ]; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "Records inserted with \`review_status = 'pending'\`. Approve via admin moderation." >> $GITHUB_STEP_SUMMARY
-          fi
+          LINE=$(grep -oE 'DISCOVERY_SUMMARY found=[0-9]+ duplicates=[0-9]+ inserted=[0-9]+' /tmp/discovery.log 2>/dev/null | tail -n 1)
+          FOUND=$(echo "$LINE" | sed -E 's/.*found=([0-9]+).*/\1/')
+          DUPES=$(echo "$LINE" | sed -E 's/.*duplicates=([0-9]+).*/\1/')
+          INSERTED=$(echo "$LINE" | sed -E 's/.*inserted=([0-9]+)/\1/')
+          {
+            echo "## Wolt Discovery"
+            echo ""
+            echo "| Field | Value |"
+            echo "|-------|-------|"
+            echo "| Platform | Wolt |"
+            echo "| Environment | $INPUT_ENVIRONMENT |"
+            echo "| Args | \`$CLI_ARGS\` |"
+            echo "| Triggered by | $ACTOR ($EVENT_NAME) |"
+            echo "| Timestamp | $(date -u +%Y-%m-%dT%H:%M:%SZ) |"
+            echo "| Providers found | ${FOUND:-n/a} |"
+            echo "| Duplicates skipped | ${DUPES:-n/a} |"
+            echo "| Inserted as pending | ${INSERTED:-n/a} |"
+            echo ""
+            echo "New providers have \`review_status = 'pending'\`. Approve via admin moderation."
+          } >> "$GITHUB_STEP_SUMMARY"

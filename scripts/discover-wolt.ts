@@ -22,7 +22,13 @@ import { CITY_COORDS } from '../src/lib/enrichment/delivery-platform/city-coords
 import { StaticCityGeocoder } from '../src/lib/enrichment/delivery-platform/geocoder';
 import { createWoltClient } from '../src/lib/enrichment/delivery-platform/wolt-client';
 import type { WoltVenue } from '../src/lib/enrichment/delivery-platform/wolt-client';
-import { normalizeName } from '../src/lib/enrichment/delivery-platform/provider-matcher';
+import {
+  buildExistingIndex,
+  formatSummaryLine,
+  makeProviderKey,
+  toPendingProviderRecord,
+} from '../src/lib/enrichment/delivery-platform/discovery';
+import type { ExistingProviderRow } from '../src/lib/enrichment/delivery-platform/discovery';
 
 // ─── Env setup ────────────────────────────────────────────────────────────────
 
@@ -121,54 +127,32 @@ async function ensureImportBotUser(): Promise<boolean> {
 
 // ─── Deduplication ────────────────────────────────────────────────────────────
 
-function makeProviderKey(name: string, city: string | null): string {
-  return `${normalizeName(name)}|${(city ?? '').toLowerCase().trim()}`;
-}
-
-interface ExistingProvider {
-  provider_id: string;
-  provider_name: string;
-  address_city: string | null;
-}
-
 /**
- * Loads all existing providers and builds:
- * 1. A dedup Set of normalized "name|city" keys
- * 2. A Map from key -> provider_id for linking delivery links to existing providers
+ * Loads every existing provider, whatever its review_status (approved, pending, rejected),
+ * so a provider the owner rejected is not inserted again. Throws on error: a partial list
+ * in write mode would re-insert known providers.
  */
-async function loadExistingProviders(): Promise<{
-  dedupSet: Set<string>;
-  keyToId: Map<string, string>;
-}> {
-  const dedupSet = new Set<string>();
-  const keyToId = new Map<string, string>();
+async function loadExistingProviders() {
+  const rows: ExistingProviderRow[] = [];
   let offset = 0;
   const pageSize = 1000;
 
   while (true) {
     const { data, error } = await supabase
       .from('providers')
-      .select('provider_id, provider_name, address_city')
+      .select('provider_id, provider_name, address_city, review_status')
+      .order('provider_id')
       .range(offset, offset + pageSize - 1);
 
-    if (error) {
-      console.warn(`  Could not load existing providers: ${error.message}`);
-      break;
-    }
-
+    if (error) throw new Error(`Could not load existing providers: ${error.message}`);
     if (!data || data.length === 0) break;
 
-    for (const row of data as ExistingProvider[]) {
-      const key = makeProviderKey(row.provider_name ?? '', row.address_city);
-      dedupSet.add(key);
-      keyToId.set(key, row.provider_id);
-    }
-
+    rows.push(...(data as ExistingProviderRow[]));
     if (data.length < pageSize) break;
     offset += pageSize;
   }
 
-  return { dedupSet, keyToId };
+  return buildExistingIndex(rows);
 }
 
 // ─── Halal detection ──────────────────────────────────────────────────────────
@@ -334,6 +318,13 @@ async function main(): Promise<void> {
   const newVenues = allDiscovered.filter((v) => v.isNew);
   const existingVenues = allDiscovered.filter((v) => !v.isNew);
 
+  // found = unique halal venues, duplicates = already in providers (any review_status)
+  const summary = (inserted: number) => ({
+    found: allDiscovered.length,
+    duplicates: existingVenues.length,
+    inserted,
+  });
+
   // 6. Report
   console.log(`\n${'='.repeat(60)}`);
   console.log('  Discovery Summary');
@@ -381,36 +372,20 @@ async function main(): Promise<void> {
   // 7. Write if not dry-run
   if (isDryRun) {
     console.log(`\n  Dry-run complete. Use --write to upsert providers and delivery links.`);
+    console.log(formatSummaryLine(summary(0)));
     return;
   }
 
   // ── Write new providers ───────────────────────────────────────────────────
+  let insertedCount = 0;
   if (newVenues.length > 0) {
     console.log(`\n  Inserting ${newVenues.length} new providers...`);
 
-    let insertedCount = 0;
     let failedCount = 0;
 
     for (let i = 0; i < newVenues.length; i += BATCH_SIZE) {
       const batch = newVenues.slice(i, i + BATCH_SIZE);
-      const records = batch.map((v) => ({
-        provider_name: v.name,
-        provider_description: v.shortDescription || null,
-        address_street: v.address || null,
-        address_city: v.city,
-        address_country: 'DE',
-        location_latitude: v.lat,
-        location_longitude: v.lon,
-        review_status: 'pending',
-        import_source: 'wolt',
-        import_source_id: v.slug,
-        import_source_url: v.woltUrl,
-        listing_type: 'food',
-        user_created_id: IMPORT_BOT_UUID,
-        provider_owner_id: null,
-        show_address: true,
-        enrichment_eligible: true,
-      }));
+      const records = batch.map((v) => toPendingProviderRecord(v, IMPORT_BOT_UUID));
 
       const { data, error } = await supabase
         .from('providers')
@@ -553,6 +528,7 @@ async function main(): Promise<void> {
   }
 
   console.log(`\n  Write complete.`);
+  console.log(formatSummaryLine(summary(insertedCount)));
   console.log(`  Query imported records:`);
   console.log(
     `    SELECT * FROM providers WHERE import_source = 'wolt' AND user_created_id = '${IMPORT_BOT_UUID}';`,
