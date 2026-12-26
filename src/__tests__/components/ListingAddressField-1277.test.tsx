@@ -5,7 +5,15 @@
  * brief on #1277 (2026-12-26).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import { en } from '@/translations/en';
 
@@ -155,6 +163,23 @@ describe('#1277 ListingAddressField', () => {
       '/p/antep-sofrasi-stuttgart',
       '/p/antep-sofrasi-stuttgart',
     ]);
+  });
+
+  it('Enter in the input opens the confirm step and is default-prevented (no implicit form submit)', () => {
+    setup({ variant: 'card' });
+    const input = screen.getByLabelText('Web address');
+    fireEvent.change(input, { target: { value: 'antep-stuttgart' } });
+    const enter = createEvent.keyDown(input, { key: 'Enter' });
+    fireEvent(input, enter);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('the card goes grey only while the input is read-only (busy), not at rest', () => {
+    setup({ variant: 'card' });
+    const card = screen.getByLabelText('Web address').closest('.rounded-2xl') as HTMLElement;
+    expect(card.className).toContain('has-[input:read-only]:bg-gray-50');
+    expect(card.className).not.toContain('has-[:read-only]');
   });
 
   it('the card variant (provider edit form) keeps a labelled input and the same behaviour', () => {

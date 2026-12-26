@@ -128,6 +128,17 @@ describe('#1277 AC9 — /p/[id] page source uses the readable address', () => {
     expect(html).toContain(`data-provider-id="${UUID}"`);
   });
 
+  it('a community service opened at /p/<id> gets a /community-services/ canonical', async () => {
+    state.provider = {
+      ...approvedProvider,
+      listing_type: 'ummah',
+      listing_address: 'tafel-stuttgart',
+    };
+    const { generateMetadata } = await import('@/app/(public)/p/[id]/page');
+    const m = await generateMetadata({ params: Promise.resolve({ id: UUID }) });
+    expect(canonicalOf(m)).toBe(`${SITE}/community-services/tafel-stuttgart`);
+  });
+
   it('JSON-LD url is /p/<address>', async () => {
     const { default: Page } = await import('@/app/(public)/p/[id]/page');
     const html = renderToStaticMarkup(
