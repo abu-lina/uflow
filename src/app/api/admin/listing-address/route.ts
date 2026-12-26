@@ -7,6 +7,7 @@ import { isListingAddress } from '@/lib/listing-address';
 import { isProviderUuid } from '@/lib/route-guard';
 import { getCallerSession } from '@/lib/supabase/getUserFromCookie';
 import { createSupabaseCallerClient } from '@/lib/supabase/server';
+import { logger, getRequestMetadata } from '@/lib/logging/structuredLogger';
 
 const bodySchema = z.object({
   providerId: z.string().refine(isProviderUuid),
@@ -45,6 +46,13 @@ export async function PATCH(request: Request) {
   }
 
   const supabase = await createSupabaseCallerClient(session.accessToken);
+  // For the audit trail only; the update below is the authority (it refuses a listing without an address).
+  const { data: before } = await supabase
+    .from('providers')
+    .select('listing_address')
+    .eq('provider_id', providerId)
+    .maybeSingle();
+
   const { data, error } = await supabase
     .from('providers')
     .update({ listing_address: listingAddress })
@@ -58,6 +66,13 @@ export async function PATCH(request: Request) {
     if (error.code === 'PGRST116') return refuse(404, 'Listing not found or has no address yet');
     const refusal = DB_REFUSALS[error.code];
     if (refusal) return refuse(refusal[0], refusal[1], error.code);
+    // Unexpected: full detail in the server log, never in the response.
+    logger.error(
+      'listing-address update failed',
+      new Error(`${error.code}: ${error.message}`),
+      { providerId, code: error.code, detail: error.message },
+      { ...getRequestMetadata(request), userId: session.user.id },
+    );
     return refuse(500, "Couldn't save the address");
   }
 
@@ -66,7 +81,10 @@ export async function PATCH(request: Request) {
     'listing_address_change',
     'provider',
     providerId,
-    { listingAddress },
+    {
+      from: (before as { listing_address?: string | null } | null)?.listing_address ?? null,
+      to: listingAddress,
+    },
     { ipAddress: getClientIp(request), userAgent: getUserAgent(request) },
   );
 

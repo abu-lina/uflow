@@ -1,4 +1,9 @@
 export const tr = {
+  communityServicePage: {
+    notFoundTitle: 'Topluluk hizmeti bulunamadı | Ummah Flow',
+    titleInCity: '{{city}} içinde {{name}}',
+    descriptionFallback: "Ummah Flow'da {{name}}",
+  },
   listingAddress: {
     label: 'Web adresi',
     help: 'Küçük harfler, rakamlar ve kısa çizgiler. Eski adres çalışmaya devam eder.',

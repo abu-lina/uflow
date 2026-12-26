@@ -1,4 +1,9 @@
 export const ar = {
+  communityServicePage: {
+    notFoundTitle: 'لم يتم العثور على الخدمة المجتمعية | Ummah Flow',
+    titleInCity: '{{name}} في {{city}}',
+    descriptionFallback: '{{name}} على Ummah Flow',
+  },
   listingAddress: {
     label: 'عنوان الويب',
     help: 'أحرف لاتينية صغيرة وأرقام وشرطات. يبقى العنوان القديم صالحًا.',

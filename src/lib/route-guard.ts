@@ -478,21 +478,23 @@ export async function routeListing(
   if (!isId && !isListingAddressKey(key)) return { kind: 'notFound' };
 
   const resolved = await resolveListing(key);
-  if (resolved === null) {
-    // Could not determine: fail open. /providers/<key> has no page of its own; keep its old redirect.
-    return prefix === 'providers' ? { kind: 'redirect', location: `/p/${key}` } : { kind: 'serve' };
-  }
-
-  const row = resolved[0];
+  const row = resolved?.[0];
   if (row) {
     const location = listingPath(row.listing_type, row.listing_address);
     return location === `/${prefix}/${key}` ? { kind: 'serve' } : { kind: 'redirect', location };
   }
 
-  if (!isId) return { kind: 'notFound' };
+  if (!isId) {
+    // Unknown and hidden addresses look the same: 404. Lookup failed: fail open (the page resolves again).
+    if (resolved !== null) return { kind: 'notFound' };
+    return prefix === 'providers' ? { kind: 'redirect', location: `/p/${key}` } : { kind: 'serve' };
+  }
+
+  // An ID with no row, or the lookup failed: the #547 caller-aware check decides, so a hidden ID is a real 404.
   if (await shouldServeProviderNotFound(`/p/${key}`, callerAccessToken)) {
     return { kind: 'notFound' };
   }
+  // /providers/<id> has no page of its own (it replaces the old next.config.js redirect).
   return prefix === 'providers' ? { kind: 'redirect', location: `/p/${key}` } : { kind: 'serve' };
 }
 
@@ -520,18 +522,4 @@ async function resolveListing(
   } catch {
     return null;
   }
-}
-
-/**
- * Single entry point for middleware: true when this pathname should be
- * answered with a 404 status regardless of what the streamed body renders.
- * `callerAccessToken` only matters for `/p/<uuid>`: it is the one route
- * whose answer depends on who asks.
- */
-export async function shouldServeNotFound(
-  pathname: string,
-  callerAccessToken?: string,
-): Promise<boolean> {
-  if (await shouldServeFoodNotFound(pathname)) return true;
-  return shouldServeProviderNotFound(pathname, callerAccessToken);
 }

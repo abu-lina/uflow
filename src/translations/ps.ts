@@ -1,4 +1,9 @@
 export const ps = {
+  communityServicePage: {
+    notFoundTitle: 'ټولنیز خدمت ونه موندل شو | Ummah Flow',
+    titleInCity: 'په {{city}} کې {{name}}',
+    descriptionFallback: 'په Ummah Flow کې {{name}}',
+  },
   listingAddress: {
     label: 'ویب پته',
     help: 'کوچني لاتیني توري، شمېرې او هایفن. زوړ پته به کار کوي.',

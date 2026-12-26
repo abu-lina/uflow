@@ -9,8 +9,7 @@ import { ProviderDetailPageClient } from './ProviderDetailPageClient';
 import { ProviderScreeningPanelSkeleton } from '@/features/admin/components/ProviderScreeningPanel';
 import { ProviderScreeningSection } from '@/features/admin/components/ProviderScreeningSection';
 import { canViewScreenings } from '@/features/admin/services/provider-screenings.server';
-import { generateProviderCanonicalUrl } from '@/utils/canonicalUrl';
-import { resolveListingId } from '@/lib/listing-address';
+import { listingPath, resolveListingId } from '@/lib/listing-address';
 import { ListingJsonLd } from '@/features/providers/components/ListingJsonLd';
 import { getFirstImageUrl, isAllowedImageUrl, PLACEHOLDER_IMAGE } from '@/utils/imageUtils';
 
@@ -38,8 +37,11 @@ const getProvider = cache(async (id: string) =>
 );
 
 /** Canonical, og:url and JSON-LD: the readable address, the ID only while there is none. */
-function canonicalFor(provider: { listing_address?: string | null }, id: string): string {
-  return generateProviderCanonicalUrl(provider.listing_address ?? id, siteUrl);
+function canonicalFor(
+  provider: { listing_address?: string | null; listing_type?: string | null },
+  id: string,
+): string {
+  return `${siteUrl.replace(/\/+$/, '')}${listingPath(provider.listing_type, provider.listing_address ?? id)}`;
 }
 
 export async function generateMetadata({

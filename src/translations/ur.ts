@@ -1,4 +1,9 @@
 export const ur = {
+  communityServicePage: {
+    notFoundTitle: 'کمیونٹی سروس نہیں ملی | Ummah Flow',
+    titleInCity: '{{city}} میں {{name}}',
+    descriptionFallback: 'Ummah Flow پر {{name}}',
+  },
   listingAddress: {
     label: 'ویب ایڈریس',
     help: 'چھوٹے لاطینی حروف، اعداد اور ہائفن۔ پرانا ایڈریس کام کرتا رہے گا۔',

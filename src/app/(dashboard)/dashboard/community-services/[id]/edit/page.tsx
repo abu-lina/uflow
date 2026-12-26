@@ -232,7 +232,7 @@ export default function AdminCommunityServiceEditPage({
   return (
     <div className="h-screen-fix flex flex-col">
       <PageHeader title={t('editProvider.title')} variant="back-and-title" onBack={handleBack} />
-      <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-24 pt-[calc(env(safe-area-inset-top)+24px+40px)]">
+      <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-24 pt-[calc(env(safe-area-inset-top)+24px+40px)] md:pt-[calc(var(--desktop-header-height)+16px)]">
         <div className="mx-auto w-full max-w-lg space-y-6">
           {/* Status badge */}
           <div className="flex items-center gap-2">
@@ -249,13 +249,6 @@ export default function AdminCommunityServiceEditPage({
               {communityService.review_status || 'pending'}
             </span>
           </div>
-
-          <ListingAddressField
-            canEdit={canEditListingAddress}
-            listingAddress={communityService.listing_address}
-            listingType="ummah"
-            providerId={communityServiceId}
-          />
 
           {/* Name */}
           <div>
@@ -370,6 +363,18 @@ export default function AdminCommunityServiceEditPage({
               />
             </div>
           </fieldset>
+
+          {/* Its own section, outside the form: the main Save does not save the address (admins only). */}
+          {canEditListingAddress && (
+            <section className="border-t border-gray-200 pt-6">
+              <ListingAddressField
+                canEdit
+                listingAddress={communityService.listing_address}
+                listingType="ummah"
+                providerId={communityServiceId}
+              />
+            </section>
+          )}
         </div>
       </main>
 

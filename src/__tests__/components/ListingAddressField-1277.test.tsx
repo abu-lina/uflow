@@ -145,6 +145,24 @@ describe('#1277 ListingAddressField', () => {
     );
   });
 
+  it('in the confirm text each path is its own left-to-right isolate (no RTL reordering)', async () => {
+    mockFetch(200, {});
+    setup();
+    await submit('antep-stuttgart');
+    const isolates = Array.from(screen.getByRole('dialog').querySelectorAll('bdi[dir="ltr"]'));
+    expect(isolates.map((b) => b.textContent)).toEqual([
+      '/p/antep-stuttgart',
+      '/p/antep-sofrasi-stuttgart',
+      '/p/antep-sofrasi-stuttgart',
+    ]);
+  });
+
+  it('the card variant (provider edit form) keeps a labelled input and the same behaviour', () => {
+    setup({ variant: 'card' });
+    expect(screen.getByLabelText('Web address')).toHaveValue('antep-sofrasi-stuttgart');
+    expect(screen.getByText('/p/')).toBeInTheDocument();
+  });
+
   it('cancel closes the dialog without sending and returns focus to the button', async () => {
     const fetchSpy = mockFetch(200, {});
     setup();

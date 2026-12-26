@@ -28,7 +28,7 @@ vi.mock('@/config/feature-flags', () => ({
 
 vi.mock('@/lib/route-guard', () => ({
   routeListing: vi.fn(async () => null),
-  shouldServeNotFound: vi.fn(async () => false),
+  shouldServeFoodNotFound: vi.fn(async () => false),
 }));
 
 const anonymous = (pathname: string) =>

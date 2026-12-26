@@ -1,4 +1,9 @@
 export const en = {
+  communityServicePage: {
+    notFoundTitle: 'Community service not found | Ummah Flow',
+    titleInCity: '{{name}} in {{city}}',
+    descriptionFallback: '{{name}} on Ummah Flow',
+  },
   listingAddress: {
     label: 'Web address',
     help: 'Lowercase letters, numbers and hyphens. The old address keeps working.',

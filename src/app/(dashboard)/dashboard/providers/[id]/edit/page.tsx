@@ -380,14 +380,18 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             }}
           />
 
-          <div className="mt-8 border-t border-neutral-200 pt-6">
-            <ListingAddressField
-              canEdit={canEditListingAddress}
-              listingAddress={provider.listing_address}
-              listingType={provider.listing_type}
-              providerId={providerId}
-            />
-          </div>
+          {/* Admins only: nothing at all (no wrapper, no divider) for anyone else. */}
+          {canEditListingAddress && (
+            <div className="pt-3">
+              <ListingAddressField
+                canEdit
+                listingAddress={provider.listing_address}
+                listingType={provider.listing_type}
+                providerId={providerId}
+                variant="card"
+              />
+            </div>
+          )}
 
           {/* Delete Provider Section */}
           <div className="mb-[calc(5rem+env(safe-area-inset-bottom))] mt-8 border-t border-neutral-200 pt-6">

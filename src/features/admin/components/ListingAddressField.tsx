@@ -5,7 +5,12 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { isListingAddress, listingPath, listingPrefix } from '@/lib/listing-address';
+import {
+  LISTING_ADDRESS_MAX,
+  isListingAddress,
+  listingPath,
+  listingPrefix,
+} from '@/lib/listing-address';
 import { useLanguage } from '@/providers/LanguageProvider';
 
 interface ListingAddressFieldProps {
@@ -14,6 +19,8 @@ interface ListingAddressFieldProps {
   providerId: string;
   listingType: string | null | undefined;
   listingAddress: string | null | undefined;
+  /** 'card' matches the provider edit form (white card, small label inside); 'stacked' is the plain form style. */
+  variant?: 'card' | 'stacked';
 }
 
 /** Refusal codes from PATCH /api/admin/listing-address (Postgres codes from migration 175). */
@@ -33,6 +40,7 @@ export function ListingAddressField({
   providerId,
   listingType,
   listingAddress,
+  variant = 'stacked',
 }: ListingAddressFieldProps) {
   const { t } = useLanguage();
   const id = useId();
@@ -53,7 +61,9 @@ export function ListingAddressField({
   if (!current) {
     return (
       <div>
-        <p className="mb-1 block text-sm font-medium text-gray-700">{t('listingAddress.label')}</p>
+        <p className={variant === 'card' ? LABEL_CARD : LABEL_STACKED}>
+          {t('listingAddress.label')}
+        </p>
         <p className="text-sm text-gray-500">{t('listingAddress.noAddress')}</p>
       </div>
     );
@@ -108,37 +118,64 @@ export function ListingAddressField({
     }
   }
 
+  const input = (
+    <input
+      ref={inputRef}
+      aria-describedby={error ? `${helpId} ${errorId}` : helpId}
+      aria-invalid={error ? true : undefined}
+      autoCapitalize="none"
+      autoComplete="off"
+      className={variant === 'card' ? INPUT_CARD : INPUT_STACKED}
+      dir="ltr"
+      id={id}
+      maxLength={LISTING_ADDRESS_MAX}
+      readOnly={busy}
+      spellCheck={false}
+      type="text"
+      value={value}
+      onChange={(e) => {
+        setValue(e.target.value);
+        setError(null);
+      }}
+    />
+  );
+
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-gray-700" htmlFor={id}>
-        {t('listingAddress.label')}
-      </label>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <span className="text-xs text-gray-500 sm:text-sm" dir="ltr">
-          {prefix}
-        </span>
-        <input
-          ref={inputRef}
-          aria-describedby={error ? `${helpId} ${errorId}` : helpId}
-          aria-invalid={error ? true : undefined}
-          autoCapitalize="none"
-          autoComplete="off"
-          className="w-full min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-          dir="ltr"
-          id={id}
-          maxLength={100}
-          readOnly={busy}
-          spellCheck={false}
-          type="text"
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setError(null);
-          }}
-        />
+      {variant === 'stacked' && (
+        <label className={LABEL_STACKED} htmlFor={id}>
+          {t('listingAddress.label')}
+        </label>
+      )}
+      {/* Phone: input, help, button. From sm: input and button on one row, help under the input. */}
+      <div className="grid gap-x-2 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]">
+        {variant === 'card' ? (
+          <div className="flex h-[54px] flex-col justify-center gap-1 rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm focus-within:border-primary has-[[aria-invalid=true]]:border-danger-dark has-[:read-only]:bg-gray-50">
+            <label className={LABEL_CARD} htmlFor={id}>
+              {t('listingAddress.label')}
+            </label>
+            <div className="flex items-baseline gap-0.5" dir="ltr">
+              <span className="text-[15px] leading-[18px] text-[#999999]">{prefix}</span>
+              {input}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+            <span className="text-xs text-gray-500 sm:text-sm" dir="ltr">
+              {prefix}
+            </span>
+            {input}
+          </div>
+        )}
+        <p className="text-xs text-gray-500" id={helpId}>
+          {t('listingAddress.help')}
+        </p>
         <Button
           ref={triggerRef}
-          className="w-full shrink-0 sm:w-auto"
+          aria-busy={busy || undefined}
+          className={`mt-1 w-full sm:col-start-2 sm:row-start-1 sm:mt-0 sm:w-auto ${
+            variant === 'card' ? 'h-[54px] rounded-2xl' : ''
+          }`}
           disabled={busy || unchanged}
           size="md"
           type="button"
@@ -153,11 +190,8 @@ export function ListingAddressField({
           {t('listingAddress.change')}
         </Button>
       </div>
-      <p className="mt-1 text-xs text-gray-500" id={helpId}>
-        {t('listingAddress.help')}
-      </p>
       {error && (
-        <p className="mt-1 text-sm text-red-600" id={errorId} role="alert">
+        <p className="mt-1 text-sm text-danger-dark" id={errorId} role="alert">
           {error}
         </p>
       )}
@@ -182,12 +216,16 @@ export function ListingAddressField({
             {t('listingAddress.confirmTitle')}
           </h2>
           <p className="text-sm text-gray-700">
-            {t('listingAddress.confirmBody', {
-              next: `${prefix}${next}`,
-              current: `${prefix}${current}`,
-            })}
+            {withPaths(
+              t('listingAddress.confirmBody', { next: SLOT_NEXT, current: SLOT_CURRENT }),
+              {
+                [SLOT_NEXT]: `${prefix}${next}`,
+                [SLOT_CURRENT]: `${prefix}${current}`,
+              },
+            )}
           </p>
-          <div className="mt-4 flex gap-2">
+          {/* Phone: stacked, confirm on top; from sm side by side. */}
+          <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
             <Button fullWidth size="md" type="button" variant="cancel" onClick={closeDialog}>
               {t('common.cancel')}
             </Button>
@@ -198,5 +236,36 @@ export function ListingAddressField({
         </div>
       </Modal>
     </div>
+  );
+}
+
+const LABEL_STACKED = 'mb-1 block text-sm font-medium text-gray-700';
+const LABEL_CARD = 'text-xs font-normal leading-[15px] text-[#999999]';
+const INPUT_STACKED =
+  'h-10 w-full min-w-0 flex-1 rounded-lg border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary read-only:bg-gray-50 read-only:text-gray-500 aria-[invalid=true]:border-danger-dark';
+const INPUT_CARD =
+  'min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727] outline-none read-only:text-gray-500 focus:outline-none focus:ring-0';
+
+// Placeholders for the two paths in the confirm text, swapped for isolated LTR runs after translation.
+const SLOT_NEXT = '\uE000next\uE000';
+const SLOT_CURRENT = '\uE000current\uE000';
+
+/**
+ * Renders translated text with each path as its own left-to-right isolate (<bdi>), so Arabic, Urdu and Pashto
+ * sentences don't reorder the slashes and hyphens. Short paths never break; a very long one may break anywhere.
+ */
+function withPaths(text: string, paths: Record<string, string>) {
+  return text.split(/(\uE000\w+\uE000)/).map((part, i) =>
+    part in paths ? (
+      <bdi
+        key={i}
+        className={paths[part].length <= 40 ? 'whitespace-nowrap' : 'break-all'}
+        dir="ltr"
+      >
+        {paths[part]}
+      </bdi>
+    ) : (
+      part
+    ),
   );
 }
