@@ -100,7 +100,6 @@ export const tr = {
         '<span class="text-primary">Müslümanlar</span><br class="block sm:hidden" /> için <span class="text-primary">Müslümanlar</span> tarafından',
       subtitle: 'Helal, şeffaf ve bereketli bir platform – sen ve ümmetin için.',
       getStarted: 'Ümmetini Keşfet',
-      signup: 'Kayıt ol',
       learnMore: 'Daha Fazla Bilgi',
     },
     bismillah: {
@@ -132,7 +131,6 @@ export const tr = {
     subtitle: 'Ummah Flow Müslüman sağlayıcıları görünür kılar – adil ve topluluk odaklı.',
     continue: 'Devam Et',
     discoverProviders: 'Müslüman Sağlayıcıları Keşfet',
-    signup: 'Kayıt ol',
     footer: 'Erken Erişim · Birlikte İnşa Edildi',
   },
   language: {

@@ -100,7 +100,6 @@ export const ps = {
         '<span class="text-primary">مسلمانانو</span><br class="block sm:hidden" /> له خوا <span class="text-primary">مسلمانانو</span> لپاره',
       subtitle: 'یوه پلیټ فارم: حلال، روښانه او د برکت سره – تاسو او ستاسو امت لپاره.',
       getStarted: 'خپل امت ومومئ',
-      signup: 'نوم لیکنه وکړئ',
       learnMore: 'نور زده کړئ',
     },
     bismillah: {
@@ -132,7 +131,6 @@ export const ps = {
     subtitle: 'امت فلو د مسلمان وړاندې کوونکي لیدل کوي – عادلانه او د ټولنې لخوا چلول شوي.',
     continue: 'دوام ورکړئ',
     discoverProviders: 'د مسلمان وړاندې کوونکي ومومئ',
-    signup: 'نوم لیکنه وکړئ',
     footer: 'لومړنی لاسرسی · یوځای جوړ شوی',
   },
   language: {

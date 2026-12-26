@@ -102,7 +102,6 @@ export const ur = {
         '<span class="text-primary">مسلمانوں</span><br class="block sm:hidden" /> کی طرف سے <span class="text-primary">مسلمانوں</span> کے لیے',
       subtitle: 'ایک پلیٹ فارم: حلال، شفاف اور برکت کے ساتھ – آپ اور آپ کی امت کے لیے۔',
       getStarted: 'اپنی امت دریافت کریں',
-      signup: 'سائن اپ کریں',
       learnMore: 'مزید جانیں',
     },
     bismillah: {
@@ -134,7 +133,6 @@ export const ur = {
     subtitle: 'امت فلو مسلم فراہم کنندگان کو قابل دید بناتا ہے – منصفانہ اور کمیونٹی سے چلنے والا۔',
     continue: 'جاری رکھیں',
     discoverProviders: 'مسلم فراہم کنندگان دریافت کریں',
-    signup: 'سائن اپ کریں',
     footer: 'ابتدائی رسائی · مل کر بنایا',
   },
   language: {

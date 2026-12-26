@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /**
- * #1238 review: the /signup link on the splash must not mark the splash as seen.
+ * #1238 review: the main CTA marks the splash as seen.
+ * #1265 removed the /signup link and its keep-splash exception.
  * Goes through MobileSplashScreen, where the dismiss handler lives.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -57,13 +58,5 @@ describe('splash dismissal', () => {
     expect(screen.getByTestId('splash-visible')).toHaveTextContent('true');
     fireEvent.click(screen.getByRole('button', { name: /Discover Muslim Providers/i }));
     expect(screen.getByTestId('splash-visible')).toHaveTextContent('false');
-  });
-
-  it('keeps the splash unseen when the /signup link is tapped', () => {
-    renderSplash();
-    expect(screen.getByTestId('splash-visible')).toHaveTextContent('true');
-    const link = document.querySelector('a[href="/signup"]') as HTMLAnchorElement;
-    fireEvent.click(link);
-    expect(screen.getByTestId('splash-visible')).toHaveTextContent('true');
   });
 });
