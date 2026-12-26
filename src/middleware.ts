@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getFeatureFlag } from '@/config/feature-flags';
 import { shouldRedirectToWaitlist } from '@/lib/middleware-utils';
-import { shouldServeNotFound } from '@/lib/route-guard';
+import { routeListing, shouldServeFoodNotFound } from '@/lib/route-guard';
 import { getTrustedClientIp } from '@/lib/security/clientIp';
 
 // Simple in-memory rate limiting store (for production, use Redis or similar)
@@ -176,30 +176,24 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // Issue 533 — unknown /food/[city], /food/[city]/[category] and /p/[id]
-  // segments must answer with a real 404 status, not 200 with a 404 body.
+  // Issue 533: unknown /food/<city>, /food/<city>/<category> and listing pages must answer with a real 404
+  // status, not 200 with a 404 body. The page's notFound() runs after the shell (and its status line) has been
+  // flushed under the loading.tsx boundaries, so the status is pinned here, before any byte is written; the
+  // rewrite to the same URL keeps the render identical. This runs after rate limiting so the lookups stay metered.
   //
-  // The page components still call notFound() (that is what renders the
-  // not-found UI), but by the time they run the shell has already been
-  // flushed and the status line is on the wire: these routes are dynamically
-  // rendered and sit under the root app/loading.tsx plus segment loading.tsx
-  // boundaries, so Next cannot revise the status.
-  //
-  // Rewriting to the same URL keeps the render identical while pinning the
-  // status to 404. This runs AFTER rate limiting so the /p lookup (one
-  // PostgREST roundtrip, uncached) stays metered.
-  //
-  // Issue 547 — /p/<uuid> is the one route whose 404 depends on who asks:
-  // the provider SELECT policy (via provider_is_visible) lets a creator or
-  // admin see non-approved rows, while everyone else gets a 404
-  // indistinguishable from a nonexistent id. The caller's `sb-access-token`
-  // — the custom cookie this app's auth actually writes — is forwarded on
-  // every route; the guard itself decides where it matters. It only ever
-  // reaches PostgREST as the bearer on the provider_route_visibility RPC,
-  // which fires solely for UUID-shaped /p paths after the anon select
-  // missed: every other route's answer is caller-independent, and /p/<junk>
-  // 404s without a lookup, so the token can change nothing there.
-  const notFound = await shouldServeNotFound(pathname, accessToken);
+  // #1277: listing pages (/p, /providers, /community-services + address or ID) are decided by routeListing:
+  // serve, a 308 to the current address (one hop, query kept), or 404. Junk 404s with no lookup. The caller's
+  // sb-access-token only reaches the #547 caller-aware check for an ID that is not publicly visible.
+  const listing = await routeListing(pathname, accessToken);
+  if (listing?.kind === 'redirect') {
+    const target = new URL(listing.location, req.url);
+    target.search = req.nextUrl.search;
+    const res = NextResponse.redirect(target, 308);
+    // Short, so a browser forgets it: a listing hidden later must not keep redirecting its owner to a 404.
+    res.headers.set('Cache-Control', 'max-age=3600');
+    return res;
+  }
+  const notFound = listing ? listing.kind === 'notFound' : await shouldServeFoodNotFound(pathname);
   if (notFound) {
     return NextResponse.rewrite(req.nextUrl, { status: 404 });
   }

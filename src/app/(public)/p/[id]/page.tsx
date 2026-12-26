@@ -9,7 +9,8 @@ import { ProviderDetailPageClient } from './ProviderDetailPageClient';
 import { ProviderScreeningPanelSkeleton } from '@/features/admin/components/ProviderScreeningPanel';
 import { ProviderScreeningSection } from '@/features/admin/components/ProviderScreeningSection';
 import { canViewScreenings } from '@/features/admin/services/provider-screenings.server';
-import { generateProviderCanonicalUrl } from '@/utils/canonicalUrl';
+import { listingPath, resolveListingId } from '@/lib/listing-address';
+import { ListingJsonLd } from '@/features/providers/components/ListingJsonLd';
 import { getFirstImageUrl, isAllowedImageUrl, PLACEHOLDER_IMAGE } from '@/utils/imageUtils';
 
 // Issue 533 — /p/<id> used to render a not-found page under HTTP 200 with
@@ -26,23 +27,36 @@ import { getFirstImageUrl, isAllowedImageUrl, PLACEHOLDER_IMAGE } from '@/utils/
 // notFound() — indistinguishable from a nonexistent id.
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://ummahflow.com';
 
+// #1277 — the segment is an address or an ID (the middleware already redirected stale ones).
+const getProviderId = cache(async (key: string) =>
+  resolveListingId(await createSupabaseCallerClient(), key),
+);
+
 const getProvider = cache(async (id: string) =>
   getProviderById(id, await createSupabaseCallerClient()),
 );
+
+/** Canonical, og:url and JSON-LD: the readable address, the ID only while there is none. */
+function canonicalFor(
+  provider: { listing_address?: string | null; listing_type?: string | null },
+  id: string,
+): string {
+  return `${siteUrl.replace(/\/+$/, '')}${listingPath(provider.listing_type, provider.listing_address ?? id)}`;
+}
 
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
-  const { id } = await params;
-  const provider = await getProvider(id);
+  const id = await getProviderId((await params).id);
+  const provider = id ? await getProvider(id) : null;
 
   // Unknown provider: the page 404s, so don't advertise an indexable route.
   // Without this the root metadata's `index, follow` ships on a not-found body.
   // Non-approved rows render only for the creator/owner/admin (#547) and
   // must stay out of the index for exactly the same reason.
-  if (!provider) {
+  if (!id || !provider) {
     return {
       title: { absolute: 'Provider not found | Ummah Flow' },
       robots: { index: false, follow: false },
@@ -56,7 +70,7 @@ export async function generateMetadata({
     };
   }
 
-  const canonical = generateProviderCanonicalUrl(id, siteUrl);
+  const canonical = canonicalFor(provider, id);
   const title = `${provider.provider_name}${provider.address_city ? ` in ${provider.address_city}` : ''}`;
   const description = provider.description || `${provider.provider_name} on Ummah Flow`;
   const imageUrl = getFirstImageUrl(provider.provider_images);
@@ -88,7 +102,8 @@ export async function generateMetadata({
  * - Parallel data fetching for better performance
  */
 export default async function ProviderDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+  const id = await getProviderId((await params).id);
+  if (!id) notFound();
 
   // Fetch provider and community services in parallel for better performance
   // This eliminates the client-side waterfall and improves Time to Interactive
@@ -105,7 +120,7 @@ export default async function ProviderDetailPage({ params }: { params: Promise<{
   // non-admins (creators, owners) never see a skeleton for a panel they can't get.
   const showScreening = provider.review_status === 'pending' && (await canViewScreenings());
 
-  return (
+  const page = (
     <ProviderDetailPageClient
       key={id}
       initialCommunityServices={communityServices}
@@ -119,5 +134,13 @@ export default async function ProviderDetailPage({ params }: { params: Promise<{
         ) : undefined
       }
     />
+  );
+  if (provider.review_status !== 'approved') return page;
+
+  return (
+    <>
+      <ListingJsonLd name={provider.provider_name} url={canonicalFor(provider, id)} />
+      {page}
+    </>
   );
 }

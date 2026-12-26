@@ -37,6 +37,8 @@ interface ProviderEditFormProps {
   hideSocialInitiatives?: boolean;
   /** ADR 0003: unreviewed halal candidates exist, so the derived tier isn't trustworthy yet. */
   hasPendingHalalCandidates?: boolean;
+  /** Rendered as the last section of the fields column, so it follows the form's own spacing (#1277). */
+  afterFields?: React.ReactNode;
 }
 
 /** Exported form data shape so external save handlers can type their inputs. */
@@ -131,6 +133,7 @@ export function ProviderEditForm({
   cancelUrl,
   hideSocialInitiatives = false,
   hasPendingHalalCandidates = false,
+  afterFields,
 }: ProviderEditFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const websiteInputRef = useRef<HTMLInputElement>(null);
@@ -1323,6 +1326,7 @@ export function ProviderEditForm({
             </div>
           )}
         </div>
+        {afterFields}
       </div>
 
       {cancelUrl ? (

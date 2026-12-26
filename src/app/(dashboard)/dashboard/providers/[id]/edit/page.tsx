@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { HeaderSpacer } from '@/components/layout/HeaderSpacer';
 import { Button } from '@/components/ui/Button';
 import { DeleteProviderModal } from '@/features/admin/components/DeleteProviderModal';
+import { ListingAddressField } from '@/features/admin/components/ListingAddressField';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
 import type { Provider } from '@/services/providers';
@@ -28,6 +29,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
   const { t } = useLanguage();
   const [provider, setProvider] = useState<Provider | null>(null);
   const [hasPendingHalal, setHasPendingHalal] = useState(false);
+  const [canEditListingAddress, setCanEditListingAddress] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; isLoading: boolean }>({
@@ -86,6 +88,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         const data = await response.json();
         setProvider(data.data || data);
         setHasPendingHalal(data.hasPendingHalalCandidates === true);
+        setCanEditListingAddress(data.canEditListingAddress === true);
       } catch {
         setError('Failed to load provider');
       } finally {
@@ -363,7 +366,19 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
 
       <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height)+16px)]">
         <div className="w-full sm:mx-auto sm:max-w-2xl">
+          {/* afterFields: admins only; for anyone else nothing at all is rendered (#1277). */}
           <ProviderEditForm
+            afterFields={
+              canEditListingAddress ? (
+                <ListingAddressField
+                  canEdit
+                  listingAddress={provider.listing_address}
+                  listingType={provider.listing_type}
+                  providerId={providerId}
+                  variant="card"
+                />
+              ) : undefined
+            }
             cancelUrl={`/p/${providerId}`}
             enableLocalStorage={true}
             hasPendingHalalCandidates={hasPendingHalal}

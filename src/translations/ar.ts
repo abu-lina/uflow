@@ -1,4 +1,24 @@
 export const ar = {
+  communityServicePage: {
+    notFoundTitle: 'لم يتم العثور على الخدمة المجتمعية | Ummah Flow',
+    titleInCity: '{{name}} في {{city}}',
+    descriptionFallback: '{{name}} على Ummah Flow',
+  },
+  listingAddress: {
+    label: 'عنوان الويب',
+    help: 'أحرف لاتينية صغيرة وأرقام وشرطات. يبقى العنوان القديم صالحًا.',
+    change: 'تغيير العنوان',
+    openPage: 'فتح الصفحة',
+    noAddress: 'يحصل على عنوان ويب عند الموافقة.',
+    confirmTitle: 'تغيير العنوان',
+    confirmBody:
+      'هل تريد تغيير العنوان إلى {{next}}؟ سيبقى العنوان القديم {{current}} صالحًا ويعيد التوجيه إلى هنا. لا يمكنك الرجوع إلى {{current}} لاحقًا.',
+    success: 'تم تغيير العنوان',
+    errorTaken: 'هذا العنوان مستخدم أو استُخدم من قبل. اختر عنوانًا آخر.',
+    errorFormat: 'استخدم أحرفًا لاتينية صغيرة وأرقامًا وشرطات فقط (100 حرف كحد أقصى).',
+    errorForbidden: 'يمكن للمشرفين فقط تغيير العنوان.',
+    errorGeneric: 'تعذّر حفظ العنوان. حاول مرة أخرى.',
+  },
   common: {
     imageTooLargeOrType:
       'لم تتم إضافة بعض الصور. استخدم ملفات JPG أو PNG أو WebP بحجم أقصاه 5 ميغابايت.',

@@ -20,6 +20,20 @@ vi.mock(
   }),
 );
 
+// React 18.3's runtime has no `cache` (Next's server build does); same stand-in as the /p/[id] page test.
+vi.mock('react', async (orig) => ({
+  ...(await orig<typeof import('react')>()),
+  cache: <T,>(fn: T) => fn,
+}));
+
+// #1277: the page resolves its segment (address or ID) first; here every key resolves to itself.
+vi.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: () => ({
+    rpc: (_name: string, args: { p_key: string }) =>
+      Promise.resolve({ data: [{ provider_id: args.p_key }], error: null }),
+  }),
+}));
+
 vi.mock('@/components/community-services/ImagePreloader', () => ({
   ImagePreloader: () => null,
 }));

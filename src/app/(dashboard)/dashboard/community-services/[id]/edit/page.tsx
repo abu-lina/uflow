@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { PageHeader } from '@/components/layout/PageHeader';
+import { ListingAddressField } from '@/features/admin/components/ListingAddressField';
 import { useLanguage } from '@/providers/LanguageProvider';
 import type { CommunityService } from '@/services/communityServices';
 
@@ -25,6 +26,7 @@ export default function AdminCommunityServiceEditPage({
   const [saving, setSaving] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [canEditListingAddress, setCanEditListingAddress] = useState(false);
   const [rejectFeedback, setRejectFeedback] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
 
@@ -57,6 +59,7 @@ export default function AdminCommunityServiceEditPage({
         const data = await response.json();
         const cs = data.data || data;
         setCommunityService(cs);
+        setCanEditListingAddress(data.canEditListingAddress === true);
 
         // Populate form
         setName(cs.community_service_name || '');
@@ -229,7 +232,7 @@ export default function AdminCommunityServiceEditPage({
   return (
     <div className="h-screen-fix flex flex-col">
       <PageHeader title={t('editProvider.title')} variant="back-and-title" onBack={handleBack} />
-      <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-24 pt-[calc(env(safe-area-inset-top)+24px+40px)]">
+      <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-24 pt-[calc(env(safe-area-inset-top)+24px+40px)] md:pt-[calc(var(--desktop-header-height)+16px)]">
         <div className="mx-auto w-full max-w-lg space-y-6">
           {/* Status badge */}
           <div className="flex items-center gap-2">
@@ -360,6 +363,18 @@ export default function AdminCommunityServiceEditPage({
               />
             </div>
           </fieldset>
+
+          {/* Its own section, outside the form: the main Save does not save the address (admins only). */}
+          {canEditListingAddress && (
+            <section className="border-t border-gray-200 pt-6">
+              <ListingAddressField
+                canEdit
+                listingAddress={communityService.listing_address}
+                listingType="ummah"
+                providerId={communityServiceId}
+              />
+            </section>
+          )}
         </div>
       </main>
 

@@ -373,11 +373,7 @@ const nextConfig = {
         destination: '/food',
         permanent: true,
       },
-      {
-        source: '/providers/:id',
-        destination: '/p/:id',
-        permanent: true,
-      },
+      // /providers/:id is redirected by the middleware (#1277): straight to the readable address, one hop.
     ];
   },
 };

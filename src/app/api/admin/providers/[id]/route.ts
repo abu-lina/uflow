@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isAdminOrModerator } from '@/lib/auth/roles';
+import { isAdmin, isAdminOrModerator } from '@/lib/auth/roles';
 import { logAdminAction, getClientIp, getUserAgent } from '@/lib/audit/adminAudit';
 import { logger, getRequestMetadata } from '@/lib/logging/structuredLogger';
 import { hasPendingHalalCandidates } from '@/services/admin/pendingHalalCandidates';
@@ -50,6 +50,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json({
       data: provider,
       hasPendingHalalCandidates: await hasPendingHalalCandidates(providerId),
+      // #1277: only admins change the readable address; the edit page shows the field from this, not client state.
+      canEditListingAddress: await isAdmin(user.id),
     });
   } catch (error) {
     logger.error(

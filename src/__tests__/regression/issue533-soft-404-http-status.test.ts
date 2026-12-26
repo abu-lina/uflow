@@ -371,7 +371,8 @@ describe('issue 533 — route guard', () => {
 
     it('responds 404 for an unknown city slug', async () => {
       vi.doMock('@/lib/route-guard', () => ({
-        shouldServeNotFound: vi.fn(async () => true),
+        routeListing: vi.fn(async () => null),
+        shouldServeFoodNotFound: vi.fn(async () => true),
       }));
       const res = await runMiddleware('/food/notarealcity');
       expect(res?.status).toBe(404);
@@ -379,7 +380,8 @@ describe('issue 533 — route guard', () => {
 
     it('responds 404 for an unknown category slug', async () => {
       vi.doMock('@/lib/route-guard', () => ({
-        shouldServeNotFound: vi.fn(async () => true),
+        routeListing: vi.fn(async () => null),
+        shouldServeFoodNotFound: vi.fn(async () => true),
       }));
       const res = await runMiddleware('/food/berlin/nope');
       expect(res?.status).toBe(404);
@@ -387,7 +389,8 @@ describe('issue 533 — route guard', () => {
 
     it('responds 404 for an unknown provider id', async () => {
       vi.doMock('@/lib/route-guard', () => ({
-        shouldServeNotFound: vi.fn(async () => true),
+        routeListing: vi.fn(async () => ({ kind: 'notFound' })),
+        shouldServeFoodNotFound: vi.fn(async () => false),
       }));
       const res = await runMiddleware('/p/00000000-0000-0000-0000-000000000000');
       expect(res?.status).toBe(404);
@@ -395,7 +398,8 @@ describe('issue 533 — route guard', () => {
 
     it('does not touch the status for a valid food route', async () => {
       vi.doMock('@/lib/route-guard', () => ({
-        shouldServeNotFound: vi.fn(async () => false),
+        routeListing: vi.fn(async () => null),
+        shouldServeFoodNotFound: vi.fn(async () => false),
       }));
       const res = await runMiddleware('/food/berlin');
       expect(res?.status).toBe(200);
@@ -403,7 +407,8 @@ describe('issue 533 — route guard', () => {
 
     it('does not touch the status for a valid provider route', async () => {
       vi.doMock('@/lib/route-guard', () => ({
-        shouldServeNotFound: vi.fn(async () => false),
+        routeListing: vi.fn(async () => ({ kind: 'serve' })),
+        shouldServeFoodNotFound: vi.fn(async () => false),
       }));
       const res = await runMiddleware('/p/11111111-2222-3333-4444-555555555555');
       expect(res?.status).toBe(200);
@@ -414,8 +419,12 @@ describe('issue 533 — route guard', () => {
       // the guard re-validates UUID-ness itself, so the token is passed
       // unconditionally and only ever reaches PostgREST on the
       // provider_route_visibility RPC for UUID-shaped /p paths.
-      const guard = vi.fn(async () => false);
-      vi.doMock('@/lib/route-guard', () => ({ shouldServeNotFound: guard }));
+      // #1277: the listing guard (routeListing) owns /p now.
+      const guard = vi.fn(async () => ({ kind: 'serve' as const }));
+      vi.doMock('@/lib/route-guard', () => ({
+        routeListing: guard,
+        shouldServeFoodNotFound: vi.fn(async () => false),
+      }));
       const { middleware } = await import('@/middleware');
       const { NextRequest } = await import('next/server');
       const req = new NextRequest(new URL('http://localhost:3000/p/abc'), {

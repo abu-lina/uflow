@@ -1,4 +1,24 @@
 export const ps = {
+  communityServicePage: {
+    notFoundTitle: 'ټولنیز خدمت ونه موندل شو | Ummah Flow',
+    titleInCity: 'په {{city}} کې {{name}}',
+    descriptionFallback: 'په Ummah Flow کې {{name}}',
+  },
+  listingAddress: {
+    label: 'ویب پته',
+    help: 'کوچني لاتیني توري، شمېرې او هایفن. زوړ پته به کار کوي.',
+    change: 'پته بدله کړئ',
+    openPage: 'پاڼه پرانیزئ',
+    noAddress: 'د تصویب وروسته ویب پته ترلاسه کوي.',
+    confirmTitle: 'پته بدله کړئ',
+    confirmBody:
+      'ایا پته {{next}} ته بدله شي؟ زوړ پته {{current}} به کار کوي او دلته به یې ولېږدوي. وروسته نشئ کولی {{current}} ته بېرته ولاړ شئ.',
+    success: 'پته بدله شوه',
+    errorTaken: 'دا پته کارېږي یا مخکې کارول شوې. بله وټاکئ.',
+    errorFormat: 'یوازې کوچني لاتیني توري، شمېرې او هایفن وکاروئ (تر 100 پورې).',
+    errorForbidden: 'یوازې اډمینان پته بدلولی شي.',
+    errorGeneric: 'پته خوندي نشوه. بیا هڅه وکړئ.',
+  },
   common: {
     imageTooLargeOrType:
       'ځینې انځورونه ور زیات نه شول. د ۵ MB پورې JPG، PNG یا WebP فایلونه وکاروئ.',

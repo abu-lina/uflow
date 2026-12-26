@@ -1,4 +1,24 @@
 export const en = {
+  communityServicePage: {
+    notFoundTitle: 'Community service not found | Ummah Flow',
+    titleInCity: '{{name}} in {{city}}',
+    descriptionFallback: '{{name}} on Ummah Flow',
+  },
+  listingAddress: {
+    label: 'Web address',
+    help: 'Lowercase letters, numbers and hyphens. The old address keeps working.',
+    change: 'Change address',
+    openPage: 'Open page',
+    noAddress: 'Gets a web address when approved.',
+    confirmTitle: 'Change address',
+    confirmBody:
+      "Change the address to {{next}}? The old address {{current}} will keep working and redirect here. You can't switch back to {{current}} later.",
+    success: 'Address changed',
+    errorTaken: 'This address is in use or was used before. Choose another.',
+    errorFormat: 'Use only lowercase letters, numbers and hyphens (max 100).',
+    errorForbidden: 'Only admins can change the address.',
+    errorGeneric: "Couldn't save the address. Try again.",
+  },
   common: {
     imageTooLargeOrType: 'Some images were not added. Use JPG, PNG or WebP files of up to 5 MB.',
     greeting: 'As-Salamu-Aleikum',
