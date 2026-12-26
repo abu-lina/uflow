@@ -1,7 +1,7 @@
 -- #1276: readable listing addresses (part 1 of #921). LOCAL DB ONLY, always rolls back.
 -- Re-applies migration 175 and runs the backfill inside the transaction.
 --   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-listing-address-1276.sql
--- Concurrent approvals need two sessions: scripts/db/test-listing-address-race-1276.sh.
+-- Concurrent approvals need two sessions: scripts/db/race-listing-address-1276.sh.
 \set ON_ERROR_STOP on
 
 -- Refuse anything but the local stack (same check as the 1072 test).

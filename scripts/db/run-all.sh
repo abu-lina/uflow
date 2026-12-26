@@ -18,7 +18,6 @@ cd "$(dirname "$0")"
 for f in test-*; do
   case "$f" in
     *.sql) ;;
-    test-listing-address-race-1276.sh) ;;  # run below, after the SQL tests
     test-backfill-987.sh | test-editor-987.sh)
       echo "skip $f: one-off commit-and-restore script, needs 6+ approved food providers" ;;
     test-auth-context.sh | test-direct-insert-with-debug.sh | test-direct-postgrest.sh | test-policy-condition.sh | \
@@ -47,9 +46,10 @@ fi
 echo "  ${allow//$'\n'/$'\n'  }"
 
 for f in test-*.sql; do run "$f"; done
-echo "run test-listing-address-race-1276.sh"
-if ! DB_URL="$DB_URL" bash test-listing-address-race-1276.sh; then
-  echo "FAIL test-listing-address-race-1276.sh" >&2
+# Two-session test (not test-*: that glob is for single-file tests and named skips).
+echo "run race-listing-address-1276.sh"
+if ! DB_URL="$DB_URL" bash race-listing-address-1276.sh; then
+  echo "FAIL race-listing-address-1276.sh" >&2
   exit 1
 fi
 echo "db tests: all passed"

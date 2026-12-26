@@ -20,7 +20,7 @@ if [[ "$(q -c "SELECT to_regclass('public.listing_address_history') IS NULL")" =
     echo "FAIL #1276 race: migration 175 missing in CI" >&2
     exit 1
   fi
-  echo "skip test-listing-address-race-1276.sh: migration 175 not applied on this DB"
+  echo "skip race-listing-address-1276.sh: migration 175 not applied on this DB"
   exit 0
 fi
 
