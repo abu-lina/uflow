@@ -177,7 +177,8 @@ export function ListingAddressField({
             variant === 'card' ? 'h-[54px] rounded-2xl' : ''
           }`}
           disabled={busy || unchanged}
-          size="md"
+          // 'md' pins 40px (!important), the stacked input's height; the card needs the card's 54px.
+          size={variant === 'card' ? 'default' : 'md'}
           type="button"
           onClick={requestChange}
         >
