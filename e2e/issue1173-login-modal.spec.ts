@@ -14,6 +14,8 @@ const DESKTOP = { width: 1280, height: 800 };
 
 let admin: SupabaseClient | undefined;
 let providerId: string | undefined;
+// #1277: /p/<id> redirects to the readable address, so "back where I was" is that address.
+let providerPath = '';
 
 // This spec writes a provider row with the service role key: allow only a local Supabase.
 function assertLocalSupabase(apiUrl: string): void {
@@ -45,6 +47,14 @@ test.beforeAll(async () => {
     .single();
   if (error) throw error;
   providerId = data.provider_id;
+  // Migration 175 sets the address after the insert, so RETURNING cannot show it; read it back.
+  const { data: row, error: readError } = await admin
+    .from('providers')
+    .select('listing_address')
+    .eq('provider_id', providerId)
+    .single();
+  if (readError) throw readError;
+  providerPath = `/p/${row.listing_address}`;
 });
 
 test.afterAll(async () => {
@@ -109,7 +119,7 @@ for (const size of PHONES) {
   }) => {
     await openProvider(page, size);
     const dialog = await openLoginFromConfirmControl(page);
-    expect(page.url()).toContain(`/p/${providerId}`);
+    expect(new URL(page.url()).pathname).toBe(providerPath);
 
     const card = await box(dialog.getByTestId('auth-dialog-card'));
     expect(card.x).toBe(0);
@@ -133,7 +143,7 @@ test('when I log in on a phone, I come back to where I was, signed in', async ({
   await logInThroughModal(dialog);
 
   await expect(dialog).toBeHidden({ timeout: 15_000 });
-  expect(page.url()).toContain(`/p/${providerId}`);
+  expect(new URL(page.url()).pathname).toBe(providerPath);
   // Signed in: the confirm dialog for the same item opens by itself.
   await expect(
     page.getByRole('dialog').getByRole('button', { name: /^(confirm|bestätigen)$/i }),
@@ -202,7 +212,7 @@ test('when I log in on desktop, I come back to where I was, signed in', async ({
   const dialog = await openLoginFromConfirmControl(page);
   await logInThroughModal(dialog);
   await expect(dialog).toBeHidden({ timeout: 15_000 });
-  expect(page.url()).toContain(`/p/${providerId}`);
+  expect(new URL(page.url()).pathname).toBe(providerPath);
   await expect(
     page.getByRole('dialog').getByRole('button', { name: /^(confirm|bestätigen)$/i }),
   ).toBeVisible({
@@ -276,11 +286,11 @@ for (const size of [DESKTOP, PHONES[1]]) {
     await pressSave(page);
     const dialog = loginDialog(page);
     await expect(dialog).toBeVisible({ timeout: 15_000 });
-    expect(page.url()).toContain(`/p/${providerId}`);
+    expect(new URL(page.url()).pathname).toBe(providerPath);
 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    expect(page.url()).toContain(`/p/${providerId}`);
+    expect(new URL(page.url()).pathname).toBe(providerPath);
     await expect(page.getByText(NAME).filter({ visible: true }).first()).toBeVisible();
   });
 }

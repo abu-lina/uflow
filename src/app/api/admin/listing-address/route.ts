@@ -13,8 +13,12 @@ const bodySchema = z.object({
   listingAddress: z.string(),
 });
 
-/** Postgres refusals from migration 175, passed to the dashboard field as `code`. */
-const DB_REFUSALS: Record<string, number> = { '23505': 409, '23514': 400, '42501': 403 };
+/** Postgres refusals from migration 175, passed to the dashboard field as `code` (fixed text, no DB detail). */
+const DB_REFUSALS: Record<string, [number, string]> = {
+  '23505': [409, 'This address is in use or was used before'],
+  '23514': [400, 'Use only lowercase letters, numbers and hyphens (max 100)'],
+  '42501': [403, 'Only admins can change the address'],
+};
 
 function refuse(status: number, error: string, code?: string) {
   return NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
@@ -52,8 +56,8 @@ export async function PATCH(request: Request) {
 
   if (error) {
     if (error.code === 'PGRST116') return refuse(404, 'Listing not found or has no address yet');
-    const status = DB_REFUSALS[error.code];
-    if (status) return refuse(status, error.message, error.code);
+    const refusal = DB_REFUSALS[error.code];
+    if (refusal) return refuse(refusal[0], refusal[1], error.code);
     return refuse(500, "Couldn't save the address");
   }
 

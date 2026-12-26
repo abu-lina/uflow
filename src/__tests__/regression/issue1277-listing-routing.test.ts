@@ -158,6 +158,8 @@ describe('#1277 listing routing', () => {
     `/p/${'a'.repeat(500)}`,
     '/p/%00',
     '/p/%E0%A4%A',
+    // Kelvin sign: String#toLowerCase folds it to 'k', so a naive shape check would let it reach the database.
+    '/p/antep-%E2%84%AAebab',
     '/community-services/x.json',
     '/providers/%00',
   ])('AC7: junk %s answers 404 without a database lookup', async (path) => {

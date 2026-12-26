@@ -58,10 +58,12 @@ async function submit(value: string) {
 }
 
 async function confirm() {
-  const dialog = screen.getByRole('alertdialog');
+  const dialog = screen.getByRole('dialog');
   await act(async () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Change address' }));
   });
+  // The house Modal unmounts after its 300 ms exit animation.
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 }
 
 describe('#1277 ListingAddressField', () => {
@@ -126,7 +128,7 @@ describe('#1277 ListingAddressField', () => {
     });
     setup();
     await submit('antep-stuttgart');
-    const dialog = screen.getByRole('alertdialog');
+    const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent(
       "Change the address to /p/antep-stuttgart? The old address /p/antep-sofrasi-stuttgart will keep working and redirect here. You can't switch back to /p/antep-sofrasi-stuttgart later.",
     );
@@ -152,7 +154,7 @@ describe('#1277 ListingAddressField', () => {
     setup();
     await submit('antep-stuttgart');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Change address' })).toHaveFocus();
   });

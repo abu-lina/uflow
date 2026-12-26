@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { isListingAddress, listingPath, listingPrefix } from '@/lib/listing-address';
 import { useAuth } from '@/providers/auth-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
@@ -40,17 +41,6 @@ export function ListingAddressField({
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!confirming) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setConfirming(false);
-      triggerRef.current?.focus();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [confirming]);
 
   if (role !== 'admin') return null;
 
@@ -175,45 +165,33 @@ export function ListingAddressField({
         {t('listingAddress.openPage')}
       </a>
 
-      {confirming && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
-          onClick={(e) => e.target === e.currentTarget && closeDialog()}
-        >
-          <div
-            aria-describedby={`${id}-confirm-body`}
-            aria-labelledby={`${id}-confirm-title`}
-            aria-modal="true"
-            className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
-            role="alertdialog"
-          >
-            <h2 className="mb-3 text-base font-semibold text-gray-900" id={`${id}-confirm-title`}>
-              {t('listingAddress.confirmTitle')}
-            </h2>
-            <p className="text-sm text-gray-700" id={`${id}-confirm-body`}>
-              {t('listingAddress.confirmBody', {
-                next: `${prefix}${next}`,
-                current: `${prefix}${current}`,
-              })}
-            </p>
-            <div className="mt-4 flex gap-2">
-              <Button
-                autoFocus
-                fullWidth
-                size="md"
-                type="button"
-                variant="cancel"
-                onClick={closeDialog}
-              >
-                {t('common.cancel')}
-              </Button>
-              <Button fullWidth size="md" type="button" onClick={save}>
-                {t('listingAddress.change')}
-              </Button>
-            </div>
+      {/* House modal: focus trap, scroll lock, Escape, focus back to the trigger on close. */}
+      <Modal
+        contentClassName="relative z-10 mx-4 w-full max-w-sm"
+        isOpen={confirming}
+        title={t('listingAddress.confirmTitle')}
+        onClose={closeDialog}
+      >
+        <div className="rounded-2xl bg-white p-6 shadow-xl">
+          <h2 aria-hidden="true" className="mb-3 text-base font-semibold text-gray-900">
+            {t('listingAddress.confirmTitle')}
+          </h2>
+          <p className="text-sm text-gray-700">
+            {t('listingAddress.confirmBody', {
+              next: `${prefix}${next}`,
+              current: `${prefix}${current}`,
+            })}
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Button fullWidth size="md" type="button" variant="cancel" onClick={closeDialog}>
+              {t('common.cancel')}
+            </Button>
+            <Button fullWidth size="md" type="button" onClick={save}>
+              {t('listingAddress.change')}
+            </Button>
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

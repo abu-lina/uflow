@@ -32,7 +32,7 @@
  * bundle.
  */
 
-import { isListingAddress, listingPath } from '@/lib/listing-address';
+import { isListingAddressKey, isUuid, listingPath } from '@/lib/listing-address';
 import { slugify } from '@/lib/slugify';
 
 /** How long a slug list stays cached in the middleware isolate. */
@@ -258,13 +258,8 @@ export function parseProviderRoute(pathname: string): ProviderRouteParams | null
   return null;
 }
 
-/** UUID shape for `/p/<id>`. Anything else 404s without a database round trip. */
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The single definition of "UUID-shaped provider id"; every consumer imports this. */
-export function isProviderUuid(value: string): boolean {
-  return UUID_RE.test(value);
-}
+/** UUID shape for `/p/<id>` (the one definition lives in listing-address); every consumer imports this. */
+export const isProviderUuid = isUuid;
 
 /**
  * Per-id existence check for `/p/[id]`, run as anon. Anon RLS on
@@ -480,7 +475,7 @@ export async function routeListing(
     return { kind: 'notFound' };
   }
   const isId = isProviderUuid(key);
-  if (!isId && !isListingAddress(key.toLowerCase())) return { kind: 'notFound' };
+  if (!isId && !isListingAddressKey(key)) return { kind: 'notFound' };
 
   const resolved = await resolveListing(key);
   if (resolved === null) {

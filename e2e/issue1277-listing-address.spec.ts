@@ -20,6 +20,7 @@ const MOD_EMAIL = `e2e-mod-1277-${RUN}@uflow.test`;
 const ADMIN_EMAIL = `e2e-admin-1277-${RUN}@uflow.test`;
 const PASSWORD = `e2e-${randomUUID()}`;
 const HIDDEN_NAME = `E2E Hidden Listing 1277 ${RUN}`;
+const REJECTED_NAME = `E2E Rejected Listing 1277 ${RUN}`;
 
 let env: SupabaseEnv;
 
@@ -54,6 +55,7 @@ test.describe('issue 1277 — readable listing addresses', () => {
   let approvedId: string;
   let approvedAddress: string;
   let hiddenId: string;
+  let rejectedAddress: string;
 
   async function createUser(email: string, role: 'moderator' | 'admin'): Promise<void> {
     const { data, error } = await admin.auth.admin.createUser({
@@ -119,6 +121,28 @@ test.describe('issue 1277 — readable listing addresses', () => {
     hiddenId = hidden.provider_id;
     providerIds.push(hiddenId);
 
+    // Approved (gets an address), then rejected: the realistic leak case for an address link.
+    const { data: rejected, error: rejectedError } = await admin
+      .from('providers')
+      .insert({
+        provider_name: REJECTED_NAME,
+        listing_type: 'food',
+        address_city: 'Berlin',
+        show_address: true,
+        review_status: 'approved',
+      })
+      .select('provider_id')
+      .single();
+    if (rejectedError) throw rejectedError;
+    providerIds.push(rejected.provider_id);
+    rejectedAddress = (await addressOf(rejected.provider_id)) ?? '';
+    expect(rejectedAddress, 'migration 175 assigned an address').toMatch(/^e2e-rejected-/);
+    const { error: rejectError } = await admin
+      .from('providers')
+      .update({ review_status: 'rejected' })
+      .eq('provider_id', rejected.provider_id);
+    if (rejectError) throw rejectError;
+
     await createUser(MOD_EMAIL, 'moderator');
     await createUser(ADMIN_EMAIL, 'admin');
   });
@@ -153,11 +177,15 @@ test.describe('issue 1277 — readable listing addresses', () => {
       `/p/${hiddenId}`,
       `/providers/${hiddenId}`,
       `/community-services/${hiddenId}`,
+      `/p/${rejectedAddress}`,
+      `/community-services/${rejectedAddress}`,
     ]) {
       const res = await noFollow(request, path);
       expect(res.status(), path).toBe(404);
       expect(res.headers().location, path).toBeUndefined();
-      expect(await res.text(), path).not.toContain(HIDDEN_NAME);
+      const body = await res.text();
+      expect(body, path).not.toContain(HIDDEN_NAME);
+      expect(body, path).not.toContain(REJECTED_NAME);
     }
   });
 
