@@ -7,17 +7,8 @@ const wf = readFileSync(
   'utf8',
 );
 
-describe('#860 nightly halal compliance schedule', () => {
-  it('A1: runs nightly at 02:00 UTC', () => {
-    expect(wf).toMatch(/^ {2}schedule:\n(?: {4}#.*\n)* {4}- cron: '0 2 \* \* \*'/m);
-  });
-
-  it('A2: nightly runs use --apply --limit 100 and never --force', () => {
-    expect(wf).toContain('github.event_name');
-    expect(wf).toContain('--apply --limit 100');
-    expect(wf).not.toMatch(/--apply --limit 100[^\n]*--force/);
-  });
-
+// The nightly and quarterly schedules were removed in #1253; manual runs stay.
+describe('#860 halal compliance workflow (manual only since #1253)', () => {
   it('A3: workflow_dispatch keeps mode, provider-id, limit and environment inputs', () => {
     expect(wf).toMatch(/^ {2}workflow_dispatch:/m);
     for (const input of ['mode', 'provider-id', 'limit', 'environment']) {
@@ -25,7 +16,7 @@ describe('#860 nightly halal compliance schedule', () => {
     }
   });
 
-  it('A3b: scheduled runs target production when no environment input exists', () => {
+  it('A3b: runs target production when no environment input exists', () => {
     expect(wf).toMatch(/environment: \$\{\{ inputs\.environment \|\| 'production' \}\}/);
   });
 
