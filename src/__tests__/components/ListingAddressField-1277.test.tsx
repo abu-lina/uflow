@@ -124,6 +124,34 @@ describe('#1277 ListingAddressField', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('an inline error scrolls itself into the middle of the view (never left under the sticky Save bar)', async () => {
+    const scrolled: { el: Element; opts: unknown }[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, opts?: unknown) {
+      scrolled.push({ el: this, opts });
+    } as typeof Element.prototype.scrollIntoView;
+    try {
+      setup();
+      await submit('Bad Address');
+      const alert = await screen.findByRole('alert');
+      await waitFor(() => expect(scrolled.map((s) => s.el)).toContain(alert));
+      expect(scrolled.find((s) => s.el === alert)?.opts).toEqual(
+        expect.objectContaining({ block: 'center' }),
+      );
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('the button keeps its width while busy (the spinner space is always reserved)', () => {
+    setup();
+    const spinner = screen
+      .getByRole('button', { name: 'Change address' })
+      .querySelector('span[aria-hidden="true"]');
+    expect(spinner).not.toBeNull();
+    expect(spinner?.className).toContain('invisible');
+  });
+
   it('confirm first; on success the toast shows and the field and link show the new address', async () => {
     const fetchSpy = mockFetch(200, {
       data: { listing_address: 'antep-stuttgart', listing_type: 'food' },
