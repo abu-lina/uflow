@@ -1,12 +1,18 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import {
-  buildExistingIndex,
+  allCitiesFailed,
   formatSummaryLine,
+  loadExistingProviders,
   makeProviderKey,
   toPendingProviderRecord,
+  writeDiscovered,
 } from '../discovery';
+import type { DiscoveredVenue } from '../discovery';
 
-const venue = {
+const BOT = '00000000-0000-0000-0000-000225000001';
+
+const venue = (over: Partial<DiscoveredVenue> = {}): DiscoveredVenue => ({
   name: 'Halal Grill',
   slug: 'halal-grill-berlin',
   address: 'Hauptstr. 1',
@@ -16,12 +22,86 @@ const venue = {
   shortDescription: 'Halal kebab',
   online: true,
   woltUrl: 'https://wolt.com/de/deu/venue/halal-grill-berlin',
-};
-const BOT = '00000000-0000-0000-0000-000225000001';
+  isNew: true,
+  existingProviderId: null,
+  ...over,
+});
+
+interface Call {
+  table: string;
+  op: string;
+  rows?: unknown;
+}
+
+/**
+ * Minimal stand-in for the Supabase client. It only supports the calls discovery makes
+ * (select/order/range, upsert, insert, eq/limit/maybeSingle). Any filter method such as
+ * neq/in/not does not exist, so a review_status filter would throw.
+ */
+function fakeClient(
+  opts: {
+    providers?: { provider_id: string; provider_name: string; address_city: string | null }[];
+    failTables?: string[];
+    failRead?: boolean;
+  } = {},
+) {
+  const calls: Call[] = [];
+  const client = {
+    from(table: string) {
+      let op = 'select';
+      let rows: unknown;
+      let range: [number, number] = [0, Infinity];
+      const result = () => {
+        if (opts.failTables?.includes(table) && op !== 'select') {
+          return { data: null, error: { message: `${table} write failed` } };
+        }
+        if (op === 'select' && table === 'providers') {
+          if (opts.failRead) return { data: null, error: { message: 'read failed' } };
+          return { data: (opts.providers ?? []).slice(range[0], range[1] + 1), error: null };
+        }
+        if (op === 'upsert' && table === 'providers') {
+          const data = (rows as { import_source_id: string }[]).map((r) => ({
+            provider_id: `new-${r.import_source_id}`,
+            import_source_id: r.import_source_id,
+          }));
+          return { data, error: null };
+        }
+        return { data: null, error: null };
+      };
+      const b = {
+        select: () => b,
+        order: () => b,
+        range: (from: number, to: number) => {
+          range = [from, to];
+          return b;
+        },
+        upsert: (r: unknown) => {
+          op = 'upsert';
+          rows = r;
+          calls.push({ table, op, rows: r });
+          return b;
+        },
+        insert: (r: unknown) => {
+          op = 'insert';
+          rows = r;
+          calls.push({ table, op, rows: r });
+          return b;
+        },
+        eq: () => b,
+        limit: () => b,
+        maybeSingle: () => Promise.resolve({ data: null, error: null }),
+        then: (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) =>
+          Promise.resolve(result()).then(res, rej),
+      };
+      return b;
+    },
+  };
+  return { client: client as unknown as SupabaseClient, calls };
+}
 
 describe('#1253 discovery: every new provider is pending', () => {
   it('when Discovery writes, the provider record has review_status = pending', () => {
-    const record = toPendingProviderRecord(venue, BOT);
+    const record = toPendingProviderRecord(venue(), BOT);
     expect(record.review_status).toBe('pending');
     expect(record.import_source).toBe('wolt');
     expect(record.import_source_id).toBe('halal-grill-berlin');
@@ -30,29 +110,129 @@ describe('#1253 discovery: every new provider is pending', () => {
 });
 
 describe('#1253 discovery: existing providers are not inserted again', () => {
-  it.each(['approved', 'pending', 'rejected'])(
-    'a provider that already exists as %s counts as a duplicate',
-    (review_status) => {
-      const { dedupSet, keyToId } = buildExistingIndex([
-        {
-          provider_id: 'p1',
-          provider_name: 'Halal Grill',
-          address_city: 'Berlin',
-          review_status,
-        },
-      ]);
-      const key = makeProviderKey(venue.name, venue.city);
-      expect(dedupSet.has(key)).toBe(true);
-      expect(keyToId.get(key)).toBe('p1');
+  it('loads every provider with no review_status filter, so rejected ones count as existing', async () => {
+    // approved, pending and rejected rows all come back; the loader has no way to filter them
+    const { client } = fakeClient({
+      providers: [
+        { provider_id: 'a', provider_name: 'Approved Place', address_city: 'Berlin' },
+        { provider_id: 'p', provider_name: 'Pending Place', address_city: 'Berlin' },
+        { provider_id: 'r', provider_name: 'Rejected Place', address_city: 'Berlin' },
+      ],
+    });
+    const { dedupSet, keyToId } = await loadExistingProviders(client);
+    for (const [id, name] of [
+      ['a', 'Approved Place'],
+      ['p', 'Pending Place'],
+      ['r', 'Rejected Place'],
+    ]) {
+      expect(dedupSet.has(makeProviderKey(name, 'Berlin'))).toBe(true);
+      expect(keyToId.get(makeProviderKey(name, 'Berlin'))).toBe(id);
+    }
+  });
+
+  it('a provider with a different name or city is new', async () => {
+    const { client } = fakeClient({
+      providers: [{ provider_id: 'p1', provider_name: 'Other Place', address_city: 'Berlin' }],
+    });
+    const { dedupSet } = await loadExistingProviders(client);
+    expect(dedupSet.has(makeProviderKey('Halal Grill', 'Berlin'))).toBe(false);
+    expect(dedupSet.has(makeProviderKey('Other Place', 'Hamburg'))).toBe(false);
+  });
+
+  it('stops with an error when the list cannot load, so nothing is inserted from a partial list', async () => {
+    const { client } = fakeClient({ failRead: true });
+    await expect(loadExistingProviders(client)).rejects.toThrow(
+      /Could not load existing providers/,
+    );
+  });
+
+  it('pages past 1000 providers', async () => {
+    const providers = Array.from({ length: 2500 }, (_, i) => ({
+      provider_id: `id-${i}`,
+      provider_name: `Place ${i}`,
+      address_city: 'Berlin',
+    }));
+    const { client } = fakeClient({ providers });
+    const { dedupSet } = await loadExistingProviders(client);
+    expect(dedupSet.size).toBe(2500);
+  });
+});
+
+describe('#1253 discovery: a scheduled (insert-only) run never changes existing providers', () => {
+  const existing = venue({
+    slug: 'old-place',
+    name: 'Old Place',
+    isNew: false,
+    existingProviderId: 'approved-1',
+  });
+
+  it('insert-only: no write touches the existing provider, new pending providers still insert', async () => {
+    const { client, calls } = fakeClient();
+    const result = await writeDiscovered(client, {
+      newVenues: [venue()],
+      existingVenues: [existing],
+      insertOnly: true,
+      botUserId: BOT,
+    });
+    expect(result.inserted).toBe(1);
+    const linkWrites = calls.filter((c) => c.table === 'provider_delivery_links');
+    expect(JSON.stringify(linkWrites)).not.toContain('approved-1');
+    expect(JSON.stringify(calls)).not.toContain('approved-1');
+  });
+
+  it('manual write run still updates the existing provider link', async () => {
+    const { client, calls } = fakeClient();
+    await writeDiscovered(client, {
+      newVenues: [],
+      existingVenues: [existing],
+      insertOnly: false,
+      botUserId: BOT,
+    });
+    expect(JSON.stringify(calls)).toContain('approved-1');
+  });
+});
+
+describe('#1253 discovery: no silent green', () => {
+  it('a clean write reports zero failures', async () => {
+    const { client } = fakeClient();
+    const result = await writeDiscovered(client, {
+      newVenues: [venue()],
+      existingVenues: [],
+      insertOnly: true,
+      botUserId: BOT,
+    });
+    expect(result.failures).toBe(0);
+  });
+
+  it.each(['providers', 'food_providers', 'provider_delivery_links', 'locations'])(
+    'a failed %s write counts as a failure',
+    async (table) => {
+      const { client } = fakeClient({ failTables: [table] });
+      const result = await writeDiscovered(client, {
+        newVenues: [venue()],
+        existingVenues: [],
+        insertOnly: true,
+        botUserId: BOT,
+      });
+      expect(result.failures).toBeGreaterThan(0);
     },
   );
 
-  it('a provider with a different name or city is new', () => {
-    const { dedupSet } = buildExistingIndex([
-      { provider_id: 'p1', provider_name: 'Other Place', address_city: 'Berlin' },
-    ]);
-    expect(dedupSet.has(makeProviderKey(venue.name, venue.city))).toBe(false);
-    expect(dedupSet.has(makeProviderKey(venue.name, 'Hamburg'))).toBe(false);
+  it('a failed existing-provider link update counts as a failure in a manual run', async () => {
+    const { client } = fakeClient({ failTables: ['provider_delivery_links'] });
+    const result = await writeDiscovered(client, {
+      newVenues: [],
+      existingVenues: [venue({ isNew: false, existingProviderId: 'approved-1' })],
+      insertOnly: false,
+      botUserId: BOT,
+    });
+    expect(result.failures).toBeGreaterThan(0);
+  });
+
+  it('every city failing is a failed run; one good city is not', () => {
+    expect(allCitiesFailed([{ errors: ['x'] }, { errors: ['y'] }])).toBe(true);
+    expect(allCitiesFailed([{ errors: ['x'] }, { errors: [] }])).toBe(false);
+    expect(allCitiesFailed([])).toBe(false);
   });
 });
 

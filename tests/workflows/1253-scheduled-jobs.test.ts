@@ -65,3 +65,43 @@ describe('#1253 halal discovery: weekly scheduled run writes via prod-discovery'
     expect(code).toMatch(/Inserted as pending/);
   });
 });
+
+describe('#1253 halal discovery: review round 1 hardening', () => {
+  const code = read('discover-halal.yml').replace(/^\s*#.*$/gm, '');
+
+  it('the job name shows write for a scheduled run', () => {
+    expect(code).toContain(
+      `name: "Wolt Discovery (\${{ github.event_name == 'schedule' && 'write' || inputs.mode }})"`,
+    );
+  });
+
+  it('a scheduled run is insert-only; the flag is never added for manual runs', () => {
+    expect(code).toMatch(/"\$EVENT_NAME" = "schedule"[\s\S]*--write --insert-only/);
+    expect(code.match(/--insert-only/g)).toHaveLength(1);
+  });
+
+  it('the limit input must be a positive integer before it reaches the script', () => {
+    expect(code).toContain('^[1-9][0-9]*$');
+    expect(code).toMatch(/INPUT_LIMIT[\s\S]*exit 1/);
+  });
+
+  it('a manual run on an environment other than production or uat fails before discovery', () => {
+    expect(code).toMatch(/"\$EVENT_NAME" = "workflow_dispatch"/);
+    expect(code).toMatch(/"\$TARGET_ENV" != "production"/);
+    expect(code).toMatch(/"\$TARGET_ENV" != "uat"/);
+  });
+
+  it('only the discovery step can read secrets', () => {
+    const steps = code.split(/^ {6}- name: /m).slice(1);
+    const withSecrets = steps.filter((s) => s.includes('secrets.')).map((s) => s.split('\n')[0]);
+    expect(withSecrets).toEqual(['Run Wolt discovery']);
+  });
+});
+
+describe('#1253 halal compliance: no dead production fallback', () => {
+  it('the job environment comes straight from the required input', () => {
+    expect(read('enrich-halal-compliance.yml')).not.toMatch(
+      /inputs\.environment \|\| 'production'/,
+    );
+  });
+});
