@@ -216,6 +216,16 @@ describe('#1277 ListingAddressField', () => {
     );
   });
 
+  it('Enter with a bad value keeps focus in the input for the fix', () => {
+    setup();
+    const input = screen.getByLabelText('Web address');
+    fireEvent.change(input, { target: { value: 'Bad Value' } });
+    input.focus();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(input).toHaveFocus();
+  });
+
   it('the card goes grey only while the input is read-only (busy), not at rest', () => {
     setup({ variant: 'card' });
     const card = screen.getByLabelText('Web address').closest('.rounded-2xl') as HTMLElement;

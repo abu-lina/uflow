@@ -149,7 +149,11 @@ export function ListingAddressField({
         // Inside the provider form, Enter would submit the whole form; here it means "Change address".
         if (e.key !== 'Enter') return;
         e.preventDefault();
-        if (!busy && !unchanged) requestChange();
+        if (busy || unchanged) return;
+        // The house Modal returns focus to whatever opened it; make that the button, as for a click.
+        // A bad value only shows the inline error, so focus stays in the input for the fix.
+        if (isListingAddress(next)) triggerRef.current?.focus();
+        requestChange();
       }}
     />
   );
