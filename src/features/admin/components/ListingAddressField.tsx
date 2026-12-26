@@ -201,14 +201,19 @@ export function ListingAddressField({
           type="button"
           onClick={requestChange}
         >
-          {/* Always rendered so the button keeps its width; visible and spinning only while busy. */}
-          <span
-            aria-hidden="true"
-            className={`me-2 inline-block h-4 w-4 rounded-full border-2 border-white border-t-transparent align-[-2px] ${
-              busy ? 'motion-safe:animate-spin' : 'invisible'
-            }`}
-          />
-          {t('listingAddress.change')}
+          {/* Spinner and label share one grid cell: the idle label stays centred, the width never changes, and the
+              label stays the accessible name while busy (opacity, not visibility). */}
+          <span className="inline-grid place-items-center">
+            <span className={`[grid-area:1/1] ${busy ? 'opacity-0' : ''}`}>
+              {t('listingAddress.change')}
+            </span>
+            <span
+              aria-hidden="true"
+              className={`h-4 w-4 rounded-full border-2 border-white border-t-transparent [grid-area:1/1] ${
+                busy ? 'motion-safe:animate-spin' : 'invisible'
+              }`}
+            />
+          </span>
         </Button>
       </div>
       {error && (
