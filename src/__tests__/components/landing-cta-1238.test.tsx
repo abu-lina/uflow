@@ -51,7 +51,8 @@ describe('mobile splash', () => {
   it('#1265: shows no Sign up link under the main button', () => {
     render(<SplashContent onContinue={vi.fn()} />);
     expect(screen.getByRole('button', { name: /Discover Muslim Providers/i })).toBeInTheDocument();
-    expect(document.querySelector('a[href="/signup"]')).toBeNull();
+    expect(document.querySelector('a[href^="/signup"]')).toBeNull();
+    expect(screen.queryByRole('link', { name: /sign up/i })).toBeNull();
   });
 });
 
@@ -69,7 +70,8 @@ describe('desktop hero', () => {
   it('#1265: shows "Discover your Ummah" and no Sign up link under it', async () => {
     render(<LandingHero />);
     await screen.findByRole('button', { name: /Discover your Ummah/i });
-    expect(document.querySelector('a[href="/signup"]')).toBeNull();
+    expect(document.querySelector('a[href^="/signup"]')).toBeNull();
+    expect(screen.queryByRole('link', { name: /sign up/i })).toBeNull();
   });
 });
 
