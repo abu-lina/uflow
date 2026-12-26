@@ -22,8 +22,8 @@
 -- deadlock (40P01); one is aborted, nothing bad commits (same accepted window as 165).
 -- Browser INSERT: 170 grants INSERT per column; listing_address is granted too (keeps 170's "all but provider_id")
 -- and the guard refuses a non-NULL value. UPDATE comes from the baseline table grant.
--- Slugs follow src/lib/slugify.ts (German folding, accents dropped) and also fold decomposed input and
--- æ, œ, ø, ł, đ, ẞ. The database is the only place that makes addresses.
+-- Slugs follow src/lib/slugify.ts (German folding, accents dropped) and also fold decomposed input, ligatures,
+-- full-width letters and æ, œ, ø, ł, đ, ð, ẞ (both cases). The database is the only place that makes addresses.
 --
 -- Rollback (only before part 2 ships links to these addresses):
 --   DROP TRIGGER IF EXISTS providers_listing_address ON public.providers;
@@ -36,8 +36,9 @@
 --   DROP TABLE IF EXISTS public.listing_address_history;
 --   ALTER TABLE public.providers DROP COLUMN IF EXISTS listing_address;
 --
--- Safe to re-run. Run as one transaction (SET LOCAL needs one). ADD COLUMN and CREATE TRIGGER lock providers
--- briefly: fail fast.
+-- Safe to re-run. One transaction: a hand-apply is all or nothing. ADD COLUMN and CREATE TRIGGER lock providers
+-- briefly: fail fast. (scripts/db/test-listing-address-1276.sql loads this file without its BEGIN/COMMIT lines.)
+BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 ALTER TABLE public.providers ADD COLUMN IF NOT EXISTS listing_address text;
@@ -67,13 +68,17 @@ LANGUAGE sql
 IMMUTABLE
 SET search_path = public, pg_temp
 AS $$
-  SELECT btrim(regexp_replace(lower(regexp_replace(normalize(
-           translate(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(
+  -- Explicit maps for every case (upper case too): lower() on non-ASCII depends on the locale, which can differ
+  -- between UAT and prod. NFKD then splits accents and compatibility forms (ligatures, full-width letters).
+  SELECT btrim(regexp_replace(translate(regexp_replace(normalize(
+           translate(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(
              normalize(coalesce(p, ''), NFC),
-             'ä', 'ae'), 'ö', 'oe'), 'ü', 'ue'), 'Ä', 'Ae'), 'Ö', 'Oe'), 'Ü', 'Ue'), 'ß', 'ss'), 'ẞ', 'ss'),
-             'æ', 'ae'), 'Æ', 'Ae'), 'œ', 'oe'),
-             'ıøØłŁđĐ', 'ioOlLdD'),
-           NFD), '[\u0300-\u036f]', '', 'g')), '[^a-z0-9]+', '-', 'g'), '-')
+             'ä', 'ae'), 'Ä', 'ae'), 'ö', 'oe'), 'Ö', 'oe'), 'ü', 'ue'), 'Ü', 'ue'),
+             'ß', 'ss'), 'ẞ', 'ss'), 'æ', 'ae'), 'Æ', 'ae'), 'œ', 'oe'), 'Œ', 'oe'),
+             'ıøØłŁđĐðÐ', 'ioolldddd'),
+           NFKD), '[\u0300-\u036f]', '', 'g'),
+           'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'),
+         '[^a-z0-9]+', '-', 'g'), '-')
 $$;
 
 -- '<name>-<city>' without a suffix, at most 90 characters (room for '-NNN').
@@ -88,19 +93,22 @@ DECLARE
   v_city text := public.listing_address_slug(p_city);
   v text;
 BEGIN
-  -- No Latin letters or digits: short ID instead (owner decision).
-  IF v_name = '' THEN
+  -- No Latin letters (digits alone do not count): short ID instead (owner decision).
+  IF v_name !~ '[a-z]' THEN
     v_name := left(p_provider_id::text, 8);
   END IF;
-  -- The city is not repeated when the name already ends with it (as a whole word).
-  IF v_city = '' OR v_name = v_city OR right(v_name, length(v_city) + 1) = '-' || v_city THEN
+  -- The city is not repeated when it is already in the name as a whole word (owner decision 2026-12-26).
+  IF v_city = '' OR '-' || v_name || '-' LIKE '%-' || v_city || '-%' THEN
     v := v_name;
   ELSE
     v := v_name || '-' || v_city;
   END IF;
-  -- Never ID-shaped (the format CHECK would refuse it): short ID + city instead.
+  -- Never ID-shaped (the format CHECK would refuse it): short ID + city, or the short ID alone if that is too.
   IF v ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     v := concat_ws('-', left(p_provider_id::text, 8), nullif(v_city, ''));
+    IF v ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+      v := left(p_provider_id::text, 8);
+    END IF;
   END IF;
   RETURN rtrim(left(v, 90), '-');
 END;
@@ -120,15 +128,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.users WHERE user_id = auth.uid() AND role = 'admin') THEN
     RETURN NEW;
   END IF;
-  -- UPDATE only reaches here when the address changed. INSERT only with a non-NULL address. Re-sending this
-  -- listing's stored address in an upsert passes; browsers cannot name provider_id today (170), so this only
-  -- matters if that grant ever returns.
-  IF TG_OP = 'UPDATE' OR NOT EXISTS (
-    SELECT 1 FROM public.providers WHERE provider_id = NEW.provider_id AND listing_address = NEW.listing_address
-  ) THEN
-    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
-  END IF;
-  RETURN NEW;
+  -- Reached only on UPDATE when the address changed, or on INSERT with a non-NULL address (trigger WHEN).
+  RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
 END;
 $$;
 
@@ -242,3 +243,5 @@ $$;
 
 REVOKE ALL ON FUNCTION public.resolve_listing_address(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.resolve_listing_address(text) TO anon, authenticated, service_role;
+
+COMMIT;

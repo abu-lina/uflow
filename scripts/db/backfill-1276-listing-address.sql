@@ -6,8 +6,8 @@
 --
 -- updated_at stays unchanged: the updated_at triggers on providers (trigger_providers_updated_at, and
 -- update_providers_updated_at where archive migration 078 did not drop it) are disabled inside the DO block and
--- re-enabled before it ends. ALTER TABLE ... DISABLE TRIGGER takes an ACCESS EXCLUSIVE lock on providers until
--- the block commits: every read and write of providers waits meanwhile. Fine at this size (hundreds of rows,
+-- re-enabled before it ends. ALTER TABLE ... DISABLE TRIGGER takes a SHARE ROW EXCLUSIVE lock on providers until
+-- the block commits: writes to providers wait meanwhile, reads continue. Fine at this size (hundreds of rows,
 -- well under a second); lock_timeout makes it give up after 5 s instead of queueing behind a long transaction.
 -- Addresses are handed out in creation order (created_at, then provider_id), so older listings get the
 -- suffix-free address and '-2', '-3' go to later ones.
