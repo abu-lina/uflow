@@ -256,7 +256,12 @@ BEGIN
     ('42000000-0000-0000-0000-00000000a003'::uuid, '🍕🍕🥙', 'Berlin', '42000000-berlin'),
     ('43000000-0000-0000-0000-00000000a004'::uuid, 'Ресторан', NULL, '43000000'),
     ('44000000-0000-0000-0000-00000000a005'::uuid, '3f2a1b4c-0000-4000-8000-1234567890ab', NULL, '44000000'),
-    ('45000000-0000-0000-0000-00000000a006'::uuid, repeat('Sehr Langer Name ', 20), 'Berlin', NULL)
+    ('45000000-0000-0000-0000-00000000a006'::uuid, repeat('Sehr Langer Name ', 20), 'Berlin', NULL),
+    -- Decomposed (NFD) letters, as macOS/iOS input often arrives, fold the same as composed ones.
+    ('47000000-0000-0000-0000-00000000a008'::uuid, normalize('Döner Größe', NFD), normalize('Köln', NFD),
+     'doener-groesse-koeln'),
+    -- Name and city that together look like an ID.
+    ('48000000-0000-0000-0000-00000000a009'::uuid, '3f2a1b4c 0000 4000 8000', '1234567890ab', NULL)
   ) AS t(pid, name, city, expected) LOOP
     PERFORM pg_temp.pending(v_case.pid, v_case.name, v_case.city);
     UPDATE public.providers SET review_status = 'approved' WHERE provider_id = v_case.pid;
@@ -279,6 +284,15 @@ BEGIN
   RAISE NOTICE '#1276 hostile name checks: all passed';
 END $$;
 
+-- Fixture: an approved listing without an address yet, as before the backfill.
+-- Replica mode skips ordinary triggers for this one insert (ALTER TABLE is refused with trigger events pending).
+SET LOCAL session_replication_role = replica;
+INSERT INTO public.providers (provider_id, provider_name, address_city, listing_type, review_status,
+                              user_created_id, provider_owner_id)
+VALUES ('30000000-0000-0000-0000-000000000030', 'Vor Backfill', 'Berlin', 'ummah', 'approved',
+        '00000000-0000-0000-0000-000000001276', '00000000-0000-0000-0000-000000001276');
+SET LOCAL session_replication_role = origin;
+
 -- When the owner renames the listing, the address stays the same.
 DO $$
 BEGIN
@@ -288,6 +302,16 @@ BEGIN
                               'WHERE provider_id = ''30000000-0000-0000-0000-000000000001''', 1);
   PERFORM pg_temp.as_postgres();
   PERFORM pg_temp.expect_addr('30000000-0000-0000-0000-000000000001', 'antep-sofrasi-stuttgart', 'owner rename');
+
+  -- An approved listing without an address yet (before the backfill): an owner edit must not pick the address.
+  PERFORM pg_temp.as_user('00000000-0000-0000-0000-000000001276');
+  PERFORM pg_temp.expect_rows('UPDATE public.providers SET provider_name = ''Official Mecca Store'' '
+                              'WHERE provider_id = ''30000000-0000-0000-0000-000000000030''', 1);
+  PERFORM pg_temp.as_postgres();
+  PERFORM pg_temp.expect_addr('30000000-0000-0000-0000-000000000030', NULL, 'owner edit before backfill');
+  IF EXISTS (SELECT 1 FROM public.listing_address_history WHERE address LIKE 'official-mecca-store%') THEN
+    RAISE EXCEPTION '#1276 check failed: owner edit reserved an address';
+  END IF;
   RAISE NOTICE '#1276 rename checks: all passed';
 END $$;
 
@@ -496,7 +520,11 @@ BEGIN
   IF r.listing_address IS DISTINCT FROM 'cig-koefte-sahin-koeln' THEN
     RAISE EXCEPTION '#1276 check failed: anon resolve by id';
   END IF;
-  -- Upper-case id works the same.
+  -- Upper-case address and id work the same.
+  SELECT * INTO r FROM public.resolve_listing_address('Cig-Koefte-Sahin-Koeln');
+  IF r.listing_address IS DISTINCT FROM 'cig-koefte-sahin-koeln' THEN
+    RAISE EXCEPTION '#1276 check failed: anon resolve by upper-case address';
+  END IF;
   SELECT * INTO r FROM public.resolve_listing_address(upper(v_pid::text));
   IF r.listing_address IS DISTINCT FROM 'cig-koefte-sahin-koeln' THEN
     RAISE EXCEPTION '#1276 check failed: anon resolve by upper-case id';

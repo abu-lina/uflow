@@ -9,16 +9,21 @@
 -- Triggers (BEFORE triggers fire in name order, so the guard sees only the caller's change):
 --   guard_providers_listing_address_insert/_update  only for current_user anon/authenticated (evaluated as the
 --     caller, like 166); raise 42501 unless the caller is an admin.
---   providers_listing_address (BEFORE UPDATE)  reserves an admin change; assigns on approval.
+--   providers_listing_address (BEFORE UPDATE)  reserves an admin change; assigns on approval. Its WHEN (evaluated
+--     as the caller) lets a browser caller trigger assignment only by approving: an owner editing an approved
+--     listing that has no address yet (before the backfill) must not pick the address through a new name.
 --   providers_listing_address_insert (AFTER INSERT)  reserves an address sent on insert, or assigns one for a row
 --     inserted as approved (imports). AFTER INSERT, not BEFORE: an upsert that ends on DO UPDATE must not reserve.
+--     Known limit: INSERT ... RETURNING shows listing_address NULL for such a row (it is set by a nested UPDATE).
+-- Suffix order is approval order; the backfill gives existing listings creation order. Run it right after 175.
 -- Concurrency: two approvals of the same name and city both insert the same history key; the second waits for
 -- the first commit, gets a conflict and moves on to '-2'. LOCK ORDER: the providers row lock (already held by the
 -- UPDATE) and then one history key. Two transactions that each approve two same-name rows in opposite order can
 -- deadlock (40P01); one is aborted, nothing bad commits (same accepted window as 165).
 -- Browser INSERT: 170 grants INSERT per column; listing_address is granted too (keeps 170's "all but provider_id")
 -- and the guard refuses a non-NULL value. UPDATE comes from the baseline table grant.
--- Slugs mirror src/lib/slugify.ts. The database is the only place that makes addresses.
+-- Slugs follow src/lib/slugify.ts (German folding, accents dropped) and also fold decomposed input and
+-- æ, œ, ø, ł, đ, ẞ. The database is the only place that makes addresses.
 --
 -- Rollback (only before part 2 ships links to these addresses):
 --   DROP TRIGGER IF EXISTS providers_listing_address ON public.providers;
@@ -64,7 +69,7 @@ SET search_path = public, pg_temp
 AS $$
   SELECT btrim(regexp_replace(lower(regexp_replace(normalize(
            translate(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(
-             coalesce(p, ''),
+             normalize(coalesce(p, ''), NFC),
              'ä', 'ae'), 'ö', 'oe'), 'ü', 'ue'), 'Ä', 'Ae'), 'Ö', 'Oe'), 'Ü', 'Ue'), 'ß', 'ss'), 'ẞ', 'ss'),
              'æ', 'ae'), 'Æ', 'Ae'), 'œ', 'oe'),
              'ıøØłŁđĐ', 'ioOlLdD'),
@@ -83,8 +88,8 @@ DECLARE
   v_city text := public.listing_address_slug(p_city);
   v text;
 BEGIN
-  -- No Latin letters or digits (or a name that is itself an ID): short ID instead (owner decision).
-  IF v_name = '' OR v_name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+  -- No Latin letters or digits: short ID instead (owner decision).
+  IF v_name = '' THEN
     v_name := left(p_provider_id::text, 8);
   END IF;
   -- The city is not repeated when the name already ends with it (as a whole word).
@@ -92,6 +97,10 @@ BEGIN
     v := v_name;
   ELSE
     v := v_name || '-' || v_city;
+  END IF;
+  -- Never ID-shaped (the format CHECK would refuse it): short ID + city instead.
+  IF v ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+    v := concat_ws('-', left(p_provider_id::text, 8), nullif(v_city, ''));
   END IF;
   RETURN rtrim(left(v, 90), '-');
 END;
@@ -111,8 +120,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.users WHERE user_id = auth.uid() AND role = 'admin') THEN
     RETURN NEW;
   END IF;
-  -- UPDATE only reaches here when the address changed. INSERT only with a non-NULL address; an upsert re-sending
-  -- this listing's stored address passes (its DO UPDATE path then sees no change).
+  -- UPDATE only reaches here when the address changed. INSERT only with a non-NULL address. Re-sending this
+  -- listing's stored address in an upsert passes; browsers cannot name provider_id today (170), so this only
+  -- matters if that grant ever returns.
   IF TG_OP = 'UPDATE' OR NOT EXISTS (
     SELECT 1 FROM public.providers WHERE provider_id = NEW.provider_id AND listing_address = NEW.listing_address
   ) THEN
@@ -167,10 +177,13 @@ BEGIN
     v_base := public.listing_address_base(NEW.provider_name, NEW.address_city, NEW.provider_id);
     LOOP
       v_try := CASE WHEN v_n = 1 THEN v_base ELSE v_base || '-' || v_n END;
-      -- A concurrent uncommitted reservation of the same key makes this wait for that transaction.
-      INSERT INTO public.listing_address_history (address, provider_id)
-      VALUES (v_try, NEW.provider_id) ON CONFLICT (address) DO NOTHING;
-      EXIT WHEN FOUND;
+      -- Also skip an address in use without a history row (only possible with these triggers disabled).
+      IF NOT EXISTS (SELECT 1 FROM public.providers WHERE listing_address = v_try) THEN
+        -- A concurrent uncommitted reservation of the same key makes this wait for that transaction.
+        INSERT INTO public.listing_address_history (address, provider_id)
+        VALUES (v_try, NEW.provider_id) ON CONFLICT (address) DO NOTHING;
+        EXIT WHEN FOUND;
+      END IF;
       v_n := v_n + 1;
     END LOOP;
     NEW.listing_address := v_try;
@@ -196,6 +209,11 @@ CREATE OR REPLACE TRIGGER guard_providers_listing_address_update
 CREATE OR REPLACE TRIGGER providers_listing_address
   BEFORE UPDATE ON public.providers
   FOR EACH ROW
+  WHEN (
+    current_user NOT IN ('anon', 'authenticated')
+    OR OLD.review_status IS DISTINCT FROM 'approved'
+    OR NEW.listing_address IS DISTINCT FROM OLD.listing_address
+  )
   EXECUTE FUNCTION public.providers_assign_listing_address();
 
 CREATE OR REPLACE TRIGGER providers_listing_address_insert
@@ -218,7 +236,7 @@ AS $$
      AND p.listing_address IS NOT NULL
      AND p.provider_id = CASE
            WHEN p_key ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN p_key::uuid
-           ELSE (SELECT h.provider_id FROM public.listing_address_history h WHERE h.address = p_key)
+           ELSE (SELECT h.provider_id FROM public.listing_address_history h WHERE h.address = lower(p_key))
          END
 $$;
 
