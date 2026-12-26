@@ -1,4 +1,19 @@
 export const tr = {
+  listingAddress: {
+    label: 'Web adresi',
+    help: 'Küçük harfler, rakamlar ve kısa çizgiler. Eski adres çalışmaya devam eder.',
+    change: 'Adresi değiştir',
+    openPage: 'Sayfayı aç',
+    noAddress: 'Onaylandığında bir web adresi alır.',
+    confirmTitle: 'Adresi değiştir',
+    confirmBody:
+      'Adres {{next}} olarak değiştirilsin mi? Eski adres {{current}} çalışmaya devam eder ve buraya yönlendirir. Daha sonra {{current}} adresine geri dönemezsin.',
+    success: 'Adres değiştirildi',
+    errorTaken: 'Bu adres kullanımda veya daha önce kullanıldı. Başka bir adres seç.',
+    errorFormat: 'Yalnızca küçük harf, rakam ve kısa çizgi kullan (en fazla 100).',
+    errorForbidden: 'Adresi yalnızca yöneticiler değiştirebilir.',
+    errorGeneric: 'Adres kaydedilemedi. Tekrar dene.',
+  },
   common: {
     imageTooLargeOrType:
       'Bazı görseller eklenmedi. En fazla 5 MB boyutunda JPG, PNG veya WebP dosyaları kullan.',

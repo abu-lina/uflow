@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getFeatureFlag } from '@/config/feature-flags';
 import { shouldRedirectToWaitlist } from '@/lib/middleware-utils';
-import { shouldServeNotFound } from '@/lib/route-guard';
+import { routeListing, shouldServeNotFound } from '@/lib/route-guard';
 import { getTrustedClientIp } from '@/lib/security/clientIp';
 
 // Simple in-memory rate limiting store (for production, use Redis or similar)
@@ -199,7 +199,18 @@ export async function middleware(req: NextRequest) {
   // which fires solely for UUID-shaped /p paths after the anon select
   // missed: every other route's answer is caller-independent, and /p/<junk>
   // 404s without a lookup, so the token can change nothing there.
-  const notFound = await shouldServeNotFound(pathname, accessToken);
+  //
+  // #1277 — listing pages (/p, /providers, /community-services + address or ID) are decided by
+  // routeListing: serve, permanent redirect to the current address, or 404. Junk 404s with no lookup.
+  const listing = await routeListing(pathname, accessToken);
+  if (listing?.kind === 'redirect') {
+    const target = new URL(listing.location, req.url);
+    target.search = req.nextUrl.search;
+    return NextResponse.redirect(target, 308);
+  }
+  const notFound = listing
+    ? listing.kind === 'notFound'
+    : await shouldServeNotFound(pathname, accessToken);
   if (notFound) {
     return NextResponse.rewrite(req.nextUrl, { status: 404 });
   }

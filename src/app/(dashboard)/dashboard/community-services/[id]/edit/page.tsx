@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { PageHeader } from '@/components/layout/PageHeader';
+import { ListingAddressField } from '@/features/admin/components/ListingAddressField';
 import { useLanguage } from '@/providers/LanguageProvider';
 import type { CommunityService } from '@/services/communityServices';
 
@@ -246,6 +247,12 @@ export default function AdminCommunityServiceEditPage({
               {communityService.review_status || 'pending'}
             </span>
           </div>
+
+          <ListingAddressField
+            listingAddress={communityService.listing_address}
+            listingType="ummah"
+            providerId={communityServiceId}
+          />
 
           {/* Name */}
           <div>

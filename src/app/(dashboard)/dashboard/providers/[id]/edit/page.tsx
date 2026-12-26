@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { HeaderSpacer } from '@/components/layout/HeaderSpacer';
 import { Button } from '@/components/ui/Button';
 import { DeleteProviderModal } from '@/features/admin/components/DeleteProviderModal';
+import { ListingAddressField } from '@/features/admin/components/ListingAddressField';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
 import type { Provider } from '@/services/providers';
@@ -376,6 +377,14 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
               router.replace(`/p/${providerId}`);
             }}
           />
+
+          <div className="mt-8 border-t border-neutral-200 pt-6">
+            <ListingAddressField
+              listingAddress={provider.listing_address}
+              listingType={provider.listing_type}
+              providerId={providerId}
+            />
+          </div>
 
           {/* Delete Provider Section */}
           <div className="mb-[calc(5rem+env(safe-area-inset-bottom))] mt-8 border-t border-neutral-200 pt-6">

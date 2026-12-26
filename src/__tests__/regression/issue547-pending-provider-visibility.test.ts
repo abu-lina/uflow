@@ -129,6 +129,9 @@ function stubSupabase(opts?: {
       return jsonResponse(answer);
     }
 
+    // #1277: no listing has a readable address in these cases; the guard falls back to the #547 checks.
+    if (url.includes('/rest/v1/rpc/resolve_listing_address')) return jsonResponse([]);
+
     if (url.includes('/rest/v1/providers')) {
       // The anon-visible set: approved rows only, matching the RLS policy.
       if (url.includes(`provider_id=eq.${APPROVED_ID}`)) {
@@ -200,7 +203,8 @@ describe('issue 547 — /p/<id> visibility by caller', () => {
   it('returns 404 for a non-UUID /p/<junk> without hitting the database', async () => {
     const { fetchSpy } = stubSupabase();
     vi.stubGlobal('fetch', fetchSpy);
-    const res = await runMiddleware('/p/not-a-uuid');
+    // Not 'not-a-uuid': since #1277 that is a valid readable address shape.
+    const res = await runMiddleware('/p/not.a.uuid');
     expectRewritten404(res);
     expect(fetchSpy).not.toHaveBeenCalled();
   });

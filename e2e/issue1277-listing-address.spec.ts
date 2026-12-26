@@ -101,7 +101,7 @@ test.describe('issue 1277 — readable listing addresses', () => {
     if (error) throw error;
     approvedId = approved.provider_id;
     providerIds.push(approvedId);
-    approvedAddress = (await addressOf(approvedId))!;
+    approvedAddress = (await addressOf(approvedId)) ?? '';
     expect(approvedAddress, 'migration 175 assigned an address').toMatch(/^e2e-listing-/);
 
     const { data: hidden, error: hiddenError } = await admin

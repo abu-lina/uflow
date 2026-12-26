@@ -32,6 +32,7 @@
  * bundle.
  */
 
+import { isListingAddress, listingPath } from '@/lib/listing-address';
 import { slugify } from '@/lib/slugify';
 
 /** How long a slug list stays cached in the middleware isolate. */
@@ -443,6 +444,86 @@ export async function shouldServeProviderNotFound(
     return visibility.answer !== 'visible';
   } catch {
     return false;
+  }
+}
+
+export type ListingRouteDecision =
+  { kind: 'serve' } | { kind: 'redirect'; location: string } | { kind: 'notFound' };
+
+const LISTING_ROUTE_PREFIXES = new Set(['p', 'providers', 'community-services']);
+
+/**
+ * `/p/<key>`, `/providers/<key>` and `/community-services/<key>` (#1277). `key` is an address or an ID.
+ * Returns `null` for any other path.
+ *
+ *   1. Not an ID and not address-shaped (dots, `%00`, too long, bad escapes) -> 404, no database lookup.
+ *   2. resolve_listing_address (as anon, approved listings only) finds it -> serve when the path is already
+ *      the current address under the right prefix, else a permanent redirect there: one hop from an ID, an
+ *      older address or the wrong prefix.
+ *   3. Not found and address-shaped -> 404: unknown and hidden look the same, and nothing is revealed.
+ *   4. Not found and an ID -> the #547 caller-aware check decides, so a creator or admin still opens their
+ *      pending listing at its ID; everyone else gets the same 404 as for a nonexistent ID.
+ *   The lookup failing (network, 5xx) fails open, like every other guard here.
+ */
+export async function routeListing(
+  pathname: string,
+  callerAccessToken?: string,
+): Promise<ListingRouteDecision | null> {
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments.length !== 2 || !LISTING_ROUTE_PREFIXES.has(segments[0])) return null;
+  const [prefix, raw] = segments;
+
+  let key: string;
+  try {
+    key = decodeURIComponent(raw);
+  } catch {
+    return { kind: 'notFound' };
+  }
+  const isId = isProviderUuid(key);
+  if (!isId && !isListingAddress(key.toLowerCase())) return { kind: 'notFound' };
+
+  const resolved = await resolveListing(key);
+  if (resolved === null) {
+    // Could not determine: fail open. /providers/<key> has no page of its own; keep its old redirect.
+    return prefix === 'providers' ? { kind: 'redirect', location: `/p/${key}` } : { kind: 'serve' };
+  }
+
+  const row = resolved[0];
+  if (row) {
+    const location = listingPath(row.listing_type, row.listing_address);
+    return location === `/${prefix}/${key}` ? { kind: 'serve' } : { kind: 'redirect', location };
+  }
+
+  if (!isId) return { kind: 'notFound' };
+  if (await shouldServeProviderNotFound(`/p/${key}`, callerAccessToken)) {
+    return { kind: 'notFound' };
+  }
+  return prefix === 'providers' ? { kind: 'redirect', location: `/p/${key}` } : { kind: 'serve' };
+}
+
+/** resolve_listing_address as anon. `null` = could not determine. */
+async function resolveListing(
+  key: string,
+): Promise<{ listing_address: string; listing_type: string }[] | null> {
+  const env = supabaseEnv();
+  if (!env) return null;
+  try {
+    const res = await fetch(`${env.url}/rest/v1/rpc/resolve_listing_address`, {
+      method: 'POST',
+      headers: {
+        apikey: env.key,
+        Authorization: `Bearer ${env.key}`,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({ p_key: key }),
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const rows: unknown = await res.json();
+    return Array.isArray(rows) ? rows : null;
+  } catch {
+    return null;
   }
 }
 

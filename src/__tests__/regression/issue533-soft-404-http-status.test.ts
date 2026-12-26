@@ -371,6 +371,7 @@ describe('issue 533 — route guard', () => {
 
     it('responds 404 for an unknown city slug', async () => {
       vi.doMock('@/lib/route-guard', () => ({
+        routeListing: vi.fn(async () => null),
         shouldServeNotFound: vi.fn(async () => true),
       }));
       const res = await runMiddleware('/food/notarealcity');
@@ -379,6 +380,7 @@ describe('issue 533 — route guard', () => {
 
     it('responds 404 for an unknown category slug', async () => {
       vi.doMock('@/lib/route-guard', () => ({
+        routeListing: vi.fn(async () => null),
         shouldServeNotFound: vi.fn(async () => true),
       }));
       const res = await runMiddleware('/food/berlin/nope');
@@ -387,6 +389,7 @@ describe('issue 533 — route guard', () => {
 
     it('responds 404 for an unknown provider id', async () => {
       vi.doMock('@/lib/route-guard', () => ({
+        routeListing: vi.fn(async () => null),
         shouldServeNotFound: vi.fn(async () => true),
       }));
       const res = await runMiddleware('/p/00000000-0000-0000-0000-000000000000');
@@ -395,6 +398,7 @@ describe('issue 533 — route guard', () => {
 
     it('does not touch the status for a valid food route', async () => {
       vi.doMock('@/lib/route-guard', () => ({
+        routeListing: vi.fn(async () => null),
         shouldServeNotFound: vi.fn(async () => false),
       }));
       const res = await runMiddleware('/food/berlin');
@@ -403,6 +407,7 @@ describe('issue 533 — route guard', () => {
 
     it('does not touch the status for a valid provider route', async () => {
       vi.doMock('@/lib/route-guard', () => ({
+        routeListing: vi.fn(async () => null),
         shouldServeNotFound: vi.fn(async () => false),
       }));
       const res = await runMiddleware('/p/11111111-2222-3333-4444-555555555555');
@@ -415,7 +420,10 @@ describe('issue 533 — route guard', () => {
       // unconditionally and only ever reaches PostgREST on the
       // provider_route_visibility RPC for UUID-shaped /p paths.
       const guard = vi.fn(async () => false);
-      vi.doMock('@/lib/route-guard', () => ({ shouldServeNotFound: guard }));
+      vi.doMock('@/lib/route-guard', () => ({
+        routeListing: vi.fn(async () => null),
+        shouldServeNotFound: guard,
+      }));
       const { middleware } = await import('@/middleware');
       const { NextRequest } = await import('next/server');
       const req = new NextRequest(new URL('http://localhost:3000/p/abc'), {

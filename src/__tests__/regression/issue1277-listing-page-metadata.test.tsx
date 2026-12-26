@@ -81,7 +81,7 @@ function canonicalOf(m: { alternates?: { canonical?: unknown } | null }): string
 function jsonLdOf(html: string): { url?: string; '@type'?: string } {
   const match = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/);
   expect(match, 'page renders a JSON-LD script').not.toBeNull();
-  return JSON.parse(match![1]);
+  return JSON.parse(match?.[1] ?? '{}');
 }
 
 const approvedProvider = {

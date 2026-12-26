@@ -93,13 +93,13 @@ describe('#1277 listing routing', () => {
     vi.stubGlobal('fetch', stubResolve({ [UUID]: FOOD, [UMMAH.provider_id]: UMMAH }));
     const res = await runMiddleware(from);
     expect(res.status).toBe(308);
-    expect(new URL(res.headers.get('location')!).pathname).toBe(to);
+    expect(new URL(res.headers.get('location') ?? 'http://none/').pathname).toBe(to);
   });
 
   it('AC3: the query string survives the redirect', async () => {
     vi.stubGlobal('fetch', stubResolve({ [UUID]: FOOD }));
     const res = await runMiddleware(`/p/${UUID}?ref=share`);
-    const location = new URL(res.headers.get('location')!);
+    const location = new URL(res.headers.get('location') ?? 'http://none/');
     expect(location.pathname).toBe('/p/antep-sofrasi-stuttgart');
     expect(location.search).toBe('?ref=share');
   });
@@ -119,21 +119,25 @@ describe('#1277 listing routing', () => {
     );
     const res = await runMiddleware('/p/antep-stuttgart');
     expect(res.status).toBe(308);
-    expect(new URL(res.headers.get('location')!).pathname).toBe('/p/antep-sofrasi-stuttgart');
+    expect(new URL(res.headers.get('location') ?? 'http://none/').pathname).toBe(
+      '/p/antep-sofrasi-stuttgart',
+    );
   });
 
   it('AC5: a restaurant address under /community-services/ is sent to /p/', async () => {
     vi.stubGlobal('fetch', stubResolve({ 'antep-sofrasi-stuttgart': FOOD }));
     const res = await runMiddleware('/community-services/antep-sofrasi-stuttgart');
     expect(res.status).toBe(308);
-    expect(new URL(res.headers.get('location')!).pathname).toBe('/p/antep-sofrasi-stuttgart');
+    expect(new URL(res.headers.get('location') ?? 'http://none/').pathname).toBe(
+      '/p/antep-sofrasi-stuttgart',
+    );
   });
 
   it('AC5: a community service address under /p/ is sent to /community-services/', async () => {
     vi.stubGlobal('fetch', stubResolve({ 'tafel-stuttgart': UMMAH }));
     const res = await runMiddleware('/p/tafel-stuttgart');
     expect(res.status).toBe(308);
-    expect(new URL(res.headers.get('location')!).pathname).toBe(
+    expect(new URL(res.headers.get('location') ?? 'http://none/').pathname).toBe(
       '/community-services/tafel-stuttgart',
     );
   });

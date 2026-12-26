@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * #1277 AC10 — admins change a listing's address on the dashboard edit page; refusals from part 1
  * show as a clear message; moderators don't see the control. Layout, states and copy: foreman design

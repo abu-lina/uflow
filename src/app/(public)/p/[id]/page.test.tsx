@@ -17,7 +17,11 @@ vi.mock('@/services/providers', () => ({
   getProviderById: () => Promise.resolve(state.provider),
 }));
 vi.mock('@/lib/supabase/server', () => ({
-  createSupabaseCallerClient: () => Promise.resolve({}),
+  // #1277: the segment 'p1' is address-shaped, so the page resolves it to an ID first.
+  createSupabaseCallerClient: () =>
+    Promise.resolve({
+      rpc: () => Promise.resolve({ data: [{ provider_id: 'p1' }], error: null }),
+    }),
 }));
 vi.mock('@/services/communityServices', () => ({
   getCommunityServicesForProvider: () => Promise.resolve([]),

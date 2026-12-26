@@ -1,4 +1,19 @@
 export const de = {
+  listingAddress: {
+    label: 'Webadresse',
+    help: 'Kleinbuchstaben, Ziffern und Bindestriche. Die alte Adresse funktioniert weiter.',
+    change: 'Adresse ändern',
+    openPage: 'Seite öffnen',
+    noAddress: 'Bekommt eine Webadresse, sobald der Eintrag freigegeben ist.',
+    confirmTitle: 'Adresse ändern',
+    confirmBody:
+      'Adresse in {{next}} ändern? Die alte Adresse {{current}} funktioniert weiter und leitet hierher um. Du kannst später nicht zu {{current}} zurückwechseln.',
+    success: 'Adresse geändert',
+    errorTaken: 'Diese Adresse ist vergeben oder wurde schon einmal verwendet. Wähle eine andere.',
+    errorFormat: 'Nur Kleinbuchstaben, Ziffern und Bindestriche (max. 100).',
+    errorForbidden: 'Nur Admins können die Adresse ändern.',
+    errorGeneric: 'Die Adresse konnte nicht gespeichert werden. Versuch es noch einmal.',
+  },
   common: {
     imageTooLargeOrType:
       'Einige Bilder wurden nicht hinzugefügt. Verwende JPG-, PNG- oder WebP-Dateien bis 5 MB.',
