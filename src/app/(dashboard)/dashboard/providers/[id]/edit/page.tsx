@@ -366,7 +366,19 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
 
       <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height)+16px)]">
         <div className="w-full sm:mx-auto sm:max-w-2xl">
+          {/* afterFields: admins only; for anyone else nothing at all is rendered (#1277). */}
           <ProviderEditForm
+            afterFields={
+              canEditListingAddress ? (
+                <ListingAddressField
+                  canEdit
+                  listingAddress={provider.listing_address}
+                  listingType={provider.listing_type}
+                  providerId={providerId}
+                  variant="card"
+                />
+              ) : undefined
+            }
             cancelUrl={`/p/${providerId}`}
             enableLocalStorage={true}
             hasPendingHalalCandidates={hasPendingHalal}
@@ -379,19 +391,6 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
               router.replace(`/p/${providerId}`);
             }}
           />
-
-          {/* Admins only: nothing at all (no wrapper, no divider) for anyone else. */}
-          {canEditListingAddress && (
-            <div className="pt-3">
-              <ListingAddressField
-                canEdit
-                listingAddress={provider.listing_address}
-                listingType={provider.listing_type}
-                providerId={providerId}
-                variant="card"
-              />
-            </div>
-          )}
 
           {/* Delete Provider Section */}
           <div className="mb-[calc(5rem+env(safe-area-inset-bottom))] mt-8 border-t border-neutral-200 pt-6">

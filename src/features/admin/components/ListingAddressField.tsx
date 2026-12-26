@@ -137,6 +137,12 @@ export function ListingAddressField({
         setValue(e.target.value);
         setError(null);
       }}
+      onKeyDown={(e) => {
+        // Inside the provider form, Enter would submit the whole form; here it means "Change address".
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        if (!busy && !unchanged) requestChange();
+      }}
     />
   );
 
@@ -150,7 +156,7 @@ export function ListingAddressField({
       {/* Phone: input, help, button. From sm: input and button on one row, help under the input. */}
       <div className="grid gap-x-2 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]">
         {variant === 'card' ? (
-          <div className="flex h-[54px] flex-col justify-center gap-1 rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm focus-within:border-primary has-[[aria-invalid=true]]:border-danger-dark has-[:read-only]:bg-gray-50">
+          <div className="flex h-[54px] flex-col justify-center gap-1 rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm focus-within:border-primary has-[[aria-invalid=true]]:border-danger-dark has-[input:read-only]:bg-gray-50">
             <label className={LABEL_CARD} htmlFor={id}>
               {t('listingAddress.label')}
             </label>
@@ -167,7 +173,8 @@ export function ListingAddressField({
             {input}
           </div>
         )}
-        <p className="text-xs text-gray-500" id={helpId}>
+        {/* Arabic script is unreadable at 12px; text-sm in rtl. */}
+        <p className="text-xs text-gray-500 rtl:text-sm" id={helpId}>
           {t('listingAddress.help')}
         </p>
         <Button
@@ -253,14 +260,14 @@ const SLOT_CURRENT = '\uE000current\uE000';
 
 /**
  * Renders translated text with each path as its own left-to-right isolate (<bdi>), so Arabic, Urdu and Pashto
- * sentences don't reorder the slashes and hyphens. Short paths never break; a very long one may break anywhere.
+ * sentences don't reorder the slashes and hyphens. Short paths never break; a very long one wraps only where it must.
  */
 function withPaths(text: string, paths: Record<string, string>) {
   return text.split(/(\uE000\w+\uE000)/).map((part, i) =>
-    part in paths ? (
+    Object.hasOwn(paths, part) ? (
       <bdi
         key={i}
-        className={paths[part].length <= 40 ? 'whitespace-nowrap' : 'break-all'}
+        className={paths[part].length <= 40 ? 'whitespace-nowrap' : '[overflow-wrap:anywhere]'}
         dir="ltr"
       >
         {paths[part]}

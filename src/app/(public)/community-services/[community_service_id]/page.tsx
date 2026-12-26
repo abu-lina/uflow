@@ -74,9 +74,8 @@ export default async function CommunityServiceDetailPage({
   // An address that resolves to nothing is a plain not-found (the client cannot fetch by address).
   if (!(await getCommunityServiceId(community_service_id))) notFound();
 
-  // Fetch the community service — pass nullable result to client (Plan 082: M1)
-  // Do NOT call notFound() here; the client component handles null gracefully via
-  // React Query, allowing re-fetch and proper loading/error states.
+  // From here the key is an ID: pass a nullable result to the client (Plan 082: M1), which handles null via
+  // React Query (re-fetch, loading and error states). Only an unresolvable address gets notFound() above.
   const communityService = await getCommunityService(community_service_id);
 
   // Only preload the first image if we have data (ImagePreloader requires non-null)
