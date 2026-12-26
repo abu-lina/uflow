@@ -141,7 +141,7 @@ export function ListingAddressField({
           {busy && (
             <span
               aria-hidden="true"
-              className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"
+              className="me-2 inline-block h-4 w-4 rounded-full border-2 border-white border-t-transparent align-[-2px] motion-safe:animate-spin"
             />
           )}
           {t('listingAddress.change')}
@@ -156,8 +156,7 @@ export function ListingAddressField({
         </p>
       )}
       <a
-        className="mt-1 inline-block text-sm text-primary underline-offset-4 hover:underline"
-        dir="ltr"
+        className="mt-1 inline-block py-1 text-sm text-primary underline-offset-4 hover:underline"
         href={listingPath(listingType, current)}
         rel="noopener noreferrer"
         target="_blank"
