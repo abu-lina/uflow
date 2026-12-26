@@ -17,11 +17,12 @@ SELECT (:'HOST' IN ('127.0.0.1', 'localhost', '::1') OR :'HOST' LIKE '/%')
 BEGIN;
 
 -- Backfill fixtures: approved rows that exist before the migration (no address yet). On a DB where 175 is already
--- applied (CI), the assign trigger is disabled for these inserts so they look like pre-migration rows.
+-- applied (CI), the assign triggers are disabled for these inserts so they look like pre-migration rows.
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.providers'::regclass
-                                        AND tgname = 'providers_listing_address') THEN
+                                        AND tgname = 'providers_listing_address_insert') THEN
+    ALTER TABLE public.providers DISABLE TRIGGER providers_listing_address_insert;
     ALTER TABLE public.providers DISABLE TRIGGER providers_listing_address;
   END IF;
 END $$;
@@ -33,12 +34,14 @@ VALUES ('20000000-0000-0000-0000-000000001276', 'Backfill Döner', 'Köln', 'foo
         '2020-01-02', '2021-01-02'),
        ('20000000-0000-0000-0000-000000003276', 'Backfill Pending', 'Köln', 'food', 'pending',
         '2020-01-03', '2021-01-03');
+-- Flush deferred trigger events from the fixtures; ALTER TABLE refuses to run with events pending.
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.providers'::regclass
-                                        AND tgname = 'providers_listing_address') THEN
-    UPDATE public.providers SET listing_address = NULL
-     WHERE provider_id IN ('20000000-0000-0000-0000-000000001276', '20000000-0000-0000-0000-000000002276');
+                                        AND tgname = 'providers_listing_address_insert') THEN
+    ALTER TABLE public.providers ENABLE TRIGGER providers_listing_address_insert;
     ALTER TABLE public.providers ENABLE TRIGGER providers_listing_address;
   END IF;
 END $$;
@@ -70,10 +73,7 @@ BEGIN
               WHERE p.updated_at IS DISTINCT FROM b.updated_at) THEN
     RAISE EXCEPTION '#1276 backfill: updated_at changed';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.providers'::regclass
-                   AND tgname = 'update_providers_updated_at' AND tgenabled = 'O')
-     OR NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.providers'::regclass
-                   AND tgname = 'trigger_providers_updated_at' AND tgenabled = 'O') THEN
+  IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.providers'::regclass AND tgenabled = 'D') THEN
     RAISE EXCEPTION '#1276 backfill: updated_at triggers left disabled';
   END IF;
   SELECT count(*) INTO v_hist FROM public.listing_address_history;
@@ -218,6 +218,14 @@ BEGIN
   PERFORM pg_temp.expect_addr('30000000-0000-0000-0000-000000000009', 'doener', 'no city');
   PERFORM pg_temp.expect_addr('30000000-0000-0000-0000-000000000010', 'stuttgart', 'name equals city');
   PERFORM pg_temp.expect_addr('30000000-0000-0000-0000-000000000011', 'imbiss', 'blank city');
+
+  -- Admin edit RPC setting review_status (service role) assigns too.
+  PERFORM pg_temp.pending('30000000-0000-0000-0000-000000000014', 'Edit Approve', 'Berlin');
+  PERFORM set_config('role', 'service_role', true);
+  PERFORM public.admin_update_provider('30000000-0000-0000-0000-000000000014',
+                                       '{"providers": {"review_status": "approved"}}'::jsonb);
+  PERFORM pg_temp.as_postgres();
+  PERFORM pg_temp.expect_addr('30000000-0000-0000-0000-000000000014', 'edit-approve-berlin', 'admin_update_provider');
 
   -- Re-approval after needs_revision keeps the address.
   UPDATE public.providers SET review_status = 'needs_revision' WHERE provider_id = '30000000-0000-0000-0000-000000000004';
@@ -432,9 +440,9 @@ BEGIN
 
   -- admin_update_provider ignores a listing_address key, absent or null.
   PERFORM set_config('role', 'service_role', true);
-  PERFORM public.admin_update_provider(v_pid, jsonb_build_object('provider_name', 'Tafel A'));
-  PERFORM public.admin_update_provider(v_pid, jsonb_build_object('provider_name', 'Tafel B', 'listing_address', NULL));
-  PERFORM public.admin_update_provider(v_pid, '{"provider_name": "Tafel C", "listing_address": "gekapert"}'::jsonb);
+  PERFORM public.admin_update_provider(v_pid, '{"providers": {"provider_name": "Tafel A"}}'::jsonb);
+  PERFORM public.admin_update_provider(v_pid, '{"providers": {"provider_name": "Tafel B", "listing_address": null}}'::jsonb);
+  PERFORM public.admin_update_provider(v_pid, '{"providers": {"provider_name": "Tafel C", "listing_address": "gekapert"}}'::jsonb);
   PERFORM pg_temp.as_postgres();
   PERFORM pg_temp.expect_addr(v_pid, 'tafel-stuttgart', 'admin_update_provider payload');
   IF (SELECT provider_name FROM public.providers WHERE provider_id = v_pid) <> 'Tafel C' THEN

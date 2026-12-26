@@ -14,6 +14,16 @@ A=50000000-0000-0000-0000-000000000001
 B=50000000-0000-0000-0000-000000000002
 q() { psql -X -q -At "$DB_URL" -v ON_ERROR_STOP=1 "$@"; }
 
+# The shared local stack may not be migrated yet (CI always is: it builds from every file in supabase/migrations).
+if [[ "$(q -c "SELECT to_regclass('public.listing_address_history') IS NULL")" == "t" ]]; then
+  if [[ -n "${CI:-}" ]]; then
+    echo "FAIL #1276 race: migration 175 missing in CI" >&2
+    exit 1
+  fi
+  echo "skip test-listing-address-race-1276.sh: migration 175 not applied on this DB"
+  exit 0
+fi
+
 cleanup() {
   q -c "DELETE FROM public.providers WHERE provider_id IN ('$A', '$B');
         DELETE FROM public.listing_address_history WHERE address LIKE 'race-imbiss-1276-testort%';" >/dev/null
