@@ -10,12 +10,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { en } from '@/translations/en';
 
 const h = vi.hoisted(() => ({
-  role: 'admin' as string | null,
   toastSuccess: vi.fn(),
-}));
-
-vi.mock('@/providers/auth-provider', () => ({
-  useAuth: () => ({ role: h.role, isLoading: false }),
 }));
 vi.mock('sonner', () => ({ toast: { success: h.toastSuccess, error: vi.fn() } }));
 vi.mock('@/providers/LanguageProvider', () => ({
@@ -38,6 +33,7 @@ const UUID = '11111111-2222-3333-4444-555555555555';
 function setup(props: Partial<Parameters<typeof ListingAddressField>[0]> = {}) {
   return render(
     <ListingAddressField
+      canEdit
       listingAddress="antep-sofrasi-stuttgart"
       listingType="food"
       providerId={UUID}
@@ -68,14 +64,12 @@ async function confirm() {
 
 describe('#1277 ListingAddressField', () => {
   beforeEach(() => {
-    h.role = 'admin';
     h.toastSuccess.mockReset();
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it.each(['moderator', 'owner', 'user', null])('a %s does not see the control at all', (role) => {
-    h.role = role;
-    const { container } = setup();
+  it('when the server says the caller is not an admin (moderator, owner), there is no control at all', () => {
+    const { container } = setup({ canEdit: false });
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -143,6 +137,8 @@ describe('#1277 ListingAddressField', () => {
       }),
     );
     expect(screen.getByLabelText('Web address')).toHaveValue('antep-stuttgart');
+    // The button is disabled again (value = current), so focus goes to the input, not lost to <body>.
+    expect(screen.getByLabelText('Web address')).toHaveFocus();
     expect(screen.getByRole('link', { name: 'Open page' })).toHaveAttribute(
       'href',
       '/p/antep-stuttgart',

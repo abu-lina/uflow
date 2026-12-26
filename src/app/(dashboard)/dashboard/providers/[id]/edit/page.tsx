@@ -29,6 +29,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
   const { t } = useLanguage();
   const [provider, setProvider] = useState<Provider | null>(null);
   const [hasPendingHalal, setHasPendingHalal] = useState(false);
+  const [canEditListingAddress, setCanEditListingAddress] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; isLoading: boolean }>({
@@ -87,6 +88,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         const data = await response.json();
         setProvider(data.data || data);
         setHasPendingHalal(data.hasPendingHalalCandidates === true);
+        setCanEditListingAddress(data.canEditListingAddress === true);
       } catch {
         setError('Failed to load provider');
       } finally {
@@ -380,6 +382,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
 
           <div className="mt-8 border-t border-neutral-200 pt-6">
             <ListingAddressField
+              canEdit={canEditListingAddress}
               listingAddress={provider.listing_address}
               listingType={provider.listing_type}
               providerId={providerId}

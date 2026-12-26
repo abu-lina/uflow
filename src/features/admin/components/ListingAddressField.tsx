@@ -6,10 +6,11 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { isListingAddress, listingPath, listingPrefix } from '@/lib/listing-address';
-import { useAuth } from '@/providers/auth-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
 
 interface ListingAddressFieldProps {
+  /** From the admin GET route (server-side role check): true only for admins. */
+  canEdit: boolean;
   providerId: string;
   listingType: string | null | undefined;
   listingAddress: string | null | undefined;
@@ -24,25 +25,26 @@ const ERROR_KEYS: Record<string, string> = {
 
 /**
  * "Web address" control on the dashboard edit pages (#1277, foreman design brief 2026-12-26).
- * Admins only; everyone else gets nothing. Saves on its own button after a confirm, because an address
+ * Admins only (decided on the server); everyone else gets nothing. Saves on its own button after a confirm, because an address
  * once used is reserved forever. The server route and the database guard stay the authority.
  */
 export function ListingAddressField({
+  canEdit,
   providerId,
   listingType,
   listingAddress,
 }: ListingAddressFieldProps) {
-  const { role } = useAuth();
   const { t } = useLanguage();
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [current, setCurrent] = useState(listingAddress ?? null);
   const [value, setValue] = useState(listingAddress ?? '');
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  if (role !== 'admin') return null;
+  if (!canEdit) return null;
 
   const prefix = listingPrefix(listingType);
   const helpId = `${id}-help`;
@@ -77,6 +79,7 @@ export function ListingAddressField({
   async function save() {
     setConfirming(false);
     setBusy(true);
+    let saved: string | null = null;
     try {
       const res = await fetch('/api/admin/listing-address', {
         method: 'PATCH',
@@ -91,7 +94,7 @@ export function ListingAddressField({
         setError(t(ERROR_KEYS[body.code ?? ''] ?? 'listingAddress.errorGeneric'));
         return;
       }
-      const saved = body.data?.listing_address ?? next;
+      saved = body.data?.listing_address ?? next;
       setCurrent(saved);
       setValue(saved);
       toast.success(t('listingAddress.success'));
@@ -99,7 +102,9 @@ export function ListingAddressField({
       setError(t('listingAddress.errorGeneric'));
     } finally {
       setBusy(false);
-      triggerRef.current?.focus();
+      // After a change the button is disabled (value = current) and cannot hold focus; the input can.
+      // Re-enabled controls only take focus after the re-render, hence the next frame.
+      requestAnimationFrame(() => (saved ? inputRef.current : triggerRef.current)?.focus());
     }
   }
 
@@ -113,6 +118,7 @@ export function ListingAddressField({
           {prefix}
         </span>
         <input
+          ref={inputRef}
           aria-describedby={error ? `${helpId} ${errorId}` : helpId}
           aria-invalid={error ? true : undefined}
           autoCapitalize="none"

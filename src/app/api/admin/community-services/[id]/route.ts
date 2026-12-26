@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isAdminOrModerator } from '@/lib/auth/roles';
+import { isAdmin, isAdminOrModerator } from '@/lib/auth/roles';
 import { logger, getRequestMetadata } from '@/lib/logging/structuredLogger';
 import { getCommunityServiceForAdmin } from '@/services/admin/communityServiceEdit';
 
@@ -44,7 +44,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: 'Community service not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ data: communityService });
+    // #1277: only admins change the readable address; the edit page shows the field from this, not client state.
+    return NextResponse.json({
+      data: communityService,
+      canEditListingAddress: await isAdmin(user.id),
+    });
   } catch (error) {
     logger.error(
       'Error in admin community-services API',

@@ -11,6 +11,7 @@ vi.mock('@/lib/supabase/getUserFromCookie', () => ({
 
 vi.mock('@/lib/auth/roles', () => ({
   isAdminOrModerator: vi.fn(),
+  isAdmin: vi.fn(async () => false), // #1277 canEditListingAddress
 }));
 
 vi.mock('@/services/admin/communityServiceEdit', () => ({

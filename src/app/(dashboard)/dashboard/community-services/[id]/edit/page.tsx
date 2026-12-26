@@ -26,6 +26,7 @@ export default function AdminCommunityServiceEditPage({
   const [saving, setSaving] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [canEditListingAddress, setCanEditListingAddress] = useState(false);
   const [rejectFeedback, setRejectFeedback] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
 
@@ -58,6 +59,7 @@ export default function AdminCommunityServiceEditPage({
         const data = await response.json();
         const cs = data.data || data;
         setCommunityService(cs);
+        setCanEditListingAddress(data.canEditListingAddress === true);
 
         // Populate form
         setName(cs.community_service_name || '');
@@ -249,6 +251,7 @@ export default function AdminCommunityServiceEditPage({
           </div>
 
           <ListingAddressField
+            canEdit={canEditListingAddress}
             listingAddress={communityService.listing_address}
             listingType="ummah"
             providerId={communityServiceId}
