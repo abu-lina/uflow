@@ -1250,7 +1250,7 @@ export const ar = {
       checkMeatIsHalal: 'اللحوم حلال',
       checkCertificateOnFile: 'شهادة حلال محفوظة',
       viewCertificate: 'عرض الشهادة',
-      checkOnsiteVisit: 'تمت زيارة الموقع',
+      checkOnsiteVisit: 'تمت الزيارة ميدانياً',
       checkOwnerConfirmed: 'المالك أكد ممارسات الحلال',
       whatsMissing: 'ما الذي ينقص للوصول إلى {{nextTier}}؟',
       howWeCheck: 'كيف نتحقق؟',
