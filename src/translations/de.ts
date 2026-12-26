@@ -102,7 +102,6 @@ export const de = {
         'Von <span class="text-primary">Muslimen</span><br class="block sm:hidden" /> für <span class="text-primary">Muslime</span>',
       subtitle: 'Eine Plattform: Halal, transparent und mit Barakah – für dich und deine Ummah.',
       getStarted: 'Entdecke deine Ummah',
-      signup: 'Registrieren',
       learnMore: 'Mehr erfahren',
     },
     bismillah: {
@@ -135,7 +134,6 @@ export const de = {
     subtitle: 'Ummah Flow macht muslimische Anbieter sichtbar – fair und gemeinschaftlich.',
     continue: 'Weiter',
     discoverProviders: 'Muslimische Anbieter entdecken',
-    signup: 'Registrieren',
     footer: 'Early Access · Gemeinsam aufgebaut',
   },
   language: {

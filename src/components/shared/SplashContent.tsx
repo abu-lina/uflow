@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect } from 'react';
-import Link from 'next/link';
 import { motion } from 'motion/react';
 
 import { Bismillah } from '@/components/ui/Bismillah';
@@ -142,36 +141,26 @@ export function SplashContent({ onContinue }: SplashContentProps) {
             </p>
           </motion.div>
 
-          {/* CTA Button + secondary sign-up link */}
+          {/* CTA Button */}
           <motion.div
-            className="flex w-full flex-col items-center gap-3"
+            className={isFirstVisit ? 'flex w-full' : 'flex justify-center'}
             {...(shouldAnimate && {
               initial: { opacity: 0, y: 20 },
               animate: { opacity: 1, y: 0 },
               transition: { duration: 0.6, delay: 0.8, ease: 'easeOut' },
             })}
           >
-            <div className={isFirstVisit ? 'flex w-full' : 'flex justify-center'}>
-              <Button
-                className="h-12 w-full rounded-md"
-                icon="lucide:store"
-                variant="primary"
-                onClick={() => {
-                  trackEvent('landing_cta_tap', { location: 'splash' });
-                  onContinue?.();
-                }}
-              >
-                {t('splash.discoverProviders')}
-              </Button>
-            </div>
-            <Link
-              className="inline-flex min-h-11 items-center px-4 font-inter text-base text-content underline underline-offset-4 focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              data-keep-splash=""
-              href="/signup"
-              onClick={() => trackEvent('landing_signup_tap', { location: 'splash' })}
+            <Button
+              className="h-12 w-full rounded-md"
+              icon="lucide:store"
+              variant="primary"
+              onClick={() => {
+                trackEvent('landing_cta_tap', { location: 'splash' });
+                onContinue?.();
+              }}
             >
-              {t('splash.signup')}
-            </Link>
+              {t('splash.discoverProviders')}
+            </Button>
           </motion.div>
         </div>
       </div>

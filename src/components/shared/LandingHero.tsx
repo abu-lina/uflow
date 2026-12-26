@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from 'react';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/providers/LanguageProvider';
 
@@ -201,7 +200,7 @@ export function LandingHero() {
             {shouldRenderButton && (
               <motion.div
                 animate="visible"
-                className="flex flex-col items-center gap-3"
+                className="flex justify-center"
                 initial={effectiveFirstVisit ? 'hidden' : 'visible'}
                 variants={fadeInVariants}
               >
@@ -215,13 +214,6 @@ export function LandingHero() {
                 >
                   {t('landing.hero.getStarted')}
                 </Button>
-                <Link
-                  className="inline-flex min-h-11 items-center px-4 font-inter text-base text-content underline underline-offset-4 focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  href="/signup"
-                  onClick={() => trackEvent('landing_signup_tap', { location: 'hero' })}
-                >
-                  {t('landing.hero.signup')}
-                </Link>
               </motion.div>
             )}
           </AnimatePresence>

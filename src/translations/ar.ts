@@ -100,7 +100,6 @@ export const ar = {
         'من <span class="text-primary">المسلمين</span><br class="block sm:hidden" /> إلى <span class="text-primary">المسلمين</span>',
       subtitle: 'منصة حلال، شفافة ومباركة – لك ولأمتك.',
       getStarted: 'اكتشف أمتك',
-      signup: 'إنشاء حساب',
       learnMore: 'اعرف المزيد',
     },
     bismillah: {
@@ -132,7 +131,6 @@ export const ar = {
     subtitle: 'Ummah Flow يجعل مقدمي الخدمات المسلمين مرئيين – بشكل عادل ومجتمعي.',
     continue: 'متابعة',
     discoverProviders: 'اكتشف مقدمي الخدمات المسلمين',
-    signup: 'إنشاء حساب',
     footer: 'الوصول المبكر · بُني معاً',
   },
   language: {
