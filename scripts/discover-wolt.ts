@@ -7,9 +7,9 @@
  *
  * Usage:
  *   npx tsx scripts/discover-wolt.ts --dry-run          # default, preview only
- *   npx tsx scripts/discover-wolt.ts --write            # actually upsert
+ *   npx tsx scripts/discover-wolt.ts --write            # insert new pending providers only
+ *   npx tsx scripts/discover-wolt.ts --write --refresh-links  # also refresh links of existing providers
  *   npx tsx scripts/discover-wolt.ts --write --limit 5  # limit to first 5 cities
- *   npx tsx scripts/discover-wolt.ts --write --insert-only  # scheduled: never touch existing providers
  *
  * Environment variables (from .env.local):
  *   NEXT_PUBLIC_SUPABASE_URL       (required)
@@ -28,6 +28,7 @@ import {
   formatSummaryLine,
   loadExistingProviders,
   makeProviderKey,
+  parseDiscoveryArgs,
   writeDiscovered,
 } from '../src/lib/enrichment/delivery-platform/discovery';
 import type { DiscoveredVenue } from '../src/lib/enrichment/delivery-platform/discovery';
@@ -56,18 +57,9 @@ const IMPORT_BOT_EMAIL = 'import-bot-wolt-discovery@system.internal';
 
 // ─── CLI args ─────────────────────────────────────────────────────────────────
 
-const args = process.argv.slice(2);
-const isWrite = args.includes('--write');
+// --write inserts new pending providers only; --refresh-links also updates existing providers' links
+const { isWrite, refreshLinks, limit } = parseDiscoveryArgs(process.argv.slice(2));
 const isDryRun = !isWrite;
-// Scheduled runs: insert new pending providers only, leave existing providers untouched
-const insertOnly = args.includes('--insert-only');
-const limitArg = getArgValue('--limit');
-const limit = limitArg ? parseInt(limitArg, 10) : undefined;
-
-function getArgValue(flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : undefined;
-}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -339,10 +331,10 @@ async function main(): Promise<void> {
     return;
   }
 
-  const { inserted, failures } = await writeDiscovered(supabase, {
+  const { inserted, failures, failedLines } = await writeDiscovered(supabase, {
     newVenues,
     existingVenues,
-    insertOnly,
+    refreshLinks,
     botUserId: IMPORT_BOT_UUID,
   });
 
@@ -355,6 +347,11 @@ async function main(): Promise<void> {
 
   if (failures > 0) {
     console.error(`\n  ${failures} write(s) failed. Exiting nonzero.`);
+    if (failedLines.some((l) => l.startsWith('HALF-WRITTEN'))) {
+      console.error(
+        '  HALF-WRITTEN providers exist as pending without all their rows. Later runs treat them as existing and will not repair them; repair them by hand.',
+      );
+    }
     process.exit(1);
   }
 }

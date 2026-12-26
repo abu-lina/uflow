@@ -20,8 +20,9 @@
 # Security:
 #   - Uses SUPABASE_SERVICE_ROLE_KEY from GitHub Secrets (never exposed in logs)
 #   - Manual runs are dry-run by default to prevent unintended writes
-#   - Scheduled runs are insert-only: new providers are added as pending, existing providers
-#     (including their delivery links) are never changed
+#   - --write is insert-only: new providers are added as pending, existing providers
+#     (including their delivery links) are never changed. Only a manual write run passes
+#     --refresh-links to refresh the links of existing providers.
 #   - Manual runs can only target production or uat; prod-discovery is for the schedule
 #   - Only the discovery step can read secrets
 #   - Scheduled runs use the prod-discovery environment: no required reviewers, deployment
@@ -108,9 +109,10 @@ jobs:
 
           if [ "$EVENT_NAME" = "schedule" ]; then
             # Scheduled runs insert new pending providers only and never touch existing ones.
-            ARGS="--write --insert-only"
-          elif [ "$MODE" = "write" ]; then
             ARGS="--write"
+          elif [ "$MODE" = "write" ]; then
+            # Only a manual write run refreshes the delivery links of existing providers.
+            ARGS="--write --refresh-links"
           else
             ARGS="--dry-run"
           fi
@@ -159,6 +161,8 @@ jobs:
             echo "| Providers found | ${FOUND:-n/a} |"
             echo "| Duplicates skipped | ${DUPES:-n/a} |"
             echo "| Inserted as pending | ${INSERTED:-n/a} |"
-            echo ""
-            echo "New providers have \`review_status = 'pending'\`. Approve via admin moderation."
+            if [[ "$CLI_ARGS" == *--write* ]]; then
+              echo ""
+              echo "New providers have \`review_status = 'pending'\`. Approve via admin moderation."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
