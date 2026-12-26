@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   dbResult: { data: null as unknown, error: null as null | { code: string; message: string } },
   writes: [] as { payload: unknown; token: string | null | undefined; filters: unknown[] }[],
   audit: [] as unknown[],
+  logged: [] as unknown[],
+  oldAddress: 'old-name-stuttgart' as string | null,
 }));
 
 vi.mock('server-only', () => ({}));
@@ -35,11 +37,17 @@ vi.mock('@/lib/supabase/server', () => ({
         eq: (...a: unknown[]) => (write.filters.push(['eq', ...a]), api),
         not: (...a: unknown[]) => (write.filters.push(['not', ...a]), api),
         select: () => api,
+        // A read (no update payload) answers the current address; a write records itself.
+        maybeSingle: async () => ({ data: { listing_address: h.oldAddress }, error: null }),
         single: async () => (h.writes.push(write), h.dbResult),
       };
       return api;
     },
   }),
+}));
+vi.mock('@/lib/logging/structuredLogger', () => ({
+  logger: { error: (...a: unknown[]) => void h.logged.push(a), warn: vi.fn(), info: vi.fn() },
+  getRequestMetadata: () => ({}),
 }));
 vi.mock('@/lib/audit/adminAudit', () => ({
   logAdminAction: async (...a: unknown[]) => void h.audit.push(a),
@@ -69,6 +77,8 @@ describe('#1277 PATCH /api/admin/listing-address', () => {
     };
     h.writes = [];
     h.audit = [];
+    h.logged = [];
+    h.oldAddress = 'old-name-stuttgart';
   });
 
   it('an admin changes the address, written with their own token, and it is audited', async () => {
@@ -81,6 +91,23 @@ describe('#1277 PATCH /api/admin/listing-address', () => {
     expect(h.writes[0].payload).toEqual({ listing_address: 'new-name-stuttgart' });
     expect(h.writes[0].token).toBe('admin-jwt');
     expect(h.audit).toHaveLength(1);
+  });
+
+  it('the audit entry records the old and the new address', async () => {
+    await patch({ providerId: UUID, listingAddress: 'new-name-stuttgart' });
+    expect(h.audit[0]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ from: 'old-name-stuttgart', to: 'new-name-stuttgart' }),
+      ]),
+    );
+  });
+
+  it('an unexpected database error is logged on the server and never echoed to the client', async () => {
+    h.dbResult = { data: null, error: { code: 'XX000', message: 'secret internal detail' } };
+    const res = await patch({ providerId: UUID, listingAddress: 'new-name-stuttgart' });
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(await res.json())).not.toContain('secret internal detail');
+    expect(JSON.stringify(h.logged)).toContain('secret internal detail');
   });
 
   it('signed out: 401 and no write', async () => {

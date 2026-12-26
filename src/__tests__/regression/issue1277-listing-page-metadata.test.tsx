@@ -19,10 +19,11 @@ const state = vi.hoisted(() => ({
   rpcCalls: [] as unknown[],
   providerIdsFetched: [] as string[],
   csIdsFetched: [] as string[],
+  notFound: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
-vi.mock('next/navigation', () => ({ notFound: vi.fn() }));
+vi.mock('next/navigation', () => ({ notFound: state.notFound }));
 vi.mock('react', async (orig) => ({
   ...(await orig<typeof import('react')>()),
   cache: <T,>(fn: T) => fn,
@@ -188,6 +189,18 @@ describe('#1277 AC9 — /community-services/[id] gets its own canonical and robo
     expect(state.csIdsFetched).toContain(CS_UUID);
     expect(html).toContain(`data-cs-id="${CS_UUID}"`);
     expect(jsonLdOf(html).url).toBe(`${SITE}/community-services/tafel-stuttgart`);
+  });
+
+  it('an address that does not resolve shows not-found, not a client error', async () => {
+    state.resolved = [];
+    state.notFound.mockClear();
+    const { default: Page } =
+      await import('@/app/(public)/community-services/[community_service_id]/page');
+    await Page({ params: Promise.resolve({ community_service_id: 'no-such-service' }) }).catch(
+      () => undefined,
+    );
+    expect(state.notFound).toHaveBeenCalled();
+    expect(state.csIdsFetched).toHaveLength(0);
   });
 
   it.each([

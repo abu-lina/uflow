@@ -179,6 +179,52 @@ describe('#1277 listing routing', () => {
     expect(res.status).toBe(200);
   });
 
+  it('every address redirect carries a short Cache-Control, so a browser does not remember it forever', async () => {
+    vi.stubGlobal('fetch', stubResolve({ [UUID]: FOOD }));
+    const res = await runMiddleware(`/p/${UUID}`);
+    expect(res.status).toBe(308);
+    expect(res.headers.get('cache-control')).toBe('max-age=3600');
+  });
+
+  it('lookup fails for an ID: the #547 check still gives a hidden listing a real 404', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes('resolve_listing_address')) return jsonResponse({ message: 'down' }, 503);
+        if (url.includes('/rest/v1/providers')) return jsonResponse([]); // anon sees approved rows only
+        throw new Error(`unexpected fetch: ${url}`);
+      }),
+    );
+    const res = await runMiddleware(`/p/${UUID}`);
+    expect(res.status).toBe(404);
+    expect(res.headers.get('location')).toBeNull();
+  });
+
+  it('lookup fails: /providers/<id> still redirects to /p/<id> (replaces the next.config.js rule)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ message: 'down' }, 503)),
+    );
+    const res = await runMiddleware(`/providers/${UUID}`);
+    expect(res.status).toBe(308);
+    expect(new URL(res.headers.get('location') ?? 'http://none/').pathname).toBe(`/p/${UUID}`);
+  });
+
+  it('/food routes keep their 404 guard (unknown city)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes('/rest/v1/cities')) return jsonResponse([{ city_name: 'Berlin' }]);
+        if (url.includes('/rest/v1/providers')) return jsonResponse([]);
+        throw new Error(`unexpected fetch: ${url}`);
+      }),
+    );
+    expect((await runMiddleware('/food/notarealcity')).status).toBe(404);
+    expect((await runMiddleware('/food/berlin')).status).toBe(200);
+  });
+
   it('resolves as anon: a caller token never reaches resolve_listing_address', async () => {
     const fetchSpy = stubResolve({ 'antep-sofrasi-stuttgart': FOOD });
     vi.stubGlobal('fetch', fetchSpy);
