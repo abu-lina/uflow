@@ -1226,22 +1226,22 @@ export const ar = {
       sectionTitle: 'فحص الحلال',
       tier1Title: 'تم الفحص عبر الإنترنت',
       tier1Detail: 'تم التأكد من معايير الحلال من خلال مراجعة القائمة والموقع قبل الإدراج.',
-      tier2Title: 'تم الفحص في الموقع',
+      tier2Title: 'تم الفحص ميدانياً',
       tier2Detail: 'قمنا بزيارة هذا المطعم والتحدث مع المالك للتأكد من ممارسات الحلال.',
       tier3Title: 'شهادة مقدمة',
       tier3Detail: 'قدم هذا المطعم شهادة حلال من جهة معترف بها.',
       sealAltBronze: 'ختم برونزي – تم التحقق عبر الإنترنت',
-      sealAltSilver: 'ختم فضي – تم الفحص في الموقع',
+      sealAltSilver: 'ختم فضي – تم التحقق ميدانياً',
       sealAltGold: 'ختم ذهبي – شهادة حلال موثقة',
       summaryBronze: 'تم التحقق من هذا المزود {{highlight}}عبر الإنترنت{{/highlight}}.',
-      summarySilver: 'تم التحقق من هذا المزود {{highlight}}في الموقع{{/highlight}}.',
+      summarySilver: 'تم التحقق من هذا المزود {{highlight}}ميدانياً{{/highlight}}.',
       summaryGoldCert:
-        'تم التحقق من هذا المزود {{highlight}}في الموقع{{/highlight}} وقدّم {{highlight}}شهادة حلال{{/highlight}}.',
+        'تم التحقق من هذا المزود {{highlight}}ميدانياً{{/highlight}} وقدّم {{highlight}}شهادة حلال{{/highlight}}.',
       summaryGoldCertOnly:
         'تم التحقق من هذا المزود {{highlight}}عبر الإنترنت{{/highlight}} وقدّم {{highlight}}شهادة حلال{{/highlight}}.',
       whatWeVerified: 'ما الذي تحققنا منه؟',
       checkMenuReviewed: 'تمت مراجعة القائمة عبر الإنترنت',
-      checkMenuReviewedOnsite: 'تم مراجعة القائمة في الموقع',
+      checkMenuReviewedOnsite: 'تمت مراجعة القائمة ميدانياً',
       checkSellsNoAlcohol: 'لا يبيع الكحول',
       checkSellsNoPork: 'لا يبيع لحم الخنزير',
       checkClaimsMeatHalal: 'يدّعي أن اللحوم حلال',
@@ -1257,7 +1257,7 @@ export const ar = {
       howWeCheckBronze:
         'نتحقق من موقع المزوّد الإلكتروني وملفه على Google وملفات تطبيقات التوصيل بحثًا عن ادعاءات ومؤشرات حلال.',
       howWeCheckSilver:
-        'بالإضافة إلى الفحص عبر الإنترنت، نزور الموقع ونتحدث مع المالك ونفحص القائمة في الموقع ونتحقق من ملصقات الموردين.',
+        'بالإضافة إلى الفحص عبر الإنترنت، نزور الموقع ونتحدث مع المالك ونفحص القائمة ميدانياً ونتحقق من ملصقات الموردين.',
       howWeCheckGold:
         'نطلب شهادة الحلال مباشرة من المزوّد ونتواصل مع الجهة المصدرة للتأكد من صلاحيتها.',
       disclaimer:
