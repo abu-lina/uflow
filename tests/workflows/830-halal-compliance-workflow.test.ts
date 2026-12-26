@@ -27,7 +27,7 @@ describe('#830 enrich-halal-compliance workflow', () => {
   });
 
   it('A3: takes APIFY_API_TOKEN and SUPABASE_SERVICE_ROLE_KEY from secrets via the job environment', () => {
-    expect(wf).toMatch(/^ {4}environment: \$\{\{ inputs\.environment \|\| 'production' \}\}$/m);
+    expect(wf).toMatch(/^ {4}environment: \$\{\{ inputs\.environment \}\}$/m);
     expect(wf).toContain('${{ secrets.APIFY_API_TOKEN }}');
     expect(wf).toContain('${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}');
     expect(wf).toContain('${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}');

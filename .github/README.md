@@ -1,6 +1,6 @@
 # 🚀 GitHub Actions Workflows
 
-This repository uses a **best-practice, two-tier workflow architecture** designed for optimal CI/CD performance and quality assurance.
+This repository uses a **best-practice workflow architecture** designed for optimal CI/CD performance and quality assurance.
 
 ## 📋 Workflow Overview
 
@@ -20,21 +20,6 @@ This repository uses a **best-practice, two-tier workflow architecture** designe
 
 **Total CI Time**: ~43 minutes (parallel execution)
 
-### **2. Weekly Quality Gates** (`weekly-quality-gates.yml`)
-
-**Purpose**: Comprehensive quality monitoring and regression prevention
-**Trigger**: Weekly schedule + manual + main branch changes
-**Frequency**: Weekly (Sundays 2 AM UTC)
-
-**What it does**:
-
-- 🔍 **Performance Monitoring** (25 min): Lighthouse CI for performance, accessibility, SEO
-- 🔒 **Security Scanning** (20 min): npm audit, Snyk, code security analysis
-- 🧪 **Regression Tests** (20 min): Critical user journey testing
-- 📊 **Quality Summary**: Weekly quality report
-
-**Total Quality Gates Time**: ~65 minutes (parallel execution)
-
 ## Required checks
 
 The active ruleset "CI gates for main" blocks a merge to `main` until these checks pass. They are the only two jobs in `ci.yml` (#1252):
@@ -52,13 +37,6 @@ There is no `CI Summary` job and no CI run on push to `main`. Each job runs the 
 - **Parallel job execution** where possible
 - **Optimized timeouts** for each job type
 - **Early failure detection** prevents wasted resources
-
-### **Quality Gates Strategy**
-
-- **Daily CI** catches immediate issues
-- **Weekly deep scans** prevent quality degradation
-- **Performance monitoring** prevents regressions
-- **Security scanning** maintains security standards
 
 ### **Resource Optimization**
 
@@ -78,18 +56,6 @@ on:
   pull_request:
     branches: [main, develop]
   workflow_dispatch: # Manual trigger
-```
-
-### **Weekly Quality Gates**
-
-```yaml
-on:
-  schedule:
-    - cron: '0 2 * * 0' # Sundays 2 AM UTC
-  workflow_dispatch: # Manual trigger
-  push:
-    branches: [main]
-    paths: ['src/**', 'package.json', 'package-lock.json']
 ```
 
 ## 🔧 Required Secrets
@@ -123,12 +89,6 @@ SNYK_TOKEN=your_snyk_token
 - **GitHub Step Summary**: Real-time status updates
 - **Artifacts**: Bundle analysis, test coverage
 - **Job Dependencies**: Clear success/failure chain
-
-### **Quality Gates Reports**
-
-- **Lighthouse CI**: Performance, accessibility, SEO scores
-- **Security Reports**: Vulnerability analysis, code security
-- **Regression Reports**: Critical path test results
 
 ## 🚨 Troubleshooting
 
@@ -180,12 +140,6 @@ npx eslint src/components/MyComponent.tsx
 gh workflow run "Main CI Pipeline"
 ```
 
-### **Run Quality Gates**
-
-```bash
-gh workflow run "Weekly Quality Gates"
-```
-
 ### **Re-run Failed Jobs**
 
 - Use GitHub UI to re-run specific failed jobs
@@ -201,13 +155,6 @@ gh workflow run "Weekly Quality Gates"
 - **Security Basic**: < 8 minutes
 - **Total CI**: < 45 minutes
 
-### **Quality Gates Targets**
-
-- **Performance**: < 25 minutes
-- **Security**: < 20 minutes
-- **Regression**: < 20 minutes
-- **Total Quality**: < 65 minutes
-
 ## 🎉 Success Indicators
 
 ### **CI Pipeline Success**
@@ -217,14 +164,6 @@ gh workflow run "Weekly Quality Gates"
 - ✅ Build succeeds
 - ✅ Critical endpoints accessible
 - ✅ No security vulnerabilities
-
-### **Quality Gates Success**
-
-- ✅ Performance scores > 0.7
-- ✅ Accessibility scores > 0.9
-- ✅ No high/critical security issues
-- ✅ All critical user journeys work
-- ✅ No regressions detected
 
 ## 🔮 Future Enhancements
 
@@ -245,4 +184,4 @@ gh workflow run "Weekly Quality Gates"
 
 ---
 
-**💡 Pro Tip**: Use the GitHub Actions UI to monitor workflow performance and identify bottlenecks. The weekly quality gates provide valuable insights into long-term quality trends.
+**💡 Pro Tip**: Use the GitHub Actions UI to monitor workflow performance and identify bottlenecks.

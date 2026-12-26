@@ -16,6 +16,8 @@ const withInput = [
   'screen-providers.yml',
 ];
 const productionOnly = ['enrich-food-providers.yml'];
+const discoverEnvironment =
+  "${{ github.event_name == 'schedule' && 'prod-discovery' || inputs.environment }}";
 const listed = [...withInput, ...productionOnly];
 
 // Job-level keys sit at 4 spaces; dispatch inputs sit at 6, so they never match.
@@ -58,14 +60,19 @@ describe('#776 workflows use GitHub environments for Supabase secrets', () => {
   describe.each(withInput)('%s environment source', (file) => {
     it('criterion 1: job environment comes from the environment input', () => {
       for (const env of jobEnvironments(read(file))) {
-        expect(env).toMatch(/^\$\{\{ inputs\.environment( \|\| '(production|uat)')? \}\}$/);
+        if (file === 'discover-halal.yml') {
+          expect(env).toBe(discoverEnvironment);
+        } else {
+          expect(env).toMatch(/^\$\{\{ inputs\.environment( \|\| '(production|uat)')? \}\}$/);
+        }
       }
     });
   });
 
-  it('criterion 1: discover-halal keeps production as the default for scheduled runs', () => {
+  // #1253: the weekly scheduled run uses prod-discovery; manual runs use the chosen environment.
+  it('criterion 1: discover-halal uses prod-discovery for scheduled runs', () => {
     const envs = jobEnvironments(read('discover-halal.yml'));
-    expect(envs).toEqual(Array(envs.length).fill("${{ inputs.environment || 'production' }}"));
+    expect(envs).toEqual(Array(envs.length).fill(discoverEnvironment));
   });
 
   it.each(productionOnly)('criterion 1: %s uses the production environment', (file) => {
