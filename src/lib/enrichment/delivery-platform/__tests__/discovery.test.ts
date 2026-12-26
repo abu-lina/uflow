@@ -5,6 +5,7 @@ import {
   formatSummaryLine,
   loadExistingProviders,
   makeProviderKey,
+  parseDiscoveryArgs,
   toPendingProviderRecord,
   writeDiscovered,
 } from '../discovery';
@@ -35,17 +36,20 @@ interface Call {
 
 /**
  * Minimal stand-in for the Supabase client. It only supports the calls discovery makes
- * (select/order/range, upsert, insert, eq/limit/maybeSingle). Any filter method such as
- * neq/in/not does not exist, so a review_status filter would throw.
+ * (select/order/range, upsert, insert, eq/limit/maybeSingle). Any filter on the providers
+ * query throws: eq throws for that table and neq/in/not/etc. do not exist, so a review_status
+ * filter on the loader makes its test fail.
  */
 function fakeClient(
   opts: {
     providers?: { provider_id: string; provider_name: string; address_city: string | null }[];
     failTables?: string[];
     failRead?: boolean;
+    failLocationLookup?: boolean;
   } = {},
 ) {
   const calls: Call[] = [];
+  const orders: [string, string][] = [];
   const client = {
     from(table: string) {
       let op = 'select';
@@ -70,7 +74,10 @@ function fakeClient(
       };
       const b = {
         select: () => b,
-        order: () => b,
+        order: (column: string) => {
+          orders.push([table, column]);
+          return b;
+        },
         range: (from: number, to: number) => {
           range = [from, to];
           return b;
@@ -87,16 +94,23 @@ function fakeClient(
           calls.push({ table, op, rows: r });
           return b;
         },
-        eq: () => b,
+        eq: () => {
+          if (table === 'providers') throw new Error('the providers loader must not filter');
+          return b;
+        },
         limit: () => b,
-        maybeSingle: () => Promise.resolve({ data: null, error: null }),
+        maybeSingle: () =>
+          Promise.resolve({
+            data: null,
+            error: opts.failLocationLookup ? { message: 'lookup failed' } : null,
+          }),
         then: (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) =>
           Promise.resolve(result()).then(res, rej),
       };
       return b;
     },
   };
-  return { client: client as unknown as SupabaseClient, calls };
+  return { client: client as unknown as SupabaseClient, calls, orders };
 }
 
 describe('#1253 discovery: every new provider is pending', () => {
@@ -112,7 +126,7 @@ describe('#1253 discovery: every new provider is pending', () => {
 describe('#1253 discovery: existing providers are not inserted again', () => {
   it('loads every provider with no review_status filter, so rejected ones count as existing', async () => {
     // approved, pending and rejected rows all come back; the loader has no way to filter them
-    const { client } = fakeClient({
+    const { client, orders } = fakeClient({
       providers: [
         { provider_id: 'a', provider_name: 'Approved Place', address_city: 'Berlin' },
         { provider_id: 'p', provider_name: 'Pending Place', address_city: 'Berlin' },
@@ -120,6 +134,8 @@ describe('#1253 discovery: existing providers are not inserted again', () => {
       ],
     });
     const { dedupSet, keyToId } = await loadExistingProviders(client);
+    // a stable order is what makes paging safe
+    expect(orders).toContainEqual(['providers', 'provider_id']);
     for (const [id, name] of [
       ['a', 'Approved Place'],
       ['p', 'Pending Place'],
@@ -158,7 +174,7 @@ describe('#1253 discovery: existing providers are not inserted again', () => {
   });
 });
 
-describe('#1253 discovery: a scheduled (insert-only) run never changes existing providers', () => {
+describe('#1253 discovery: a write run only inserts unless links are refreshed explicitly', () => {
   const existing = venue({
     slug: 'old-place',
     name: 'Old Place',
@@ -166,26 +182,24 @@ describe('#1253 discovery: a scheduled (insert-only) run never changes existing 
     existingProviderId: 'approved-1',
   });
 
-  it('insert-only: no write touches the existing provider, new pending providers still insert', async () => {
+  it('default write: no write touches the existing provider, new pending providers still insert', async () => {
     const { client, calls } = fakeClient();
     const result = await writeDiscovered(client, {
       newVenues: [venue()],
       existingVenues: [existing],
-      insertOnly: true,
+      refreshLinks: false,
       botUserId: BOT,
     });
     expect(result.inserted).toBe(1);
-    const linkWrites = calls.filter((c) => c.table === 'provider_delivery_links');
-    expect(JSON.stringify(linkWrites)).not.toContain('approved-1');
     expect(JSON.stringify(calls)).not.toContain('approved-1');
   });
 
-  it('manual write run still updates the existing provider link', async () => {
+  it('with refreshLinks the existing provider link is updated', async () => {
     const { client, calls } = fakeClient();
     await writeDiscovered(client, {
       newVenues: [],
       existingVenues: [existing],
-      insertOnly: false,
+      refreshLinks: true,
       botUserId: BOT,
     });
     expect(JSON.stringify(calls)).toContain('approved-1');
@@ -198,7 +212,7 @@ describe('#1253 discovery: no silent green', () => {
     const result = await writeDiscovered(client, {
       newVenues: [venue()],
       existingVenues: [],
-      insertOnly: true,
+      refreshLinks: false,
       botUserId: BOT,
     });
     expect(result.failures).toBe(0);
@@ -211,7 +225,7 @@ describe('#1253 discovery: no silent green', () => {
       const result = await writeDiscovered(client, {
         newVenues: [venue()],
         existingVenues: [],
-        insertOnly: true,
+        refreshLinks: false,
         botUserId: BOT,
       });
       expect(result.failures).toBeGreaterThan(0);
@@ -223,7 +237,7 @@ describe('#1253 discovery: no silent green', () => {
     const result = await writeDiscovered(client, {
       newVenues: [],
       existingVenues: [venue({ isNew: false, existingProviderId: 'approved-1' })],
-      insertOnly: false,
+      refreshLinks: true,
       botUserId: BOT,
     });
     expect(result.failures).toBeGreaterThan(0);
@@ -233,6 +247,64 @@ describe('#1253 discovery: no silent green', () => {
     expect(allCitiesFailed([{ errors: ['x'] }, { errors: ['y'] }])).toBe(true);
     expect(allCitiesFailed([{ errors: ['x'] }, { errors: [] }])).toBe(false);
     expect(allCitiesFailed([])).toBe(false);
+  });
+});
+
+describe('#1253 discovery: --write is insert-only unless --refresh-links is passed', () => {
+  it('--write alone does not refresh links', () => {
+    expect(parseDiscoveryArgs(['--write'])).toMatchObject({ isWrite: true, refreshLinks: false });
+  });
+
+  it('--write --refresh-links refreshes links', () => {
+    expect(parseDiscoveryArgs(['--write', '--refresh-links'])).toMatchObject({
+      isWrite: true,
+      refreshLinks: true,
+    });
+  });
+
+  it('a run without --write is a dry run even with --refresh-links', () => {
+    expect(parseDiscoveryArgs(['--dry-run', '--refresh-links'])).toMatchObject({
+      isWrite: false,
+      refreshLinks: false,
+    });
+  });
+
+  it('reads the city limit', () => {
+    expect(parseDiscoveryArgs(['--write', '--limit', '5']).limit).toBe(5);
+    expect(parseDiscoveryArgs(['--write']).limit).toBeUndefined();
+  });
+});
+
+describe('#1253 discovery: a half-written provider is named so the owner can repair it', () => {
+  it.each([
+    ['food_providers', 'food_providers'],
+    ['provider_delivery_links', 'provider_delivery_links'],
+    ['locations', 'locations'],
+  ])('a failed %s write names the provider_id and the table', async (table, expected) => {
+    const { client } = fakeClient({ failTables: [table] });
+    const result = await writeDiscovered(client, {
+      newVenues: [venue()],
+      existingVenues: [],
+      refreshLinks: false,
+      botUserId: BOT,
+    });
+    const line = result.failedLines.find((l) => l.includes(expected));
+    expect(line).toContain('provider_id=new-halal-grill-berlin');
+  });
+});
+
+describe('#1253 discovery: a failed location lookup is a failure', () => {
+  it('counts it and does not insert a location it could not check', async () => {
+    const { client, calls } = fakeClient({ failLocationLookup: true });
+    const result = await writeDiscovered(client, {
+      newVenues: [venue()],
+      existingVenues: [],
+      refreshLinks: false,
+      botUserId: BOT,
+    });
+    expect(result.failures).toBeGreaterThan(0);
+    expect(calls.some((c) => c.table === 'locations' && c.op === 'insert')).toBe(false);
+    expect(result.failedLines.join('\n')).toContain('provider_id=new-halal-grill-berlin');
   });
 });
 

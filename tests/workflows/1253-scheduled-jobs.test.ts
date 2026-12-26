@@ -75,9 +75,18 @@ describe('#1253 halal discovery: review round 1 hardening', () => {
     );
   });
 
-  it('a scheduled run is insert-only; the flag is never added for manual runs', () => {
-    expect(code).toMatch(/"\$EVENT_NAME" = "schedule"[\s\S]*--write --insert-only/);
-    expect(code.match(/--insert-only/g)).toHaveLength(1);
+  it('a scheduled run never gets --refresh-links; only a manual write run does', () => {
+    const scheduleBranch = code
+      .split('if [ "$EVENT_NAME" = "schedule" ]; then')[1]
+      .split(/^ {10}elif/m)[0];
+    expect(scheduleBranch).toContain('ARGS="--write"');
+    expect(scheduleBranch).not.toContain('--refresh-links');
+    expect(code.match(/--refresh-links/g)).toHaveLength(1);
+    expect(code).toMatch(/elif \[ "\$MODE" = "write" \]; then\s+ARGS="--write --refresh-links"/);
+  });
+
+  it('the pending-approval note only appears for write runs, not dry runs', () => {
+    expect(code).toMatch(/\*--write\*[\s\S]*Approve via admin moderation/);
   });
 
   it('the limit input must be a positive integer before it reaches the script', () => {
