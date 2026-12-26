@@ -28,6 +28,10 @@ export function isListingAddressKey(value: string): boolean {
   return /^[A-Za-z0-9-]*$/.test(value) && isListingAddress(value.toLowerCase());
 }
 
+/** Listing types the sitemap lists (PO decision 2026-12-26): restaurants and community services; stores and any
+ *  other type stay out, whatever SECTION_META says. */
+export const SITEMAP_LISTING_TYPES: readonly string[] = ['food', 'ummah'];
+
 export function listingPrefix(listingType: string | null | undefined): string {
   return listingType === 'ummah' ? '/community-services/' : '/p/';
 }

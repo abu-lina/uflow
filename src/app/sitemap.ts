@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { listingPath } from '@/lib/listing-address';
+import { SITEMAP_LISTING_TYPES, listingPath } from '@/lib/listing-address';
 import {
   generateFoodCityCanonicalUrl,
   generateFoodCategoryCanonicalUrl,
@@ -13,7 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const entries: MetadataRoute.Sitemap = [{ url: `${siteUrl}/food` }];
 
-  // #1277: every approved restaurant, store and community service at its readable address.
+  // #1277: every approved restaurant and community service at its readable address (SITEMAP_LISTING_TYPES).
   // shortcut: one request, capped by PostgREST max-rows (1000; prod has ~500), paginate past that.
   const { data: listings } = await supabase
     .from('providers')
@@ -23,7 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     listing_address: string | null;
     listing_type: string | null;
   }[]) {
-    if (row.listing_address) {
+    if (row.listing_address && SITEMAP_LISTING_TYPES.includes(row.listing_type ?? '')) {
       entries.push({ url: `${siteUrl}${listingPath(row.listing_type, row.listing_address)}` });
     }
   }
