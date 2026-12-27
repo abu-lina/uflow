@@ -51,3 +51,69 @@ export function recordingSupabase(onQuery: (q: RecordedQuery) => Result): Supaba
 
 export const hasFilter = (q: RecordedQuery, method: string, ...args: unknown[]) =>
   q.filters.some(([m, a]) => m === method && args.every((v, i) => a[i] === v));
+
+type Row = Record<string, unknown>;
+
+/** Split a PostgREST select on top-level commas (embeds keep their inner commas). */
+function splitSelect(select: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of select) {
+    if (ch === '(') depth += 1;
+    if (ch === ')') depth -= 1;
+    if (ch === ',' && depth === 0) {
+      parts.push(cur.trim());
+      cur = '';
+    } else cur += ch;
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts;
+}
+
+/** Keep only the columns a select string asks for, like PostgREST does, so a test fails when the select drops one. */
+export function projectSelect(select: string, row: Row): Row {
+  const out: Row = {};
+  for (const token of splitSelect(select)) {
+    const open = token.indexOf('(');
+    if (open < 0) {
+      if (token in row) out[token] = row[token];
+      continue;
+    }
+    const name = token.slice(0, open).split('!')[0];
+    const inner = token.slice(open + 1, -1);
+    const value = row[name];
+    out[name] = Array.isArray(value)
+      ? value.map((v) => projectSelect(inner, v as Row))
+      : value && typeof value === 'object'
+        ? projectSelect(inner, value as Row)
+        : value;
+  }
+  return out;
+}
+
+const pathValue = (row: Row, path: string): unknown =>
+  path.split('.').reduce<unknown>((v, key) => {
+    const obj = Array.isArray(v) ? v[0] : v;
+    return obj && typeof obj === 'object' ? (obj as Row)[key] : undefined;
+  }, row);
+
+/**
+ * Run a recorded select against fixture rows: eq and not-is filters (dotted paths act like an
+ * !inner embed and drop the parent row), then the select projection. Throws on any other filter
+ * so a test can't pass by silently ignoring one.
+ */
+export function runRecordedSelect(q: RecordedQuery, rows: Row[]): Row[] {
+  let out = rows;
+  let select = '*';
+  for (const [method, args] of q.filters) {
+    const [col, a1, a2] = args as [string, unknown, unknown];
+    if (method === 'select') select = String(col);
+    else if (['order', 'limit', 'returns'].includes(method)) continue;
+    else if (method === 'eq') out = out.filter((r) => pathValue(r, col) === a1);
+    else if (method === 'not' && a1 === 'is') {
+      out = out.filter((r) => (pathValue(r, col) ?? null) !== a2);
+    } else throw new Error(`runRecordedSelect: unsupported filter ${method}`);
+  }
+  return select === '*' ? out : out.map((r) => projectSelect(select, r));
+}
