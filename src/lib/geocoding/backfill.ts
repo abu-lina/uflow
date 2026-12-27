@@ -36,6 +36,7 @@ export interface BackfillSummary {
 
 interface LocationRow extends AddressFields {
   location_id: string;
+  is_primary: boolean | null;
   providers: AddressFields | AddressFields[] | null;
 }
 interface ProviderRow extends AddressFields {
@@ -85,7 +86,9 @@ export async function backfillCoordinates(opts: BackfillOptions): Promise<Backfi
   while (remaining() > 0) {
     let query = supabase
       .from('locations')
-      .select(`location_id, ${ADDRESS}, providers!inner(listing_type, review_status, ${ADDRESS})`)
+      .select(
+        `location_id, is_primary, ${ADDRESS}, providers!inner(listing_type, review_status, ${ADDRESS})`,
+      )
       .eq('providers.listing_type', 'food')
       .in('providers.review_status', ['approved', 'pending'])
       .or(MISSING_COORDS);
@@ -100,10 +103,10 @@ export async function backfillCoordinates(opts: BackfillOptions): Promise<Backfi
     cursor = rows[rows.length - 1].location_id;
 
     for (const row of rows) {
-      // Same rule as ensureProviderCoordinates: a thin location address falls
-      // back to the provider's address (#1323).
+      // As in ensureProviderCoordinates: only the primary location may fall back
+      // to the provider's address; a branch would get the head office's pin (#1323).
       const provider = Array.isArray(row.providers) ? row.providers[0] : row.providers;
-      const address = !hasEnoughAddress(row) && provider ? provider : row;
+      const address = row.is_primary && !hasEnoughAddress(row) && provider ? provider : row;
       const coords = await resolve(row.location_id, address);
       if (!coords) continue;
       if (!apply) {
