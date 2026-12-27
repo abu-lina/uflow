@@ -331,7 +331,7 @@ describe('#1249 pin preview card', () => {
   it('the close button closes the card', async () => {
     await renderMap();
     act(() => markerClickHandlers[0]?.());
-    fireEvent.click(screen.getByRole('button', { name: 'map.previewClose' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.close' }));
     expect(screen.queryByRole('region', { name: 'Alpha Grill' })).not.toBeInTheDocument();
   });
 

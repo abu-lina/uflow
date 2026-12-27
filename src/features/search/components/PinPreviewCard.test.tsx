@@ -56,7 +56,7 @@ describe('#1249 PinPreviewCard', () => {
     expect(screen.getByText('Lebanese')).toBeInTheDocument();
     expect(screen.getByText('providerDetail.openStatus.open')).toBeInTheDocument();
     expect(screen.getByText('Hauptstr. 1, Berlin')).toBeInTheDocument();
-    const seal = screen.getByRole('img', { name: 'map.halalCheck:map.tierSilver' });
+    const seal = screen.getByRole('img', { name: 'providerDetail.proofTier.sealAltSilver' });
     expect(decodeURIComponent(seal.getAttribute('src') ?? '')).toContain(
       '/images/seals/seal-silver',
     );
@@ -124,7 +124,7 @@ describe('#1249 PinPreviewCard', () => {
 
   it('closes from the close button, which is named for screen readers', () => {
     const { onClose, onOpen } = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'map.previewClose' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onOpen).not.toHaveBeenCalled();
   });
@@ -173,7 +173,7 @@ describe('#1249 PinPreviewCard', () => {
     (tier) => {
       setup({ halal_tier: tier });
       const seal = within(screen.getByTestId('pin-card-seal')).getByRole('img', {
-        name: `map.halalCheck:map.tier${tier[0].toUpperCase()}${tier.slice(1)}`,
+        name: `providerDetail.proofTier.sealAlt${tier[0].toUpperCase()}${tier.slice(1)}`,
       });
       expect(decodeURIComponent(seal.getAttribute('src') ?? '')).toContain(
         `/images/seals/seal-${tier}`,
@@ -207,14 +207,14 @@ describe('#1249 PinPreviewCard', () => {
 
   it('has no visible close button: it is screen-reader only until keyboard focus', () => {
     setup();
-    const close = screen.getByRole('button', { name: 'map.previewClose' });
+    const close = screen.getByRole('button', { name: 'common.close' });
     expect(close.className).toContain('sr-only');
     expect(close.className).toContain('focus-visible:not-sr-only');
   });
 
   it('the focused close button closes the card and asks for focus to go back to the pin', () => {
     const { onClose } = setup();
-    const close = screen.getByRole('button', { name: 'map.previewClose' });
+    const close = screen.getByRole('button', { name: 'common.close' });
     close.focus();
     // A keyboard activation reports click detail 0.
     fireEvent.click(close, { detail: 0 });
