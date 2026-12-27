@@ -58,6 +58,8 @@ const FIXTURE = `
     ('${pid(4)}', '4 Käse Pizza', NULL, true),
     ('${pid(4)}', '7Up', NULL, true),
     ('${pid(4)}', '1001 Nacht', NULL, true),
+    ('${pid(4)}', '0.5 L Ayran', NULL, true),
+    ('${pid(4)}', '1.5L Cola', NULL, true),
     ('${pid(5)}', 'Double Cheese Combo', NULL, true),
     ('${pid(6)}', '7 - Döner', NULL, true),
     ('${pid(7)}', 'Lahmacun', NULL, true),
@@ -144,6 +146,11 @@ describe('migration 176: search_food_menu_items dedup (#1243)', () => {
       expect(await names('Käse')).toEqual(['4 Käse Pizza']);
       expect(await names('7Up')).toEqual(['7Up']);
       expect(await names('1001')).toEqual(['1001 Nacht']);
+    });
+
+    it('keeps decimal sizes: "0.5 L Ayran" and "1.5L Cola" are not menu numbers', async () => {
+      expect(await names('Ayran')).toEqual(['0.5 L Ayran']);
+      expect(await names('Cola')).toEqual(['1.5L Cola']);
     });
   });
 
