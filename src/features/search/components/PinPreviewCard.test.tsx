@@ -253,4 +253,12 @@ describe('#1249 PinPreviewCard', () => {
     setup({ virtual_venue: true, address_street: 'Virtual Venue 3', address_city: null });
     expect(screen.getByTestId('pin-card-address')).toHaveTextContent(/^providers\.deliveryOnly$/);
   });
+
+  it('lets Latin text in a right-to-left card truncate on the right side (dir=auto)', () => {
+    setup({ amenities: ['gebet'] });
+    expect(screen.getByTestId('pin-card-name')).toHaveAttribute('dir', 'auto');
+    expect(screen.getByTestId('pin-card-address')).toHaveAttribute('dir', 'auto');
+    const label = screen.getByText('suchen.filter.items.gebet.title');
+    expect(label).toHaveAttribute('dir', 'auto');
+  });
 });
