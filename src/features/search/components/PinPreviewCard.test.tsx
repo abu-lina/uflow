@@ -240,4 +240,17 @@ describe('#1249 PinPreviewCard', () => {
     setup({ amenities: ['gebet'] });
     expect(screen.getByTestId('pin-card-chips').className).toMatch(/-ms-2/);
   });
+
+  it('shows Delivery only plus the city, not the street, for a virtual venue (#953)', () => {
+    setup({ virtual_venue: true, address_street: 'Virtual Venue 3', address_city: 'Köln' });
+    expect(screen.getByTestId('pin-card-address')).toHaveTextContent(
+      'providers.deliveryOnly, Köln',
+    );
+    expect(screen.queryByText(/Virtual Venue/)).not.toBeInTheDocument();
+  });
+
+  it('shows just Delivery only when a virtual venue has no city', () => {
+    setup({ virtual_venue: true, address_street: 'Virtual Venue 3', address_city: null });
+    expect(screen.getByTestId('pin-card-address')).toHaveTextContent(/^providers\.deliveryOnly$/);
+  });
 });

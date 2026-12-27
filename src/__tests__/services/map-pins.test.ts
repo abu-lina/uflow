@@ -171,6 +171,13 @@ describe('getMapLocations', () => {
   });
 
   describe('#1249 preview card data', () => {
+    it("selects the location's own street and city, the address the pin stands on", async () => {
+      await getMapLocations({ section: 'food' });
+
+      const select = mockSelect.mock.calls[0]?.[0] as string;
+      expect(select).toMatch(/location_longitude, address_street, address_city, providers!inner\(/);
+    });
+
     it('selects the street address with the pin data', async () => {
       await getMapLocations({ section: 'food' });
 

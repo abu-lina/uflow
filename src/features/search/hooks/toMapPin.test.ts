@@ -70,4 +70,37 @@ describe('#1249 toMapPin carries the preview card data', () => {
     expect(toMapPin(row({ listing_type: 'store', ...flags }))?.amenities).toEqual(['spenden']);
     expect(toMapPin(row({ listing_type: 'ummah', ...flags }))?.amenities).toEqual([]);
   });
+
+  describe('address of the location the pin stands on', () => {
+    const at = (location: Record<string, unknown>, provider: Record<string, unknown>) =>
+      toMapPin({ ...row(provider), ...location } as RawLocationRow);
+
+    it('prefers the location street and city over the provider ones', () => {
+      const pin = at(
+        { address_street: 'Zweigstr. 2', address_city: 'Hamburg' },
+        { address_street: 'Hauptstr. 1', address_city: 'Berlin' },
+      );
+      expect(pin?.address_street).toBe('Zweigstr. 2');
+      expect(pin?.address_city).toBe('Hamburg');
+    });
+
+    it('falls back to the provider street and city when the location has none', () => {
+      const pin = at(
+        { address_street: null, address_city: null },
+        { address_street: 'Hauptstr. 1', address_city: 'Berlin' },
+      );
+      expect(pin?.address_street).toBe('Hauptstr. 1');
+      expect(pin?.address_city).toBe('Berlin');
+    });
+
+    it('flags a delivery-only place when either street says virtual venue', () => {
+      expect(
+        at({ address_street: 'Virtual Venue 1' }, { address_street: 'Hauptstr. 1' })?.virtual_venue,
+      ).toBe(true);
+      expect(at({ address_street: null }, { address_street: 'virtual venue' })?.virtual_venue).toBe(
+        true,
+      );
+      expect(at({ address_street: 'A 1' }, { address_street: 'B 2' })?.virtual_venue).toBe(false);
+    });
+  });
 });
