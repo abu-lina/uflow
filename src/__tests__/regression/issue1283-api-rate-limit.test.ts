@@ -138,13 +138,13 @@ describe('#1283 — /api requests skip the waitlist redirect, the listing 404 gu
 describe('#1283 — routes with their own limiter keep working', () => {
   // The strictest per-minute route limiters (src/app/api/places/foursquare/search, providers/[id]/certificate)
   // allow 30 per minute per IP. The middleware must let all 30 through so the route's own rule decides.
-  it.each(['/api/places/foursquare/search', '/api/providers/abc/certificate'])(
-    '30 requests a minute to %s all pass the middleware',
-    async (path) => {
-      const statuses = await statusesFor(path, `203.0.113.${path.length}`, 30);
-      expect(statuses.filter((s) => s === 429)).toEqual([]);
-    },
-  );
+  it.each([
+    ['/api/places/foursquare/search', '203.0.113.40'],
+    ['/api/providers/abc/certificate', '203.0.113.41'],
+  ])('30 requests a minute to %s all pass the middleware', async (path, ip) => {
+    const statuses = await statusesFor(path, ip, 30);
+    expect(statuses.filter((s) => s === 429)).toEqual([]);
+  });
 });
 
 describe('#1283 — /api/health is exempt', () => {
