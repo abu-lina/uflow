@@ -182,9 +182,26 @@ test.describe('issue 1278 — listing links use the readable address', () => {
   test('map pin: a click goes straight to /p/<address>', async ({ page }) => {
     test.setTimeout(180_000);
     await page.goto(`/food?location=${CITY}&view=map`);
-    const pin = page.locator('.leaflet-marker-icon').first();
-    await expect(pin).toBeVisible({ timeout: 150_000 });
+    const markers = page.locator('.leaflet-marker-icon');
+    await expect(markers.first()).toBeAttached({ timeout: 150_000 });
     await page.waitForLoadState('networkidle');
+    // Which pins exist and where the map opens depends on the data, so the first marker can be off-screen:
+    // click the first one a user can actually see.
+    const inView = () =>
+      markers.evaluateAll((els) =>
+        els.findIndex((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            r.width > 0 &&
+            r.top >= 0 &&
+            r.left >= 0 &&
+            r.bottom <= innerHeight &&
+            r.right <= innerWidth
+          );
+        }),
+      );
+    await expect.poll(inView, { timeout: 30_000 }).toBeGreaterThanOrEqual(0);
+    const pin = markers.nth(await inView());
     const redirects = await listingRedirectsDuring(page, async () => {
       await pin.click();
       // Other approved listings with a location may share the map, so the first pin can be any of them;

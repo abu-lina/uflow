@@ -51,10 +51,12 @@ let CommunityServiceDetailPageClient: typeof Client;
 const writeText = vi.fn().mockResolvedValue(undefined);
 
 beforeAll(async () => {
+  // Load the heavy page module here, so the dynamic() shim resolves at once inside the test.
+  await import('@/features/providers/pages/ProviderDetailPage');
   CommunityServiceDetailPageClient = (
     await import('@/app/(public)/community-services/[community_service_id]/CommunityServiceDetailPageClient')
   ).CommunityServiceDetailPageClient;
-});
+}, 60_000);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -90,5 +92,5 @@ describe('phone view of a community service', () => {
         `${window.location.origin}/community-services/zakat-foundation-stuttgart`,
       ),
     );
-  }, 30_000); // cold dynamic import of ProviderDetailPage under full-suite load
+  });
 });
