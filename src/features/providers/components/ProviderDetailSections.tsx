@@ -21,6 +21,7 @@ import { ExpandSection } from '@/components/ui/ExpandSection';
 import { ProofTierCard, computeSealTier } from '@/features/providers/components/ProofTierCard';
 import { PrayerRug } from '@/components/icons/PrayerRug';
 import { supabase } from '@/lib/supabase/client';
+import { useListingPaths } from '@/hooks/useListingPaths';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useIsAdmin } from '@/hooks/useIsAdmin';
 import type { EndorsableBadgeKey } from '@/lib/badges/endorsable';
@@ -208,6 +209,7 @@ export function ProviderDetailSections({
     },
     staleTime: 5 * 60 * 1000,
   });
+  const pathFor = useListingPaths(nearbyProviders.map((nearby) => nearby.provider_id));
 
   const sealTier = computeSealTier(
     provider.verification_method,
@@ -428,7 +430,7 @@ export function ProviderDetailSections({
                 key={nearby.provider_id}
                 icon={<MapPin aria-hidden="true" className="h-6 w-6" />}
                 label={nearby.provider_name}
-                onClick={() => router.push(`/p/${nearby.provider_id}`)}
+                onClick={() => router.push(pathFor(nearby.provider_id))}
               />
             ))
           )}

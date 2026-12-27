@@ -23,6 +23,8 @@ export interface RawProviderRow {
   opening_hours?: OpeningHours | null;
   provider_images?: string | { urls?: string[] } | null;
   listing_type?: Section | null;
+  listing_address?: string | null;
+  review_status?: string | null;
   address_city?: string | null;
   category_id?: string | null;
   categories?: RawCategoryRow | RawCategoryRow[] | null;
@@ -72,7 +74,7 @@ export async function getMapLocations(
   const tierEmbed = minTier ? `, ${TIER_EMBED}` : '';
 
   // Typed as string: the select-type parser cannot read an interpolated embed.
-  const select: string = `provider_id, location_latitude, location_longitude, providers!inner(provider_name, listing_type, review_status, opening_hours, provider_images, address_city, category_id, categories!providers_category_id_fkey(name_de, name_en, category_images)${tierEmbed})`;
+  const select: string = `provider_id, location_latitude, location_longitude, providers!inner(provider_name, listing_type, listing_address, review_status, opening_hours, provider_images, address_city, category_id, categories!providers_category_id_fkey(name_de, name_en, category_images)${tierEmbed})`;
 
   let query = supabase
     .from('locations')

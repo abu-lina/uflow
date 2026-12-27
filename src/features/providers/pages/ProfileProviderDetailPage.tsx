@@ -11,6 +11,7 @@ import { useImageSwipe } from '@/hooks/useImageSwipe';
 import { getAllTrustedImageUrls, PLACEHOLDER_IMAGE } from '@/utils/imageUtils';
 import type { Provider } from '@/services/providers';
 import { useCommunityServicesForProvider } from '@/hooks/useCommunityServices';
+import { useListingPaths } from '@/hooks/useListingPaths';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 
 interface ProfileProviderDetailPageProps {
@@ -53,6 +54,9 @@ export const ProfileProviderDetailPage: React.FC<ProfileProviderDetailPageProps>
 
   // Load community services for this provider
   const { data: communityServices } = useCommunityServicesForProvider(provider.provider_id);
+  const pathFor = useListingPaths(
+    communityServices?.map((service) => service.community_service_id) ?? [],
+  );
 
   const handleEditAction = () => {
     // Navigate to edit page or open edit modal
@@ -191,7 +195,7 @@ export const ProfileProviderDetailPage: React.FC<ProfileProviderDetailPageProps>
 
                       const handleMouseEnter = () => {
                         // Prefetch the route
-                        router.prefetch(`/community-services/${service.community_service_id}`);
+                        router.prefetch(pathFor(service.community_service_id, 'ummah'));
                         // Prefetch the first image
                         if (firstImageUrl && firstImageUrl !== PLACEHOLDER_IMAGE) {
                           const link = document.createElement('link');
@@ -207,7 +211,7 @@ export const ProfileProviderDetailPage: React.FC<ProfileProviderDetailPageProps>
                           key={service.community_service_id}
                           className="flex w-full items-center gap-3 rounded-lg bg-white p-3 text-left transition-colors hover:bg-gray-50 active:bg-gray-100"
                           onClick={() =>
-                            router.push(`/community-services/${service.community_service_id}`)
+                            router.push(pathFor(service.community_service_id, 'ummah'))
                           }
                           onMouseEnter={handleMouseEnter}
                         >

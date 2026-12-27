@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonGrid } from '@/components/ui/SkeletonGrid';
 import { SkeletonCard } from '@/components/ui/SkeletonCard';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useListingPaths } from '@/hooks/useListingPaths';
 import type { ProviderBadgeWithType } from '@/types/badges';
 import type { OpeningHours } from '@/types/openingHours';
 import type { Location } from '@/types/location';
@@ -154,6 +155,7 @@ export const DiscoveryResultsGrid = memo(function DiscoveryResultsGrid({
   displayCategory,
 }: DiscoveryResultsGridProps) {
   const router = useRouter();
+  const pathFor = useListingPaths(items.map((item) => item.provider_id));
   const { t } = useLanguage();
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
@@ -274,15 +276,15 @@ export const DiscoveryResultsGrid = memo(function DiscoveryResultsGrid({
             className="cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.99]"
             role="button"
             tabIndex={0}
-            onClick={() => router.push(`/p/${item.provider_id}`)}
+            onClick={() => router.push(pathFor(item.provider_id, item.listing_type))}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                router.push(`/p/${item.provider_id}`);
+                router.push(pathFor(item.provider_id, item.listing_type));
               }
             }}
-            onMouseEnter={() => router.prefetch(`/p/${item.provider_id}`)}
-            onTouchStart={() => router.prefetch(`/p/${item.provider_id}`)}
+            onMouseEnter={() => router.prefetch(pathFor(item.provider_id, item.listing_type))}
+            onTouchStart={() => router.prefetch(pathFor(item.provider_id, item.listing_type))}
           >
             <ProviderCard
               {...itemToProviderCardProps(item)}

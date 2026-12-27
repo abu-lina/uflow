@@ -8,6 +8,7 @@ import type { SearchFilterKey } from '@/features/search/constants/filterKeys';
 import type { HalalTier } from '@/features/search/discoveryQuery';
 import { filterOpenNow } from '@/utils/filterOpenNow';
 import type { MapPin } from '@/features/search/components/SearchMap';
+import { listingHref } from '@/lib/listing-address';
 import { buildViewToggleLink } from '@/features/search/discoveryQuery';
 import type { GeolocationCoords } from '@/hooks/useGeolocation';
 
@@ -45,6 +46,7 @@ function toMapPin(row: RawLocationRow): MapPin | null {
     providerName: name,
     lat: Number(row.location_latitude),
     lng: Number(row.location_longitude),
+    href: listingHref({ provider_id: row.provider_id, ...p }),
     listing_type: p?.listing_type ?? undefined,
     opening_hours: p?.opening_hours ?? null,
     provider_images: p?.provider_images ?? null,

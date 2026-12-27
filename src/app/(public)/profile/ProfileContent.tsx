@@ -41,6 +41,7 @@ import { SelectableCard } from '@/components/shared/SelectableCard';
 import { MobileProfileProviderCard } from '@/components/shared/MobileProfileProviderCard';
 import { UserNavigationTabs, UserTab } from '@/components/shared/UserNavigationTabs';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useListingPaths } from '@/hooks/useListingPaths';
 import { useAuth } from '@/providers/auth-provider';
 
 import {
@@ -317,6 +318,14 @@ export function ProfileContent({ user }: ProfileContentProps) {
     placeholderData: (previousData) => previousData,
   });
 
+  const pathFor = useListingPaths([
+    ...createdProviders.map((provider) => provider.provider_id),
+    ...savedProviders.map((provider) => provider.id),
+    ...recommendations.map((provider) => provider.provider_id),
+    ...createdCommunityServices.map((service) => service.community_service_id),
+    ...recommendedCommunityServices.map((service) => service.community_service_id),
+  ]);
+
   const isLoadingProviders =
     isLoadingCreated ||
     isLoadingSaved ||
@@ -546,7 +555,7 @@ export function ProfileContent({ user }: ProfileContentProps) {
                         : undefined
                     }
                     title={provider.provider_name}
-                    onClick={() => router.push(`/p/${provider.provider_id}`)}
+                    onClick={() => router.push(pathFor(provider.provider_id))}
                   />
                 ))}
                 {createdCommunityServices.map((communityService) => (
@@ -557,7 +566,9 @@ export function ProfileContent({ user }: ProfileContentProps) {
                     likes={0}
                     savedText={t('actions.saved')}
                     title={communityService.community_service_name}
-                    onClick={() => router.push(`/p/${communityService.community_service_id}`)}
+                    onClick={() =>
+                      router.push(pathFor(communityService.community_service_id, 'ummah'))
+                    }
                   />
                 ))}
               </div>
@@ -594,7 +605,7 @@ export function ProfileContent({ user }: ProfileContentProps) {
                         : undefined
                     }
                     title={provider.provider_name}
-                    onClick={() => router.push(`/p/${provider.provider_id}`)}
+                    onClick={() => router.push(pathFor(provider.provider_id))}
                   />
                 ))}
                 {recommendedCommunityServices.map((communityService) => (
@@ -605,7 +616,9 @@ export function ProfileContent({ user }: ProfileContentProps) {
                     likes={0}
                     savedText={t('actions.saved')}
                     title={communityService.community_service_name}
-                    onClick={() => router.push(`/p/${communityService.community_service_id}`)}
+                    onClick={() =>
+                      router.push(pathFor(communityService.community_service_id, 'ummah'))
+                    }
                   />
                 ))}
               </div>
@@ -794,7 +807,7 @@ export function ProfileContent({ user }: ProfileContentProps) {
                           : undefined
                       }
                       title={provider.provider_name}
-                      onClick={() => router.push(`/p/${provider.provider_id}`)}
+                      onClick={() => router.push(pathFor(provider.provider_id))}
                     />
                   );
                 })}
@@ -813,7 +826,9 @@ export function ProfileContent({ user }: ProfileContentProps) {
                       category={getCategoryName(communityService.category)}
                       imageUrl={getCommunityServiceImageUrl(communityService)}
                       title={communityService.community_service_name}
-                      onClick={() => router.push(`/p/${communityService.community_service_id}`)}
+                      onClick={() =>
+                        router.push(pathFor(communityService.community_service_id, 'ummah'))
+                      }
                     />
                   );
                 })}
@@ -849,8 +864,7 @@ export function ProfileContent({ user }: ProfileContentProps) {
                     imageUrl={getFirstImageUrl(provider.images)}
                     title={provider.name}
                     onClick={() => {
-                      // All entity types use /p/[id] (Plan 228)
-                      router.push(`/p/${provider.id}`);
+                      router.push(pathFor(provider.id, provider.listing_type));
                     }}
                     onRemove={() => handleRemoveFromSaved(provider.id)}
                   />
@@ -890,7 +904,7 @@ export function ProfileContent({ user }: ProfileContentProps) {
                           : undefined
                       }
                       title={provider.provider_name}
-                      onClick={() => router.push(`/p/${provider.provider_id}`)}
+                      onClick={() => router.push(pathFor(provider.provider_id))}
                     />
                   );
                 })}
@@ -909,7 +923,9 @@ export function ProfileContent({ user }: ProfileContentProps) {
                       category={getCategoryName(communityService.category)}
                       imageUrl={getCommunityServiceImageUrl(communityService)}
                       title={communityService.community_service_name}
-                      onClick={() => router.push(`/p/${communityService.community_service_id}`)}
+                      onClick={() =>
+                        router.push(pathFor(communityService.community_service_id, 'ummah'))
+                      }
                     />
                   );
                 })}

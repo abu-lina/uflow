@@ -17,6 +17,7 @@ import { ListingAddressField } from '@/features/admin/components/ListingAddressF
 import { useLanguage } from '@/providers/LanguageProvider';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
 import type { Provider } from '@/services/providers';
+import { listingHref } from '@/lib/listing-address';
 
 interface AdminProviderEditPageProps {
   params: Promise<{ id: string }>;
@@ -28,6 +29,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
   const queryClient = useQueryClient();
   const { t } = useLanguage();
   const [provider, setProvider] = useState<Provider | null>(null);
+  const listingLink = listingHref({ ...provider, provider_id: providerId });
   const [hasPendingHalal, setHasPendingHalal] = useState(false);
   const [canEditListingAddress, setCanEditListingAddress] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -376,10 +378,13 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
                   listingType={provider.listing_type}
                   providerId={providerId}
                   variant="card"
+                  onSaved={(listing_address) =>
+                    setProvider((prev) => (prev ? { ...prev, listing_address } : prev))
+                  }
                 />
               ) : undefined
             }
-            cancelUrl={`/p/${providerId}`}
+            cancelUrl={listingLink}
             enableLocalStorage={true}
             hasPendingHalalCandidates={hasPendingHalal}
             localStoragePrefix="admin_"
@@ -388,7 +393,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             onSubmitForm={async (formData) => {
               await saveProviderEdits(formData);
               await queryClient.invalidateQueries({ queryKey: ['provider', providerId] });
-              router.replace(`/p/${providerId}`);
+              router.replace(listingLink);
             }}
           />
 

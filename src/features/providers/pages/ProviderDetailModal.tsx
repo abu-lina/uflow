@@ -13,6 +13,8 @@ import { useImageSwipe } from '@/hooks/useImageSwipe';
 import { supabase } from '@/lib/supabase/client';
 import { useAuth } from '@/providers/auth-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useListingPaths } from '@/hooks/useListingPaths';
+import { listingHref } from '@/lib/listing-address';
 import { useOptimisticBookmark } from '@/hooks/useOptimisticBookmark';
 import { useQuery } from '@tanstack/react-query';
 import type { Provider } from '@/services/providers';
@@ -202,6 +204,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
     initialData: initialCommunityServices ?? undefined, // Use SSR data if available
     initialDataUpdatedAt: initialCommunityServices ? Date.now() : undefined, // Mark SSR data as fresh
   });
+  const pathFor = useListingPaths(communityServices.map((service) => service.community_service_id));
 
   // Derive bookmark status from cached data (instant, no network request)
   useEffect(() => {
@@ -288,8 +291,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
       void handleBookmark();
     }
     if (action === 'share') {
-      // Use /p/[id] path for all entity types (Plan 228)
-      const shareUrl = `${window.location.origin}/p/${provider.provider_id}`;
+      const shareUrl = `${window.location.origin}${listingHref(provider)}`;
 
       if (navigator.share) {
         try {
@@ -638,7 +640,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
                           onClick={() => {
                             if (communityServices[0]?.community_service_id) {
                               router.push(
-                                `/community-services/${communityServices[0].community_service_id}`,
+                                pathFor(communityServices[0].community_service_id, 'ummah'),
                               );
                             }
                           }}

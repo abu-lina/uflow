@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
+
+// #1278: link targets come from useListingPaths; here they stay in the ID form the hook falls back to.
+vi.mock('@/hooks/useListingPaths', () => ({
+  useListingPaths: () => (id: string) => `/p/${id}`,
+}));
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ChatMessage } from '@/features/chat/components/ChatMessage';
 import type { ProviderCardData } from '@/features/chat/types';

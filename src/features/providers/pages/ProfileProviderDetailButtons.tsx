@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase/client';
 import { FooterAction } from '@/components/ui/FooterAction';
+import { useListingPaths } from '@/hooks/useListingPaths';
 
 interface ProfileProviderDetailButtonsProps {
   providerId: string;
@@ -17,6 +18,7 @@ interface ProfileProviderDetailButtonsProps {
 export function ProfileProviderDetailButtons({ providerId }: ProfileProviderDetailButtonsProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const pathFor = useListingPaths([providerId]);
   const [showActionsMenu, setShowActionsMenu] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -112,7 +114,7 @@ export function ProfileProviderDetailButtons({ providerId }: ProfileProviderDeta
   const handleShareAction = async () => {
     closeActionsMenu();
 
-    const shareUrl = `${window.location.origin}/p/${providerId}`;
+    const shareUrl = `${window.location.origin}${pathFor(providerId)}`;
 
     if (navigator.share) {
       try {

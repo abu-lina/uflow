@@ -5,6 +5,7 @@ import { ProviderCard } from '@/features/providers/components/ProviderCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonGrid } from '@/components/ui/SkeletonGrid';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useListingPaths } from '@/hooks/useListingPaths';
 import { DEFAULT_SECTION } from '@/config/sectionFilters';
 import type { NearMeFoodResult } from '@/services/providers';
 
@@ -33,6 +34,7 @@ export function HomeNearMeList({
   onRetry,
 }: HomeNearMeListProps) {
   const router = useRouter();
+  const pathFor = useListingPaths(results.map((result) => result.provider_id));
   const { t } = useLanguage();
 
   if (isLoading) {
@@ -98,15 +100,15 @@ export function HomeNearMeList({
             className="cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.99]"
             role="button"
             tabIndex={0}
-            onClick={() => router.push(`/p/${result.provider_id}`)}
+            onClick={() => router.push(pathFor(result.provider_id))}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                router.push(`/p/${result.provider_id}`);
+                router.push(pathFor(result.provider_id));
               }
             }}
-            onMouseEnter={() => router.prefetch(`/p/${result.provider_id}`)}
-            onTouchStart={() => router.prefetch(`/p/${result.provider_id}`)}
+            onMouseEnter={() => router.prefetch(pathFor(result.provider_id))}
+            onTouchStart={() => router.prefetch(pathFor(result.provider_id))}
           >
             <ProviderCard
               hideWebsiteButton

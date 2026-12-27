@@ -15,6 +15,8 @@ export interface MapPin {
   providerName: string;
   lat: number;
   lng: number;
+  /** Link target from listingHref: the address when approved, else the ID form. */
+  href: string;
   listing_type?: Section;
   opening_hours?: OpeningHours | null;
   provider_images?: string | { urls?: string[] } | null;
@@ -170,7 +172,7 @@ export function SearchMap({ userCoords = null, pins, focus = null }: SearchMapPr
       const marker = L.marker([pin.lat, pin.lng], { icon: getPinIcon() }).addTo(map);
       marker.bindPopup(pin.providerName);
       marker.on('click', () => {
-        router.push(`/p/${pin.providerId}`);
+        router.push(pin.href);
       });
       markers.push(marker);
     }

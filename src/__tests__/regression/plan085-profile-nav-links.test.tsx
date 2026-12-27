@@ -17,6 +17,11 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+// #1278: link targets come from useListingPaths; here they stay in the ID form the hook falls back to.
+vi.mock('@/hooks/useListingPaths', () => ({
+  useListingPaths: () => (id: string) => `/p/${id}`,
+}));
 import { render, screen, fireEvent } from '@testing-library/react';
 
 // -- Capturable router spy (overrides global setup mock) ---------------------

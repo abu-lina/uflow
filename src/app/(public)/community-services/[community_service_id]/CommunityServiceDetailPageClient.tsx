@@ -79,6 +79,10 @@ export function buildProviderShapeFromCommunityService(communityService: Communi
       : undefined,
     community_service_id: communityService.community_service_id,
     badges: communityService.badges ?? [],
+    // Link and share target (#1278): listingHref needs all three.
+    listing_type: 'ummah' as const,
+    listing_address: communityService.listing_address ?? null,
+    review_status: communityService.review_status,
   };
 }
 

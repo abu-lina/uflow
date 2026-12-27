@@ -3,6 +3,8 @@ import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies as nextCookies } from 'next/headers';
 
+import { isJWTExpired } from '@/utils/jwt';
+
 import { cookieAdapter } from './cookieAdapter';
 
 /**
@@ -47,9 +49,10 @@ export function createSupabaseServerClient() {
  * Caveats:
  * - `supabase.auth` is disabled on this client (the `accessToken` option
  *   turns it into a throwing proxy). Use `getUserFromCookie()` for identity.
- * - An expired token makes PostgREST answer 401; reads fail instead of
- *   silently downgrading to anon. Middleware already treats that as
- *   "could not determine" and fails open.
+ * - An expired or unreadable cookie token is downgraded to anon (#1278):
+ *   PostgREST would reject it, so sending it only made every read fail.
+ *   Anon sees approved rows and nothing else. A token passed in by a route
+ *   (`accessTokenOverride`) was already verified and is used as is.
  * - No cookie means a plain anon client — never silently "logged in".
  */
 export async function createSupabaseCallerClient(accessTokenOverride?: string | null) {
@@ -61,7 +64,11 @@ export async function createSupabaseCallerClient(accessTokenOverride?: string | 
 
   // The token that authenticated the user wins over the raw cookie: after an expiry the cookie still holds the dead one.
   const accessToken = accessTokenOverride ?? (await nextCookies()).get('sb-access-token')?.value;
-  if (!accessToken) {
+  // #1278: the cookie can still hold an expired token until the browser writes the refreshed one. Postgres
+  // rejects it, which made every read fail (/p/<address> showed "Provider not found"). Such a token
+  // authenticates nobody, so query as anon: approved listings stay visible, nothing extra is granted.
+  // A route's override token was already verified by the auth server: never downgrade it near expiry.
+  if (!accessToken || (!accessTokenOverride && isJWTExpired(accessToken))) {
     return createSupabaseServerClient();
   }
 

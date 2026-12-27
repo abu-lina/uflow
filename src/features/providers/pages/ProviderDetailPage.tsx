@@ -26,6 +26,8 @@ import { useAuth } from '@/providers/auth-provider';
 import { useOptimisticBookmark } from '@/hooks/useOptimisticBookmark';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useListingPaths } from '@/hooks/useListingPaths';
+import { listingHref } from '@/lib/listing-address';
 import type { Provider } from '@/services/providers';
 import { useCommunityServicesForProvider } from '@/hooks/useCommunityServices';
 import {
@@ -244,6 +246,11 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
     placeholderData: (previousData) => previousData,
   });
 
+  const pathFor = useListingPaths([
+    ...communityServices.map((service) => service.community_service_id),
+    ...supportingProviders.map((supporter) => supporter.provider_id),
+  ]);
+
   // Use React Query for bookmark status (cached, non-blocking)
   // This uses the same cache as the bookmarks list, so it's instant if already loaded
   const { data: bookmarkedProviderIds = [] } = useQuery({
@@ -356,8 +363,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
   };
 
   const handleShareAction = () => {
-    // M-5a: ummah providers use /p/[id] route
-    const shareUrl = `${window.location.origin}/p/${provider.provider_id}`;
+    const shareUrl = `${window.location.origin}${listingHref(provider)}`;
 
     if (navigator.share) {
       void navigator.share({
@@ -488,7 +494,9 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                         <button
                           key={index}
                           className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-gray-50 active:bg-gray-100"
-                          onClick={() => router.push(`/p/${service.community_service_id}`)}
+                          onClick={() =>
+                            router.push(pathFor(service.community_service_id, 'ummah'))
+                          }
                         >
                           <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-sm">
                             <Image
@@ -779,7 +787,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
 
                           const handleMouseEnter = () => {
                             // Prefetch the route
-                            router.prefetch(`/community-services/${service.community_service_id}`);
+                            router.prefetch(pathFor(service.community_service_id, 'ummah'));
                             // Prefetch the first image
                             if (firstImageUrl && firstImageUrl !== PLACEHOLDER_IMAGE) {
                               const link = document.createElement('link');
@@ -795,7 +803,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                               key={index}
                               className="flex w-full items-center gap-4 rounded-lg p-2 text-left transition-colors hover:bg-gray-50 active:bg-gray-100"
                               onClick={() =>
-                                router.push(`/community-services/${service.community_service_id}`)
+                                router.push(pathFor(service.community_service_id, 'ummah'))
                               }
                               onMouseEnter={handleMouseEnter}
                             >
@@ -865,7 +873,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                           <button
                             key={supportingProvider.provider_id}
                             className="flex w-full items-center gap-4 rounded-lg p-2 text-left transition-colors hover:bg-gray-50 active:bg-gray-100"
-                            onClick={() => router.push(`/p/${supportingProvider.provider_id}`)}
+                            onClick={() => router.push(pathFor(supportingProvider.provider_id))}
                           >
                             <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-sm">
                               <Image

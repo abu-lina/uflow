@@ -101,7 +101,9 @@ describe('SearchMap', () => {
   });
 
   it('navigates to provider detail on marker click', async () => {
-    const pins = [{ providerId: 'p1', providerName: 'Test Restaurant', lat: 52.52, lng: 13.405 }];
+    const pins = [
+      { providerId: 'p1', providerName: 'Test Restaurant', href: '/p/p1', lat: 52.52, lng: 13.405 },
+    ];
     render(<SearchMap pins={pins} />);
 
     await waitFor(() => {
@@ -197,8 +199,8 @@ describe('SearchMap', () => {
 
 describe('#674 SearchMap zooms to the focused city', () => {
   const pins = [
-    { providerId: 'p1', providerName: 'A', lat: 53.55, lng: 9.99 },
-    { providerId: 'p2', providerName: 'B', lat: 53.6, lng: 10.05 },
+    { providerId: 'p1', providerName: 'A', href: '/p/p1', lat: 53.55, lng: 9.99 },
+    { providerId: 'p2', providerName: 'B', href: '/p/p2', lat: 53.6, lng: 10.05 },
   ];
 
   beforeEach(() => {

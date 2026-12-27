@@ -5,6 +5,8 @@
  * crawlable URLs. Canonicals strip query strings containing utm_* parameters.
  */
 
+import { listingPath } from '@/lib/listing-address';
+
 import { slugify } from '@/lib/slugify';
 
 const UTM_PARAM_PATTERN = /^utm_/i;
@@ -68,5 +70,5 @@ export function generateFoodCategoryCanonicalUrl(
 
 export function generateProviderCanonicalUrl(providerId: string, siteUrl: string): string {
   const base = siteUrl.replace(/\/+$/, '');
-  return `${base}/p/${providerId}`;
+  return `${base}${listingPath(null, providerId)}`;
 }
