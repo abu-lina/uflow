@@ -51,8 +51,15 @@ function loginHeader(page: Page): Locator {
   return page.locator('header').filter({ has: page.locator('h1') });
 }
 
+// Visible only: React's hidden streamed copy (div#S:0, #1343) also holds a login header.
 function switcher(page: Page): Locator {
-  return loginHeader(page).locator('button[aria-haspopup]');
+  return loginHeader(page).locator('button[aria-haspopup]:visible');
+}
+
+// Settled: exactly one visible switcher, and it names `locale`.
+async function expectSettledSwitcher(page: Page, locale: string): Promise<void> {
+  await expect(switcher(page)).toHaveCount(1);
+  await expect(switcher(page)).toHaveAttribute('aria-label', new RegExp(NATIVE_NAME[locale]));
 }
 
 // Sets the starting language once; a later pick or reload keeps what the page stored.
@@ -64,6 +71,8 @@ async function startIn(page: Page, locale: string, width = 390, height = 844): P
   await page.setViewportSize({ width, height });
   await page.goto('/login');
   await expectLoginIn(page, locale);
+  // Phones only: from md the login header has no switcher to settle.
+  if (width < 768) await expectSettledSwitcher(page, locale);
 }
 
 async function pick(page: Page, locale: string): Promise<void> {
@@ -77,6 +86,7 @@ async function startAndPick(page: Page, locale: string): Promise<void> {
   await page.evaluate(() => Object.assign(window, { __noReload: true }));
   await pick(page, locale);
   await expectLoginIn(page, locale);
+  await expectSettledSwitcher(page, locale);
 }
 
 test.describe('sign-in language choice on phones (#1314)', () => {
