@@ -121,6 +121,8 @@ jobs:
               if [ $RC -ne 0 ]; then
                 echo "  ❌ Source $SOURCE failed (exit $RC)"
                 FAILED="$FAILED $SOURCE"
+                # A crash before the script's own summary call leaves no row; add one
+                grep -q "^| $SOURCE |" "$GITHUB_STEP_SUMMARY" || echo "| $SOURCE | crashed (exit $RC) | | | |" >> "$GITHUB_STEP_SUMMARY"
               else
                 echo "  ✅ Source $SOURCE complete"
               fi
