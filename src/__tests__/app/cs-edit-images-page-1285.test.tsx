@@ -2,13 +2,12 @@
 /**
  * #1285: the community-service images page must keep the photos already stored, whatever shape they are
  * stored in ({urls:[...]}, a JSON string of it, or a plain array), because its save replaces the whole list.
+ * If the current photos could not be loaded, saving is blocked: a save would replace them with nothing.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { en } from '@/translations/en';
-
-const stored = vi.hoisted(() => ({ value: null as unknown }));
 
 vi.mock('react', async (orig) => ({
   ...(await orig<typeof import('react')>()),
@@ -18,14 +17,14 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/components/layout/PageHeader', () => ({ PageHeader: () => null }));
 vi.mock('@/components/layout/HeaderSpacer', () => ({ HeaderSpacer: () => null }));
 vi.mock('@/hooks/useBackOrFallback', () => ({ useBackOrParent: () => vi.fn() }));
-vi.mock('@/lib/supabase/client', () => {
-  const chain = {
-    select: () => chain,
-    eq: () => chain,
-    single: async () => ({ data: { provider_images: stored.value }, error: null }),
-  };
-  return { supabase: { from: () => chain } };
-});
+// The page must not read photos with the browser client (RLS can hide a pending listing's row).
+vi.mock('@/lib/supabase/client', () => ({
+  supabase: {
+    from: () => {
+      throw new Error('images page must load through the admin API');
+    },
+  },
+}));
 vi.mock('@/providers/LanguageProvider', () => ({
   useLanguage: () => ({
     language: 'en',
@@ -42,6 +41,30 @@ import CsEditImagesPage from '@/app/(dashboard)/dashboard/community-services/[id
 const UUID = '0b5e3c1a-6f2d-4c8e-9a71-3d2b8e4f5a60';
 const URLS = ['https://example.com/a.jpg', 'https://example.com/b.jpg'];
 
+function mockApi(status: number, body: unknown) {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
+    init?.method === 'PATCH'
+      ? new Response('{}', { status: 200 })
+      : url === `/api/admin/community-services/${UUID}`
+        ? new Response(JSON.stringify(body), { status })
+        : new Response('{}', { status: 404 }),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+const patchBodies = (fetchMock: ReturnType<typeof mockApi>) =>
+  fetchMock.mock.calls
+    .filter(([, init]) => init?.method === 'PATCH')
+    .map(([, init]) => JSON.parse(String(init?.body)));
+
+async function renderPage() {
+  const params = Object.assign(Promise.resolve({ id: UUID }), { value: { id: UUID } });
+  await act(async () => {
+    render(<CsEditImagesPage params={params} />);
+  });
+}
+
 describe('#1285 community-service images page keeps stored photos', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -50,21 +73,24 @@ describe('#1285 community-service images page keeps stored photos', () => {
     ['a JSON string', JSON.stringify({ urls: URLS })],
     ['a plain array', URLS],
   ])('when photos are stored as %s, they show and a save sends them all', async (_shape, value) => {
-    stored.value = value;
-    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    const params = Object.assign(Promise.resolve({ id: UUID }), { value: { id: UUID } });
-    await act(async () => {
-      render(<CsEditImagesPage params={params} />);
-    });
+    const fetchMock = mockApi(200, { data: { provider_id: UUID, provider_images: value } });
+    await renderPage();
     await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(2));
 
     fireEvent.click(screen.getByRole('button', { name: 'Save images' }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toEqual({
+    await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(1));
+    expect(patchBodies(fetchMock)[0]).toEqual({
       communityServiceId: UUID,
       communityServiceImages: URLS,
     });
+  });
+
+  it('when the current photos cannot be loaded, the admin sees an error and Save sends nothing', async () => {
+    const fetchMock = mockApi(500, { error: 'Failed' });
+    await renderPage();
+    expect(await screen.findByText(en.editProvider.editImages.loadError)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save images' }));
+    await act(async () => {});
+    expect(patchBodies(fetchMock)).toHaveLength(0);
   });
 });
