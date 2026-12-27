@@ -220,4 +220,24 @@ describe('#1249 PinPreviewCard', () => {
     fireEvent.click(close, { detail: 0 });
     expect(onClose).toHaveBeenCalledWith(true);
   });
+
+  it('gives the seal one fixed size, whatever the name length', () => {
+    setup({ providerName: 'Kurz', halal_tier: 'gold' });
+    const short = screen.getByTestId('pin-card-seal');
+    expect(short.className).toMatch(/\bh-16\b/);
+    expect(short.className).toMatch(/\bw-16\b/);
+    expect(short.getAttribute('style') ?? '').not.toMatch(/height|width/);
+    cleanup();
+    setup({
+      providerName: 'Ein sehr langer Name, der sicher in zwei Zeilen umbrochen werden muss',
+      halal_tier: 'gold',
+    });
+    const long = screen.getByTestId('pin-card-seal');
+    expect(long.className).toBe(short.className);
+  });
+
+  it('starts the amenity chips at the text edge: the row bleeds out by the chip padding', () => {
+    setup({ amenities: ['gebet'] });
+    expect(screen.getByTestId('pin-card-chips').className).toMatch(/-ms-2/);
+  });
 });
