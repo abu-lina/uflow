@@ -14,10 +14,13 @@ SELECT pg_get_functiondef('public.search_food_menu_items(text,integer)'::regproc
 SELECT pg_get_functiondef('public.search_scoped_suggestions(text,text,text,integer,text)'::regprocedure);
 
 -- ---------------------------------------------------------------------------
--- Block 2: suggestions for "Dö", phone list then /food dropdown. Expect no "Double Cheese Combo",
--- no names starting with "140." etc., each dish once.
+-- Block 2a: phone list for "Dö". Expect no "Double Cheese Combo", no names starting with "140." etc.
 -- ---------------------------------------------------------------------------
 SELECT * FROM public.search_food_menu_items('Dö', 10);
+
+-- ---------------------------------------------------------------------------
+-- Block 2b: /food dropdown for "Dö". Expect each dish once in the menuItem rows, no "140." etc.
+-- ---------------------------------------------------------------------------
 SELECT * FROM public.search_scoped_suggestions('Dö', 'food', NULL, 10);
 
 -- ---------------------------------------------------------------------------
