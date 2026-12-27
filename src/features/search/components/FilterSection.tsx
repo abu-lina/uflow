@@ -15,14 +15,14 @@ interface FilterSectionProps {
   availableFilters?: { key: string; count: number }[];
 }
 
-interface FilterItem {
+export interface FilterItem {
   key: string;
   titleKey: string;
   subtitleKey: string;
   Icon: React.ComponentType<SVGProps<SVGSVGElement>>;
 }
 
-const FILTER_ITEMS: FilterItem[] = [
+export const FILTER_ITEMS: FilterItem[] = [
   {
     key: 'muslim',
     titleKey: 'suchen.filter.items.muslim.title',

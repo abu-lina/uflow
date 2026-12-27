@@ -25,6 +25,8 @@ export interface MapPin {
   address_city?: string | null;
   /** Halal Check level, food only; null when the place has no check. */
   halal_tier?: 'bronze' | 'silver' | 'gold' | null;
+  /** Filter keys (Values & Amenities) the place has, in filter order. */
+  amenities?: string[];
   category_id?: string | null;
   category?: {
     name_de: string;

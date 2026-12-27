@@ -146,7 +146,7 @@ test.describe('#1249 pin preview card', () => {
     await expect(card).toBeVisible();
     await expect(card).toContainText('Beispiel Grill');
     await expect(card).toContainText('Beispielstr. 1, Berlin');
-    await expect(card).toContainText('Halal Check: Silver');
+    await expect(card.getByRole('img', { name: 'Halal Check: Silver' })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe('/food');
     await page.waitForTimeout(400); // slide-up finished
     await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-en.png` });
@@ -168,7 +168,7 @@ test.describe('#1249 pin preview card', () => {
     const card = page.getByTestId('pin-preview-card');
     await expect(card).toBeVisible();
     await expect(card).not.toContainText(/null|undefined/);
-    await expect(card).not.toContainText('Halal Check');
+    await expect(card.getByTestId('pin-card-seal')).toHaveCount(0); // no level, no seal column
     await page.waitForTimeout(400); // slide-up finished
     await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-bare.png` });
   });
@@ -180,7 +180,7 @@ test.describe('#1249 pin preview card', () => {
     await openMap(page, 'en');
     await tapPin(page, pinNamed(page, FULL_NAME));
     const card = page.getByTestId('pin-preview-card');
-    await expect(card).toContainText('Halal Check: Gold');
+    await expect(card.getByRole('img', { name: 'Halal Check: Gold' })).toBeVisible();
     await page.waitForTimeout(400);
     // The text column (last child of the open button) must fit; the clamped name inside it may overflow by design.
     const clipped = await card.evaluate((el) => {
@@ -199,7 +199,7 @@ test.describe('#1249 pin preview card', () => {
     await openMap(page, locale);
     await tapPin(page, pinNamed(page, FULL_NAME));
     const card = page.getByTestId('pin-preview-card');
-    await expect(card).toContainText('Halal Check');
+    await expect(card.getByTestId('pin-card-seal')).toBeVisible();
     await page.waitForTimeout(400);
     const c = (await card.boundingBox()) as { x: number; y: number; width: number; height: number };
     const p = (await page.getByTestId('pin-card-photo').boundingBox()) as typeof c;
@@ -271,7 +271,7 @@ test.describe('#1249 pin preview card', () => {
     await tapPin(page, pinNamed(page, 'Beispiel Grill'));
     const card = page.getByTestId('pin-preview-card');
     await expect(card).toBeVisible();
-    await expect(card).toContainText('فحص الحلال');
+    await expect(card.getByRole('img', { name: /فحص الحلال/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'إغلاق' })).toBeVisible();
     expect(await card.evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
     await page.waitForTimeout(400); // slide-up finished
@@ -296,7 +296,25 @@ test.describe('#1249 seeded places (local database)', () => {
       await page.addInitScript((lang) => localStorage.setItem('preferred-language', lang), locale);
       await page.addInitScript(() => localStorage.setItem('uf_halal_popup_view_count', '10'));
       await page.setViewportSize({ width: WIDTH, height: HEIGHT });
-      await page.goto(label === 'store' ? '/store?view=map' : '/food?view=map');
+      // Open on the seeded streets so the three pins do not stack.
+      await page.addInitScript(() =>
+        sessionStorage.setItem(
+          'uflow_map_view',
+          JSON.stringify({ lat: 52.515, lng: 13.383, zoom: 14 }),
+        ),
+      );
+      if (label === 'store') {
+        // Stores are not an active section yet, so the page never asks for them: ask the local
+        // database for the seeded store through the same request the food map makes.
+        await page.route(/\/rest\/v1\/locations\?/, async (route) => {
+          const url = route
+            .request()
+            .url()
+            .replace('providers.listing_type=eq.food', 'providers.listing_type=eq.store');
+          await route.fulfill({ response: await route.fetch({ url }) });
+        });
+      }
+      await page.goto('/food?view=map');
       await page.locator(`.leaflet-marker-icon[title="${name}"]`).click({ timeout: 150_000 });
       await expect(page.getByTestId('pin-preview-card')).toBeVisible();
       await page.waitForTimeout(500);

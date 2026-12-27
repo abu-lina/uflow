@@ -9,6 +9,8 @@ import type { HalalTier } from '@/features/search/discoveryQuery';
 import { filterOpenNow } from '@/utils/filterOpenNow';
 import type { MapPin } from '@/features/search/components/SearchMap';
 import { listingHref } from '@/lib/listing-address';
+import { FILTER_ITEMS } from '@/features/search/components/FilterSection';
+import { SEARCH_FILTER_KEY_TO_PROVIDER_COLUMN } from '@/features/search/constants/filterKeys';
 import { computeSealTier } from '@/features/providers/computeSealTier';
 import { buildViewToggleLink } from '@/features/search/discoveryQuery';
 import type { GeolocationCoords } from '@/hooks/useGeolocation';
@@ -57,6 +59,19 @@ export function toMapPin(row: RawLocationRow): MapPin | null {
           check.certificate_url,
         )
       : null;
+  // Same items, order and section rules as the Values & Amenities filter (#1249).
+  const amenities =
+    p && p.listing_type !== 'ummah'
+      ? FILTER_ITEMS.filter(
+          ({ key }) =>
+            !(key === 'muslim' && p.listing_type === 'store') &&
+            (p as Record<string, unknown>)[
+              SEARCH_FILTER_KEY_TO_PROVIDER_COLUMN[
+                key as keyof typeof SEARCH_FILTER_KEY_TO_PROVIDER_COLUMN
+              ]
+            ],
+        ).map(({ key }) => key)
+      : [];
   return {
     providerId: row.provider_id,
     providerName: name,
@@ -69,6 +84,7 @@ export function toMapPin(row: RawLocationRow): MapPin | null {
     address_street: p?.address_street ?? null,
     address_city: p?.address_city ?? null,
     halal_tier: halalTier,
+    amenities,
     category_id: p?.category_id ?? null,
     category: cat
       ? {

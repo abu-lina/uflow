@@ -361,12 +361,12 @@ describe('#1249 pin preview card', () => {
   });
 
   it('keeps the zoom buttons clear of the card: the card never spans the start edge', () => {
-    // The buttons sit at the start edge on sm+; the card is a centred panel there (md:max-w, mx-auto).
+    // The buttons sit at the start edge on sm+; the card is a centred fixed-width panel there (md:w-[26.5rem]).
     const source = fs.readFileSync(
       path.join(mapRoot, 'src/features/search/components/PinPreviewCard.tsx'),
       'utf8',
     );
-    expect(source).toMatch(/md:max-w-/);
+    expect(source).toMatch(/md:w-\[/);
     expect(source).toMatch(/pointer-events-none/);
   });
 });

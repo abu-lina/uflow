@@ -200,7 +200,7 @@ describe('#1249 PinPreviewCard', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
     setup({ amenities: ['muslim', 'spenden', 'solidaritaet', 'parken', 'gebet'] });
     const cut = screen.getByText('suchen.filter.items.spenden.title').closest('[data-chip]');
-    expect((cut as HTMLElement).style.maxWidth).toBe('56px');
+    expect((cut as HTMLElement).style.maxWidth).toBe('62px');
     expect(screen.getByText('+3')).toBeInTheDocument();
     vi.restoreAllMocks();
   });

@@ -29,6 +29,12 @@ export interface RawProviderRow {
   address_city?: string | null;
   category_id?: string | null;
   categories?: RawCategoryRow | RawCategoryRow[] | null;
+  /** Values and amenities shown as chips on the map card (#1249); null counts as no. */
+  muslim_owned?: boolean | null;
+  makes_donations?: boolean | null;
+  economic_solidarity?: boolean | null;
+  has_parking?: boolean | null;
+  has_prayer_space?: boolean | null;
   /** Halal check fields (food only); an object or a one-item array, as PostgREST returns it. */
   food_providers?: RawHalalCheckRow | RawHalalCheckRow[] | null;
 }
@@ -88,7 +94,7 @@ export async function getMapLocations(
   const checkEmbed = minTier ? `, ${TIER_EMBED}` : section === 'food' ? `, ${CHECK_EMBED}` : '';
 
   // Typed as string: the select-type parser cannot read an interpolated embed.
-  const select: string = `provider_id, location_latitude, location_longitude, providers!inner(provider_name, listing_type, listing_address, review_status, opening_hours, provider_images, address_street, address_city, category_id, categories!providers_category_id_fkey(name_de, name_en, category_images)${checkEmbed})`;
+  const select: string = `provider_id, location_latitude, location_longitude, providers!inner(provider_name, listing_type, listing_address, review_status, opening_hours, provider_images, address_street, address_city, category_id, muslim_owned, makes_donations, economic_solidarity, has_parking, has_prayer_space, categories!providers_category_id_fkey(name_de, name_en, category_images)${checkEmbed})`;
 
   let query = supabase
     .from('locations')
