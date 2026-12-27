@@ -204,4 +204,20 @@ describe('#1249 PinPreviewCard', () => {
     expect(screen.getByText('+3')).toBeInTheDocument();
     vi.restoreAllMocks();
   });
+
+  it('has no visible close button: it is screen-reader only until keyboard focus', () => {
+    setup();
+    const close = screen.getByRole('button', { name: 'map.previewClose' });
+    expect(close.className).toContain('sr-only');
+    expect(close.className).toContain('focus-visible:not-sr-only');
+  });
+
+  it('the focused close button closes the card and asks for focus to go back to the pin', () => {
+    const { onClose } = setup();
+    const close = screen.getByRole('button', { name: 'map.previewClose' });
+    close.focus();
+    // A keyboard activation reports click detail 0.
+    fireEvent.click(close, { detail: 0 });
+    expect(onClose).toHaveBeenCalledWith(true);
+  });
 });

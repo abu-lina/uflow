@@ -76,6 +76,11 @@ vi.mock('leaflet', () => {
   const mapInstance = {
     setView: vi.fn().mockReturnThis(),
     fitBounds: vi.fn().mockReturnThis(),
+    getCenter: vi.fn(() => ({ lat: 52.5, lng: 13.4 })),
+    getZoom: vi.fn(() => 6),
+    getSize: vi.fn(() => ({ x: 400, y: 800 })),
+    latLngToContainerPoint: vi.fn(() => ({ x: 100, y: 300 })),
+    panBy: vi.fn().mockReturnThis(),
     on: vi.fn((event: string, handler: () => void) => {
       mapHandlers.set(event, handler);
       return mapInstance;
@@ -368,5 +373,58 @@ describe('#1249 pin preview card', () => {
     );
     expect(source).toMatch(/md:w-\[/);
     expect(source).toMatch(/pointer-events-none/);
+  });
+
+  describe('centres the selected pin', () => {
+    async function panBy() {
+      const L = await import('leaflet');
+      const map = vi.mocked(L.default.map).mock.results[0]?.value as {
+        panBy: ReturnType<typeof vi.fn>;
+      };
+      return map.panBy;
+    }
+
+    it('pans the map without zooming when a pin opens the card', async () => {
+      await renderMap();
+      act(() => markerClickHandlers[0]?.());
+      const pan = await panBy();
+      expect(pan).toHaveBeenCalledTimes(1);
+      const [offset, options] = pan.mock.calls[0] as [[number, number], { animate: boolean }];
+      expect(offset).toHaveLength(2);
+      expect(options.animate).toBe(true);
+      const L = await import('leaflet');
+      const map = vi.mocked(L.default.map).mock.results[0]?.value as {
+        setView: ReturnType<typeof vi.fn>;
+      };
+      // Only the initial view; the pan changes no zoom.
+      expect(map.setView).toHaveBeenCalledTimes(1);
+    });
+
+    it('pans again when the card switches to another pin, and not when it closes', async () => {
+      await renderMap();
+      act(() => markerClickHandlers[0]?.());
+      act(() => markerClickHandlers[1]?.());
+      const pan = await panBy();
+      expect(pan).toHaveBeenCalledTimes(2);
+      act(() => mapHandlers.get('click')?.());
+      expect(pan).toHaveBeenCalledTimes(2);
+    });
+
+    it('jumps with no animation under prefers-reduced-motion', async () => {
+      const original = window.matchMedia;
+      window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as never;
+      await renderMap();
+      act(() => markerClickHandlers[0]?.());
+      const pan = await panBy();
+      expect((pan.mock.calls[0] as [unknown, { animate: boolean }])[1].animate).toBe(false);
+      window.matchMedia = original;
+    });
+
+    it('keeps the card open while the map moves', async () => {
+      await renderMap();
+      act(() => markerClickHandlers[0]?.());
+      act(() => mapHandlers.get('moveend')?.());
+      expect(screen.getByRole('region', { name: 'Alpha Grill' })).toBeInTheDocument();
+    });
   });
 });
