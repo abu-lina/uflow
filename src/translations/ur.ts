@@ -1393,6 +1393,11 @@ export const ur = {
   map: {
     zoomIn: 'زوم ان',
     zoomOut: 'زوم آؤٹ',
+    previewClose: 'بند کریں',
+    halalCheck: 'حلال چیک: {{level}}',
+    tierBronze: 'کانسی',
+    tierSilver: 'چاندی',
+    tierGold: 'سونا',
     noProviders: 'کوئی فراہم کنندہ نہیں ملا',
     noProvidersHint: 'جلد واپس آئیں۔',
     noOpenProviders: 'ابھی کوئی کھلا فراہم کنندہ نہیں',

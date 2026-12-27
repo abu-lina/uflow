@@ -1388,6 +1388,11 @@ export const ps = {
   map: {
     zoomIn: 'لوی کول',
     zoomOut: 'وړوکی کول',
+    previewClose: 'بندول',
+    halalCheck: 'د حلال چیک: {{level}}',
+    tierBronze: 'برونزي',
+    tierSilver: 'سپین زر',
+    tierGold: 'سرو زر',
     noProviders: 'هیڅ چمتو کوونکی ونه موندل شو',
     noProvidersHint: 'ژر بیرته وګورئ.',
     noOpenProviders: 'اوس مهال هیڅ خلاص چمتو کوونکی نشته',

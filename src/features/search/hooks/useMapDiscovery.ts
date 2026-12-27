@@ -9,6 +9,7 @@ import type { HalalTier } from '@/features/search/discoveryQuery';
 import { filterOpenNow } from '@/utils/filterOpenNow';
 import type { MapPin } from '@/features/search/components/SearchMap';
 import { listingHref } from '@/lib/listing-address';
+import { computeSealTier } from '@/features/providers/computeSealTier';
 import { buildViewToggleLink } from '@/features/search/discoveryQuery';
 import type { GeolocationCoords } from '@/hooks/useGeolocation';
 
@@ -33,7 +34,7 @@ export interface UrlSyncConfig {
 
 // ---- Pin adapter ----
 
-function toMapPin(row: RawLocationRow): MapPin | null {
+export function toMapPin(row: RawLocationRow): MapPin | null {
   if (row.location_latitude === null || row.location_longitude === null) return null;
   const p = Array.isArray(row.providers) ? (row.providers[0] ?? null) : row.providers;
   const rawCat = p?.categories;
@@ -41,6 +42,21 @@ function toMapPin(row: RawLocationRow): MapPin | null {
   const name = Array.isArray(row.providers)
     ? (row.providers[0]?.provider_name ?? 'Provider')
     : (row.providers?.provider_name ?? 'Provider');
+  const check = Array.isArray(p?.food_providers) ? p.food_providers[0] : p?.food_providers;
+  // Halal Check level shows for food only (#1249); same derivation as the place page.
+  const halalTier =
+    p?.listing_type === 'food' && check
+      ? computeSealTier(
+          check.verification_method,
+          check.has_certificate,
+          {
+            noAlcohol: check.no_alcohol,
+            noPork: check.no_pork,
+            noGambling: check.no_gambling,
+          },
+          check.certificate_url,
+        )
+      : null;
   return {
     providerId: row.provider_id,
     providerName: name,
@@ -50,7 +66,9 @@ function toMapPin(row: RawLocationRow): MapPin | null {
     listing_type: p?.listing_type ?? undefined,
     opening_hours: p?.opening_hours ?? null,
     provider_images: p?.provider_images ?? null,
+    address_street: p?.address_street ?? null,
     address_city: p?.address_city ?? null,
+    halal_tier: halalTier,
     category_id: p?.category_id ?? null,
     category: cat
       ? {

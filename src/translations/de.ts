@@ -1407,6 +1407,11 @@ export const de = {
   map: {
     zoomIn: 'Vergrößern',
     zoomOut: 'Verkleinern',
+    previewClose: 'Schließen',
+    halalCheck: 'Halal Check: {{level}}',
+    tierBronze: 'Bronze',
+    tierSilver: 'Silber',
+    tierGold: 'Gold',
     noProviders: 'Keine Anbieter gefunden',
     noProvidersHint: 'Schau bald wieder rein.',
     noOpenProviders: 'Momentan keine geöffneten Anbieter',

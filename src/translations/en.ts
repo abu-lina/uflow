@@ -1381,6 +1381,11 @@ export const en = {
   map: {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
+    previewClose: 'Close',
+    halalCheck: 'Halal Check: {{level}}',
+    tierBronze: 'Bronze',
+    tierSilver: 'Silver',
+    tierGold: 'Gold',
     noProviders: 'No providers found',
     noProvidersHint: 'Check back soon.',
     noOpenProviders: 'No open providers right now',

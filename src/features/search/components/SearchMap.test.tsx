@@ -9,7 +9,7 @@ import { logApp } from '@/lib/logger';
 const mockPush = vi.fn();
 let capturedClickHandler: (() => void) | undefined;
 const markerClickHandlers: Array<() => void> = [];
-const mapHandlers: Record<string, () => void> = {};
+const mapHandlers = new Map<string, () => void>();
 
 const mapRoot = path.resolve(__dirname, '../../../..');
 
@@ -60,7 +60,11 @@ vi.mock('leaflet', () => {
     bindPopup: vi.fn().mockReturnThis(),
     remove: vi.fn(),
     setIcon: vi.fn().mockReturnThis(),
-    getElement: vi.fn(() => document.body.appendChild(document.createElement('div'))),
+    getElement: vi.fn(() => {
+      const el = document.createElement('div');
+      el.tabIndex = 0; // Leaflet markers are focusable
+      return document.body.appendChild(el);
+    }),
     on: vi.fn((event: string, handler: () => void) => {
       if (event === 'click') {
         capturedClickHandler = handler;
@@ -73,7 +77,7 @@ vi.mock('leaflet', () => {
     setView: vi.fn().mockReturnThis(),
     fitBounds: vi.fn().mockReturnThis(),
     on: vi.fn((event: string, handler: () => void) => {
-      mapHandlers[event] = handler;
+      mapHandlers.set(event, handler);
       return mapInstance;
     }),
     remove: vi.fn(),
@@ -102,7 +106,7 @@ describe('SearchMap', () => {
     vi.clearAllMocks();
     capturedClickHandler = undefined;
     markerClickHandlers.length = 0;
-    for (const k of Object.keys(mapHandlers)) delete mapHandlers[k];
+    mapHandlers.clear();
   });
 
   it('renders map container after data loads', async () => {
@@ -274,13 +278,14 @@ describe('#1249 pin preview card', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     markerClickHandlers.length = 0;
-    for (const k of Object.keys(mapHandlers)) delete mapHandlers[k];
+    mapHandlers.clear();
     sessionStorage.clear();
   });
 
   async function renderMap() {
-    render(<SearchMap pins={pins} />);
+    const view = render(<SearchMap pins={pins} />);
     await waitFor(() => expect(markerClickHandlers).toHaveLength(2));
+    return view;
   }
 
   it('tapping a pin shows its card and keeps the user on the map', async () => {
@@ -308,7 +313,7 @@ describe('#1249 pin preview card', () => {
   it('tapping empty map closes the card', async () => {
     await renderMap();
     act(() => markerClickHandlers[0]?.());
-    act(() => mapHandlers.click?.());
+    act(() => mapHandlers.get('click')?.());
     expect(screen.queryByRole('region', { name: 'Alpha Grill' })).not.toBeInTheDocument();
   });
 
@@ -320,9 +325,12 @@ describe('#1249 pin preview card', () => {
   });
 
   it('Escape on the map closes the card and focus goes back to the pin', async () => {
-    await renderMap();
+    const { container } = await renderMap();
     act(() => markerClickHandlers[0]?.());
-    fireEvent.keyDown(document, { key: 'Escape' });
+    // Escape outside the map (a portal dialog, say) must not close the card (#1176).
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getByRole('region', { name: 'Alpha Grill' })).toBeInTheDocument();
+    fireEvent.keyDown(container.querySelector('.uflow-map-tiles') as Element, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Alpha Grill' })).not.toBeInTheDocument();
     const L = await import('leaflet');
     const marker = vi.mocked(L.default.marker).mock.results[0]?.value as {
@@ -348,7 +356,7 @@ describe('#1249 pin preview card', () => {
     const { rerender } = render(<SearchMap pins={pins} />);
     await waitFor(() => expect(markerClickHandlers).toHaveLength(2));
     act(() => markerClickHandlers[0]?.());
-    rerender(<SearchMap pins={[pins[1]!]} />);
+    rerender(<SearchMap pins={pins.slice(1)} />);
     expect(screen.queryByRole('region', { name: 'Alpha Grill' })).not.toBeInTheDocument();
   });
 

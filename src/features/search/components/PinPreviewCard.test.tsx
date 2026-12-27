@@ -4,7 +4,12 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { PinPreviewCard } from './PinPreviewCard';
 import type { MapPin } from './SearchMap';
 
-let openStatus = { visible: true, isOpen: true, nextChangeTime: '22:00', nextChangeDay: null };
+let openStatus: {
+  visible: boolean;
+  isOpen: boolean;
+  nextChangeTime: string | null;
+  nextChangeDay: string | null;
+} = { visible: true, isOpen: true, nextChangeTime: '22:00', nextChangeDay: null };
 
 vi.mock('@/utils/openStatus', () => ({
   getOpenStatus: () => openStatus,
