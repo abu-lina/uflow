@@ -80,6 +80,17 @@ async function startAndPick(page: Page, locale: string): Promise<void> {
 }
 
 test.describe('sign-in language choice on phones (#1314)', () => {
+  // #1343: the server streams the login content into a hidden <div id="S:0"> in the default
+  // language (de). React's $RC reveal script removes it on a throttle: up to 300 ms after $RT
+  // (its first-frame time). On a loaded CI runner the client re-renders in the saved language
+  // before that, so two login headers sit in the DOM for a moment. Setting $RT in the future
+  // holds that hidden copy for 3 s on every run, so CI's worst case is the normal case here.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.assign(window, { $RT: performance.now() + 3000 });
+    });
+  });
+
   test('at 390px signed out, /login shows a language choice without scrolling', async ({
     page,
   }) => {
