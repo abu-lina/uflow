@@ -348,6 +348,7 @@ function SearchPageContent() {
         const rows = await searchFoodConcepts({
           search_query: normalizedQuery,
           limit_count: 10,
+          city_filter: selectedWoCity,
         });
 
         if (isCancelled) {
@@ -373,7 +374,7 @@ function SearchPageContent() {
       isCancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [wasQuery, selectedSection]);
+  }, [wasQuery, selectedSection, selectedWoCity]);
 
   // Debounced cuisine category search in the "Was?" accordion.
   // Empty query (< 2 chars) → top categories by provider count.
@@ -397,6 +398,7 @@ function SearchPageContent() {
         const rows = await searchFoodCategories({
           search_query: queryForRpc,
           limit_count: 3,
+          city_filter: selectedWoCity,
         });
 
         if (isCancelled) {
@@ -422,7 +424,7 @@ function SearchPageContent() {
       isCancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [wasQuery, selectedSection]);
+  }, [wasQuery, selectedSection, selectedWoCity]);
 
   // Debounced menu item search in the "Was?" accordion.
   // Only fires when query >= 2 chars; never called with empty string.
@@ -453,6 +455,7 @@ function SearchPageContent() {
         const rows = await searchFoodMenuItems({
           search_query: normalizedQuery,
           limit_count: 10,
+          city_filter: selectedWoCity,
         });
 
         if (isCancelled) {
@@ -478,7 +481,7 @@ function SearchPageContent() {
       isCancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [wasQuery, selectedSection]);
+  }, [wasQuery, selectedSection, selectedWoCity]);
 
   // Hydrate Wo default from URL ?city= param or client storage.
   // URL param wins (coming from results page); session flag prevents re-hydration after explicit clear.

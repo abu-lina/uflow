@@ -19,10 +19,12 @@ export interface ProviderMenuItemRow {
 export async function searchFoodMenuItems(
   searchQuery: string,
   limitCount = 10,
+  cityFilter: string | null = null,
 ): Promise<FoodMenuItemRaw[]> {
   const { data, error } = await supabase.rpc('search_food_menu_items', {
     search_query: searchQuery,
     limit_count: limitCount,
+    city_filter: cityFilter,
   });
 
   if (error) {
