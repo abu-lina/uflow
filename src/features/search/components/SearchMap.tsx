@@ -65,7 +65,6 @@ const p3 =
 const PIN_SPRITE_HTML = `<symbol id="uflow-pin-symbol" viewBox="0 0 55 64"><svg x="3.5" y="3.5" width="45" height="57" viewBox="0 0 23 29" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M22.7558 11.3779C22.7558 18.4792 14.8781 25.8748 12.2327 28.1589C11.9862 28.3442 11.6863 28.4444 11.3779 28.4444C11.0696 28.4444 10.7696 28.3442 10.5232 28.1589C7.87779 25.8748 0 18.4792 0 11.3779C0 8.36031 1.19874 5.46629 3.33252 3.33252C5.46629 1.19874 8.36031 0 11.3779 0C14.3955 0 17.2896 1.19874 19.4233 3.33252C21.5571 5.46629 22.7558 8.36031 22.7558 11.3779Z" fill="#589D96"/></svg><svg x="15.5" y="15.5" width="21" height="21" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg"><g clip-path="url(#uflow-pin-clip)"><circle cx="5.33333" cy="5.33333" r="5.33333" fill="white"/><path fill-rule="evenodd" clip-rule="evenodd" d="M13.9302 10.736L13.5528 5.80216C12.2455 4.96176 11.1507 3.71891 9.57522 3.4855C7.62002 3.12343 5.94048 6.53345 3.44188 6.15217C1.97965 5.92903 0.454624 4.33819 -0.0025582 3.24707V10.736C4.64169 10.736 9.28593 10.736 13.9302 10.736Z" fill="white"/><path d="M-2.42211 4.30944L-2.79175 4.15103V10.7313H11.686V6.15356C10.7626 6.611 9.22455 4.66797 7.50528 4.04542C6.8527 3.80911 6.44918 3.67578 5.76271 3.67578C5.02343 3.67578 4.33696 3.93981 3.59769 4.25664C2.91122 4.57347 2.17195 4.99591 1.48548 5.15433C0.746206 5.31275 0.0597367 5.20713 -0.679537 4.99591C-1.36601 4.78469 -2.10528 4.46786 -2.42211 4.30944Z" fill="white"/><g filter="url(#uflow-pin-filter)"><mask id="uflow-pin-mask" maskUnits="userSpaceOnUse" x="1.25562" y="2.49023" width="9" height="5" fill="black"><rect fill="white" x="1.25562" y="2.49023" width="9" height="5"/><path d="${p1}"/><path d="${p2}"/><path d="${p3}"/></mask><path d="${p1}" fill="#589D96"/><path d="${p2}" fill="#589D96"/><path d="${p3}" fill="#589D96"/><path d="${p1}" stroke="#589D96" stroke-width="0.113131" mask="url(#uflow-pin-mask)"/><path d="${p2}" stroke="#589D96" stroke-width="0.113131" mask="url(#uflow-pin-mask)"/><path d="${p3}" stroke="#589D96" stroke-width="0.113131" mask="url(#uflow-pin-mask)"/></g><circle cx="5.32799" cy="5.32799" r="5.24024" stroke="#FBFBFB" stroke-width="0.205369"/></g><defs><filter id="uflow-pin-filter" x="1.97271" y="3.43359" width="7.64491" height="3.91932" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="0.226263"/><feGaussianBlur stdDeviation="0.113131"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow" result="shape"/></filter><clipPath id="uflow-pin-clip"><rect width="10.6667" height="10.6667" rx="5.33333" fill="white"/></clipPath></defs></svg></symbol>`;
 
 let sharedPinIcon: L.DivIcon | null = null;
-let sharedSelectedPinIcon: L.DivIcon | null = null;
 
 function getPinIcon(): L.DivIcon {
   if (!sharedPinIcon) {
@@ -80,18 +79,18 @@ function getPinIcon(): L.DivIcon {
   return sharedPinIcon;
 }
 
-// Selected pin (#1249): the same shared sprite, drawn larger with a shadow. No per-marker DOM.
-function getSelectedPinIcon(): L.DivIcon {
-  if (!sharedSelectedPinIcon) {
-    sharedSelectedPinIcon = L.divIcon({
-      className: '',
-      html: '<svg width="55" height="64" viewBox="0 0 55 64" style="transform:scale(1.3);transform-origin:50% 95%;filter:brightness(.72) saturate(1.15) drop-shadow(0 3px 4px rgba(0,0,0,.4))"><use href="#uflow-pin-symbol"/></svg>',
-      iconSize: [55, 64],
-      iconAnchor: [26, 61],
-      popupAnchor: [0, -61],
+let sharedRingIcon: L.DivIcon | null = null;
+
+function getRingIcon(): L.DivIcon {
+  if (!sharedRingIcon) {
+    sharedRingIcon = L.divIcon({
+      className: 'uflow-pin-ring-icon',
+      html: '<span></span>',
+      iconSize: [40, 40],
+      iconAnchor: [20, 20],
     });
   }
-  return sharedSelectedPinIcon;
+  return sharedRingIcon;
 }
 
 export function SearchMap({ userCoords = null, pins, focus = null, topInset = 0 }: SearchMapProps) {
@@ -208,7 +207,7 @@ export function SearchMap({ userCoords = null, pins, focus = null, topInset = 0 
     const markers = markersRef.current;
     for (const pin of pins) {
       const marker = L.marker([pin.lat, pin.lng], {
-        icon: pin.providerId === selectedIdRef.current ? getSelectedPinIcon() : getPinIcon(),
+        icon: getPinIcon(),
         title: pin.providerName,
       }).addTo(map);
       marker.on('click', (e?: L.LeafletMouseEvent) => {
@@ -217,6 +216,9 @@ export function SearchMap({ userCoords = null, pins, focus = null, topInset = 0 
         setSelectedId(pin.providerId);
       });
       markers.set(pin.providerId, marker);
+      if (pin.providerId === selectedIdRef.current) {
+        marker.getElement()?.setAttribute('aria-pressed', 'true');
+      }
     }
 
     return () => {
@@ -225,17 +227,34 @@ export function SearchMap({ userCoords = null, pins, focus = null, topInset = 0 
     };
   }, [pins]);
 
-  // Mark the selected pin; put the previous one back to normal.
+  // Selected pin: keeps its look; it is exposed as pressed, and a soft ring is drawn at its base.
   const markedIdRef = useRef<string | null>(null);
   useEffect(() => {
     const markers = markersRef.current;
     if (markedIdRef.current && markedIdRef.current !== selectedId) {
-      markers.get(markedIdRef.current)?.setIcon(getPinIcon());
+      markers.get(markedIdRef.current)?.getElement()?.removeAttribute('aria-pressed');
     }
-    if (selectedId && markedIdRef.current !== selectedId) {
-      markers.get(selectedId)?.setIcon(getSelectedPinIcon());
-    }
+    if (selectedId) markers.get(selectedId)?.getElement()?.setAttribute('aria-pressed', 'true');
     markedIdRef.current = selectedId;
+  }, [selectedId]);
+
+  // The ring is a marker on the pin's coordinate (the tip). Its icon is anchored on its own centre
+  // in pixels, so it stays centred under the tip at every zoom with no map maths. It sits behind
+  // the pins and takes no clicks. A new element per selection, so the one pulse plays on each open
+  // and switch; closing removes it.
+  useEffect(() => {
+    const map = mapRef.current;
+    const pin = pinsRef.current.find((p) => p.providerId === selectedId);
+    if (!map || !pin) return;
+    const ring = L.marker([pin.lat, pin.lng], {
+      icon: getRingIcon(),
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: -1000,
+    }).addTo(map);
+    return () => {
+      ring.remove();
+    };
   }, [selectedId]);
 
   // A pin list without the selected place (filter change) closes the card.
@@ -299,7 +318,11 @@ export function SearchMap({ userCoords = null, pins, focus = null, topInset = 0 
         dangerouslySetInnerHTML={{ __html: PIN_SPRITE_HTML }}
         style={{ position: 'absolute', width: 0, height: 0 }}
       />
-      <style>{`.uflow-map-tiles .leaflet-tile-pane { filter: grayscale(1) brightness(1.08) contrast(0.88); }`}</style>
+      <style>{`.uflow-map-tiles .leaflet-tile-pane { filter: grayscale(1) brightness(1.08) contrast(0.88); }
+.uflow-pin-ring-icon span { position: absolute; inset: 0; border-radius: 9999px; background: rgba(88,157,150,.2); border: 1.5px solid rgba(88,157,150,.55); box-sizing: border-box; }
+.uflow-pin-ring-icon span::after { content: ''; position: absolute; inset: -1.5px; border-radius: 9999px; border: 1.5px solid rgba(88,157,150,.6); opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .uflow-pin-ring-icon span::after { animation: uflow-ring-pulse 600ms ease-out 1; } }
+@keyframes uflow-ring-pulse { from { transform: scale(1); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }`}</style>
       <div ref={containerRef} className="uflow-map-tiles h-full w-full" />
       <div
         className="absolute left-3 z-[1000] hidden flex-col gap-1 sm:flex"

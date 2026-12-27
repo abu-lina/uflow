@@ -100,7 +100,7 @@ vi.mock('leaflet', () => {
       tileLayer: vi.fn(() => tileLayerInstance),
       marker: vi.fn(() => markerInstance),
       icon: vi.fn(() => ({})),
-      divIcon: vi.fn(() => ({})),
+      divIcon: vi.fn((options: unknown) => options),
       Marker: { prototype: { options: {} } },
     },
   };
@@ -356,7 +356,6 @@ describe('#1249 pin preview card', () => {
       const L = (await import('leaflet')).default;
       return {
         marker: vi.mocked(L.marker),
-        divIcon: vi.mocked(L.divIcon),
         instance: vi.mocked(L.marker).mock.results[0]?.value as {
           remove: ReturnType<typeof vi.fn>;
           setIcon: ReturnType<typeof vi.fn>;
@@ -364,9 +363,7 @@ describe('#1249 pin preview card', () => {
       };
     }
 
-    function ringCalls(
-      marker: ReturnType<typeof vi.mocked<typeof import('leaflet').default.marker>>,
-    ) {
+    function ringCalls(marker: { mock: { calls: unknown[][] } }) {
       return marker.mock.calls.filter(
         ([, options]) => (options as { keyboard?: boolean } | undefined)?.keyboard === false,
       );
@@ -381,7 +378,7 @@ describe('#1249 pin preview card', () => {
 
     it('draws one ring centred on the pin coordinate, behind the pins and out of the way of clicks', async () => {
       await renderMap();
-      const { marker, divIcon } = await leaflet();
+      const { marker } = await leaflet();
       act(() => markerClickHandlers[0]?.());
       const rings = ringCalls(marker);
       expect(rings).toHaveLength(1);
@@ -390,8 +387,11 @@ describe('#1249 pin preview card', () => {
       expect(rings[0]?.[0]).toEqual([52.5, 13.4]);
       expect(rings[0]?.[1]).toMatchObject({ interactive: false, keyboard: false });
       expect((rings[0]?.[1] as { zIndexOffset: number }).zIndexOffset).toBeLessThan(0);
-      const ringIcon = divIcon.mock.calls.find(([o]) => o?.className === 'uflow-pin-ring-icon');
-      expect(ringIcon?.[0]).toMatchObject({ iconSize: [40, 40], iconAnchor: [20, 20] });
+      expect((rings[0]?.[1] as { icon: unknown }).icon).toMatchObject({
+        className: 'uflow-pin-ring-icon',
+        iconSize: [40, 40],
+        iconAnchor: [20, 20],
+      });
     });
 
     it('moves the ring to the next pin on a switch and removes it when the card closes', async () => {

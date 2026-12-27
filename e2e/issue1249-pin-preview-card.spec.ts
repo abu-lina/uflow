@@ -102,6 +102,12 @@ const FIXTURE_ROWS = [
 async function shot(page: Page, path: string) {
   const zoom = page.getByRole('button', { name: 'Zoom in' });
   if (await zoom.isVisible()) await zoom.locator('svg').waitFor({ timeout: 15_000 });
+  // Map tiles load after a pan; wait so the capture has no grey holes.
+  await page
+    .waitForFunction(() => !document.querySelector('.leaflet-tile-loading'), undefined, {
+      timeout: 20_000,
+    })
+    .catch(() => undefined);
   await page.waitForTimeout(300);
   await page.screenshot({ path });
 }
@@ -287,9 +293,7 @@ test.describe('#1249 pin preview card', () => {
             .filter((b) => b < 320),
         ),
       );
-      const selected = page
-        .locator('.leaflet-marker-icon')
-        .filter({ has: page.locator('svg[style*="scale"]') });
+      const selected = page.locator('.leaflet-marker-icon[aria-pressed="true"]');
       const box = (await selected.boundingBox()) as {
         x: number;
         y: number;
@@ -340,6 +344,61 @@ test.describe('#1249 pin preview card', () => {
       heights.push(seal.height, seal.width);
     }
     expect(heights.every((h) => Math.abs(h - 64) <= 1)).toBe(true);
+  });
+
+  test('a soft ring sits under the selected pin tip at every zoom, pulses once, and goes when the card closes', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    for (const zoom of [8, 12, 16]) {
+      await page.addInitScript(
+        (z) =>
+          sessionStorage.setItem(
+            'uflow_map_view',
+            JSON.stringify({ lat: 52.52, lng: 13.405, zoom: z }),
+          ),
+        zoom,
+      );
+      await openMap(page, 'en');
+      const pin = pinNamed(page, 'Beispiel Grill');
+      await pin.click();
+      await page.waitForTimeout(900);
+      const ring = page.locator('.uflow-pin-ring-icon');
+      await expect(ring).toHaveCount(1);
+      const r = (await ring.boundingBox()) as {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      };
+      const p = (await pin.boundingBox()) as typeof r;
+      // The pin icon is 55x64 anchored at (26, 61): that point is the coordinate, the pin's tip.
+      expect(Math.abs(r.x + r.width / 2 - (p.x + 26)), `zoom ${zoom} x`).toBeLessThanOrEqual(1);
+      expect(Math.abs(r.y + r.height / 2 - (p.y + 61)), `zoom ${zoom} y`).toBeLessThanOrEqual(1);
+      expect(r.width).toBeGreaterThanOrEqual(36);
+      expect(r.width).toBeLessThanOrEqual(44);
+      // The pin keeps its normal size.
+      expect(Math.abs(p.width - 55)).toBeLessThanOrEqual(1);
+      expect(await pin.getAttribute('aria-pressed')).toBe('true');
+      await page.keyboard.press('Escape');
+      await expect(ring).toHaveCount(0);
+      await expect(pin).not.toHaveAttribute('aria-pressed', 'true');
+    }
+  });
+
+  test('the ring pulses only when motion is allowed', async ({ page }) => {
+    test.setTimeout(240_000);
+    const pulse = async () => {
+      await openMap(page, 'en');
+      await pinNamed(page, 'Beispiel Grill').click();
+      return page
+        .locator('.uflow-pin-ring-icon span')
+        .evaluate((el) => getComputedStyle(el, '::after').animationName);
+    };
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    expect(await pulse()).toBe('uflow-ring-pulse');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await pulse()).toBe('none');
   });
 
   test('the card opens the place page; another pin switches the card', async ({ page }) => {
