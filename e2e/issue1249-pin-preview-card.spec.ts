@@ -245,6 +245,7 @@ test.describe('#1249 pin preview card', () => {
     // Chips stay on one row, inside the card, with +N for what does not fit.
     const chips = page.getByTestId('pin-card-chips');
     await expect(chips).toContainText('+');
+    if (locale === 'ar') await expect(chips).toContainText('مملوك لمسلم'); // translated, not German
     expect(await chips.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-${locale}-full.png`);
   });

@@ -321,36 +321,36 @@ export const tr = {
       showAllFilters: 'Tüm filtreleri göster',
       items: {
         muslim: {
-          title: 'Inhaber ist Muslim',
-          subtitle: 'Muslimischer Inhaber',
+          title: 'Müslüman İşletmesi',
+          subtitle: 'Sahibi Müslüman',
         },
         spenden: {
-          title: 'Spendet fuer Gute Zwecke',
-          subtitle: 'Spendet fuer Gute Zwecke',
+          title: 'Bağış Kabul Eder',
+          subtitle: 'İyi amaçlara bağış yapar',
         },
         solidaritaet: {
-          title: 'Unterstuetzt Muslime',
-          subtitle: 'Solidaritaet mit der Ummah',
+          title: 'Dayanışma Fiyatı',
+          subtitle: 'Ümmete destek olur',
         },
         parken: {
-          title: 'Bietet Parkmoeglichkeiten',
-          subtitle: 'Parkplaetze vorhanden',
+          title: 'Otopark Var',
+          subtitle: 'Park yeri mevcut',
         },
         gebet: {
-          title: 'Bietet Gebetsmoeglichkeiten',
-          subtitle: 'Gebetsraum vorhanden',
+          title: 'Namaz Alanı',
+          subtitle: 'Mescit mevcut',
         },
         familien: {
-          title: 'Family Friendly',
-          subtitle: 'Suitable for families',
+          title: 'Aile Dostu',
+          subtitle: 'Ailelere uygun',
         },
         frauen: {
-          title: 'Women Friendly',
-          subtitle: 'Women-friendly environment',
+          title: 'Kadın Dostu',
+          subtitle: 'Kadınlara uygun ortam',
         },
         kinder: {
-          title: 'Child Friendly',
-          subtitle: 'Suitable for children',
+          title: 'Çocuk Dostu',
+          subtitle: 'Çocuklara uygun',
         },
       },
       ummahItems: {

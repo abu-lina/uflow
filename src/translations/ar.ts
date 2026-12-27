@@ -320,36 +320,36 @@ export const ar = {
       showAllFilters: 'عرض كل الفلاتر',
       items: {
         muslim: {
-          title: 'Inhaber ist Muslim',
-          subtitle: 'Muslimischer Inhaber',
+          title: 'مملوك لمسلم',
+          subtitle: 'صاحب المكان مسلم',
         },
         spenden: {
-          title: 'Spendet fuer Gute Zwecke',
-          subtitle: 'Spendet fuer Gute Zwecke',
+          title: 'يقبل التبرعات',
+          subtitle: 'يتبرع للأعمال الخيرية',
         },
         solidaritaet: {
-          title: 'Unterstuetzt Muslime',
-          subtitle: 'Solidaritaet mit der Ummah',
+          title: 'أسعار تضامنية',
+          subtitle: 'يدعم الأمة',
         },
         parken: {
-          title: 'Bietet Parkmoeglichkeiten',
-          subtitle: 'Parkplaetze vorhanden',
+          title: 'مواقف سيارات',
+          subtitle: 'مواقف سيارات متوفرة',
         },
         gebet: {
-          title: 'Bietet Gebetsmoeglichkeiten',
-          subtitle: 'Gebetsraum vorhanden',
+          title: 'مصلى',
+          subtitle: 'غرفة صلاة متوفرة',
         },
         familien: {
-          title: 'Family Friendly',
-          subtitle: 'Suitable for families',
+          title: 'مناسب للعائلات',
+          subtitle: 'ملائم للعائلات',
         },
         frauen: {
-          title: 'Women Friendly',
-          subtitle: 'Women-friendly environment',
+          title: 'ملائم للنساء',
+          subtitle: 'بيئة ملائمة للنساء',
         },
         kinder: {
-          title: 'Child Friendly',
-          subtitle: 'Suitable for children',
+          title: 'مناسب للأطفال',
+          subtitle: 'ملائم للأطفال',
         },
       },
       ummahItems: {

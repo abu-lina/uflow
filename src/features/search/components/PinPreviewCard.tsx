@@ -108,7 +108,9 @@ function AmenityChips({ keys, t }: { keys: string[]; t: (key: string) => string 
             style={cut ? { maxWidth: `${fit.cutWidth}px` } : undefined}
           >
             <Icon aria-hidden className="h-3 w-3 shrink-0 text-primary" />
-            <span className={cut ? 'truncate' : undefined}>{t(titleKey)}</span>
+            <span className={cut ? 'truncate' : undefined} dir="auto">
+              {t(titleKey)}
+            </span>
           </span>
         );
       })}
@@ -213,6 +215,7 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
                 <span
                   className="line-clamp-2 font-inter-tight text-base font-bold leading-snug text-content-heading"
                   data-testid="pin-card-name"
+                  dir="auto"
                 >
                   {pin.providerName}
                 </span>
@@ -220,6 +223,7 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
                   <span
                     className="truncate text-xs text-content-muted"
                     data-testid="pin-card-address"
+                    dir="auto"
                   >
                     {address}
                   </span>

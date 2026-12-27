@@ -314,36 +314,36 @@ export const ps = {
       showAllFilters: 'ټول فلټرونه وښیه',
       items: {
         muslim: {
-          title: 'Inhaber ist Muslim',
-          subtitle: 'Muslimischer Inhaber',
+          title: 'مسلمان مالک',
+          subtitle: 'مالک مسلمان دی',
         },
         spenden: {
-          title: 'Spendet fuer Gute Zwecke',
-          subtitle: 'Spendet fuer Gute Zwecke',
+          title: 'مرستې منل',
+          subtitle: 'د خیر کارونو لپاره مرسته کوي',
         },
         solidaritaet: {
-          title: 'Unterstuetzt Muslime',
-          subtitle: 'Solidaritaet mit der Ummah',
+          title: 'د یووالي بیې',
+          subtitle: 'امت ته مرسته کوي',
         },
         parken: {
-          title: 'Bietet Parkmoeglichkeiten',
-          subtitle: 'Parkplaetze vorhanden',
+          title: 'پارکینګ شته',
+          subtitle: 'د پارکینګ ځای شته',
         },
         gebet: {
-          title: 'Bietet Gebetsmoeglichkeiten',
-          subtitle: 'Gebetsraum vorhanden',
+          title: 'د لمانځه ځای',
+          subtitle: 'د لمانځه خونه شته',
         },
         familien: {
-          title: 'Family Friendly',
-          subtitle: 'Suitable for families',
+          title: 'کورنۍ ته مناسب',
+          subtitle: 'د کورنیو لپاره مناسب',
         },
         frauen: {
-          title: 'Women Friendly',
-          subtitle: 'Women-friendly environment',
+          title: 'ښځو ته مناسب',
+          subtitle: 'د ښځو لپاره مناسب چاپیریال',
         },
         kinder: {
-          title: 'Child Friendly',
-          subtitle: 'Suitable for children',
+          title: 'ماشومانو ته مناسب',
+          subtitle: 'د ماشومانو لپاره مناسب',
         },
       },
       ummahItems: {
