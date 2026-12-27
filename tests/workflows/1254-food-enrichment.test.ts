@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -36,12 +37,40 @@ describe('#1254 review: inputs are validated once, before anything runs', () => 
     expect(names[i - 1]).toMatch(/^actions\/checkout@/);
   });
 
-  it('limit must be a positive integer and provider-id a UUID', () => {
-    expect(validate).toContain("grep -Eq '^[1-9][0-9]*$'");
-    expect(validate).toContain(
-      "grep -Eqi '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'",
-    );
+  // Runs the step's own script the way GitHub does (bash -e), with the input in env
+  const script = validate
+    .split(/^ {8}run: \|\n/m)[1]
+    .split('\n')
+    .map((l) => l.replace(/^ {10}/, ''))
+    .join('\n');
+  const accepts = (env: Record<string, string>): boolean =>
+    spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
+      env: { PATH: process.env.PATH ?? '', INPUT_LIMIT: '', INPUT_PROVIDER_ID: '', ...env },
+    }).status === 0;
+  const uuid = '12540000-0000-4000-8000-000000001254';
+
+  it.each([
+    ['blank', ''],
+    ['5', '5'],
+    ['120', '120'],
+  ])('accepts limit %s', (_, v) => expect(accepts({ INPUT_LIMIT: v })).toBe(true));
+
+  it.each([
+    ['0', '0'],
+    ['abc', 'abc'],
+    ['5 --write', '5 --write'],
+    ['5 with an embedded newline and extra args', '5\n--mode write'],
+  ])('rejects limit %s', (_, v) => expect(accepts({ INPUT_LIMIT: v })).toBe(false));
+
+  it('accepts a UUID provider-id, and blank', () => {
+    expect(accepts({ INPUT_PROVIDER_ID: uuid })).toBe(true);
+    expect(accepts({ INPUT_PROVIDER_ID: uuid.toUpperCase() })).toBe(true);
   });
+
+  it.each([
+    ['not a uuid', 'abc'],
+    ['a UUID with an embedded newline and extra args', `${uuid}\n--force`],
+  ])('rejects provider-id: %s', (_, v) => expect(accepts({ INPUT_PROVIDER_ID: v })).toBe(false));
 
   it('the error message leaves the input value out', () => {
     const errors = validate.split('\n').filter((l) => l.includes('::error::'));
