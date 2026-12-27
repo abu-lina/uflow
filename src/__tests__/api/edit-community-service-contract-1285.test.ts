@@ -97,4 +97,25 @@ describe('#1285 edit-community-service field contract', () => {
     }
     expect(mockUpdate).not.toHaveBeenCalled();
   });
+
+  it('images must be https:// URLs: javascript:, data: and http: are rejected and nothing is written', async () => {
+    for (const url of [
+      'javascript:alert(1)',
+      'data:image/png;base64,AAAA',
+      'http://example.com/a.jpg',
+    ]) {
+      const { status } = await patch({ communityServiceId: CS_ID, communityServiceImages: [url] });
+      expect(status).toBe(400);
+    }
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('when every photo is removed (null), provider_images is cleared', async () => {
+    const { status, payload } = await patch({
+      communityServiceId: CS_ID,
+      communityServiceImages: null,
+    });
+    expect(status).toBe(200);
+    expect(payload.provider_images).toBeNull();
+  });
 });

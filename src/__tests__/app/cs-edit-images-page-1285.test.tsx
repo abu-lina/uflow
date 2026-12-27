@@ -102,4 +102,60 @@ describe('#1285 community-service images page keeps stored photos', () => {
     await act(async () => {});
     expect(patchBodies(fetchMock)).toHaveLength(0);
   });
+
+  it.each([
+    ['[{url}]', [{ url: URLS[0] }]],
+    ['{images:[...]}', { images: URLS }],
+  ])(
+    'when photos are stored in an unknown shape (%s), the admin sees an error and Save sends nothing',
+    async (_shape, value) => {
+      const fetchMock = mockApi(200, { data: { provider_id: UUID, provider_images: value } });
+      await renderPage();
+      expect(await screen.findByText(en.editProvider.editImages.loadError)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Save images' }));
+      await act(async () => {});
+      expect(patchBodies(fetchMock)).toHaveLength(0);
+    },
+  );
+
+  it('when a stored photo is not https://, the admin sees why Save is blocked; removing it unblocks the save', async () => {
+    const fetchMock = mockApi(200, {
+      data: {
+        provider_id: UUID,
+        provider_images: { urls: [URLS[0], 'http://example.com/old.jpg'] },
+      },
+    });
+    await renderPage();
+    expect(
+      await screen.findByText(en.editProvider.editImages.invalidStoredUrl),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save images' }));
+    await act(async () => {});
+    expect(patchBodies(fetchMock)).toHaveLength(0);
+
+    const httpPreview = screen.getByAltText('Preview 2').parentElement as HTMLElement;
+    fireEvent.click(httpPreview.querySelector('button') as HTMLButtonElement);
+    expect(screen.queryByText(en.editProvider.editImages.invalidStoredUrl)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save images' }));
+    await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(1));
+    expect(patchBodies(fetchMock)[0].communityServiceImages).toEqual([URLS[0]]);
+  });
+
+  it('when the admin removes every photo on purpose and saves, the list is cleared', async () => {
+    const fetchMock = mockApi(200, {
+      data: { provider_id: UUID, provider_images: { urls: URLS } },
+    });
+    await renderPage();
+    await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(2));
+    for (const alt of ['Preview 2', 'Preview 1']) {
+      const preview = screen.getByAltText(alt).parentElement as HTMLElement;
+      fireEvent.click(preview.querySelector('button') as HTMLButtonElement);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Save images' }));
+    await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(1));
+    expect(patchBodies(fetchMock)[0]).toEqual({
+      communityServiceId: UUID,
+      communityServiceImages: null,
+    });
+  });
 });
