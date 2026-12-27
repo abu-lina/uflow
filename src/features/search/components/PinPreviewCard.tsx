@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { getFirstImageUrl, PLACEHOLDER_IMAGE } from '@/utils/imageUtils';
 import { getOpenStatus } from '@/utils/openStatus';
-import { FILTER_ITEMS } from './FilterSection';
+import { FILTER_ITEMS } from '@/features/search/constants/filterItems';
 import type { MapPin } from './SearchMap';
 
 interface PinPreviewCardProps {
