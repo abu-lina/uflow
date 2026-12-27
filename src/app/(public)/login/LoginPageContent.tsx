@@ -17,6 +17,7 @@ import { FormInput } from '@/components/ui/FormInput';
 import { FormInputGroup } from '@/components/ui/FormInputGroup';
 import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { Logo } from '@/components/ui/Logo';
 import { useAuth } from '@/providers/auth-provider';
 import { signInWithEmailConfirmation } from '@/lib/auth';
@@ -168,7 +169,13 @@ export function LoginPageContent() {
   return (
     <PageLayout hasBackground={false}>
       <PageHeader
-        rightIcon={<Logo className="h-12 w-12" height={48} width={48} />}
+        rightIcon={
+          <div className="flex items-center gap-2">
+            {/* Phones only: from md the desktop footer has the language choice (#1314). */}
+            <LanguageSwitcher className="md:hidden" />
+            <Logo className="h-12 w-12" height={48} width={48} />
+          </div>
+        }
         title={t('login.title')}
         variant="title-and-icon"
       />
