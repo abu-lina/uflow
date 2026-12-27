@@ -45,7 +45,13 @@ describe('#1254 review: inputs are validated once, before anything runs', () => 
     .join('\n');
   const accepts = (env: Record<string, string>): boolean =>
     spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
-      env: { PATH: process.env.PATH ?? '', INPUT_LIMIT: '', INPUT_PROVIDER_ID: '', ...env },
+      env: {
+        NODE_ENV: 'test',
+        PATH: process.env.PATH ?? '',
+        INPUT_LIMIT: '',
+        INPUT_PROVIDER_ID: '',
+        ...env,
+      },
     }).status === 0;
   const uuid = '12540000-0000-4000-8000-000000001254';
 
