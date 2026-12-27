@@ -282,6 +282,8 @@ describe('when I use a share button on an approved listing, the shared link is t
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/antep-sofrasi-stuttgart`),
     );
+    // Let the menu's 300 ms close timer finish inside this test, not after the environment is gone.
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Teilen/ })).toBeNull());
   });
 });
 
