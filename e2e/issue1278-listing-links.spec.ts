@@ -64,6 +64,26 @@ async function signIn(page: Page): Promise<void> {
   expect((await authSet).ok(), 'session cookie written').toBe(true);
 }
 
+/** The click landed on a real listing page: never the not-found page, and the name when it is known. */
+async function expectListingShown(page: Page, name?: string): Promise<void> {
+  await expect(page).not.toHaveTitle(/not found/i, { timeout: 60_000 });
+  await expect(page.getByText(/does not exist or has been removed/i)).toHaveCount(0);
+  if (name) {
+    await expect(page.getByText(name, { exact: true }).locator('visible=true').first()).toBeVisible(
+      {
+        timeout: 60_000,
+      },
+    );
+  }
+}
+
+/** An expired JWT, as the sb-access-token cookie holds it until the browser writes the refreshed one. */
+function expiredToken(): string {
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const exp = Math.floor(Date.now() / 1000) - 60;
+  return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: randomUUID(), role: 'authenticated', exp })}.sig`;
+}
+
 test.describe('issue 1278 — listing links use the readable address', () => {
   test.describe.configure({ mode: 'serial' });
   let admin: SupabaseClient;
@@ -161,6 +181,25 @@ test.describe('issue 1278 — listing links use the readable address', () => {
       await page.waitForURL(`**/p/${foodAddress}`, { timeout: 150_000 });
     });
     expect(redirects).toEqual([]);
+    await expectListingShown(page, FOOD_NAME);
+  });
+
+  test('with an expired token cookie, a click still opens the listing (not "Provider not found")', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    test.setTimeout(180_000);
+    await context.addCookies([
+      { name: 'sb-access-token', value: expiredToken(), url: baseURL ?? '' },
+    ]);
+    await page.goto(`/food?location=${CITY}&q=${encodeURIComponent(FOOD_NAME)}`);
+    const card = page.locator('div[role="button"]').filter({ hasText: FOOD_NAME }).first();
+    await expect(card).toBeVisible({ timeout: 150_000 });
+    await page.waitForLoadState('networkidle');
+    await card.click();
+    await page.waitForURL(`**/p/${foodAddress}`, { timeout: 150_000 });
+    await expectListingShown(page, FOOD_NAME);
   });
 
   test('profile saved list: a community service goes straight to /community-services/<address>', async ({
@@ -177,6 +216,7 @@ test.describe('issue 1278 — listing links use the readable address', () => {
       await page.waitForURL(`**/community-services/${csAddress}`, { timeout: 150_000 });
     });
     expect(redirects).toEqual([]);
+    await expectListingShown(page, CS_NAME);
   });
 
   test('map pin: a click goes straight to /p/<address>', async ({ page }) => {
@@ -212,6 +252,7 @@ test.describe('issue 1278 — listing links use the readable address', () => {
       expect(page.url()).not.toMatch(/\/p\/[0-9a-f]{8}-[0-9a-f]{4}-/);
     });
     expect(redirects).toEqual([]);
+    await expectListingShown(page);
   });
 
   test('near me: a click goes straight to /p/<address>', async ({ page, context }) => {
@@ -227,6 +268,7 @@ test.describe('issue 1278 — listing links use the readable address', () => {
       await page.waitForURL(`**/p/${foodAddress}`, { timeout: 150_000 });
     });
     expect(redirects).toEqual([]);
+    await expectListingShown(page, FOOD_NAME);
   });
 
   test('share button copies the full address URL', async ({ page, context, baseURL }) => {
