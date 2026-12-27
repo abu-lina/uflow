@@ -136,15 +136,18 @@ export default function AdminCommunityServiceEditPage({
       return;
     }
 
+    const changed = changedFields(form, formFromRow(communityService));
+    if (Object.keys(changed).length === 0) {
+      router.push(listingLink);
+      return;
+    }
+
     setSaving(true);
     try {
       const response = await fetch('/api/admin/edit-community-service', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          communityServiceId,
-          ...changedFields(form, formFromRow(communityService)),
-        } satisfies EditRequest),
+        body: JSON.stringify({ communityServiceId, ...changed } satisfies EditRequest),
       });
 
       if (!response.ok) {

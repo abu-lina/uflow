@@ -1015,6 +1015,7 @@ export const en = {
       saveAria: 'Save images',
       success: 'Images successfully updated!',
       error: 'Error saving images',
+      loadError: 'Could not load the current images. Reload the page to try again.',
       candidates: {
         title: 'Pending image suggestions',
         loading: 'Loading suggestions...',

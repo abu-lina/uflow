@@ -23,7 +23,8 @@ vi.mock('react', async (orig) => ({
   ...(await orig<typeof import('react')>()),
   use: (p: { value: unknown }) => p.value,
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
@@ -119,6 +120,13 @@ describe('#1285 admin community-service edit page', () => {
     fireEvent.change(screen.getByLabelText(/Description/), { target: { value: 'Neu' } });
     const body = await saveAndReadBody(fetchMock);
     expect(body).not.toHaveProperty('serviceName');
+  });
+
+  it('when the admin saves without changing anything, no request is sent', async () => {
+    const fetchMock = await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
   });
 
   it('when the admin changes only the phone, the stored multi-line description is not sent', async () => {

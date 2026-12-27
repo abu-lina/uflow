@@ -92,6 +92,23 @@ export function getFirstImageUrl(providerImages: ProviderImages): string {
 }
 
 /**
+ * Every stored image URL, whatever shape provider_images has ({urls}, a JSON string of it, or an array).
+ * No host filter: an editor that saves the list back must not drop URLs it cannot show (#1285).
+ */
+export function storedImageUrls(providerImages: unknown): string[] {
+  let value = providerImages;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  const urls = Array.isArray(value) ? value : (value as ImageData | null)?.urls;
+  return Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [];
+}
+
+/**
  * Extracts all trusted image URLs (allowed hosts only) from provider_images data
  * @param providerImages - The provider_images field from database
  * @returns Array of image URLs

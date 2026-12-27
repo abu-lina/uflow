@@ -3,6 +3,7 @@
  */
 
 import { z } from 'zod';
+import { sanitizeTextInput } from '@/utils/sanitizeInput';
 
 /**
  * Provider review update schema
@@ -154,7 +155,12 @@ export const providerEditUpdateSchema = z.object({
  */
 export const communityServiceEditUpdateSchema = z.object({
   communityServiceId: z.string().uuid('Invalid community service ID format'),
-  serviceName: z.string().min(1).max(200).optional(),
+  // Checked after the same cleaning the service applies, so "   " or "<b></b>" cannot store an empty name.
+  serviceName: z
+    .string()
+    .max(200)
+    .refine((name) => sanitizeTextInput(name).length > 0, 'Name is required')
+    .optional(),
   serviceDescription: z.string().max(5000).nullable().optional(),
   categoryId: z.string().uuid().optional(),
   addressStreet: z.string().max(500).nullable().optional(),

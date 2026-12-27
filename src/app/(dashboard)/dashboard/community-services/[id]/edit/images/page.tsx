@@ -7,11 +7,13 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { HeaderSpacer } from '@/components/layout/HeaderSpacer';
 import { toast } from 'sonner';
 
-import { supabase } from '@/lib/supabase/client';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { IMAGE_TYPES, pickAllowedImages } from '@/lib/validations/image';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
+import { storedImageUrls } from '@/utils/imageUtils';
+import type { z } from 'zod';
+import type { communityServiceEditUpdateSchema } from '@/lib/validations/adminSchemas';
 
 /**
  * Images sub-page for community service edit.
@@ -28,29 +30,24 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
   const [images, setImages] = useState<File[]>([]);
   const [existingImageUrls, setExistingImageUrls] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  // Saving replaces the stored list, so it waits until the current photos are known.
+  const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const goBack = useBackOrParent();
   const { t } = useLanguage();
 
   useEffect(() => {
     const loadExistingImages = async () => {
       try {
-        // M-5a: community_services dropped; ummah providers in providers table
-        const { data, error } = await supabase
-          .from('providers')
-          .select('provider_images')
-          .eq('provider_id', communityServiceId)
-          .eq('listing_type', 'ummah')
-          .single();
-
-        if (!error && data?.provider_images) {
-          // provider_images is TEXT[] in Postgres
-          const images = data.provider_images;
-          if (Array.isArray(images)) {
-            setExistingImageUrls(images);
-          }
-        }
+        // Admin API (service role): the browser client's RLS can hide a pending listing's row.
+        const res = await fetch(`/api/admin/community-services/${communityServiceId}`);
+        if (!res.ok) throw new Error(`load failed: ${res.status}`);
+        const { data } = (await res.json()) as { data?: { provider_images?: unknown } };
+        // Every stored shape must load, or the save would drop photos (#1285).
+        setExistingImageUrls(storedImageUrls(data?.provider_images));
+        setLoadState('loaded');
       } catch (error) {
         console.error('Error loading existing images:', error);
+        setLoadState('failed');
       }
     };
 
@@ -84,6 +81,7 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
   };
 
   const handleSave = async () => {
+    if (loadState !== 'loaded') return;
     setIsUploading(true);
     try {
       const uploadedUrls: string[] = [];
@@ -115,7 +113,7 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
         body: JSON.stringify({
           communityServiceId,
           communityServiceImages: allImages.length > 0 ? allImages : null,
-        }),
+        } satisfies z.input<typeof communityServiceEditUpdateSchema>),
       });
 
       if (!saveRes.ok) {
@@ -181,6 +179,12 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
               </button>
             </div>
           </div>
+
+          {loadState === 'failed' && (
+            <p className="mt-6 text-sm text-red-600" role="alert">
+              {t('editProvider.editImages.loadError')}
+            </p>
+          )}
 
           {allDisplayImages.length > 0 && (
             <div className="mt-8 flex w-full flex-col gap-4">
@@ -254,7 +258,7 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
           icon: isUploading ? 'lucide:loader-2' : 'lucide:save',
           onClick: handleSave,
           variant: 'primary',
-          disabled: isUploading,
+          disabled: isUploading || loadState !== 'loaded',
           loading: isUploading,
           'aria-label': t('editProvider.editImages.saveAria'),
         }}

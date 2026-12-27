@@ -1019,6 +1019,7 @@ export const tr = {
       saveAria: 'Resimleri kaydet',
       success: 'Resimler başarıyla güncellendi!',
       error: 'Resimler kaydedilirken hata',
+      loadError: 'Mevcut görseller yüklenemedi. Sayfayı yenileyip tekrar deneyin.',
       candidates: {
         title: 'Bekleyen görsel önerileri',
         loading: 'Öneriler yükleniyor...',

@@ -1032,6 +1032,8 @@ export const de = {
       saveAria: 'Bilder speichern',
       success: 'Bilder erfolgreich aktualisiert!',
       error: 'Fehler beim Speichern der Bilder',
+      loadError:
+        'Die aktuellen Bilder konnten nicht geladen werden. Lade die Seite neu und versuche es erneut.',
       candidates: {
         title: 'Ausstehende Bildvorschläge',
         loading: 'Vorschläge werden geladen...',

@@ -133,8 +133,10 @@ export async function updateCommunityServiceFields(
       : null;
   }
   if (editData.communityServiceImages !== undefined) {
-    // Accept as TEXT[] (native Postgres array) — no JSON wrapping
-    updatePayload.provider_images = editData.communityServiceImages ?? null;
+    // provider_images is JSONB; {urls} is the shape the community-service read path checks first.
+    updatePayload.provider_images = editData.communityServiceImages?.length
+      ? { urls: editData.communityServiceImages }
+      : null;
   }
 
   if (editData.offersIds !== undefined) {
