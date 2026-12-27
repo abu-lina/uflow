@@ -60,6 +60,9 @@ const FIXTURE = `
     ('${pid(4)}', '1001 Nacht', NULL, true),
     ('${pid(4)}', '0.5 L Ayran', NULL, true),
     ('${pid(4)}', '1.5L Cola', NULL, true),
+    ('${pid(4)}', '4-Käse-Pizza', NULL, true),
+    ('${pid(4)}', '3-Gänge-Menü', NULL, true),
+    ('${pid(4)}', '1:1 Burger', NULL, true),
     ('${pid(5)}', 'Double Cheese Combo', NULL, true),
     ('${pid(6)}', '7 - Döner', NULL, true),
     ('${pid(7)}', 'Lahmacun', NULL, true),
@@ -131,26 +134,34 @@ describe('migration 176: search_food_menu_items dedup (#1243)', () => {
   });
 
   describe('AC1: one suggestion per dish, not variants with menu numbers', () => {
-    it('typing "Döner" shows "Döner" once, with no menu-numbered variants', async () => {
-      const result = await names('Döner');
-      expect(result.filter((n) => n === 'Döner')).toHaveLength(1);
-      expect(result).toEqual(['Döner', 'Döner Teller', 'Dürüm Döner']);
+    it('typing "Döner" shows "Döner" once: "140. ", "12a) " and "7 - " menu numbers are stripped', async () => {
+      expect(await names('Döner')).toEqual(['Döner', 'Döner Teller', 'Dürüm Döner']);
     });
 
-    it('strips "140. ", "12a) " and "7 - " menu numbers', async () => {
-      const result = await names('Döner');
-      expect(result.some((n) => /^\d/.test(n))).toBe(false);
+    it.each([
+      ['Pizza', ['4 Käse Pizza', '4-Käse-Pizza']],
+      ['Gänge', ['3-Gänge-Menü']],
+      ['7Up', ['7Up']],
+      ['1001', ['1001 Nacht']],
+      ['Ayran', ['0.5 L Ayran']],
+      ['Cola', ['1.5L Cola']],
+      ['Burger', ['1:1 Burger']],
+    ])('keeps names that start with digits but are not menu numbers (%s)', async (q, expected) => {
+      expect(await names(q)).toEqual(expected);
     });
+  });
 
-    it('keeps dish names that start with digits but have no menu punctuation', async () => {
-      expect(await names('Käse')).toEqual(['4 Käse Pizza']);
-      expect(await names('7Up')).toEqual(['7Up']);
-      expect(await names('1001')).toEqual(['1001 Nacht']);
-    });
-
-    it('keeps decimal sizes: "0.5 L Ayran" and "1.5L Cola" are not menu numbers', async () => {
-      expect(await names('Ayran')).toEqual(['0.5 L Ayran']);
-      expect(await names('Cola')).toEqual(['1.5L Cola']);
+  describe('input limits', () => {
+    it('returns at most 20 rows, however large limit_count is', async () => {
+      await db.exec('BEGIN');
+      try {
+        await db.exec(
+          `INSERT INTO public.food_menu (provider_id, name_de) SELECT '${pid(1)}', 'Testgericht ' || n FROM generate_series(1, 25) n`,
+        );
+        expect(await suggestionsFor('Testgericht', 100000)).toHaveLength(20);
+      } finally {
+        await db.exec('ROLLBACK');
+      }
     });
   });
 
@@ -159,21 +170,6 @@ describe('migration 176: search_food_menu_items dedup (#1243)', () => {
       const result = await names('Dö');
       expect(result).not.toContain('Double Cheese Combo');
       expect(result).toEqual(['Döner', 'Döner Teller', 'Dürüm Döner']);
-    });
-
-    it('every suggestion for "Dö" has a word starting with "dö"', async () => {
-      for (const name of await names('Dö')) {
-        expect(
-          name
-            .toLowerCase()
-            .split(/\s+/)
-            .some((w) => w.startsWith('dö')),
-        ).toBe(true);
-      }
-    });
-
-    it('lists the exact match first, then names starting with what was typed', async () => {
-      expect((await names('Döner'))[0]).toBe('Döner');
     });
   });
 
@@ -253,5 +249,18 @@ describe('migration 176: search_food_menu_items dedup (#1243)', () => {
         auth: true,
       });
     });
+
+    it('PUBLIC cannot execute it (only the explicit grants)', async () => {
+      const { rows } = await db.query<{ pub: boolean }>(
+        "SELECT has_function_privilege('public', oid, 'EXECUTE') AS pub FROM pg_proc WHERE proname = 'search_food_menu_items'",
+      );
+      expect(rows[0].pub).toBe(false);
+    });
+  });
+
+  // Last: before the cap, this input exhausts the stack and takes the PGlite backend down with it.
+  it('a very long query returns rows instead of an error', async () => {
+    const result = await suggestionsFor('Döner '.repeat(20000));
+    expect(result.map((s) => s.name_de)).toContain('Döner');
   });
 });
