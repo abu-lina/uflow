@@ -288,7 +288,10 @@ export function SearchMap({ userCoords = null, pins, focus = null, topInset = 0 
     const bandCentre = top + (cardTop - top) / 2;
     const point = map.latLngToContainerPoint([pin.lat, pin.lng]);
     // The latlng is the pin's tip; its body centre sits about 38px above (selected icon is larger).
-    const dx = point.x - size.x / 2;
+    // Centre on the card's centre line: between 640 and 767 px it is not centred in the map.
+    const cardRect = card?.getBoundingClientRect();
+    const centreX = cardRect ? cardRect.left + cardRect.width / 2 - rootRect.left : size.x / 2;
+    const dx = point.x - centreX;
     const dy = point.y - SELECTED_PIN_CENTRE_PX - bandCentre;
     if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;

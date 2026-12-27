@@ -154,7 +154,8 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
 
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 z-[1000] flex justify-center px-[max(0.75rem,env(safe-area-inset-left))] sm:ps-16 md:ps-[max(0.75rem,env(safe-area-inset-left))]"
+      className="pointer-events-none absolute inset-x-0 z-[1000] flex justify-center px-[max(0.75rem,env(safe-area-inset-left))] sm:pl-16 md:pl-[max(0.75rem,env(safe-area-inset-left))]"
+      // Physical left padding: the zoom buttons sit at left-3 in both directions, so this must too.
       // Same offset as the List/Map toggle, plus its height and a gap, so the card sits above it.
       style={{ bottom: 'calc(64px + 4rem + max(12px, env(safe-area-inset-bottom)))' }}
     >
