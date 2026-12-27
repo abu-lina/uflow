@@ -33,88 +33,19 @@ SELECT calls FROM pg_stat_xact_user_functions WHERE funcname = 'search_providers
 ROLLBACK;
 
 -- ---------------------------------------------------------------------------
--- Block 4: timing for "Dö". The function body from 176 with literals ('Dö', limit 10).
--- Paste the last lines ("Execution Time") back on the PR.
+-- Blocks 4a-5b: timing of the real functions, as the app calls them. The plan shows only a
+-- "Function Scan" (the functions are not inlined); the number that matters is "Execution Time".
+-- Run each block on its own and paste the "Execution Time" lines back on the PR.
 -- ---------------------------------------------------------------------------
-EXPLAIN (ANALYZE, BUFFERS)
-WITH input AS (
-  SELECT left(btrim('Dö'), 100) AS normalized
-),
-q AS (
-  SELECT normalized, public.search_prefix_query(normalized) AS prefix_query FROM input
-),
-matches AS (
-  SELECT
-    btrim(regexp_replace(mi.name_de, '^\s*\d+[[:alpha:]]?\s*(?:[.):]+|-(?=\s))\s*(?!\d)', '')) AS dish,
-    mi.name_en
-  FROM public.food_menu mi
-  JOIN public.providers p
-    ON p.provider_id = mi.provider_id AND p.listing_type = 'food' AND p.review_status = 'approved'
-  CROSS JOIN q
-  WHERE q.normalized <> ''
-    AND mi.is_available = true
-    AND (
-      to_tsvector('simple', coalesce(mi.name_de, '') || ' ' || coalesce(mi.name_en, '')) @@ plainto_tsquery('simple', q.normalized)
-      OR (q.prefix_query IS NOT NULL
-          AND to_tsvector('simple', coalesce(mi.name_de, '') || ' ' || coalesce(mi.name_en, '')) @@ q.prefix_query)
-    )
-),
-dishes AS (
-  SELECT
-    mode() WITHIN GROUP (ORDER BY m.dish) AS name_de,
-    max(m.name_en) AS name_en,
-    lower(m.dish) = lower(q.normalized) AS is_exact,
-    starts_with(lower(m.dish), lower(q.normalized)) AS is_prefix
-  FROM matches m CROSS JOIN q
-  WHERE m.dish <> ''
-  GROUP BY lower(m.dish), q.normalized
-  ORDER BY is_exact DESC, is_prefix DESC, length(lower(m.dish)), lower(m.dish)
-  LIMIT 10
-)
-SELECT d.name_de, d.name_en,
-  (SELECT count(*) FROM public.search_providers_for_query(d.name_de, 'food', NULL, 'approved', 500)) AS provider_count
-FROM dishes d
-ORDER BY d.is_exact DESC, d.is_prefix DESC, length(lower(d.name_de)), lower(d.name_de);
 
--- ---------------------------------------------------------------------------
--- Block 5: timing for "Döner". Same as block 4 with 'Döner'.
--- ---------------------------------------------------------------------------
-EXPLAIN (ANALYZE, BUFFERS)
-WITH input AS (
-  SELECT left(btrim('Döner'), 100) AS normalized
-),
-q AS (
-  SELECT normalized, public.search_prefix_query(normalized) AS prefix_query FROM input
-),
-matches AS (
-  SELECT
-    btrim(regexp_replace(mi.name_de, '^\s*\d+[[:alpha:]]?\s*(?:[.):]+|-(?=\s))\s*(?!\d)', '')) AS dish,
-    mi.name_en
-  FROM public.food_menu mi
-  JOIN public.providers p
-    ON p.provider_id = mi.provider_id AND p.listing_type = 'food' AND p.review_status = 'approved'
-  CROSS JOIN q
-  WHERE q.normalized <> ''
-    AND mi.is_available = true
-    AND (
-      to_tsvector('simple', coalesce(mi.name_de, '') || ' ' || coalesce(mi.name_en, '')) @@ plainto_tsquery('simple', q.normalized)
-      OR (q.prefix_query IS NOT NULL
-          AND to_tsvector('simple', coalesce(mi.name_de, '') || ' ' || coalesce(mi.name_en, '')) @@ q.prefix_query)
-    )
-),
-dishes AS (
-  SELECT
-    mode() WITHIN GROUP (ORDER BY m.dish) AS name_de,
-    max(m.name_en) AS name_en,
-    lower(m.dish) = lower(q.normalized) AS is_exact,
-    starts_with(lower(m.dish), lower(q.normalized)) AS is_prefix
-  FROM matches m CROSS JOIN q
-  WHERE m.dish <> ''
-  GROUP BY lower(m.dish), q.normalized
-  ORDER BY is_exact DESC, is_prefix DESC, length(lower(m.dish)), lower(m.dish)
-  LIMIT 10
-)
-SELECT d.name_de, d.name_en,
-  (SELECT count(*) FROM public.search_providers_for_query(d.name_de, 'food', NULL, 'approved', 500)) AS provider_count
-FROM dishes d
-ORDER BY d.is_exact DESC, d.is_prefix DESC, length(lower(d.name_de)), lower(d.name_de);
+-- Block 4a: phone list, "Dö"
+EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM public.search_food_menu_items('Dö', 10);
+
+-- Block 4b: phone list, "Döner"
+EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM public.search_food_menu_items('Döner', 10);
+
+-- Block 5a: /food dropdown, "Dö"
+EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM public.search_scoped_suggestions('Dö', 'food', NULL, 10);
+
+-- Block 5b: /food dropdown, "Döner"
+EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM public.search_scoped_suggestions('Döner', 'food', NULL, 10);
