@@ -331,7 +331,26 @@ describe('/search page meal search wiring (Plan 096)', () => {
     expect(mockSearchFoodConcepts).toHaveBeenCalledWith({
       search_query: 'doe',
       limit_count: 10,
+      city_filter: null,
     });
+  });
+
+  it('#1255: with a city chosen, every "Was?" suggestion source is asked for that city', async () => {
+    mockSearchParams = new URLSearchParams('section=food&city=Stuttgart');
+    render(<SearchPage />);
+
+    const input = screen.getByRole('searchbox', { name: 'Angebote suchen' });
+    fireEvent.change(input, { target: { value: 'türk' } });
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+      await vi.runOnlyPendingTimersAsync();
+    });
+
+    const withCity = { search_query: 'türk', city_filter: 'Stuttgart' };
+    expect(mockSearchFoodConcepts).toHaveBeenLastCalledWith(expect.objectContaining(withCity));
+    expect(mockSearchFoodCategories).toHaveBeenLastCalledWith(expect.objectContaining(withCity));
+    expect(mockSearchFoodMenuItems).toHaveBeenLastCalledWith(expect.objectContaining(withCity));
   });
 
   it('selecting a result clears the Was input after selection', async () => {

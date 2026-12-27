@@ -41,7 +41,13 @@ function setupChain() {
   mockLimit.mockResolvedValue({ data: [], error: null });
 }
 
-import { searchFoodConcepts, searchOffers } from '@/services/offers';
+import {
+  searchFoodCategories,
+  searchFoodConcepts,
+  searchFoodMenuItems,
+  searchOffers,
+} from '@/services/offers';
+import { searchFoodMenuItems as searchMenuItemsRaw } from '@/services/food-menu';
 
 describe('offers service', () => {
   beforeEach(() => {
@@ -136,6 +142,7 @@ describe('offers service', () => {
       expect(mockRpc).toHaveBeenCalledWith('search_food_concepts', {
         search_query: 'doe',
         limit_count: 10,
+        city_filter: null,
       });
       expect(result).toEqual([
         {
@@ -159,6 +166,37 @@ describe('offers service', () => {
       expect(mockRpc).toHaveBeenCalledWith('search_food_concepts', {
         search_query: 'doe',
         limit_count: 20,
+        city_filter: null,
+      });
+    });
+  });
+
+  describe('#1255: suggestion counts for the chosen city', () => {
+    it.each([
+      ['search_food_concepts', searchFoodConcepts, 10],
+      ['search_food_categories', searchFoodCategories, 8],
+      ['search_food_menu_items', searchFoodMenuItems, 10],
+    ] as const)('%s receives the chosen city', async (rpcName, search, defaultLimit) => {
+      mockRpc.mockResolvedValueOnce({ data: [], error: null });
+
+      await search({ search_query: 'türk', city_filter: 'Stuttgart' });
+
+      expect(mockRpc).toHaveBeenCalledWith(rpcName, {
+        search_query: 'türk',
+        limit_count: defaultLimit,
+        city_filter: 'Stuttgart',
+      });
+    });
+
+    it('food-menu searchFoodMenuItems receives the chosen city', async () => {
+      mockRpc.mockResolvedValueOnce({ data: [], error: null });
+
+      await searchMenuItemsRaw('döner', 10, 'Stuttgart');
+
+      expect(mockRpc).toHaveBeenCalledWith('search_food_menu_items', {
+        search_query: 'döner',
+        limit_count: 10,
+        city_filter: 'Stuttgart',
       });
     });
   });
