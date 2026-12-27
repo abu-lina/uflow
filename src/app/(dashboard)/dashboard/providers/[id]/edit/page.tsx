@@ -29,6 +29,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
   const queryClient = useQueryClient();
   const { t } = useLanguage();
   const [provider, setProvider] = useState<Provider | null>(null);
+  const listingLink = listingHref({ ...provider, provider_id: providerId });
   const [hasPendingHalal, setHasPendingHalal] = useState(false);
   const [canEditListingAddress, setCanEditListingAddress] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -380,7 +381,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
                 />
               ) : undefined
             }
-            cancelUrl={listingHref({ ...provider, provider_id: providerId })}
+            cancelUrl={listingLink}
             enableLocalStorage={true}
             hasPendingHalalCandidates={hasPendingHalal}
             localStoragePrefix="admin_"
@@ -389,7 +390,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             onSubmitForm={async (formData) => {
               await saveProviderEdits(formData);
               await queryClient.invalidateQueries({ queryKey: ['provider', providerId] });
-              router.replace(listingHref({ ...provider, provider_id: providerId }));
+              router.replace(listingLink);
             }}
           />
 

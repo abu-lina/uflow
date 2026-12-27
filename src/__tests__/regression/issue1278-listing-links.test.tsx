@@ -140,6 +140,7 @@ describe('when a listing has no address (pending, rejected, draft) or its addres
 
 describe('when more results load (infinite scroll), cards already on screen keep their address link', () => {
   it('keeps known addresses while the next read runs, and reads only the new IDs', async () => {
+    providersRead.result = { data: [approvedRows()[0]], error: null };
     const { result, rerender } = renderHook(({ ids }) => useListingPaths(ids), {
       wrapper,
       initialProps: { ids: [ID] },
