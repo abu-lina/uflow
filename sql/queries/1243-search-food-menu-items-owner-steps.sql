@@ -1,16 +1,24 @@
--- #1243 owner steps for migration 176 (search_food_menu_items). Read-only except where noted.
--- Copy this file from disk, paste into the SQL editor, then select ONE block and run only that.
--- Order per database (UAT first, then prod): block 1, apply migration 176, blocks 2-5.
+-- #1243 owner steps for migration 176 (food_dish_name, search_food_menu_items, search_scoped_suggestions).
+-- All blocks are read-only. Copy this file from disk, paste into the SQL editor, then select ONE block and
+-- run only that. Order per database (UAT first, then prod): blocks 1a and 1b, apply migration 176, blocks 2-5.
 
 -- ---------------------------------------------------------------------------
--- Block 1 (BEFORE applying 176): save the deployed body. Keep the output; it is the rollback.
+-- Block 1a (BEFORE applying 176): save the phone list's deployed body. Keep the output; it is the rollback.
 -- ---------------------------------------------------------------------------
 SELECT pg_get_functiondef('public.search_food_menu_items(text,integer)'::regprocedure);
 
 -- ---------------------------------------------------------------------------
--- Block 2: suggestions for "Dö". Expect no "Double Cheese Combo", no names starting with "140." etc.
+-- Block 1b (BEFORE applying 176): save the /food dropdown's deployed body. Keep this output too.
+-- Rollback = run both saved outputs, then: DROP FUNCTION public.food_dish_name(text);
+-- ---------------------------------------------------------------------------
+SELECT pg_get_functiondef('public.search_scoped_suggestions(text,text,text,integer,text)'::regprocedure);
+
+-- ---------------------------------------------------------------------------
+-- Block 2: suggestions for "Dö", phone list then /food dropdown. Expect no "Double Cheese Combo",
+-- no names starting with "140." etc., each dish once.
 -- ---------------------------------------------------------------------------
 SELECT * FROM public.search_food_menu_items('Dö', 10);
+SELECT * FROM public.search_scoped_suggestions('Dö', 'food', NULL, 10);
 
 -- ---------------------------------------------------------------------------
 -- Block 3: the count runs once per returned row. Expect calls = 2 or less.
