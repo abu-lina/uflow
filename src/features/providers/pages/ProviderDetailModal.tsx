@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase/client';
 import { useAuth } from '@/providers/auth-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useListingPaths } from '@/hooks/useListingPaths';
+import { listingHref } from '@/lib/listing-address';
 import { useOptimisticBookmark } from '@/hooks/useOptimisticBookmark';
 import { useQuery } from '@tanstack/react-query';
 import type { Provider } from '@/services/providers';
@@ -203,10 +204,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
     initialData: initialCommunityServices ?? undefined, // Use SSR data if available
     initialDataUpdatedAt: initialCommunityServices ? Date.now() : undefined, // Mark SSR data as fresh
   });
-  const pathFor = useListingPaths([
-    provider.provider_id,
-    ...communityServices.map((service) => service.community_service_id),
-  ]);
+  const pathFor = useListingPaths(communityServices.map((service) => service.community_service_id));
 
   // Derive bookmark status from cached data (instant, no network request)
   useEffect(() => {
@@ -293,7 +291,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
       void handleBookmark();
     }
     if (action === 'share') {
-      const shareUrl = `${window.location.origin}${pathFor(provider.provider_id)}`;
+      const shareUrl = `${window.location.origin}${listingHref(provider)}`;
 
       if (navigator.share) {
         try {

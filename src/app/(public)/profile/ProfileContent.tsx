@@ -566,7 +566,9 @@ export function ProfileContent({ user }: ProfileContentProps) {
                     likes={0}
                     savedText={t('actions.saved')}
                     title={communityService.community_service_name}
-                    onClick={() => router.push(pathFor(communityService.community_service_id))}
+                    onClick={() =>
+                      router.push(pathFor(communityService.community_service_id, 'ummah'))
+                    }
                   />
                 ))}
               </div>
@@ -614,7 +616,9 @@ export function ProfileContent({ user }: ProfileContentProps) {
                     likes={0}
                     savedText={t('actions.saved')}
                     title={communityService.community_service_name}
-                    onClick={() => router.push(pathFor(communityService.community_service_id))}
+                    onClick={() =>
+                      router.push(pathFor(communityService.community_service_id, 'ummah'))
+                    }
                   />
                 ))}
               </div>
@@ -822,7 +826,9 @@ export function ProfileContent({ user }: ProfileContentProps) {
                       category={getCategoryName(communityService.category)}
                       imageUrl={getCommunityServiceImageUrl(communityService)}
                       title={communityService.community_service_name}
-                      onClick={() => router.push(pathFor(communityService.community_service_id))}
+                      onClick={() =>
+                        router.push(pathFor(communityService.community_service_id, 'ummah'))
+                      }
                     />
                   );
                 })}
@@ -918,7 +924,9 @@ export function ProfileContent({ user }: ProfileContentProps) {
                       category={getCategoryName(communityService.category)}
                       imageUrl={getCommunityServiceImageUrl(communityService)}
                       title={communityService.community_service_name}
-                      onClick={() => router.push(pathFor(communityService.community_service_id))}
+                      onClick={() =>
+                        router.push(pathFor(communityService.community_service_id, 'ummah'))
+                      }
                     />
                   );
                 })}

@@ -76,8 +76,11 @@ import { HomeNearMeList } from '@/features/search/components/HomeNearMeList';
 import { ChatMessage } from '@/features/chat/components/ChatMessage';
 import { ProfileProviderDetailButtons } from '@/features/providers/pages/ProfileProviderDetailButtons';
 
-function wrapper({ children }: { children: React.ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function Wrapper({ children }: { children: React.ReactNode }) {
+  // One client per mounted wrapper: rerender must keep the cache, as the app's provider does.
+  const [client] = React.useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  );
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
@@ -139,7 +142,7 @@ describe('when a listing has no address (pending, rejected, draft) or its addres
 
   it('links stay in ID form until the address read returns, and when it fails (error logged, user sees nothing)', async () => {
     providersRead.result = { data: null, error: { message: 'boom' } };
-    const { result } = renderHook(() => useListingPaths([ID]), { wrapper });
+    const { result } = renderHook(() => useListingPaths([ID]), { wrapper: Wrapper });
     expect(result.current(ID, 'food')).toBe(`/p/${ID}`);
     await waitFor(() => expect(mockLogApp).toHaveBeenCalledWith('error', expect.anything()));
     expect(result.current(ID, 'food')).toBe(`/p/${ID}`);
@@ -161,7 +164,7 @@ describe('when a listing has no address (pending, rejected, draft) or its addres
 
   it('the address read only asks for approved listings, so a pending one never gets an address link', async () => {
     providersRead.result = { data: [], error: null };
-    const { result } = renderHook(() => useListingPaths([PENDING_ID]), { wrapper });
+    const { result } = renderHook(() => useListingPaths([PENDING_ID]), { wrapper: Wrapper });
     await waitFor(() => expect(providersRead.calls).toHaveLength(1));
     expect(providersRead.calls[0].ops).toContainEqual(['eq', 'review_status', 'approved']);
     expect(result.current(PENDING_ID, 'ummah')).toBe(`/community-services/${PENDING_ID}`);
@@ -172,7 +175,7 @@ describe('when more results load (infinite scroll), cards already on screen keep
   it('keeps known addresses while the next read runs, and reads only the new IDs', async () => {
     providersRead.result = { data: [approvedRows()[0]], error: null };
     const { result, rerender } = renderHook(({ ids }) => useListingPaths(ids), {
-      wrapper,
+      wrapper: Wrapper,
       initialProps: { ids: [ID] },
     });
     await waitFor(() => expect(result.current(ID)).toBe('/p/antep-sofrasi-stuttgart'));
@@ -232,7 +235,7 @@ describe('when a community service is linked, the link uses /community-services/
   });
 
   it('the batched read returns the type with the address, so the prefix is right even if the caller guessed wrong', async () => {
-    const { result } = renderHook(() => useListingPaths([ID, CS_ID]), { wrapper });
+    const { result } = renderHook(() => useListingPaths([ID, CS_ID]), { wrapper: Wrapper });
     await waitFor(() =>
       expect(result.current(CS_ID, 'food')).toBe('/community-services/tafel-stuttgart'),
     );
@@ -261,7 +264,7 @@ describe('when I click an approved listing anywhere in the app, the browser goes
         ]}
         openNow={false}
       />,
-      { wrapper },
+      { wrapper: Wrapper },
     );
     const card = screen.getByRole('button', { name: /Antep Sofrasi/ });
     await waitFor(() => {
@@ -279,7 +282,7 @@ describe('when I click an approved listing anywhere in the app, the browser goes
         results={[{ provider_id: ID, provider_name: 'Antep Sofrasi', distance_km: 1 } as never]}
         onRetry={() => {}}
       />,
-      { wrapper },
+      { wrapper: Wrapper },
     );
     const card = screen.getByRole('button', { name: /Antep Sofrasi/ });
     await waitFor(() => {
@@ -302,7 +305,7 @@ describe('when I click an approved listing anywhere in the app, the browser goes
         ]}
         role="assistant"
       />,
-      { wrapper },
+      { wrapper: Wrapper },
     );
     await waitFor(() =>
       expect(screen.getByRole('link', { name: /Tafel/ })).toHaveAttribute(
@@ -321,7 +324,7 @@ describe('when I use a share button on an approved listing, the shared link is t
     window.matchMedia = vi
       .fn()
       .mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() });
-    render(<ProfileProviderDetailButtons providerId={ID} />, { wrapper });
+    render(<ProfileProviderDetailButtons providerId={ID} />, { wrapper: Wrapper });
     await waitFor(() => expect(providersRead.calls.length).toBeGreaterThan(0));
     await new Promise((r) => setTimeout(r, 0));
     fireEvent.click(screen.getByRole('button', { name: 'Weitere Aktionen' }));

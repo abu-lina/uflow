@@ -24,6 +24,7 @@ import {
 import { PLACEHOLDER_IMAGE, getAllTrustedImageUrls } from '@/utils/imageUtils';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useListingPaths } from '@/hooks/useListingPaths';
+import { listingHref } from '@/lib/listing-address';
 import { Skeleton } from '@/components/ui/skeleton/Skeleton';
 
 interface ProviderCardModalProps {
@@ -39,6 +40,9 @@ interface ProviderCardModalProps {
     contact_phone?: string | null;
     social_website?: string | null;
     category?: { name_de?: string; name_en?: string } | null;
+    listing_type?: string | null;
+    listing_address?: string | null;
+    review_status?: string | null;
   };
 }
 
@@ -106,9 +110,7 @@ export function ProviderCardModal({ open, onClose, provider }: ProviderCardModal
     placeholderData: (previousData) => previousData, // Show cached data immediately
   });
   const pathFor = useListingPaths(
-    open
-      ? [provider.provider_id, ...communityServices.map((service) => service.community_service_id)]
-      : [],
+    open ? communityServices.map((service) => service.community_service_id) : [],
   );
 
   // Swipe down to close (mobile) with visual feedback
@@ -389,7 +391,7 @@ export function ProviderCardModal({ open, onClose, provider }: ProviderCardModal
 
   // Share handler
   const handleShare = () => {
-    const shareUrl = `${window.location.origin}${pathFor(provider.provider_id)}`;
+    const shareUrl = `${window.location.origin}${listingHref(provider)}`;
     if (navigator.share) {
       navigator.share({
         title: provider.provider_name,

@@ -55,7 +55,11 @@ export interface ListingLinkRow {
  */
 export function listingHref(row: ListingLinkRow): string {
   const address = row.review_status === 'approved' ? row.listing_address : null;
-  return listingPath(row.listing_type, address || row.provider_id);
+  // Re-checked: only a value of the stored shape goes into a URL.
+  return listingPath(
+    row.listing_type,
+    address && isListingAddress(address) ? address : row.provider_id,
+  );
 }
 
 /** A page key (address or ID) -> the listing's ID. Approved listings only, like the middleware. */

@@ -21,6 +21,8 @@ interface ListingAddressFieldProps {
   listingAddress: string | null | undefined;
   /** 'card' matches the provider edit form (white card, small label inside); 'stacked' is the plain form style. */
   variant?: 'card' | 'stacked';
+  /** Called with the saved address, so the page's own links can follow it (#1278). */
+  onSaved?: (listingAddress: string) => void;
 }
 
 /** Refusal codes from PATCH /api/admin/listing-address (Postgres codes from migration 175). */
@@ -41,6 +43,7 @@ export function ListingAddressField({
   listingType,
   listingAddress,
   variant = 'stacked',
+  onSaved,
 }: ListingAddressFieldProps) {
   const { t } = useLanguage();
   const id = useId();
@@ -115,6 +118,7 @@ export function ListingAddressField({
       saved = body.data?.listing_address ?? next;
       setCurrent(saved);
       setValue(saved);
+      onSaved?.(saved);
       toast.success(t('listingAddress.success'));
     } catch {
       setError(t('listingAddress.errorGeneric'));

@@ -6,7 +6,6 @@ import { Icon } from '@iconify/react';
 import L from 'leaflet';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { logApp } from '@/lib/logger';
-import { listingPath } from '@/lib/listing-address';
 import type { Section } from '@/config/sectionFilters';
 import type { OpeningHours } from '@/types/openingHours';
 import 'leaflet/dist/leaflet.css';
@@ -16,8 +15,8 @@ export interface MapPin {
   providerName: string;
   lat: number;
   lng: number;
-  /** Link target from listingHref; ID form when absent. */
-  href?: string;
+  /** Link target from listingHref: the address when approved, else the ID form. */
+  href: string;
   listing_type?: Section;
   opening_hours?: OpeningHours | null;
   provider_images?: string | { urls?: string[] } | null;
@@ -173,7 +172,7 @@ export function SearchMap({ userCoords = null, pins, focus = null }: SearchMapPr
       const marker = L.marker([pin.lat, pin.lng], { icon: getPinIcon() }).addTo(map);
       marker.bindPopup(pin.providerName);
       marker.on('click', () => {
-        router.push(pin.href ?? listingPath(pin.listing_type, pin.providerId));
+        router.push(pin.href);
       });
       markers.push(marker);
     }

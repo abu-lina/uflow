@@ -27,6 +27,7 @@ import { useOptimisticBookmark } from '@/hooks/useOptimisticBookmark';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useListingPaths } from '@/hooks/useListingPaths';
+import { listingHref } from '@/lib/listing-address';
 import type { Provider } from '@/services/providers';
 import { useCommunityServicesForProvider } from '@/hooks/useCommunityServices';
 import {
@@ -246,7 +247,6 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
   });
 
   const pathFor = useListingPaths([
-    provider.provider_id,
     ...communityServices.map((service) => service.community_service_id),
     ...supportingProviders.map((supporter) => supporter.provider_id),
   ]);
@@ -363,7 +363,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
   };
 
   const handleShareAction = () => {
-    const shareUrl = `${window.location.origin}${pathFor(provider.provider_id)}`;
+    const shareUrl = `${window.location.origin}${listingHref(provider)}`;
 
     if (navigator.share) {
       void navigator.share({
@@ -494,7 +494,9 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                         <button
                           key={index}
                           className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-gray-50 active:bg-gray-100"
-                          onClick={() => router.push(pathFor(service.community_service_id))}
+                          onClick={() =>
+                            router.push(pathFor(service.community_service_id, 'ummah'))
+                          }
                         >
                           <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-sm">
                             <Image

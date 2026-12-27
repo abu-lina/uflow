@@ -378,6 +378,9 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
                   listingType={provider.listing_type}
                   providerId={providerId}
                   variant="card"
+                  onSaved={(listing_address) =>
+                    setProvider((prev) => (prev ? { ...prev, listing_address } : prev))
+                  }
                 />
               ) : undefined
             }

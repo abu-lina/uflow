@@ -1,35 +1,50 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listingPath } from '@/lib/listing-address';
 import { fetchListingPaths } from '@/services/listingPaths';
 
+const KEY = 'listing-paths';
+
 /**
- * Links for a page of listings (#1278). Returns `(id, listingType?) => path`: the readable address once known,
- * the ID form until then or when the read fails (the ID still works via the route-guard redirect).
- * Resolved IDs are remembered, so when more results load only the new IDs are read and cards already on
- * screen keep their address link.
+ * Links for a result set of listings (#1278). Returns `(id, listingType?) => path`: the readable address once
+ * known, the ID form until then or when the read fails (the ID still works via the route-guard redirect).
+ * Addresses already in the query cache are reused, so when more results load only the new IDs are read and
+ * cards already on screen keep their address link. A failed read is not cached; the next mount reads again.
  * shortcut: one extra read per result page, move listing_address into the RPCs if this read shows up in latency.
  */
 export function useListingPaths(
   ids: readonly (string | null | undefined)[],
 ): (id: string, listingType?: string | null) => string {
-  const known = useRef(new Map<string, string | null>());
-  const missing = Array.from(
-    new Set(ids.filter((id): id is string => !!id && !known.current.has(id))),
-  ).sort();
+  const queryClient = useQueryClient();
+  const unique = Array.from(new Set(ids.filter((id): id is string => !!id))).sort();
+
+  const known = new Map<string, string | null>();
+  for (const [, paths] of queryClient.getQueriesData<Map<string, string | null>>({
+    queryKey: [KEY],
+  })) {
+    paths?.forEach((path, id) => known.set(id, path));
+  }
+  const missing = unique.filter((id) => !known.has(id));
+
   const { data } = useQuery({
-    queryKey: ['listing-paths', missing],
+    queryKey: [KEY, missing],
     enabled: missing.length > 0,
     staleTime: Infinity,
+    retry: false,
     queryFn: () => fetchListingPaths(missing),
   });
-  // Idempotent merge, safe to repeat on re-render.
-  data?.forEach((path, id) => known.current.set(id, path));
+  data?.forEach((path, id) => known.set(id, path));
+
+  // Stable while the resolved paths for these IDs stay the same.
+  const entriesKey = JSON.stringify(unique.map((id) => [id, known.get(id) ?? null]));
+  const paths = useMemo(
+    () => new Map<string, string | null>(JSON.parse(entriesKey) as [string, string | null][]),
+    [entriesKey],
+  );
   return useCallback(
-    (id: string, listingType?: string | null) =>
-      data?.get(id) ?? known.current.get(id) ?? listingPath(listingType, id),
-    [data],
+    (id: string, listingType?: string | null) => paths.get(id) ?? listingPath(listingType, id),
+    [paths],
   );
 }

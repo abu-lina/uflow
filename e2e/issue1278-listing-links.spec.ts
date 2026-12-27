@@ -187,7 +187,12 @@ test.describe('issue 1278 — listing links use the readable address', () => {
     await page.waitForLoadState('networkidle');
     const redirects = await listingRedirectsDuring(page, async () => {
       await pin.click();
-      await page.waitForURL(`**/p/${foodAddress}`, { timeout: 150_000 });
+      // Other approved listings with a location may share the map, so the first pin can be any of them;
+      // every approved listing has an address, and the click must land on it (not an ID) with no 3xx.
+      await page.waitForURL((url) => /^\/p\/[a-z0-9]+(-[a-z0-9]+)*$/.test(url.pathname), {
+        timeout: 150_000,
+      });
+      expect(page.url()).not.toMatch(/\/p\/[0-9a-f]{8}-[0-9a-f]{4}-/);
     });
     expect(redirects).toEqual([]);
   });

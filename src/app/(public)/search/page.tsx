@@ -565,18 +565,23 @@ function SearchPageContent() {
       return;
     }
     let cancelled = false;
+    type RawPinProvider = {
+      provider_name: string | null;
+      listing_type: string | null;
+      listing_address: string | null;
+      review_status: string | null;
+    };
     type RawPin = {
       provider_id: string;
       location_latitude: number;
       location_longitude: number;
       providers: RawPinProvider | RawPinProvider[] | null;
     };
-    type RawPinProvider = { provider_name: string | null; listing_address: string | null };
     async function loadPins() {
       const { data } = await supabase
         .from('locations')
         .select(
-          'provider_id, location_latitude, location_longitude, providers!inner(provider_name, listing_address)',
+          'provider_id, location_latitude, location_longitude, providers!inner(provider_name, listing_type, listing_address, review_status)',
         )
         .not('location_latitude', 'is', null)
         .not('location_longitude', 'is', null)
@@ -589,12 +594,7 @@ function SearchPageContent() {
           return {
             providerId: row.provider_id,
             providerName: p?.provider_name ?? 'Provider',
-            href: listingHref({
-              provider_id: row.provider_id,
-              listing_type: 'food',
-              listing_address: p?.listing_address,
-              review_status: 'approved',
-            }),
+            href: listingHref({ provider_id: row.provider_id, ...p }),
             lat: Number(row.location_latitude),
             lng: Number(row.location_longitude),
           };

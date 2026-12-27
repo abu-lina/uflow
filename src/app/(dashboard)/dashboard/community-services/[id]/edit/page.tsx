@@ -380,6 +380,9 @@ export default function AdminCommunityServiceEditPage({
                 listingAddress={communityService.listing_address}
                 listingType="ummah"
                 providerId={communityServiceId}
+                onSaved={(listing_address) =>
+                  setCommunityService((prev) => (prev ? { ...prev, listing_address } : prev))
+                }
               />
             </section>
           )}
