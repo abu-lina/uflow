@@ -124,7 +124,7 @@ describe('#1285 admin community-service edit page', () => {
   it('when the admin changes only the phone, the stored multi-line description is not sent', async () => {
     const description = 'Zeile eins\nZeile zwei <für Kinder>';
     const fetchMock = await renderPage('en', { ...ROW, provider_description: description });
-    fireEvent.change(screen.getByPlaceholderText('Enter phone'), {
+    fireEvent.change(screen.getByPlaceholderText('Phone'), {
       target: { value: '+49 30 1234567' },
     });
     const body = await saveAndReadBody(fetchMock);
@@ -140,7 +140,7 @@ describe('#1285 admin community-service edit page', () => {
 
   it('when the UI language is English, the address, phone and reject reason placeholders are English', async () => {
     await renderPage('en');
-    for (const placeholder of ['Enter ZIP code', 'Enter city', 'Enter country', 'Enter phone']) {
+    for (const placeholder of ['ZIP Code', 'City', 'Country', 'Phone']) {
       expect(screen.getByPlaceholderText(placeholder)).toBeInTheDocument();
     }
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));

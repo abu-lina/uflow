@@ -1538,7 +1538,7 @@ export const de = {
     reject: 'Ablehnen',
     requestRevision: 'Überarbeitung anfordern',
     submitReject: 'Submit rejection',
-    rejectPlaceholder: 'Reason for rejection (required)',
+    rejectPlaceholder: 'Grund für die Ablehnung (Pflichtfeld)',
     halalGate: 'Complete halal review first.',
     halalGateTooltip: 'Complete halal review first',
     actionError: 'Action failed. Please try again.',

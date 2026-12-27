@@ -145,7 +145,7 @@ describe('updateCommunityServiceFields', () => {
     mockSelect.mockResolvedValue({ data: [mockCS], error: null });
 
     const editData: AdminCommunityServiceEditData = {
-      providerImages: ['https://example.com/img.jpg'],
+      communityServiceImages: ['https://example.com/img.jpg'],
     };
     await updateCommunityServiceFields(VALID_CS_ID, editData, VALID_ADMIN_ID);
 

@@ -83,7 +83,7 @@ test.describe('issue 1285: community-service edit page', () => {
 
   test('an admin sees name and description, English actions, and saved edits show on reopen', async ({
     page,
-  }, testInfo) => {
+  }) => {
     test.setTimeout(120_000); // a cold dev-server route compiles on first load
     await signIn(page);
     await page.goto(`/dashboard/community-services/${serviceId}/edit`);
@@ -94,11 +94,6 @@ test.describe('issue 1285: community-service edit page', () => {
     for (const label of ['Save', 'Approve', 'Request revision', 'Reject']) {
       await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.screenshot({ path: testInfo.outputPath('desktop.png') });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: testInfo.outputPath('mobile.png') });
 
     await nameInput.fill(`${NAME} edited`);
     await page.getByLabel('Description').fill('Help with shopping, edited');

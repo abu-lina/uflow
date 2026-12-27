@@ -1526,7 +1526,7 @@ export const ur = {
     reject: 'مسترد کریں',
     requestRevision: 'نظرثانی کی درخواست',
     submitReject: 'Submit rejection',
-    rejectPlaceholder: 'Reason for rejection (required)',
+    rejectPlaceholder: 'مسترد کرنے کی وجہ (لازمی)',
     halalGate: 'Complete halal review first.',
     halalGateTooltip: 'Complete halal review first',
     actionError: 'Action failed. Please try again.',

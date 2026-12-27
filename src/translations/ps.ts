@@ -1521,7 +1521,7 @@ export const ps = {
     reject: 'رد',
     requestRevision: 'د بیاکتنې غوښتنه',
     submitReject: 'Submit rejection',
-    rejectPlaceholder: 'Reason for rejection (required)',
+    rejectPlaceholder: 'د ردولو لامل (اړین)',
     halalGate: 'Complete halal review first.',
     halalGateTooltip: 'Complete halal review first',
     actionError: 'Action failed. Please try again.',

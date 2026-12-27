@@ -1503,7 +1503,7 @@ export const ar = {
     reject: 'رفض',
     requestRevision: 'طلب مراجعة',
     submitReject: 'Submit rejection',
-    rejectPlaceholder: 'Reason for rejection (required)',
+    rejectPlaceholder: 'سبب الرفض (مطلوب)',
     halalGate: 'Complete halal review first.',
     halalGateTooltip: 'Complete halal review first',
     actionError: 'Action failed. Please try again.',

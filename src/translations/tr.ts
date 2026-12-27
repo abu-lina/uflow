@@ -1524,7 +1524,7 @@ export const tr = {
     reject: 'Reddet',
     requestRevision: 'Düzeltme iste',
     submitReject: 'Submit rejection',
-    rejectPlaceholder: 'Reason for rejection (required)',
+    rejectPlaceholder: 'Reddetme nedeni (zorunlu)',
     halalGate: 'Complete halal review first.',
     halalGateTooltip: 'Complete halal review first',
     actionError: 'Action failed. Please try again.',
