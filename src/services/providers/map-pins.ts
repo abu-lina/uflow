@@ -15,6 +15,9 @@ export interface RawLocationRow {
   provider_id: string;
   location_latitude: number | null;
   location_longitude: number | null;
+  /** The location row's own address: the one the pin stands on (a place can have several). */
+  address_street?: string | null;
+  address_city?: string | null;
   providers: RawProviderRow | RawProviderRow[] | null;
 }
 
@@ -94,7 +97,7 @@ export async function getMapLocations(
   const checkEmbed = minTier ? `, ${TIER_EMBED}` : section === 'food' ? `, ${CHECK_EMBED}` : '';
 
   // Typed as string: the select-type parser cannot read an interpolated embed.
-  const select: string = `provider_id, location_latitude, location_longitude, providers!inner(provider_name, listing_type, listing_address, review_status, opening_hours, provider_images, address_street, address_city, category_id, muslim_owned, makes_donations, economic_solidarity, has_parking, has_prayer_space, categories!providers_category_id_fkey(name_de, name_en, category_images)${checkEmbed})`;
+  const select: string = `provider_id, location_latitude, location_longitude, address_street, address_city, providers!inner(provider_name, listing_type, listing_address, review_status, opening_hours, provider_images, address_street, address_city, category_id, muslim_owned, makes_donations, economic_solidarity, has_parking, has_prayer_space, categories!providers_category_id_fkey(name_de, name_en, category_images)${checkEmbed})`;
 
   let query = supabase
     .from('locations')

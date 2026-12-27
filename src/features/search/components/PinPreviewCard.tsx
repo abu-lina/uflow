@@ -141,7 +141,12 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
       : pin.category.name_en || pin.category.name_de
     : null;
   const openStatus = getOpenStatus(pin.opening_hours ?? null);
-  const address = [pin.address_street, pin.address_city].filter(Boolean).join(', ');
+  const address = [
+    pin.virtual_venue ? t('providers.deliveryOnly') : pin.address_street,
+    pin.address_city,
+  ]
+    .filter(Boolean)
+    .join(', ');
   const tier = pin.listing_type === 'food' ? pin.halal_tier : null;
 
   return (

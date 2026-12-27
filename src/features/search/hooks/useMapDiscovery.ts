@@ -9,6 +9,7 @@ import type { HalalTier } from '@/features/search/discoveryQuery';
 import { filterOpenNow } from '@/utils/filterOpenNow';
 import type { MapPin } from '@/features/search/components/SearchMap';
 import { listingHref } from '@/lib/listing-address';
+import { isVirtualVenueStreet } from '@/features/providers/virtualVenue';
 import { filterItemsForSection } from '@/features/search/constants/filterItems';
 import { SEARCH_FILTER_KEY_TO_PROVIDER_COLUMN } from '@/features/search/constants/filterKeys';
 import { computeSealTier } from '@/features/providers/computeSealTier';
@@ -81,8 +82,10 @@ export function toMapPin(row: RawLocationRow): MapPin | null {
     listing_type: p?.listing_type ?? undefined,
     opening_hours: p?.opening_hours ?? null,
     provider_images: p?.provider_images ?? null,
-    address_street: p?.address_street ?? null,
-    address_city: p?.address_city ?? null,
+    // The pin stands on the location row, so its address comes first; the provider's is the fallback.
+    address_street: row.address_street ?? p?.address_street ?? null,
+    address_city: row.address_city ?? p?.address_city ?? null,
+    virtual_venue: isVirtualVenueStreet(row.address_street, p?.address_street),
     halal_tier: halalTier,
     amenities,
     category_id: p?.category_id ?? null,

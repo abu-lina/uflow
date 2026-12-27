@@ -23,6 +23,8 @@ export interface MapPin {
   provider_images?: string | { urls?: string[] } | null;
   address_street?: string | null;
   address_city?: string | null;
+  /** Delivery-only place (#953): the card shows Delivery only instead of the street. */
+  virtual_venue?: boolean;
   /** Halal Check level, food only; null when the place has no check. */
   halal_tier?: 'bronze' | 'silver' | 'gold' | null;
   /** Filter keys (Values & Amenities) the place has, in filter order. */

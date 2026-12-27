@@ -20,6 +20,7 @@ import { PLACEHOLDER_IMAGE } from '@/utils/imageUtils';
 import { openNavigation, isAddressNavigable } from '@/utils/navigationUtils';
 import { computeHalalStars } from '@/utils/sectionBadges';
 import { getOpenStatus } from '@/utils/openStatus';
+import { isVirtualVenueStreet } from '@/features/providers/virtualVenue';
 import { formatDistance } from '@/utils/distance';
 import type { Location } from '@/types/location';
 
@@ -155,10 +156,7 @@ export const ProviderCard = React.memo(
           ? locations.find((l: Location) => l.is_primary) || locations[0]
           : null;
 
-      // Import text marks delivery-only kitchens; the owner chose this match (#953).
-      const isVirtualVenue = [address_street, primaryLocation?.address_street].some((street) =>
-        street?.toLowerCase().includes('virtual venue'),
-      );
+      const isVirtualVenue = isVirtualVenueStreet(address_street, primaryLocation?.address_street);
       const virtualVenueCity = primaryLocation?.address_city ?? address_city;
 
       let address = '';
