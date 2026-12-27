@@ -40,6 +40,7 @@ import { resolveOfferIds, type Offer } from '../src/lib/import/joinhalal';
 import {
   buildEnrichmentCandidates,
   hasStoredMenu,
+  isUnchanged,
   joinHalalSnapshot,
   missingDeliveryLinks,
   type LocationCoords,
@@ -350,6 +351,8 @@ async function main(): Promise<void> {
 
     const url = provider.import_source_url!;
     process.stdout.write(`  🔍 ${provider.provider_name} ... `);
+    // Every write helper below adds to failureCount when its write fails
+    const failuresBefore = stats.failureCount;
 
     try {
       const html = await fetchWithDelay(url);
@@ -464,9 +467,11 @@ async function main(): Promise<void> {
         statusParts.push('1 image candidate (admin review)');
       }
 
-      if (statusParts.length === 0) {
+      if (isUnchanged(statusParts, stats.failureCount > failuresBefore)) {
         console.log('✅ no changes');
         stats.unchangedCount++;
+      } else if (statusParts.length === 0) {
+        console.log('❌ write failed');
       } else {
         console.log(`✅ ${statusParts.join(', ')}`);
       }

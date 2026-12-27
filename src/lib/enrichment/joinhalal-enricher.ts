@@ -197,6 +197,14 @@ export function hasStoredMenu(embed: { count: number }[] | null | undefined): bo
   return !Array.isArray(embed) || (embed[0]?.count ?? 0) > 0;
 }
 
+/**
+ * A provider is Unchanged only when nothing was written or staged for it and
+ * none of its writes failed; a failed write is counted as Failed instead.
+ */
+export function isUnchanged(changes: string[], writeFailed: boolean): boolean {
+  return changes.length === 0 && !writeFailed;
+}
+
 /** Links whose platform the provider has no stored link for yet. */
 export function missingDeliveryLinks<T extends { platform: string }>(
   found: T[],
