@@ -159,6 +159,44 @@ export function buildEnrichmentCandidates(
   return candidates;
 }
 
+// ─── Current state for a JoinHalal run ───────────────────────────────────────
+
+export interface LocationCoords {
+  location_id: string;
+  location_latitude: number | null;
+  location_longitude: number | null;
+  is_primary: boolean | null;
+}
+
+/** A providers row with its locations embedded (`locations(...)` in the select). */
+export type JoinHalalProviderRow = Omit<ProviderSnapshot, 'offers_ids'> & {
+  locations?: LocationCoords[] | null;
+};
+
+/**
+ * Builds the comparison snapshot. Coordinates come from the primary location,
+ * because admin_update_provider writes them there and never to providers (#1254).
+ */
+export function joinHalalSnapshot(row: JoinHalalProviderRow): ProviderSnapshot {
+  const { locations, ...provider } = row;
+  const primary = locations?.find((l) => l.is_primary);
+  return {
+    ...provider,
+    offers_ids: null,
+    location_latitude: primary?.location_latitude ?? null,
+    location_longitude: primary?.location_longitude ?? null,
+  };
+}
+
+/** Links whose platform the provider has no stored link for yet. */
+export function missingDeliveryLinks<T extends { platform: string }>(
+  found: T[],
+  stored: { platform: string }[] | null | undefined,
+): T[] {
+  const have = new Set((stored ?? []).map((l) => l.platform));
+  return found.filter((l) => !have.has(l.platform));
+}
+
 // ─── Dedup Logic ──────────────────────────────────────────────────────────────
 
 /**

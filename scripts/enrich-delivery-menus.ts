@@ -37,6 +37,7 @@ import {
 } from '../src/lib/enrichment/delivery-platform/apify-wolt-client';
 import type { MenuItemRow } from '../src/lib/enrichment/delivery-platform/apify-actor-run';
 import { fetchUberEatsMenu } from '../src/lib/enrichment/delivery-platform/apify-ubereats-client';
+import { appendStepSummary } from '../src/lib/enrichment/run-summary';
 
 export type Platform = 'wolt' | 'ubereats';
 
@@ -538,6 +539,19 @@ async function main(): Promise<void> {
     console.log(`     Address fields written: ${stats.addressFieldsWritten}`);
   }
   console.log(`${'─'.repeat(50)}`);
+
+  appendStepSummary({
+    source: 'delivery-menus',
+    processed: stats.processed,
+    unchanged: stats.skipped,
+    written: isDryRun
+      ? 0
+      : stats.menuItemsWritten +
+        stats.openingHoursWritten +
+        stats.contactFieldsWritten +
+        stats.addressFieldsWritten,
+    failed: stats.failed,
+  });
 
   if (isDryRun) {
     console.log(`\n  Dry-run complete. Re-run without --dry-run to write.`);

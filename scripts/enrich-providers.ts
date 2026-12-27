@@ -39,6 +39,9 @@ import {
 import { resolveOfferIds, type Offer } from '../src/lib/import/joinhalal';
 import {
   buildEnrichmentCandidates,
+  joinHalalSnapshot,
+  missingDeliveryLinks,
+  type LocationCoords,
   type ProviderSnapshot,
   type ParsedEnrichmentData,
   type EnrichmentCandidate,
@@ -68,6 +71,7 @@ import {
   mapCuisineToCategory,
   type CategoryRow,
 } from '../src/lib/enrichment/cuisine-category-mapper';
+import { appendStepSummary } from '../src/lib/enrichment/run-summary';
 
 // ─── Env setup ────────────────────────────────────────────────────────────────
 
@@ -152,6 +156,10 @@ interface ProviderRow {
   location_latitude: number | null;
   location_longitude: number | null;
   category_id: string | null;
+  // Embedded by the joinhalal select so a rerun can tell what is already stored (#1254)
+  locations?: LocationCoords[] | null;
+  provider_delivery_links?: { platform: string }[] | null;
+  food_menu?: { count: number }[] | null;
 }
 
 interface RunStats {
@@ -183,6 +191,23 @@ interface RunStats {
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
+// Module-level so the entry point can report it and set the exit code (#1254)
+const stats: RunStats = {
+  source,
+  triggeredBy:
+    mode === 'auto-apply' ? 'cli_auto_apply' : mode === 'write' ? 'cli_write' : 'cli_dry_run',
+  providersSelected: 0,
+  providersProcessed: 0,
+  candidatesCreated: 0,
+  unchangedCount: 0,
+  failureCount: 0,
+  skippedCount: 0,
+  circuitBreakerTriggered: false,
+  startedAt: new Date().toISOString(),
+  autoAppliedCount: 0,
+  autoAppliedFields: [],
+};
+
 async function main(): Promise<void> {
   const modeLabel =
     mode === 'auto-apply'
@@ -194,22 +219,6 @@ async function main(): Promise<void> {
   console.log(`   Mode: ${modeLabel}`);
   console.log(`   Source: ${source}`);
   console.log(`   Limit: ${limit ?? 'all eligible'}\n`);
-
-  const stats: RunStats = {
-    source,
-    triggeredBy:
-      mode === 'auto-apply' ? 'cli_auto_apply' : mode === 'write' ? 'cli_write' : 'cli_dry_run',
-    providersSelected: 0,
-    providersProcessed: 0,
-    candidatesCreated: 0,
-    unchangedCount: 0,
-    failureCount: 0,
-    skippedCount: 0,
-    circuitBreakerTriggered: false,
-    startedAt: new Date().toISOString(),
-    autoAppliedCount: 0,
-    autoAppliedFields: [],
-  };
 
   // ─── Pending Enrichments ────────────────────────────────────────────────
   // Process pending_enrichments queue before running source-specific enrichment.
@@ -292,7 +301,7 @@ async function main(): Promise<void> {
   let query = supabase
     .from('providers')
     .select(
-      'provider_id, provider_name, import_source, import_source_url, contact_phone, social_website, social_instagram, address_street, address_zip, address_city, address_country, enrichment_eligible, provider_description, opening_hours, location_latitude, location_longitude, category_id',
+      'provider_id, provider_name, import_source, import_source_url, contact_phone, social_website, social_instagram, address_street, address_zip, address_city, address_country, enrichment_eligible, provider_description, opening_hours, location_latitude, location_longitude, category_id, locations(location_id, location_latitude, location_longitude, is_primary), provider_delivery_links(platform), food_menu(count)',
     )
     .eq('import_source', source)
     .eq('enrichment_eligible', true)
@@ -356,9 +365,8 @@ async function main(): Promise<void> {
         ? computeConfidenceScore(provider.provider_name, parseResult.sourceName)
         : null;
 
-      const snapshot: ProviderSnapshot = {
+      const snapshot = joinHalalSnapshot({
         provider_id: provider.provider_id,
-        offers_ids: provider.offers_ids,
         contact_phone: provider.contact_phone,
         social_website: provider.social_website,
         social_instagram: provider.social_instagram,
@@ -371,7 +379,8 @@ async function main(): Promise<void> {
         location_latitude: provider.location_latitude,
         location_longitude: provider.location_longitude,
         category_id: provider.category_id,
-      };
+        locations: provider.locations,
+      });
 
       const candidates = buildEnrichmentCandidates(snapshot, parsed, source, url);
 
@@ -408,8 +417,11 @@ async function main(): Promise<void> {
 
       if (parsed.menu_items && parsed.menu_items.length > 0) {
         if (isAutoApply) {
-          await autoApplyMenuItems(provider, parsed.menu_items, stats);
-          statusParts.push(`${parsed.menu_items.length} menu item(s) auto-applied`);
+          // An existing menu is never overwritten, so it is not a change
+          const hasMenu = (provider.food_menu?.[0]?.count ?? 0) > 0;
+          if (!hasMenu && (await autoApplyMenuItems(provider, parsed.menu_items, stats))) {
+            statusParts.push(`${parsed.menu_items.length} menu item(s) auto-applied`);
+          }
         } else {
           statusParts.push(
             `${parsed.menu_items.length} menu item(s) found (use --mode auto-apply to write)`,
@@ -419,8 +431,10 @@ async function main(): Promise<void> {
 
       if (deliveryLinks.length > 0) {
         if (isAutoApply) {
-          await autoApplyDeliveryLinks(provider, deliveryLinks, stats);
-          statusParts.push(`${deliveryLinks.length} delivery link(s) auto-applied`);
+          const newLinks = missingDeliveryLinks(deliveryLinks, provider.provider_delivery_links);
+          if (newLinks.length > 0 && (await autoApplyDeliveryLinks(provider, newLinks, stats))) {
+            statusParts.push(`${newLinks.length} delivery link(s) auto-applied`);
+          }
         } else {
           statusParts.push(
             `${deliveryLinks.length} delivery link(s) found (use --mode auto-apply to write)`,
@@ -433,7 +447,8 @@ async function main(): Promise<void> {
       // skips it. We stage it manually as a pending candidate for admin review.
       const providerImage = (parsed as Record<string, unknown>)._provider_image as
         string | undefined;
-      if (providerImage) {
+      // auto-apply never stages candidates, so the image would be counted but not written
+      if (providerImage && !isAutoApply) {
         allCandidates.push({
           provider_id: provider.provider_id,
           source,
@@ -2255,35 +2270,16 @@ async function autoApplyJoinHalalFields(
 // ─── Menu Item Enrichment ───────────────────────────────────────────────────────
 
 /**
- * Auto-applies menu items from JoinHalal Speisen data.
- * Only writes if the provider has no existing menu items.
+ * Auto-applies menu items from JoinHalal Speisen data. The caller only calls it
+ * for providers without a menu (food_menu count embedded in the select).
  * Uses admin_update_provider RPC which does full array replacement (DELETE + INSERT).
+ * Returns true when the menu was written.
  */
 async function autoApplyMenuItems(
   provider: ProviderRow,
   menuItems: MenuItem[],
   stats: RunStats,
-): Promise<void> {
-  if (!menuItems || menuItems.length === 0) return;
-
-  // Check if provider already has menu items
-  const { count: existingCount, error: countError } = await supabase
-    .from('food_menu')
-    .select('*', { count: 'exact', head: true })
-    .eq('provider_id', provider.provider_id);
-
-  if (countError) {
-    console.log(`  ⚠️  menu count check failed: ${countError.message}`);
-    stats.failureCount++;
-    return;
-  }
-
-  if (existingCount && existingCount > 0) {
-    // Provider already has menu items — skip to avoid overwriting richer data
-    return;
-  }
-
-  // Build menu_items payload for RPC
+): Promise<boolean> {
   const menuPayload = menuItems.map((item, i) => ({
     name_de: item.name_de,
     is_available: item.is_available,
@@ -2301,58 +2297,58 @@ async function autoApplyMenuItems(
     if (rpcError) {
       console.log(`  ⚠️  menu RPC failed: ${rpcError.message}`);
       stats.failureCount++;
-      return;
+      return false;
     }
 
     stats.autoAppliedCount++;
+    return true;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.log(`  ⚠️  menu write failed: ${msg}`);
     stats.failureCount++;
+    return false;
   }
 }
 
 // ─── Delivery Link Enrichment ────────────────────────────────────────────
 
 /**
- * Auto-applies delivery platform links (Wolt, Lieferando, UberEats)
- * extracted from JoinHalal Schema.org Lieferservice field.
- *
- * Uses the admin_update_provider RPC which does full array replacement
- * for delivery_links. Only writes if there are no existing links for the
- * same platform (PRIMARY KEY constraint prevents duplicates).
+ * Adds delivery platform links (Wolt, Lieferando, UberEats) extracted from the
+ * JoinHalal Schema.org Lieferservice field. The caller passes only platforms the
+ * provider has no link for. Insert-only, like the Wolt path: the old RPC call
+ * replaced every link each run and dropped links other sources had found (#1254).
+ * Returns true when the links were written.
  */
 async function autoApplyDeliveryLinks(
   provider: ProviderRow,
   deliveryLinks: DeliveryLink[],
   stats: RunStats,
-): Promise<void> {
-  if (!deliveryLinks || deliveryLinks.length === 0) return;
-
+): Promise<boolean> {
   try {
-    const { error: rpcError } = await supabase.rpc('admin_update_provider', {
-      p_provider_id: provider.provider_id,
-      p_data: {
-        delivery_links: deliveryLinks.map((dl) => ({
-          platform: dl.platform,
-          platform_url: dl.platform_url,
-          platform_slug: dl.platform_slug,
-          is_active: true,
-        })),
-      },
-    });
+    const { error } = await supabase.from('provider_delivery_links').upsert(
+      deliveryLinks.map((dl) => ({
+        provider_id: provider.provider_id,
+        platform: dl.platform,
+        platform_url: dl.platform_url,
+        platform_slug: dl.platform_slug,
+        is_active: true,
+      })),
+      { onConflict: 'provider_id,platform', ignoreDuplicates: true },
+    );
 
-    if (rpcError) {
-      console.log(`  ⚠️  delivery link RPC failed: ${rpcError.message}`);
+    if (error) {
+      console.log(`  ⚠️  delivery link write failed: ${error.message}`);
       stats.failureCount++;
-      return;
+      return false;
     }
 
     stats.autoAppliedCount++;
+    return true;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.log(`  ⚠️  delivery link write failed: ${msg}`);
     stats.failureCount++;
+    return false;
   }
 }
 
@@ -2574,7 +2570,19 @@ async function processPendingEnrichments(stats: RunStats): Promise<Set<string>> 
 
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
-main().catch((err) => {
-  console.error('❌ Unhandled error:', err);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    appendStepSummary({
+      source,
+      processed: stats.providersProcessed,
+      unchanged: stats.unchangedCount,
+      written: isDryRun ? 0 : isAutoApply ? stats.autoAppliedCount : stats.candidatesCreated,
+      failed: stats.failureCount,
+    });
+    // An aborted source must turn the workflow red, not finish green (#1254)
+    if (stats.circuitBreakerTriggered) process.exitCode = 1;
+  })
+  .catch((err) => {
+    console.error('❌ Unhandled error:', err);
+    process.exit(1);
+  });
