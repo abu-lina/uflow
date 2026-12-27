@@ -12,7 +12,11 @@ vi.mock('@/lib/route-guard', () => ({
   shouldServeFoodNotFound: vi.fn(async () => true),
 }));
 
-import { config, middleware } from '@/middleware';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { API_RATE_LIMIT_SEGMENTS, config, middleware } from '@/middleware';
+import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 import { routeListing, shouldServeFoodNotFound } from '@/lib/route-guard';
 
 /**
@@ -73,14 +77,55 @@ describe('#1283 — when I send more than the API limit from one IP within a min
     expect(retryAfter).toBeLessThanOrEqual(60);
   });
 
-  it('the budget is shared across /api routes for one IP, and another IP is not affected', async () => {
+  it('allowed /api replies carry the X-RateLimit headers', async () => {
+    const res = await drive('/api/cities', '203.0.113.5');
+    expect(res.headers.get('x-middleware-next')).toBe('1');
+    expect(res.headers.get('X-RateLimit-Limit')).toBe(String(API_LIMIT));
+    expect(res.headers.get('X-RateLimit-Remaining')).toBe(String(API_LIMIT - 1));
+    expect(Number(res.headers.get('X-RateLimit-Reset'))).toBeGreaterThan(Date.now());
+  });
+});
+
+describe('#1283 round 1 — flooding one /api route cannot lock everyone out of the others', () => {
+  it('flooding /api/cities to 429 leaves /api/auth/login, push and chat allowed for the same IP', async () => {
     const ip = '203.0.113.2';
+    await statusesFor('/api/cities', ip, API_LIMIT);
+    expect((await drive('/api/cities', ip)).status).toBe(429);
+    for (const path of [
+      '/api/auth/login',
+      '/api/auth/signup',
+      '/api/push/subscribe',
+      '/api/chat',
+    ]) {
+      expect((await drive(path, ip, 'POST')).status, path).not.toBe(429);
+    }
+    expect((await drive('/api/cities', '203.0.113.3')).status).not.toBe(429);
+  });
+
+  it('routes under one first segment share its bucket, whatever the case', async () => {
+    const ip = '203.0.113.6';
     for (let i = 0; i < API_LIMIT / 2; i++) {
       await drive('/api/providers/search', ip);
-      await drive('/api/admin/providers/abc', ip);
+      await drive('/api/providers/abc/certificate', ip);
     }
-    expect((await drive('/api/cities', ip)).status).toBe(429);
-    expect((await drive('/api/cities', '203.0.113.3')).status).not.toBe(429);
+    expect((await drive('/api/PROVIDERS/search', ip)).status).toBe(429);
+    expect((await drive('/api/cities', ip)).status).not.toBe(429);
+  });
+
+  it('unknown first segments share one bucket, so made-up paths cannot open unlimited buckets', async () => {
+    const ip = '203.0.113.7';
+    for (let i = 0; i < API_LIMIT; i++) await drive(`/api/made-up-${i}`, ip);
+    expect((await drive('/api/another-made-up', ip)).status).toBe(429);
+    expect((await drive('/api', ip)).status).toBe(429);
+    expect((await drive('/api/cities', ip)).status).not.toBe(429);
+  });
+
+  it('the known segment list matches the folders in src/app/api', () => {
+    const folders = readdirSync(join(process.cwd(), 'src/app/api'), { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort();
+    expect([...API_RATE_LIMIT_SEGMENTS].sort()).toEqual(folders);
   });
 
   it('a spoofed x-forwarded-for does not move the /api bucket when x-real-ip is set', async () => {
@@ -135,15 +180,33 @@ describe('#1283 — /api requests skip the waitlist redirect, the listing 404 gu
   );
 });
 
-describe('#1283 — routes with their own limiter keep working', () => {
-  // The strictest per-minute route limiters (src/app/api/places/foursquare/search, providers/[id]/certificate)
-  // allow 30 per minute per IP. The middleware must let all 30 through so the route's own rule decides.
-  it.each([
-    ['/api/places/foursquare/search', '203.0.113.40'],
-    ['/api/providers/abc/certificate', '203.0.113.41'],
-  ])('30 requests a minute to %s all pass the middleware', async (path, ip) => {
-    const statuses = await statusesFor(path, ip, 30);
-    expect(statuses.filter((s) => s === 429)).toEqual([]);
+describe('#1283 — routes with their own limiter keep working, no double counting', () => {
+  // foursquare search allows 30/min per IP in its own store (src/app/api/places/foursquare/search/route.ts).
+  it('middleware traffic does not spend a route limiter: after 100 middleware hits the route still allows exactly 30', async () => {
+    const ip = '203.0.113.40';
+    const req = () =>
+      new NextRequest('http://localhost/api/places/foursquare/search', {
+        headers: { 'x-real-ip': ip },
+      });
+    for (let i = 0; i < 100; i++) expect((await middleware(req())).status).not.toBe(429);
+
+    const id = getClientIdentifier(req());
+    const allowed = Array.from({ length: 31 }, () =>
+      checkRateLimit(id, 30, 60_000, 'foursquare-search'),
+    );
+    expect(allowed.filter(Boolean)).toHaveLength(30);
+    expect(allowed[30]).toBe(false);
+  });
+});
+
+describe('#1283 — odd spellings of /api', () => {
+  it('/%61pi/cities is not in the /api bucket; it is counted by the stricter page limiter (100/min)', async () => {
+    vi.stubEnv('NEXT_PUBLIC_FEATURE_ISAPPLAUNCHED', 'true');
+    const ip = '203.0.113.50';
+    const statuses = await statusesFor('/%61pi/cities', ip, PAGE_LIMIT + 1);
+    expect(statuses.slice(0, PAGE_LIMIT).filter((s) => s === 429)).toEqual([]);
+    expect(statuses[PAGE_LIMIT]).toBe(429);
+    expect((await drive('/api/cities', ip)).status).not.toBe(429);
   });
 });
 
