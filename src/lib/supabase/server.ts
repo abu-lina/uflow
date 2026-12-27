@@ -3,6 +3,8 @@ import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies as nextCookies } from 'next/headers';
 
+import { isJWTExpired } from '@/utils/jwt';
+
 import { cookieAdapter } from './cookieAdapter';
 
 /**
@@ -61,7 +63,10 @@ export async function createSupabaseCallerClient(accessTokenOverride?: string | 
 
   // The token that authenticated the user wins over the raw cookie: after an expiry the cookie still holds the dead one.
   const accessToken = accessTokenOverride ?? (await nextCookies()).get('sb-access-token')?.value;
-  if (!accessToken) {
+  // #1278: the cookie can still hold an expired token until the browser writes the refreshed one. Postgres
+  // rejects it, which made every read fail (/p/<address> showed "Provider not found"). Such a token
+  // authenticates nobody, so query as anon: approved listings stay visible, nothing extra is granted.
+  if (!accessToken || isJWTExpired(accessToken)) {
     return createSupabaseServerClient();
   }
 
