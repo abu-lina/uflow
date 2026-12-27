@@ -81,10 +81,14 @@ export async function getMapLocations(
     .select(select)
     .not('location_latitude', 'is', null)
     .not('location_longitude', 'is', null)
-    // PO decision (#1323): a hidden address gets no pin. null is the default (shown).
-    .not('show_address', 'is', false)
     .eq('providers.listing_type', section)
     .eq('providers.review_status', reviewStatus ?? 'approved');
+
+  // PO rule (#1323): Food always shows its pin; other sections honour a hidden
+  // address. null is the column default (shown), so only an explicit false hides it.
+  if (section !== 'food') {
+    query = query.not('show_address', 'is', false);
+  }
 
   if (city) {
     query = query.eq('providers.address_city', city);

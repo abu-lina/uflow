@@ -585,8 +585,6 @@ function SearchPageContent() {
         )
         .not('location_latitude', 'is', null)
         .not('location_longitude', 'is', null)
-        // PO decision (#1323): a hidden address gets no pin, as in getMapLocations.
-        .not('show_address', 'is', false)
         .eq('providers.listing_type', 'food')
         .eq('providers.review_status', 'approved');
       if (cancelled || !Array.isArray(data)) return;
