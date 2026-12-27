@@ -79,6 +79,10 @@ jobs:
           FAILED=""
           SOURCES="$RESOLVED_SOURCES"
           MODE="$INPUT_MODE"
+          if [ -n "$INPUT_LIMIT" ] && ! printf '%s' "$INPUT_LIMIT" | grep -Eq '^[1-9][0-9]*$'; then
+            echo "::error::limit must be a positive integer, got '$INPUT_LIMIT'"
+            exit 1
+          fi
           LIMIT="$INPUT_LIMIT"
           if [ -n "$INPUT_PROVIDER_ID" ]; then
             SOURCES="none"
@@ -139,11 +143,19 @@ jobs:
           echo "  ▶️  Running delivery menu enrichment"
           echo "═══════════════════════════════════════════════"
           DM_ARGS=""
+          if [ -n "$INPUT_PROVIDER_ID" ] && ! printf '%s' "$INPUT_PROVIDER_ID" | grep -Eqi '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'; then
+            echo "::error::provider-id must be a UUID, got '$INPUT_PROVIDER_ID'"
+            exit 1
+          fi
           if [ -n "$INPUT_PROVIDER_ID" ]; then
             DM_ARGS="--provider-id $INPUT_PROVIDER_ID"
           fi
           if [ "$INPUT_MODE" = "dry-run" ]; then
             DM_ARGS="$DM_ARGS --dry-run"
+          fi
+          if [ -n "$INPUT_LIMIT" ] && ! printf '%s' "$INPUT_LIMIT" | grep -Eq '^[1-9][0-9]*$'; then
+            echo "::error::limit must be a positive integer, got '$INPUT_LIMIT'"
+            exit 1
           fi
           if [ -n "$INPUT_LIMIT" ]; then
             DM_ARGS="$DM_ARGS --limit $INPUT_LIMIT"
