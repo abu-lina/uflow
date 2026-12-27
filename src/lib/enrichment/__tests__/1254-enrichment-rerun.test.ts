@@ -3,6 +3,7 @@ import { buildAutoApplyPayload } from '../auto-apply-payload';
 import {
   buildEnrichmentCandidates,
   hasStoredMenu,
+  isUnchanged,
   joinHalalSnapshot,
   missingDeliveryLinks,
   type JoinHalalProviderRow,
@@ -96,6 +97,20 @@ describe('#1254 AC2: a second run leaves matching providers Unchanged', () => {
     );
     expect(missingDeliveryLinks(found, [{ platform: 'wolt' }])).toEqual([found[1]]);
     expect(missingDeliveryLinks(found, null)).toEqual(found);
+  });
+});
+
+describe('#1254 AC2: only a provider with nothing written and nothing failed is Unchanged', () => {
+  it('no changes and no failed write: Unchanged', () => {
+    expect(isUnchanged([], false)).toBe(true);
+  });
+
+  it('a field, menu or link write that failed is never counted as Unchanged', () => {
+    expect(isUnchanged([], true)).toBe(false);
+  });
+
+  it('a written change is not Unchanged', () => {
+    expect(isUnchanged(['2 delivery link(s) auto-applied'], false)).toBe(false);
   });
 });
 
