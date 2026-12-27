@@ -25,7 +25,11 @@ const OLD_URL = `${SUPABASE_HOST}/storage/v1/object/public/provider-images/provi
 const CANDIDATE_ID = 'cand-001';
 const PROVIDER_ID = 'prov-001';
 
-function setup(imageUrls: string[] = [GOOGLE_URL], recheckOwner: string | null = null) {
+function setup(
+  imageUrls: string[] = [GOOGLE_URL],
+  recheckOwner: string | null = null,
+  liveImages: unknown = { urls: [OLD_URL] },
+) {
   const candidate = {
     id: CANDIDATE_ID,
     provider_id: PROVIDER_ID,
@@ -50,7 +54,10 @@ function setup(imageUrls: string[] = [GOOGLE_URL], recheckOwner: string | null =
   const recheck = {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
-    single: vi.fn().mockResolvedValue({ data: { provider_owner_id: recheckOwner }, error: null }),
+    single: vi.fn().mockResolvedValue({
+      data: { provider_owner_id: recheckOwner, provider_images: liveImages },
+      error: null,
+    }),
   };
   const providerUpdate = {
     update: vi.fn(() => ({ eq: vi.fn().mockResolvedValue({ error: null }) })),
@@ -364,6 +371,33 @@ describe('approveCandidate: copy Google Maps images to storage (#797)', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/claimed/i);
+    expect(providerUpdate.update).not.toHaveBeenCalled();
+    expect(candidateUpdate.update).not.toHaveBeenCalled();
+  });
+
+  // #1285: the admin images page now writes provider_images, so the snapshot in current_value can be stale.
+  it('keeps photos added after the suggestion was made (merges with the live row, not the snapshot)', async () => {
+    const ADDED_LATER = `${SUPABASE_HOST}/storage/v1/object/public/provider-images/providers/added.jpg`;
+    const { providerUpdate } = setup([GOOGLE_URL], null, { urls: [OLD_URL, ADDED_LATER] });
+    fetchMock.mockResolvedValue(imageResponse());
+
+    const result = await approveCandidate(CANDIDATE_ID, 'admin-1');
+
+    expect(result.success).toBe(true);
+    const payload = (providerUpdate.update.mock.calls as unknown[][])[0][0] as {
+      provider_images: { urls: string[] };
+    };
+    expect(payload.provider_images.urls.slice(0, 2)).toEqual([OLD_URL, ADDED_LATER]);
+    expect(payload.provider_images.urls).toHaveLength(3);
+  });
+
+  it('leaves the suggestion pending when the live photos are in an unknown shape', async () => {
+    const { providerUpdate, candidateUpdate } = setup([GOOGLE_URL], null, { images: [OLD_URL] });
+    fetchMock.mockResolvedValue(imageResponse());
+
+    const result = await approveCandidate(CANDIDATE_ID, 'admin-1');
+
+    expect(result.success).toBe(false);
     expect(providerUpdate.update).not.toHaveBeenCalled();
     expect(candidateUpdate.update).not.toHaveBeenCalled();
   });

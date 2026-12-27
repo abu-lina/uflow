@@ -1032,6 +1032,10 @@ export const de = {
       saveAria: 'Bilder speichern',
       success: 'Bilder erfolgreich aktualisiert!',
       error: 'Fehler beim Speichern der Bilder',
+      loadError:
+        'Die aktuellen Bilder konnten nicht geladen werden. Lade die Seite neu und versuche es erneut.',
+      invalidStoredUrl:
+        'Ein gespeichertes Bild beginnt nicht mit https:// und kann nicht erneut gespeichert werden. Entferne es und speichere dann.',
       candidates: {
         title: 'Ausstehende Bildvorschläge',
         loading: 'Vorschläge werden geladen...',
@@ -1534,10 +1538,11 @@ export const de = {
     enrichmentLinks: 'Enrichment links',
     halalPendingNote: 'This provider has pending halal findings.',
     halalReviewLink: 'Complete halal review',
-    approve: 'Approve',
-    reject: 'Reject',
+    approve: 'Genehmigen',
+    reject: 'Ablehnen',
+    requestRevision: 'Überarbeitung anfordern',
     submitReject: 'Submit rejection',
-    rejectPlaceholder: 'Reason for rejection (required)',
+    rejectPlaceholder: 'Grund für die Ablehnung (Pflichtfeld)',
     halalGate: 'Complete halal review first.',
     halalGateTooltip: 'Complete halal review first',
     actionError: 'Action failed. Please try again.',
