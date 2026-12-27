@@ -64,6 +64,8 @@ See `docs/agents/skills.md` — full stage-to-skill mapping, install commands, a
 6. Open the PR as a draft at first push with `Closes #<issue>` in the body.
 7. Conventional commits: `fix:`, `feat:`, `refactor:`, `test:`, `chore:`, `docs:`, `ci:`. Scope is the `area:*` label without the prefix.
 8. Don't delete files you didn't create unless the issue asks for it. Don't bypass hooks (`--no-verify`).
+9. NEVER: put real user or prod data into commits, test fixtures, issues, PR bodies, comments or logs. That covers emails, phone numbers, home addresses, names of private people, auth ids, IP addresses, query result rows from UAT or prod, and project refs paired with keys. Use counts, column names, ids of public listings, or made-up values (`user@example.com`).
+   why: this repo is public; issues, PRs and git history are readable and cached by anyone, and cannot be fully deleted.
 
 ## TDD
 
