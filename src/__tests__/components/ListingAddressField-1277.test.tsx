@@ -171,6 +171,15 @@ describe('#1277 ListingAddressField', () => {
     finish(new Response(JSON.stringify({ data: { listing_address: 'antep-stuttgart' } })));
   });
 
+  it('#1278: after a save it hands the new address to the edit page, so its back links use it', async () => {
+    mockFetch(200, { data: { listing_address: 'antep-stuttgart', listing_type: 'food' } });
+    const onSaved = vi.fn();
+    setup({ onSaved });
+    await submit('antep-stuttgart');
+    await confirm();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('antep-stuttgart'));
+  });
+
   it('confirm first; on success the toast shows and the field and link show the new address', async () => {
     const fetchSpy = mockFetch(200, {
       data: { listing_address: 'antep-stuttgart', listing_type: 'food' },
