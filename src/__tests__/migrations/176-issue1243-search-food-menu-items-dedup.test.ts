@@ -1,0 +1,236 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+// #1243: the phone "Was?" dish suggestions (search_food_menu_items), executed against a real (WASM) Postgres.
+// Loads 134 (search_prefix_query, simple indexes), the current search_providers_for_query from 139 (what the
+// result list calls), then migration 176 under test.
+
+const SCHEMA = `
+  CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+  CREATE TYPE public.listing_type_enum AS ENUM ('food', 'store', 'ummah');
+  CREATE TYPE public.review_status AS ENUM ('pending', 'approved', 'rejected', 'needs_revision', 'removed_by_owner');
+  CREATE TABLE public.categories (
+    category_id uuid PRIMARY KEY, name_de text, name_en text,
+    description_de text, description_en text, category_images jsonb, applicable_section text
+  );
+  CREATE TABLE public.offers (offer_id uuid PRIMARY KEY, name_de text NOT NULL, name_en text, category_id uuid NOT NULL);
+  CREATE TABLE public.needs (need_id uuid PRIMARY KEY, name_de text NOT NULL, name_en text, category_id uuid NOT NULL);
+  CREATE TABLE public.providers (
+    provider_id uuid PRIMARY KEY, provider_name text NOT NULL, category_id uuid, address_city text,
+    review_status public.review_status DEFAULT 'pending', listing_type public.listing_type_enum,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE public.provider_offers (provider_id uuid NOT NULL, offer_id uuid NOT NULL);
+  CREATE TABLE public.provider_needs (provider_id uuid NOT NULL, need_id uuid NOT NULL);
+  CREATE TABLE public.provider_categories (provider_id uuid NOT NULL, category_id uuid NOT NULL);
+  CREATE TABLE public.food_menu (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), provider_id uuid NOT NULL,
+    name_de text NOT NULL, name_en text, description_de text, is_available boolean NOT NULL DEFAULT true,
+    search_vector tsvector GENERATED ALWAYS AS (
+      to_tsvector('german', coalesce(name_de, '') || ' ' || coalesce(name_en, '') || ' ' || coalesce(description_de, ''))
+    ) STORED
+  );
+`;
+
+const pid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(8, '0')}1243`;
+
+// Menu names as the delivery platforms store them (menu numbers included).
+const FIXTURE = `
+  INSERT INTO public.providers (provider_id, provider_name, address_city, review_status, listing_type) VALUES
+    ('${pid(1)}', 'Istanbul Grill', 'Stuttgart', 'approved', 'food'),
+    ('${pid(2)}', 'Ali Imbiss', 'Stuttgart', 'approved', 'food'),
+    ('${pid(3)}', 'Kebap Haus', 'Berlin', 'approved', 'food'),
+    ('${pid(4)}', 'Burger Eck', 'Berlin', 'approved', 'food'),
+    ('${pid(5)}', 'Burger Zwei', 'Berlin', 'approved', 'food'),
+    ('${pid(6)}', 'Grill Sieben', 'Berlin', 'approved', 'food'),
+    ('${pid(7)}', 'Döner Palace', 'Berlin', 'approved', 'food'),
+    ('${pid(8)}', 'Pending Imbiss', 'Berlin', 'pending', 'food');
+  INSERT INTO public.food_menu (provider_id, name_de, name_en, is_available) VALUES
+    ('${pid(1)}', 'Döner', 'Doner', true),
+    ('${pid(1)}', 'Döner Teller', NULL, true),
+    ('${pid(2)}', '140. Döner', NULL, true),
+    ('${pid(2)}', '141. Dürüm Döner', NULL, true),
+    ('${pid(3)}', '12a) Döner', NULL, true),
+    ('${pid(3)}', 'Döner', NULL, false),
+    ('${pid(4)}', 'Double Cheese Combo', NULL, true),
+    ('${pid(4)}', '4 Käse Pizza', NULL, true),
+    ('${pid(4)}', '7Up', NULL, true),
+    ('${pid(4)}', '1001 Nacht', NULL, true),
+    ('${pid(5)}', 'Double Cheese Combo', NULL, true),
+    ('${pid(6)}', '7 - Döner', NULL, true),
+    ('${pid(7)}', 'Lahmacun', NULL, true),
+    ('${pid(8)}', 'Döner', NULL, true);
+`;
+
+const migrationDir = join(process.cwd(), 'supabase', 'migrations');
+const readMigration = (suffix: string) => {
+  const name = readdirSync(migrationDir).find((file) => file.endsWith(suffix));
+  if (!name) throw new Error(`migration file matching ${suffix} not found`);
+  return readFileSync(join(migrationDir, name), 'utf8');
+};
+
+const sql134 = readMigration('_plan_266_desktop_search_partial.sql');
+const sql139 = readMigration('_issue254_provider_categories.sql');
+const sql176 = readMigration('_issue1243_search_food_menu_items_dedup.sql');
+
+// Only the result-list function from 139; the rest of 139 needs tables this test does not model.
+const resultListFunctionStart = sql139.indexOf(
+  'CREATE OR REPLACE FUNCTION public.search_providers_for_query(',
+);
+const resultListFunctionEnd = sql139.indexOf(
+  'GRANT EXECUTE ON FUNCTION public.search_providers_for_query',
+  resultListFunctionStart,
+);
+if (resultListFunctionStart < 0 || resultListFunctionEnd < 0) {
+  throw new Error('search_providers_for_query not found in migration 139');
+}
+const sql139ResultList = sql139.slice(resultListFunctionStart, resultListFunctionEnd);
+
+type Suggestion = { name_de: string; name_en: string | null; provider_count: number };
+
+let db: PGlite;
+
+const suggestionsFor = async (q: string, limit = 10): Promise<Suggestion[]> =>
+  (
+    await db.query<Suggestion>('SELECT * FROM public.search_food_menu_items($1, $2)', [q, limit])
+  ).rows.map((r) => ({ ...r, provider_count: Number(r.provider_count) }));
+
+const names = async (q: string) => (await suggestionsFor(q)).map((s) => s.name_de);
+
+// What the result list shows after picking a suggestion, nationwide (the suggestion has no city yet: #1255).
+const resultListCount = async (q: string) =>
+  Number(
+    (
+      await db.query<{ n: number }>(
+        "SELECT count(*) AS n FROM public.search_providers_for_query($1, 'food', NULL, 'approved', 500)",
+        [q],
+      )
+    ).rows[0].n,
+  );
+
+describe('migration 176: search_food_menu_items dedup (#1243)', () => {
+  beforeAll(async () => {
+    db = new PGlite();
+    await db.exec(SCHEMA);
+    await db.exec(sql134);
+    await db.exec(sql139ResultList);
+    await db.exec(FIXTURE);
+    await db.exec(sql176);
+  }, 60_000);
+
+  afterAll(async () => {
+    await db?.close();
+  });
+
+  it('re-applies cleanly (hand-applied on UAT and prod)', async () => {
+    await expect(db.exec(sql176)).resolves.toBeDefined();
+  });
+
+  describe('AC1: one suggestion per dish, not variants with menu numbers', () => {
+    it('typing "Döner" shows "Döner" once, with no menu-numbered variants', async () => {
+      const result = await names('Döner');
+      expect(result.filter((n) => n === 'Döner')).toHaveLength(1);
+      expect(result).toEqual(['Döner', 'Döner Teller', 'Dürüm Döner']);
+    });
+
+    it('strips "140. ", "12a) " and "7 - " menu numbers', async () => {
+      const result = await names('Döner');
+      expect(result.some((n) => /^\d/.test(n))).toBe(false);
+    });
+
+    it('keeps dish names that start with digits but have no menu punctuation', async () => {
+      expect(await names('Käse')).toEqual(['4 Käse Pizza']);
+      expect(await names('7Up')).toEqual(['7Up']);
+      expect(await names('1001')).toEqual(['1001 Nacht']);
+    });
+  });
+
+  describe('AC2: only suggestions that match what was typed', () => {
+    it('typing "Dö" does not suggest "Double Cheese Combo"', async () => {
+      const result = await names('Dö');
+      expect(result).not.toContain('Double Cheese Combo');
+      expect(result).toEqual(['Döner', 'Döner Teller', 'Dürüm Döner']);
+    });
+
+    it('every suggestion for "Dö" has a word starting with "dö"', async () => {
+      for (const name of await names('Dö')) {
+        expect(
+          name
+            .toLowerCase()
+            .split(/\s+/)
+            .some((w) => w.startsWith('dö')),
+        ).toBe(true);
+      }
+    });
+
+    it('lists the exact match first, then names starting with what was typed', async () => {
+      expect((await names('Döner'))[0]).toBe('Döner');
+    });
+  });
+
+  describe('AC3: the count matches the result list for that dish', () => {
+    it('"Döner" counts every restaurant the result list shows for "Döner"', async () => {
+      const doner = (await suggestionsFor('Döner')).find((s) => s.name_de === 'Döner');
+      // Istanbul Grill, Ali Imbiss, Kebap Haus, Grill Sieben (menu) and Döner Palace (name). Not pending, not unavailable.
+      expect(doner?.provider_count).toBe(5);
+      expect(doner?.provider_count).toBe(await resultListCount('Döner'));
+    });
+
+    it('every suggestion count equals the result list count for its name', async () => {
+      for (const s of await suggestionsFor('Dö')) {
+        expect(s.provider_count, s.name_de).toBe(await resultListCount(s.name_de));
+      }
+    });
+
+    it('runs the count at most limit_count times', async () => {
+      await db.exec('BEGIN');
+      try {
+        await db.exec("SET LOCAL track_functions = 'all'");
+        const rows = await suggestionsFor('Dö', 1);
+        const calls = await db.query<{ calls: number }>(
+          "SELECT coalesce(sum(calls), 0) AS calls FROM pg_stat_xact_user_functions WHERE funcname = 'search_providers_for_query'",
+        );
+        expect(rows).toHaveLength(1);
+        expect(Number(calls.rows[0].calls)).toBe(1);
+      } finally {
+        await db.exec('ROLLBACK');
+      }
+    });
+  });
+
+  describe('signature, security and grants unchanged', () => {
+    it('keeps the signature and return type the app calls', async () => {
+      const { rows } = await db.query<{ args: string; result: string }>(
+        "SELECT pg_get_function_arguments(oid) AS args, pg_get_function_result(oid) AS result FROM pg_proc WHERE proname = 'search_food_menu_items'",
+      );
+      expect(rows).toEqual([
+        {
+          args: "search_query text DEFAULT ''::text, limit_count integer DEFAULT 10",
+          result: 'TABLE(name_de text, name_en text, provider_count bigint)',
+        },
+      ]);
+    });
+
+    it('is SECURITY INVOKER with a fixed search_path, executable by anon and authenticated', async () => {
+      const { rows } = await db.query<{
+        definer: boolean;
+        config: string[];
+        anon: boolean;
+        auth: boolean;
+      }>(
+        `SELECT prosecdef AS definer, proconfig AS config,
+                has_function_privilege('anon', oid, 'EXECUTE') AS anon,
+                has_function_privilege('authenticated', oid, 'EXECUTE') AS auth
+           FROM pg_proc WHERE proname = 'search_food_menu_items'`,
+      );
+      expect(rows[0]).toEqual({
+        definer: false,
+        config: ['search_path=public'],
+        anon: true,
+        auth: true,
+      });
+    });
+  });
+});
