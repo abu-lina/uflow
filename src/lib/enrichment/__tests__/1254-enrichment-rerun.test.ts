@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildAutoApplyPayload } from '../auto-apply-payload';
 import {
   buildEnrichmentCandidates,
+  hasStoredMenu,
   joinHalalSnapshot,
   missingDeliveryLinks,
   type JoinHalalProviderRow,
@@ -95,6 +96,21 @@ describe('#1254 AC2: a second run leaves matching providers Unchanged', () => {
     );
     expect(missingDeliveryLinks(found, [{ platform: 'wolt' }])).toEqual([found[1]]);
     expect(missingDeliveryLinks(found, null)).toEqual(found);
+  });
+});
+
+describe('#1254 AC2: an existing menu is never overwritten', () => {
+  it('a missing food_menu embed counts as having a menu (fail safe)', () => {
+    expect(hasStoredMenu(undefined)).toBe(true);
+    expect(hasStoredMenu(null)).toBe(true);
+  });
+
+  it('a stored menu with 3 items counts as having a menu', () => {
+    expect(hasStoredMenu([{ count: 3 }])).toBe(true);
+  });
+
+  it('a count of 0 means no menu, so the page menu may be written', () => {
+    expect(hasStoredMenu([{ count: 0 }])).toBe(false);
   });
 });
 
