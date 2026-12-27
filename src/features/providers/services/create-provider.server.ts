@@ -8,6 +8,7 @@ import { CITY_ALIASES } from '@/lib/enrichment/delivery-platform/city-coords';
 import { lookupCanonicalCity } from './city-geocode.server';
 import type { CreateProviderResult } from './mutations';
 import { listingTypeForCategory, type ListingType } from '@/features/providers/utils/listingType';
+import { listingHref } from '@/lib/listing-address';
 
 /** ProviderFormData minus File fields, plus already-uploaded public image URLs. */
 export type CreateProviderPayload = Omit<ProviderFormData, 'images' | 'certificate_file'> & {
@@ -232,7 +233,9 @@ async function assertNoDuplicateProvider(
   for (;;) {
     const { data: rows, error } = await admin
       .from('providers')
-      .select('provider_id, provider_name, address_city, review_status')
+      .select(
+        'provider_id, provider_name, address_city, review_status, listing_type, listing_address',
+      )
       .not('address_city', 'is', null)
       .in('review_status', ['approved', 'pending'])
       .gt('provider_id', lastProviderId)
@@ -255,7 +258,7 @@ async function assertNoDuplicateProvider(
             name: row.provider_name,
             city: row.address_city,
             status: 'approved',
-            href: `/p/${row.provider_id}`,
+            href: listingHref(row),
           },
         });
       }

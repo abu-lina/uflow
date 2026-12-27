@@ -17,6 +17,7 @@ import { ListingAddressField } from '@/features/admin/components/ListingAddressF
 import { useLanguage } from '@/providers/LanguageProvider';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
 import type { Provider } from '@/services/providers';
+import { listingHref } from '@/lib/listing-address';
 
 interface AdminProviderEditPageProps {
   params: Promise<{ id: string }>;
@@ -379,7 +380,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
                 />
               ) : undefined
             }
-            cancelUrl={`/p/${providerId}`}
+            cancelUrl={listingHref({ ...provider, provider_id: providerId })}
             enableLocalStorage={true}
             hasPendingHalalCandidates={hasPendingHalal}
             localStoragePrefix="admin_"
@@ -388,7 +389,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             onSubmitForm={async (formData) => {
               await saveProviderEdits(formData);
               await queryClient.invalidateQueries({ queryKey: ['provider', providerId] });
-              router.replace(`/p/${providerId}`);
+              router.replace(listingHref({ ...provider, provider_id: providerId }));
             }}
           />
 

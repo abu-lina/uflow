@@ -6,6 +6,7 @@ import { SuggestionCard } from '@/features/chat/components/SuggestionCard';
 import { getRecommendationIcon } from '@/utils/chat-icons';
 import { UtensilsCrossed, Store, Heart } from 'lucide-react';
 import type { ProviderCardData } from '@/features/chat/types';
+import { useListingPaths } from '@/hooks/useListingPaths';
 import type { ReactNode } from 'react';
 
 interface ChatMessageProps {
@@ -46,6 +47,7 @@ export function ChatMessage({
   onOptionSelect,
   singleSelect,
 }: ChatMessageProps) {
+  const pathFor = useListingPaths(results?.map((r) => r.provider_id) ?? []);
   if (isLoading && role === 'assistant') {
     return (
       <div className="my-4 flex px-6" data-role="assistant">
@@ -85,7 +87,7 @@ export function ChatMessage({
             {results.map((provider) => (
               <SuggestionCard
                 key={provider.provider_id}
-                href={`/p/${provider.provider_id}`}
+                href={pathFor(provider.provider_id, provider.listing_type)}
                 icon={getProviderIcon(provider.listing_type)}
                 subtitle={[provider.address_city, provider.category_name]
                   .filter(Boolean)

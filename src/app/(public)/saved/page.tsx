@@ -43,6 +43,7 @@ import { requestAuthEmail } from '@/lib/auth-email-client';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { signInWithEmailConfirmation, signInWithMagicLink } from '@/lib/auth';
 import { useAppStage } from '@/hooks/useAppStage';
+import { useListingPaths } from '@/hooks/useListingPaths';
 import EmailVerificationAlert from '@/components/ui/EmailVerificationAlert';
 
 export default function SavedProvidersPage() {
@@ -173,11 +174,12 @@ export default function SavedProvidersPage() {
     [user, queryClient, t],
   );
 
+  const pathFor = useListingPaths(providers.map((provider) => provider.id));
   const handleProviderClick = useCallback(
     (providerId: string, _isUmmah: boolean) => {
-      router.push(`/p/${providerId}`);
+      router.push(pathFor(providerId));
     },
-    [router],
+    [router, pathFor],
   );
 
   const handleResendConfirmation = useCallback(async () => {

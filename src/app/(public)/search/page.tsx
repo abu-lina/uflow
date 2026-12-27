@@ -52,6 +52,7 @@ import {
   fetchAvailableFilters,
 } from '@/services/providers';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import { listingHref } from '@/lib/listing-address';
 
 // Leaflet accesses browser globals on import — load only on client side
 const SearchMap = dynamic(
@@ -568,13 +569,14 @@ function SearchPageContent() {
       provider_id: string;
       location_latitude: number;
       location_longitude: number;
-      providers: { provider_name: string | null } | { provider_name: string | null }[] | null;
+      providers: RawPinProvider | RawPinProvider[] | null;
     };
+    type RawPinProvider = { provider_name: string | null; listing_address: string | null };
     async function loadPins() {
       const { data } = await supabase
         .from('locations')
         .select(
-          'provider_id, location_latitude, location_longitude, providers!inner(provider_name)',
+          'provider_id, location_latitude, location_longitude, providers!inner(provider_name, listing_address)',
         )
         .not('location_latitude', 'is', null)
         .not('location_longitude', 'is', null)
@@ -582,15 +584,21 @@ function SearchPageContent() {
         .eq('providers.review_status', 'approved');
       if (cancelled || !Array.isArray(data)) return;
       setMapPins(
-        (data as RawPin[]).map((row) => ({
-          providerId: row.provider_id,
-          providerName:
-            (Array.isArray(row.providers)
-              ? row.providers[0]?.provider_name
-              : row.providers?.provider_name) ?? 'Provider',
-          lat: Number(row.location_latitude),
-          lng: Number(row.location_longitude),
-        })),
+        (data as RawPin[]).map((row) => {
+          const p = Array.isArray(row.providers) ? row.providers[0] : row.providers;
+          return {
+            providerId: row.provider_id,
+            providerName: p?.provider_name ?? 'Provider',
+            href: listingHref({
+              provider_id: row.provider_id,
+              listing_type: 'food',
+              listing_address: p?.listing_address,
+              review_status: 'approved',
+            }),
+            lat: Number(row.location_latitude),
+            lng: Number(row.location_longitude),
+          };
+        }),
       );
     }
     void loadPins();

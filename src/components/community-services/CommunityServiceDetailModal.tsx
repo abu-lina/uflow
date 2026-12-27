@@ -22,6 +22,7 @@ import { useImageSwipe } from '@/hooks/useImageSwipe';
 import { supabase } from '@/lib/supabase/client';
 import { useAuth } from '@/providers/auth-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { useListingPaths } from '@/hooks/useListingPaths';
 import { useOptimisticBookmark } from '@/hooks/useOptimisticBookmark';
 import { useQuery } from '@tanstack/react-query';
 import type { CommunityService } from '@/services/communityServices';
@@ -157,6 +158,11 @@ export const CommunityServiceDetailModal: React.FC<CommunityServiceDetailModalPr
     placeholderData: (previousData) => previousData,
   });
 
+  const pathFor = useListingPaths([
+    communityService.community_service_id,
+    ...supportingProviders.map((supporter) => supporter.provider_id),
+  ]);
+
   // Helper function to get category name based on language
   const getCategoryName = (category: { name_de?: string; name_en?: string } | undefined) => {
     if (!category) return '';
@@ -203,7 +209,7 @@ export const CommunityServiceDetailModal: React.FC<CommunityServiceDetailModalPr
       void handleBookmark();
     }
     if (action === 'share') {
-      const shareUrl = `${window.location.origin}/community-services/${communityService.community_service_id}`;
+      const shareUrl = `${window.location.origin}${pathFor(communityService.community_service_id, 'ummah')}`;
 
       if (navigator.share) {
         try {
@@ -514,7 +520,7 @@ export const CommunityServiceDetailModal: React.FC<CommunityServiceDetailModalPr
                             key={provider.provider_id}
                             className="flex w-full items-center gap-4 rounded-lg py-2 pl-0 pr-2 text-left transition-colors hover:bg-gray-50 active:bg-gray-100"
                             onClick={() => {
-                              router.push(`/p/${provider.provider_id}`);
+                              router.push(pathFor(provider.provider_id));
                             }}
                           >
                             <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-sm">

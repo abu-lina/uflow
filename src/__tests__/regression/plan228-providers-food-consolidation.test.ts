@@ -155,8 +155,8 @@ describe('hardcoded /providers listing links updated to /food', () => {
     // Listing-level navigation should use /food
     expect(src).toContain("router.push('/food')");
     expect(src).toContain('onBack="/food"');
-    // Detail links should use /p/${id}
-    expect(src).toContain('/p/${providerId}');
+    // Detail links come from the one link helper (#1278): address when approved, else /p/<id>
+    expect(src).toContain('listingHref(');
   });
 });
 

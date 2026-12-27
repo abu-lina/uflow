@@ -487,15 +487,19 @@ export async function routeListing(
   if (!isId) {
     // Unknown and hidden addresses look the same: 404. Lookup failed: fail open (the page resolves again).
     if (resolved !== null) return { kind: 'notFound' };
-    return prefix === 'providers' ? { kind: 'redirect', location: `/p/${key}` } : { kind: 'serve' };
+    return prefix === 'providers'
+      ? { kind: 'redirect', location: listingPath(null, key) }
+      : { kind: 'serve' };
   }
 
   // An ID with no row, or the lookup failed: the #547 caller-aware check decides, so a hidden ID is a real 404.
-  if (await shouldServeProviderNotFound(`/p/${key}`, callerAccessToken)) {
+  if (await shouldServeProviderNotFound(listingPath(null, key), callerAccessToken)) {
     return { kind: 'notFound' };
   }
   // /providers/<id> has no page of its own (it replaces the old next.config.js redirect).
-  return prefix === 'providers' ? { kind: 'redirect', location: `/p/${key}` } : { kind: 'serve' };
+  return prefix === 'providers'
+    ? { kind: 'redirect', location: listingPath(null, key) }
+    : { kind: 'serve' };
 }
 
 /** resolve_listing_address as anon. `null` = could not determine. */

@@ -10,6 +10,7 @@ import { IconWithTitle } from '@/components/ui/IconWithTitle';
 import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { isProviderUuid } from '@/lib/route-guard';
+import { listingPath } from '@/lib/listing-address';
 
 // Issue 547 — post-submit landing for quick create. The flow used to push
 // straight to /p/<id>, which 404'd because the new row is pending review and
@@ -24,7 +25,8 @@ function SubmittedPageContent() {
 
   // Only forward a well-formed provider id into the preview link.
   const providerId = searchParams.get('provider');
-  const listingHref = providerId && isProviderUuid(providerId) ? `/p/${providerId}` : null;
+  const listingHref =
+    providerId && isProviderUuid(providerId) ? listingPath(null, providerId) : null;
 
   return (
     <PageLayout hasBackground={false} maxWidth="full">

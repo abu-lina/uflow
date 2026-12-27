@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { ListingAddressField } from '@/features/admin/components/ListingAddressField';
 import { useLanguage } from '@/providers/LanguageProvider';
 import type { CommunityService } from '@/services/communityServices';
+import { listingHref } from '@/lib/listing-address';
 
 interface AdminCommunityServiceEditPageProps {
   params: Promise<{ id: string }>;
@@ -22,6 +23,12 @@ export default function AdminCommunityServiceEditPage({
   const queryClient = useQueryClient();
   const { t } = useLanguage();
   const [communityService, setCommunityService] = useState<CommunityService | null>(null);
+  const listingLink = listingHref({
+    provider_id: communityServiceId,
+    listing_type: 'ummah',
+    listing_address: communityService?.listing_address,
+    review_status: communityService?.review_status,
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -120,7 +127,7 @@ export default function AdminCommunityServiceEditPage({
       ]);
 
       toast.success('Community service updated');
-      router.push(`/community-services/${communityServiceId}`);
+      router.push(listingLink);
     } catch {
       toast.error('Failed to save community service');
     } finally {
@@ -140,10 +147,11 @@ export default function AdminCommunityServiceEditPage({
     instagram,
     queryClient,
     router,
+    listingLink,
   ]);
 
   const handleBack = () => {
-    router.push(`/community-services/${communityServiceId}`);
+    router.push(listingLink);
   };
 
   const handleReview = useCallback(

@@ -2,6 +2,11 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+// #1278: link targets come from useListingPaths; here they stay in the ID form the hook falls back to.
+vi.mock('@/hooks/useListingPaths', () => ({
+  useListingPaths: () => (id: string) => `/p/${id}`,
+}));
+
 import { HomeNearMeList } from '@/features/search/components/HomeNearMeList';
 import type { NearMeFoodResult } from '@/services/providers';
 

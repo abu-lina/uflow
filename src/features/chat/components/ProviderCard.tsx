@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { ProviderCardData } from '@/features/chat/types';
+import { listingPath } from '@/lib/listing-address';
 
 interface ProviderCardProps {
   provider: ProviderCardData;
@@ -17,7 +18,7 @@ export function ProviderCard({ provider }: ProviderCardProps) {
   return (
     <Link
       className="mb-2 block rounded-xl border border-gray-200 bg-white p-3 transition-all hover:border-primary/40 hover:shadow-sm"
-      href={`/p/${provider.provider_id}`}
+      href={listingPath(provider.listing_type, provider.provider_id)}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">

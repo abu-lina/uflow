@@ -36,8 +36,26 @@ export function listingPrefix(listingType: string | null | undefined): string {
   return listingType === 'ummah' ? '/community-services/' : '/p/';
 }
 
-export function listingPath(listingType: string | null | undefined, address: string): string {
-  return `${listingPrefix(listingType)}${address}`;
+/** `key` is an address or, when there is none, the listing ID (route-guard serves and redirects both). */
+export function listingPath(listingType: string | null | undefined, key: string): string {
+  return `${listingPrefix(listingType)}${key}`;
+}
+
+export interface ListingLinkRow {
+  provider_id: string;
+  listing_type?: string | null;
+  listing_address?: string | null;
+  review_status?: string | null;
+}
+
+/**
+ * The link for a listing: its address when approved, else its ID. An address outlives un-approval, but
+ * resolve_listing_address matches approved listings only, so an owner or admin previewing a pending listing
+ * needs the ID form.
+ */
+export function listingHref(row: ListingLinkRow): string {
+  const address = row.review_status === 'approved' ? row.listing_address : null;
+  return listingPath(row.listing_type, address || row.provider_id);
 }
 
 /** A page key (address or ID) -> the listing's ID. Approved listings only, like the middleware. */
