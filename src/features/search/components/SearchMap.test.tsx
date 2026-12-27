@@ -9,6 +9,7 @@ import { logApp } from '@/lib/logger';
 const mockPush = vi.fn();
 let capturedClickHandler: (() => void) | undefined;
 const markerClickHandlers: Array<() => void> = [];
+let markerElement: HTMLElement | undefined;
 const mapHandlers = new Map<string, () => void>();
 
 const mapRoot = path.resolve(__dirname, '../../../..');
@@ -61,9 +62,12 @@ vi.mock('leaflet', () => {
     remove: vi.fn(),
     setIcon: vi.fn().mockReturnThis(),
     getElement: vi.fn(() => {
-      const el = document.createElement('div');
-      el.tabIndex = 0; // Leaflet markers are focusable
-      return document.body.appendChild(el);
+      if (!markerElement) {
+        markerElement = document.createElement('div');
+        markerElement.tabIndex = 0; // Leaflet markers are focusable
+        document.body.appendChild(markerElement);
+      }
+      return markerElement;
     }),
     on: vi.fn((event: string, handler: () => void) => {
       if (event === 'click') {
@@ -112,6 +116,7 @@ describe('SearchMap', () => {
     capturedClickHandler = undefined;
     markerClickHandlers.length = 0;
     mapHandlers.clear();
+    markerElement = undefined;
   });
 
   it('renders map container after data loads', async () => {
@@ -284,6 +289,7 @@ describe('#1249 pin preview card', () => {
     vi.clearAllMocks();
     markerClickHandlers.length = 0;
     mapHandlers.clear();
+    markerElement = undefined;
     sessionStorage.clear();
   });
 
@@ -345,16 +351,76 @@ describe('#1249 pin preview card', () => {
     expect(document.activeElement).toBe(el);
   });
 
-  it('marks the selected pin and restores it when the card closes', async () => {
-    await renderMap();
-    const L = await import('leaflet');
-    const marker = vi.mocked(L.default.marker).mock.results[0]?.value as {
-      setIcon: ReturnType<typeof vi.fn>;
-    };
-    act(() => markerClickHandlers[0]?.());
-    expect(marker.setIcon).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'map.previewClose' }));
-    expect(marker.setIcon).toHaveBeenCalledTimes(2);
+  describe('selected pin: soft ring at the base', () => {
+    async function leaflet() {
+      const L = (await import('leaflet')).default;
+      return {
+        marker: vi.mocked(L.marker),
+        divIcon: vi.mocked(L.divIcon),
+        instance: vi.mocked(L.marker).mock.results[0]?.value as {
+          remove: ReturnType<typeof vi.fn>;
+          setIcon: ReturnType<typeof vi.fn>;
+        },
+      };
+    }
+
+    function ringCalls(
+      marker: ReturnType<typeof vi.mocked<typeof import('leaflet').default.marker>>,
+    ) {
+      return marker.mock.calls.filter(
+        ([, options]) => (options as { keyboard?: boolean } | undefined)?.keyboard === false,
+      );
+    }
+
+    it('keeps the selected pin at its normal size and colour', async () => {
+      await renderMap();
+      const { instance } = await leaflet();
+      act(() => markerClickHandlers[0]?.());
+      expect(instance.setIcon).not.toHaveBeenCalled();
+    });
+
+    it('draws one ring centred on the pin coordinate, behind the pins and out of the way of clicks', async () => {
+      await renderMap();
+      const { marker, divIcon } = await leaflet();
+      act(() => markerClickHandlers[0]?.());
+      const rings = ringCalls(marker);
+      expect(rings).toHaveLength(1);
+      // The marker sits on the pin's coordinate (its tip); the icon is anchored on its own centre,
+      // in pixels, so the ring stays under the tip at every zoom.
+      expect(rings[0]?.[0]).toEqual([52.5, 13.4]);
+      expect(rings[0]?.[1]).toMatchObject({ interactive: false, keyboard: false });
+      expect((rings[0]?.[1] as { zIndexOffset: number }).zIndexOffset).toBeLessThan(0);
+      const ringIcon = divIcon.mock.calls.find(([o]) => o?.className === 'uflow-pin-ring-icon');
+      expect(ringIcon?.[0]).toMatchObject({ iconSize: [40, 40], iconAnchor: [20, 20] });
+    });
+
+    it('moves the ring to the next pin on a switch and removes it when the card closes', async () => {
+      await renderMap();
+      const { marker, instance } = await leaflet();
+      act(() => markerClickHandlers[0]?.());
+      act(() => markerClickHandlers[1]?.());
+      const rings = ringCalls(marker);
+      expect(rings).toHaveLength(2);
+      expect(rings[1]?.[0]).toEqual([52.6, 13.5]);
+      const removedBefore = instance.remove.mock.calls.length;
+      act(() => mapHandlers.get('click')?.());
+      expect(instance.remove.mock.calls.length).toBe(removedBefore + 1);
+    });
+
+    it('exposes the selected pin as pressed, and only while its card is open', async () => {
+      await renderMap();
+      act(() => markerClickHandlers[0]?.());
+      expect(markerElement?.getAttribute('aria-pressed')).toBe('true');
+      act(() => mapHandlers.get('click')?.());
+      expect(markerElement?.getAttribute('aria-pressed')).not.toBe('true');
+    });
+
+    it('pulses once, and only when motion is allowed', () => {
+      const { container } = render(<SearchMap pins={[]} />);
+      const css = container.querySelector('style')?.textContent ?? '';
+      expect(css).toMatch(/prefers-reduced-motion: no-preference[^}]*\{[^}]*uflow-pin-ring-icon/);
+      expect(css).toMatch(/animation:[^;]*600ms[^;]*\b1\b/);
+    });
   });
 
   it('a pin list without the selected place closes the card', async () => {
