@@ -222,7 +222,8 @@ test.describe('issue 1278 — listing links use the readable address', () => {
   test('map pin: pin, then card, goes straight to /p/<address>', async ({ page }) => {
     test.setTimeout(180_000);
     await page.goto(`/food?location=${CITY}&view=map`);
-    const markers = page.locator('.leaflet-marker-icon');
+    // Pins only (role=button); the selection ring is also a marker.
+    const markers = page.locator('.leaflet-marker-icon[role="button"]');
     await expect(markers.first()).toBeAttached({ timeout: 150_000 });
     await page.waitForLoadState('networkidle');
     // Which pins exist and where the map opens depends on the data, so the first marker can be off-screen:

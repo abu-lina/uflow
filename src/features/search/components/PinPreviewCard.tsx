@@ -35,7 +35,8 @@ export const SEAL_ALT_KEY = {
 const CHIP_GAP_PX = 4;
 const PLUS_CHIP_PX = 30;
 
-const MIN_CUT_CHIP_PX = 44;
+// Icon, gap and padding take about 32px; four characters of text-xs need about 26px more.
+const MIN_CUT_CHIP_PX = 58;
 
 /**
  * How many chips fit one row, leaving room for "+N" when some are cut. When the next chip does not
@@ -104,7 +105,7 @@ function AmenityChips({ keys, t }: { keys: string[]; t: (key: string) => string 
           <span
             key={key}
             data-chip
-            className={`bg-background-selection inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs text-content-heading ${cut ? 'min-w-0' : 'shrink-0'}`}
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs text-content-heading ${cut ? 'min-w-0' : 'shrink-0'}`}
             style={cut ? { maxWidth: `${fit.cutWidth}px` } : undefined}
           >
             <Icon aria-hidden className="h-3 w-3 shrink-0 text-primary" />
@@ -115,7 +116,10 @@ function AmenityChips({ keys, t }: { keys: string[]; t: (key: string) => string 
         );
       })}
       {hidden > 0 ? (
-        <span className="bg-background-selection inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium text-content-heading">
+        <span
+          className="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium text-content-heading"
+          dir="ltr"
+        >
           +{hidden}
         </span>
       ) : null}
@@ -176,7 +180,7 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
         >
           {/* Thin frame: the button's 6px padding. Corners a step smaller than the card's. */}
           <span
-            className="relative w-24 shrink-0 self-stretch overflow-hidden rounded-xl bg-neutral-200"
+            className={`relative w-24 shrink-0 self-stretch overflow-hidden rounded-xl bg-neutral-200 ${src === PLACEHOLDER_IMAGE ? 'border border-border' : ''}`}
             data-testid="pin-card-photo"
           >
             <Image

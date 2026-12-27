@@ -112,6 +112,9 @@ async function shot(page: Page, path: string) {
   await page.screenshot({ path });
 }
 
+/** Pins only: Leaflet gives keyboard-reachable markers role=button, the selection ring has none. */
+const PIN = '.leaflet-marker-icon[role="button"]';
+
 async function openMap(page: Page, locale: string) {
   await page.addInitScript((lang) => localStorage.setItem('preferred-language', lang), locale);
   await page.addInitScript(() => localStorage.setItem('uf_halal_popup_view_count', '10'));
@@ -131,7 +134,7 @@ async function openMap(page: Page, locale: string) {
     'dir',
     RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr',
   );
-  const markers = page.locator('.leaflet-marker-icon');
+  const markers = page.locator(PIN);
   await expect(markers).toHaveCount(3, { timeout: 150_000 });
   return markers;
 }
@@ -177,7 +180,7 @@ test.describe('#1249 pin preview card', () => {
   }) => {
     test.setTimeout(240_000);
     await openMap(page, 'en');
-    await tapPin(page, page.locator('.leaflet-marker-icon').nth(1));
+    await tapPin(page, page.locator(PIN).nth(1));
 
     const card = page.getByTestId('pin-preview-card');
     await expect(card).toBeVisible();
@@ -312,11 +315,11 @@ test.describe('#1249 pin preview card', () => {
       expect(
         Math.abs(pinCentreY - bandCentre),
         'vertical centre of the visible band',
-      ).toBeLessThanOrEqual(16);
+      ).toBeLessThanOrEqual(8);
     };
     await check(pinNamed(page, 'Beispiel Grill'));
     await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-centred-first.png`);
-    await check(page.locator('.leaflet-marker-icon').nth(1));
+    await check(page.locator(PIN).nth(1));
     await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-centred-after-switch.png`);
     expect(
       await page.evaluate(() => JSON.parse(sessionStorage.getItem('uflow_map_view') ?? '{}').zoom),
@@ -427,6 +430,32 @@ test.describe('#1249 pin preview card', () => {
     }
   });
 
+  test('/search map view (phone only) also shows the card, with no seal and no chips', async ({
+    page,
+    pageIssues,
+  }) => {
+    test.setTimeout(240_000);
+    test.skip(WIDTH >= 768, '/search map mode is a phone layout');
+    await page.addInitScript(() => localStorage.setItem('uf_halal_popup_view_count', '10'));
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await page.route(/\/rest\/v1\/locations\?/, (route) => {
+      const headers = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
+      return route.fulfill({ status: 200, headers, body: JSON.stringify(FIXTURE_ROWS) });
+    });
+    await page.goto('/search?section=food&view=map');
+    await pinNamed(page, 'Beispiel Grill').click({ timeout: 150_000 });
+    const card = page.getByTestId('pin-preview-card');
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Beispiel Grill');
+    await expect(card.getByTestId('pin-card-seal')).toHaveCount(0);
+    await expect(card.getByTestId('pin-card-chips')).toHaveCount(0);
+    await page.waitForTimeout(900);
+    await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-search-page.png`);
+    expect(pageIssues.consoleErrors, 'console errors').toEqual([]);
+    await card.getByRole('button').first().click();
+    await page.waitForURL((url) => url.pathname.startsWith('/p/'), { timeout: 150_000 });
+  });
+
   test('the card opens the place page; another pin switches the card', async ({ page }) => {
     test.setTimeout(240_000);
     await openMap(page, 'en');
@@ -434,7 +463,7 @@ test.describe('#1249 pin preview card', () => {
     const card = page.getByTestId('pin-preview-card');
     await expect(card).toHaveAttribute('aria-label', 'Beispiel Grill');
 
-    await tapPin(page, page.locator('.leaflet-marker-icon').nth(1));
+    await tapPin(page, page.locator(PIN).nth(1));
     await expect(card).toContainText('Ein sehr langer Restaurantname');
 
     await card.getByRole('button').first().click();
