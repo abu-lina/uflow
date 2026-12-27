@@ -129,6 +129,7 @@ describe('backfillCoordinates (#756 AC4)', () => {
       [
         {
           location_id: 'l1',
+          is_primary: true,
           address_street: null,
           address_zip: null,
           address_city: 'Schwäbisch Gmünd',
@@ -157,5 +158,31 @@ describe('backfillCoordinates (#756 AC4)', () => {
     expect(summary).toMatchObject({ updated: 1, skipped: 0 });
     const update = writes.find((w) => w.action === 'update');
     expect(update && hasFilter(update, 'eq', 'location_id')).toBe(true);
+  });
+
+  it("never gives a branch location the provider's address (#1323)", async () => {
+    const locationPages = [
+      [
+        {
+          location_id: 'branch',
+          is_primary: false,
+          address_street: null,
+          address_zip: null,
+          address_city: 'Ulm',
+          address_country: null,
+          providers: { ...addr, address_city: 'Ulm' },
+        },
+      ],
+      [],
+    ];
+    const supabase = recordingSupabase((q) => {
+      if (q.action !== 'select') return {};
+      if (q.table === 'providers') return { data: [] };
+      return { data: locationPages.shift() ?? [] };
+    });
+    const geocode = vi.fn().mockResolvedValue(coords);
+    const summary = await backfillCoordinates({ supabase, geocode, apply: true });
+    expect(geocode).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ updated: 0, skipped: 1 });
   });
 });
