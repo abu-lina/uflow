@@ -184,16 +184,30 @@ describe('migration 176: search_food_menu_items dedup (#1243)', () => {
       }
     });
 
-    it('runs the count at most limit_count times', async () => {
+    it('runs the count once per returned row, never more than limit_count', async () => {
+      // pg_stat_xact_user_functions sums the whole transaction, so measure each call as a delta.
+      const resultListCalls = async () =>
+        Number(
+          (
+            await db.query<{ calls: number }>(
+              "SELECT coalesce(sum(calls), 0) AS calls FROM pg_stat_xact_user_functions WHERE funcname = 'search_providers_for_query'",
+            )
+          ).rows[0].calls,
+        );
+      const callsFor = async (q: string, limit: number) => {
+        const before = await resultListCalls();
+        const rows = await suggestionsFor(q, limit);
+        return { rows: rows.length, calls: (await resultListCalls()) - before };
+      };
+
       await db.exec('BEGIN');
       try {
         await db.exec("SET LOCAL track_functions = 'all'");
-        const rows = await suggestionsFor('Dö', 1);
-        const calls = await db.query<{ calls: number }>(
-          "SELECT coalesce(sum(calls), 0) AS calls FROM pg_stat_xact_user_functions WHERE funcname = 'search_providers_for_query'",
-        );
-        expect(rows).toHaveLength(1);
-        expect(Number(calls.rows[0].calls)).toBe(1);
+        // "Dö" matches 3 dishes here; limit 1 and 2 must not count the ones cut off.
+        expect(await callsFor('Döner', 10)).toEqual({ rows: 3, calls: 3 });
+        expect(await callsFor('Dö', 2)).toEqual({ rows: 2, calls: 2 });
+        expect(await callsFor('Dö', 1)).toEqual({ rows: 1, calls: 1 });
+        expect(await callsFor('Dö', 0)).toEqual({ rows: 0, calls: 0 });
       } finally {
         await db.exec('ROLLBACK');
       }
