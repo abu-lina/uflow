@@ -220,6 +220,54 @@ describe('migration 178: suggestion counts use the chosen city (#1255)', () => {
         }
       }
     });
+
+    // Guards carried over from 177, whose counting rule now lives in food_query_provider_count.
+    it('counts without running the full result-list search (#1322 speed)', async () => {
+      await db.exec('BEGIN');
+      try {
+        await db.exec("SET LOCAL track_functions = 'all'");
+        await call('search_food_menu_items', 'Adana', 'Stuttgart');
+        await call('search_food_concepts', 'Lahm', 'Stuttgart');
+        const { rows } = await db.query<{ calls: number }>(
+          "SELECT coalesce(sum(calls), 0) AS calls FROM pg_stat_xact_user_functions WHERE funcname = 'search_providers_for_query'",
+        );
+        expect(Number(rows[0].calls)).toBe(0);
+      } finally {
+        await db.exec('ROLLBACK');
+      }
+    });
+
+    it('stops counting at 500 in a city, where the result list stops', async () => {
+      await db.exec('BEGIN');
+      try {
+        await db.exec(`
+          INSERT INTO public.providers (provider_id, provider_name, address_city, review_status, listing_type)
+            SELECT ('00000000-0000-0000-0001-' || lpad(n::text, 12, '0'))::uuid, 'Imbiss ' || n, 'Stuttgart', 'approved', 'food'
+            FROM generate_series(1, 510) n;
+          INSERT INTO public.food_menu (provider_id, name_de)
+            SELECT ('00000000-0000-0000-0001-' || lpad(n::text, 12, '0'))::uuid, 'Pide'
+            FROM generate_series(1, 510) n;
+        `);
+        expect(countOf(await call('search_food_menu_items', 'Pide', 'Stuttgart'), 'Pide')).toBe(
+          500,
+        );
+        expect(await textResultCount('Pide', 'Stuttgart')).toBe(500);
+      } finally {
+        await db.exec('ROLLBACK');
+      }
+    });
+
+    it('mirrors the newest result list: a later search_providers_for_query must update the count too', () => {
+      const definers = readdirSync(migrationDir)
+        .filter((file) => file.endsWith('.sql'))
+        .filter((file) =>
+          readFileSync(join(migrationDir, file), 'utf8').includes(
+            'CREATE OR REPLACE FUNCTION public.search_providers_for_query(',
+          ),
+        )
+        .sort();
+      expect(definers.at(-1)).toBe('139_issue254_provider_categories.sql');
+    });
   });
 
   describe('AC3: without a city the counts are for everywhere, as today', () => {
