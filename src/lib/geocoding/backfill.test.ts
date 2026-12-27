@@ -201,6 +201,13 @@ describe('backfill provider-address fallback (#1323)', () => {
     expect(skip).toContain('another city');
   });
 
+  it('skips a primary location with no city, saying so', async () => {
+    const { geocode, summary, lines } = await run([thin({ address_city: null })]);
+    expect(geocode).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ updated: 0, skipped: 1 });
+    expect(lines.find((l) => l.startsWith('SKIP  l1'))).toContain('no city');
+  });
+
   it("never gives a branch location the provider's address", async () => {
     const { geocode, summary } = await run([thin({ is_primary: false })]);
     expect(geocode).not.toHaveBeenCalled();

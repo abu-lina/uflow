@@ -108,12 +108,18 @@ export function runRecordedSelect(q: RecordedQuery, rows: Row[]): Row[] {
   let select = '*';
   for (const [method, args] of q.filters) {
     const [col, a1, a2] = args as [string, unknown, unknown];
-    if (method === 'select') select = String(col);
-    else if (['order', 'limit', 'returns'].includes(method)) continue;
-    else if (method === 'eq') out = out.filter((r) => pathValue(r, col) === a1);
-    else if (method === 'not' && a1 === 'is') {
-      out = out.filter((r) => (pathValue(r, col) ?? null) !== a2);
-    } else throw new Error(`runRecordedSelect: unsupported filter ${method}`);
+    if (method === 'select') {
+      select = String(col);
+      continue;
+    }
+    if (['order', 'limit', 'returns'].includes(method)) continue;
+    const isEq = method === 'eq';
+    if (!isEq && !(method === 'not' && a1 === 'is')) {
+      throw new Error(`runRecordedSelect: unsupported filter ${method}`);
+    }
+    // A dotted path filters an !inner embed: no embedded row means no parent row.
+    if (col.includes('.')) out = out.filter((r) => pathValue(r, col.split('.')[0]) != null);
+    out = out.filter((r) => (isEq ? pathValue(r, col) === a1 : (pathValue(r, col) ?? null) !== a2));
   }
   return select === '*' ? out : out.map((r) => projectSelect(select, r));
 }

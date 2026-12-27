@@ -118,7 +118,7 @@ export async function backfillCoordinates(opts: BackfillOptions): Promise<Backfi
         summary.total += 1;
         summary.skipped += 1;
         log(
-          `SKIP  ${row.location_id} — provider address is in another city: ${labelOf(row)} (provider: ${labelOf(provider)})`,
+          `SKIP  ${row.location_id} — ${cityKey(row) ? 'provider address is in another city' : 'location has no city to match the provider'}: ${labelOf(row)} (provider: ${labelOf(provider)})`,
         );
         continue;
       }
