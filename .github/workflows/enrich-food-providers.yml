@@ -70,7 +70,7 @@ jobs:
 
       - run: npm ci
 
-      - name: Resolve sources (supports schedule + workflow_dispatch)
+      - name: Resolve sources
         id: resolve-sources
         env:
           INPUT_SOURCES: ${{ github.event.inputs.sources }}
