@@ -171,7 +171,7 @@ export function LoginPageContent() {
       <PageHeader
         rightIcon={
           <div className="flex items-center gap-2">
-            {/* Phones only: from md the desktop header has the language choice (#1314). */}
+            {/* Phones only: from md the desktop footer has the language choice (#1314). */}
             <LanguageSwitcher className="md:hidden" />
             <Logo className="h-12 w-12" height={48} width={48} />
           </div>
