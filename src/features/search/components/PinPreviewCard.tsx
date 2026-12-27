@@ -191,7 +191,11 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 overflow-hidden py-1 pe-2 ps-2">
             {category || openStatus.visible ? (
               <span className="flex items-center gap-1.5 text-xs">
-                {category ? <span className="truncate text-content-muted">{category}</span> : null}
+                {category ? (
+                  <span className="truncate text-content-muted" data-testid="pin-card-category">
+                    {category}
+                  </span>
+                ) : null}
                 {category && openStatus.visible ? (
                   // Dot centred on the line box by flex items-center; equal gap both sides, RTL-safe.
                   <span

@@ -405,6 +405,28 @@ test.describe('#1249 pin preview card', () => {
     expect(await pulse()).toBe('none');
   });
 
+  test('the cuisine and address grey is readable: at least 4.5:1 on the white card', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await openMap(page, 'en');
+    await tapPin(page, pinNamed(page, 'Beispiel Grill'));
+    const card = page.getByTestId('pin-preview-card');
+    await expect(card).toBeVisible();
+    for (const id of ['pin-card-category', 'pin-card-address']) {
+      const ratio = await card.getByTestId(id).evaluate((el) => {
+        const [r, g, b] = (getComputedStyle(el).color.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+        const lin = (c: number) => {
+          const v = c / 255;
+          return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        };
+        const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+        return 1.05 / (lum + 0.05); // text on white
+      });
+      expect(ratio, `${id} contrast`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   test('the card opens the place page; another pin switches the card', async ({ page }) => {
     test.setTimeout(240_000);
     await openMap(page, 'en');
