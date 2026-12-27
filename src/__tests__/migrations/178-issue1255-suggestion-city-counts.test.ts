@@ -317,14 +317,16 @@ describe('migration 178: suggestion counts use the chosen city (#1255)', () => {
         [created],
       );
       expect(rows).toEqual(
-        [...new Set(created)].sort().map((name) => ({
-          name,
-          definer: false,
-          config: ['search_path=public'],
-          anon: true,
-          auth: true,
-          pub: false,
-        })),
+        Array.from(new Set(created))
+          .sort()
+          .map((name) => ({
+            name,
+            definer: false,
+            config: ['search_path=public'],
+            anon: true,
+            auth: true,
+            pub: false,
+          })),
       );
     });
   });
