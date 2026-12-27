@@ -77,21 +77,30 @@ const readMigration = (suffix: string) => {
 };
 
 const sql134 = readMigration('_plan_266_desktop_search_partial.sql');
+const sql135 = readMigration('_plan_267_admin_all_status_scope.sql');
 const sql139 = readMigration('_issue254_provider_categories.sql');
 const sql176 = readMigration('_issue1243_search_food_menu_items_dedup.sql');
 
-// Only the result-list function from 139; the rest of 139 needs tables this test does not model.
-const resultListFunctionStart = sql139.indexOf(
+// One function out of an older migration whose other parts need tables this test does not model.
+const between = (sql: string, start: string, end: string, label: string) => {
+  const from = sql.indexOf(start);
+  const to = sql.indexOf(end, from);
+  if (from < 0 || to < 0) throw new Error(`${label} not found`);
+  return sql.slice(from, to);
+};
+// The result list's function (139) and the /food header dropdown's function as deployed (135).
+const sql139ResultList = between(
+  sql139,
   'CREATE OR REPLACE FUNCTION public.search_providers_for_query(',
-);
-const resultListFunctionEnd = sql139.indexOf(
   'GRANT EXECUTE ON FUNCTION public.search_providers_for_query',
-  resultListFunctionStart,
+  'search_providers_for_query in 139',
 );
-if (resultListFunctionStart < 0 || resultListFunctionEnd < 0) {
-  throw new Error('search_providers_for_query not found in migration 139');
-}
-const sql139ResultList = sql139.slice(resultListFunctionStart, resultListFunctionEnd);
+const sql135Dropdown = between(
+  sql135,
+  'DROP FUNCTION IF EXISTS public.search_scoped_suggestions(',
+  'GRANT EXECUTE ON FUNCTION public.search_providers_for_query',
+  'search_scoped_suggestions in 135',
+);
 
 type Suggestion = { name_de: string; name_en: string | null; provider_count: number };
 
@@ -103,6 +112,17 @@ const suggestionsFor = async (q: string, limit = 10): Promise<Suggestion[]> =>
   ).rows.map((r) => ({ ...r, provider_count: Number(r.provider_count) }));
 
 const names = async (q: string) => (await suggestionsFor(q)).map((s) => s.name_de);
+
+// The /food header dropdown's MENU rows (SearchBar -> search_scoped_suggestions), nationwide.
+const dropdownMenuRows = async (q: string) =>
+  (
+    await db.query<{ label: string; type: string }>(
+      "SELECT * FROM public.search_scoped_suggestions($1, 'food', NULL, 10)",
+      [q],
+    )
+  ).rows
+    .filter((r) => r.type === 'menuItem')
+    .map((r) => r.label);
 
 // What the result list shows after picking a suggestion, nationwide (the suggestion has no city yet: #1255).
 const resultListCount = async (q: string) =>
@@ -121,6 +141,7 @@ describe('migration 176: search_food_menu_items dedup (#1243)', () => {
     await db.exec(SCHEMA);
     await db.exec(sql134);
     await db.exec(sql139ResultList);
+    await db.exec(sql135Dropdown);
     await db.exec(FIXTURE);
     await db.exec(sql176);
   }, 60_000);
@@ -148,6 +169,61 @@ describe('migration 176: search_food_menu_items dedup (#1243)', () => {
       ['Burger', ['1:1 Burger']],
     ])('keeps names that start with digits but are not menu numbers (%s)', async (q, expected) => {
       expect(await names(q)).toEqual(expected);
+    });
+  });
+
+  describe('/food header dropdown (search_scoped_suggestions): one MENU row per dish', () => {
+    it('"Döner" shows one "Döner" MENU row, no "140. " / "12a) " / "7 - " variants', async () => {
+      expect(await dropdownMenuRows('Döner')).toEqual(['Döner', 'Döner Teller', 'Dürüm Döner']);
+    });
+
+    it('"Dö" shows the same dishes', async () => {
+      expect(await dropdownMenuRows('Dö')).toEqual(['Döner', 'Döner Teller', 'Dürüm Döner']);
+    });
+
+    it('keeps names that start with digits but are not menu numbers', async () => {
+      expect(await dropdownMenuRows('Pizza')).toEqual(['4 Käse Pizza', '4-Käse-Pizza']);
+    });
+
+    it('keeps its signature and return type', async () => {
+      const { rows } = await db.query<{ args: string; result: string }>(
+        "SELECT pg_get_function_arguments(oid) AS args, pg_get_function_result(oid) AS result FROM pg_proc WHERE proname = 'search_scoped_suggestions'",
+      );
+      expect(rows).toEqual([
+        {
+          args: "search_query text DEFAULT ''::text, section_filter text DEFAULT NULL::text, city_filter text DEFAULT NULL::text, result_limit integer DEFAULT 10, review_status_scope text DEFAULT 'approved'::text",
+          result: 'TABLE(label text, type text)',
+        },
+      ]);
+    });
+  });
+
+  describe('food_dish_name: the one place the menu-number rule lives', () => {
+    it('is IMMUTABLE STRICT with search_path pg_catalog; anon and authenticated may execute, PUBLIC not', async () => {
+      const { rows } = await db.query<{
+        volatile: string;
+        strict: boolean;
+        config: string[];
+        anon: boolean;
+        auth: boolean;
+        pub: boolean;
+      }>(
+        `SELECT provolatile AS volatile, proisstrict AS strict, proconfig AS config,
+                has_function_privilege('anon', oid, 'EXECUTE') AS anon,
+                has_function_privilege('authenticated', oid, 'EXECUTE') AS auth,
+                has_function_privilege('public', oid, 'EXECUTE') AS pub
+           FROM pg_proc WHERE proname = 'food_dish_name'`,
+      );
+      expect(rows).toEqual([
+        {
+          volatile: 'i',
+          strict: true,
+          config: ['search_path=pg_catalog'],
+          anon: true,
+          auth: true,
+          pub: false,
+        },
+      ]);
     });
   });
 
@@ -262,5 +338,6 @@ describe('migration 176: search_food_menu_items dedup (#1243)', () => {
   it('a very long query returns rows instead of an error', async () => {
     const result = await suggestionsFor('Döner '.repeat(20000));
     expect(result.map((s) => s.name_de)).toContain('Döner');
+    expect(await dropdownMenuRows('Döner '.repeat(20000))).toContain('Döner');
   });
 });
