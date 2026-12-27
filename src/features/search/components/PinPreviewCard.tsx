@@ -192,7 +192,7 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
             {category || openStatus.visible ? (
               <span className="flex items-center gap-1.5 text-xs">
                 {category ? (
-                  <span className="truncate text-content-muted" data-testid="pin-card-category">
+                  <span className="truncate text-neutral-500" data-testid="pin-card-category">
                     {category}
                   </span>
                 ) : null}
@@ -226,7 +226,7 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
                 </span>
                 {address ? (
                   <span
-                    className="truncate text-xs text-content-muted"
+                    className="truncate text-xs text-neutral-500"
                     data-testid="pin-card-address"
                     dir="auto"
                   >
