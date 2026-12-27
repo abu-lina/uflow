@@ -9,6 +9,7 @@ import { getSupabaseClient } from './client';
 import type { OpeningHours } from '@/types/openingHours';
 import { parseTier, type HalalTier } from '@/features/search/discoveryQuery';
 import { CHECK_EMBED, TIER_EMBED, TIER_OR_RULES } from './tierFilter';
+import { filterItemsForSection } from '@/features/search/constants/filterItems';
 
 /** Raw row shape returned by the locations+providers join query for map pins. */
 export interface RawLocationRow {
@@ -94,10 +95,14 @@ export async function getMapLocations(
   const minTier = section === 'food' ? parseTier(tier ?? null) : undefined;
   // #1249: food pins always carry the halal check fields for the preview card; a
   // tier filter swaps in the inner join, which also drops places below the tier.
+  // Only the amenity columns this section shows (same rule as the Values & Amenities filter).
+  const amenityColumns = filterItemsForSection(section)
+    .map(({ key }) => `${SEARCH_FILTER_KEY_TO_PROVIDER_COLUMN[key as SearchFilterKey]}, `)
+    .join('');
   const checkEmbed = minTier ? `, ${TIER_EMBED}` : section === 'food' ? `, ${CHECK_EMBED}` : '';
 
   // Typed as string: the select-type parser cannot read an interpolated embed.
-  const select: string = `provider_id, location_latitude, location_longitude, address_street, address_city, providers!inner(provider_name, listing_type, listing_address, review_status, opening_hours, provider_images, address_street, address_city, category_id, muslim_owned, makes_donations, economic_solidarity, has_parking, has_prayer_space, categories!providers_category_id_fkey(name_de, name_en, category_images)${checkEmbed})`;
+  const select: string = `provider_id, location_latitude, location_longitude, address_street, address_city, providers!inner(provider_name, listing_type, listing_address, review_status, opening_hours, provider_images, address_street, address_city, category_id, ${amenityColumns}categories!providers_category_id_fkey(name_de, name_en, category_images)${checkEmbed})`;
 
   let query = supabase
     .from('locations')
