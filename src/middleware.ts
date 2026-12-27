@@ -10,10 +10,11 @@ const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
 // Rate limiting configuration
 const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
 const RATE_LIMIT_MAX_REQUESTS = 100; // 100 requests per minute per IP
-// #1283: a measured normal session (map, search, three listings, sign in, dashboard, an edit page) sends
-// 6 /api requests, so 60 is 10x headroom, and 2x the strictest per-route per-minute limiter (30) so those
-// routes' own rules still decide. Separate bucket from the page limit.
-const API_RATE_LIMIT_MAX_REQUESTS = 60;
+// #1283: shared /api backstop, separate bucket from the page limit. A measured normal session (map, search,
+// three listings, sign in, dashboard, an edit page) sends 6 /api requests; 600 lets ~100 such visitors share
+// one key per minute, and stays far above the strictest per-route limiter (30/min) so those rules decide.
+// shortcut: key is the Cloudflare edge IP until #1290 (nginx real_ip); lower to a per-visitor value after #1290
+const API_RATE_LIMIT_MAX_REQUESTS = 600;
 
 // Called by deploy health checks and uptime monitors, often from one IP.
 const API_RATE_LIMIT_EXEMPT = new Set(['/api/health']);

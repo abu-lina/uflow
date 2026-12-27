@@ -21,10 +21,10 @@ import { routeListing, shouldServeFoodNotFound } from '@/lib/route-guard';
  * The limiter store is module-level and shared across tests, so every test uses its own synthetic IP.
  */
 
-// The middleware /api limit. A measured normal session (map, search, three listings, sign in, dashboard,
-// an edit page) sends 6 /api requests (e2e/issue1283-api-call-budget.spec.ts), so 60 is 10x headroom and
-// 2x the strictest per-minute per-route limiter (30/min: foursquare search, provider certificate).
-const API_LIMIT = 60;
+// The middleware /api limit: a shared backstop while the key is the Cloudflare edge IP (#1290). A measured
+// normal session sends 6 /api requests (e2e/issue1283-api-call-budget.spec.ts), so 600 is ~100 such
+// visitors per key per minute, far above the strictest per-route limiter (30/min).
+const API_LIMIT = 600;
 const PAGE_LIMIT = 100;
 
 async function drive(pathname: string, ip: string, method = 'GET') {
@@ -60,7 +60,7 @@ describe('#1283 — middleware runs for /api', () => {
 });
 
 describe('#1283 — when I send more than the API limit from one IP within a minute, I get 429 with Retry-After', () => {
-  it('request 61 to an /api route answers 429 with a Retry-After of at most 60 seconds', async () => {
+  it('request 601 to an /api route answers 429 with a Retry-After of at most 60 seconds', async () => {
     const ip = '203.0.113.1';
     const statuses = await statusesFor('/api/admin/listing-address', ip, API_LIMIT);
     expect(statuses.filter((s) => s === 429)).toEqual([]);

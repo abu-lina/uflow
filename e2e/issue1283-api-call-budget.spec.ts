@@ -16,8 +16,9 @@ import { expect, test, resolveSupabaseEnv } from './fixtures';
  * refuses any non-local Supabase URL.
  */
 
-// Keep in step with API_RATE_LIMIT_MAX_REQUESTS in src/middleware.ts.
-const API_RATE_LIMIT_MAX_REQUESTS = 60;
+// The /api cap is a 600/min shared backstop until #1290 makes the key per visitor. This guards the session
+// itself: 3x headroom under a per-visitor limit of 60, the value to lower to after #1290.
+const PER_VISITOR_LIMIT = 60;
 
 const RUN = randomUUID().slice(0, 8);
 const ADMIN_EMAIL = `e2e-admin-1283-${RUN}@uflow.test`;
@@ -67,7 +68,7 @@ test.describe('issue 1283 — /api call budget of a normal session', () => {
     if (userId) await admin.auth.admin.deleteUser(userId);
   });
 
-  test('when I browse normally, I never get a 429 and stay under a third of the /api limit', async ({
+  test('when I browse normally, I never get a 429 and stay under a third of a per-visitor /api limit', async ({
     page,
     baseURL,
   }) => {
@@ -122,6 +123,6 @@ test.describe('issue 1283 — /api call budget of a normal session', () => {
 
     console.log(`[1283] /api calls in session: ${apiCalls.length}\n${apiCalls.join('\n')}`);
     expect(tooMany, 'no 429 in a normal session').toEqual([]);
-    expect(apiCalls.length * 3).toBeLessThanOrEqual(API_RATE_LIMIT_MAX_REQUESTS);
+    expect(apiCalls.length * 3).toBeLessThanOrEqual(PER_VISITOR_LIMIT);
   });
 });
