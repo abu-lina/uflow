@@ -560,4 +560,11 @@ describe('#1249 pin preview card', () => {
     HTMLElement.prototype.getBoundingClientRect = original;
     vi.restoreAllMocks();
   });
+
+  it('draws the ring from the brand colour token, not a hard-coded colour', () => {
+    const { container } = render(<SearchMap pins={[]} />);
+    const css = container.querySelector('style')?.textContent ?? '';
+    expect(css).toContain('var(--color-primary)');
+    expect(css).not.toMatch(/rgba\(88/);
+  });
 });

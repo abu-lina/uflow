@@ -268,4 +268,39 @@ describe('#1249 PinPreviewCard', () => {
     expect(wrapper).toMatch(/sm:pl-16/);
     expect(wrapper).not.toMatch(/sm:ps-16/);
   });
+
+  describe('review polish (no visual change)', () => {
+    it('keeps "+N" reading left to right inside a right-to-left row', () => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(60);
+      setup({ amenities: ['muslim', 'spenden', 'solidaritaet', 'parken', 'gebet'] });
+      expect(screen.getByText('+3')).toHaveAttribute('dir', 'ltr');
+      vi.restoreAllMocks();
+    });
+
+    it('moves a chip into +N when it could show fewer than about four characters', () => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(190);
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+      setup({ amenities: ['muslim', 'spenden', 'solidaritaet', 'parken', 'gebet'] });
+      // 190 - 100 - 4 - 34 = 52 left: a stub, so no cut chip and four chips go into +N.
+      expect(screen.queryByText('suchen.filter.items.spenden.title')).not.toBeInTheDocument();
+      expect(screen.getByText('+4')).toBeInTheDocument();
+      vi.restoreAllMocks();
+    });
+
+    it('keeps the thin frame visible round the placeholder photo, not round a real photo', () => {
+      setup({ provider_images: null });
+      expect(screen.getByTestId('pin-card-photo').className).toContain('border-border');
+      cleanup();
+      setup();
+      expect(screen.getByTestId('pin-card-photo').className).not.toContain('border-border');
+    });
+
+    it('has no dead background class on the chips', () => {
+      setup({ amenities: ['gebet'] });
+      expect(screen.getByTestId('pin-card-chips').innerHTML).not.toContain(
+        'bg-background-selection',
+      );
+    });
+  });
 });
