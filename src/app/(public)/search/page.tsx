@@ -31,6 +31,7 @@ import type { Section } from '@/providers/search-provider';
 import { buildResultsUrl, buildSearchResultsUrl } from '@/features/search/discoveryQuery';
 import { slugify } from '@/lib/slugify';
 import { toFoodRecentSearches } from '@/features/search/recentSearches';
+import { mergeDishSuggestions } from '@/features/search/dishSuggestions';
 import { SECTION_META } from '@/config/sectionFilters';
 import { getFeatureFlag } from '@/config/feature-flags';
 import { toast } from 'sonner';
@@ -827,27 +828,7 @@ function SearchPageContent() {
                 hasCategoryResults={categoryResults.length > 0}
                 isError={isErrorWas || isErrorMenuItems}
                 isLoading={isLoadingWas || isLoadingMenuItems}
-                items={(() => {
-                  const menuAsConcepts: FoodConcept[] = menuItemResults.map((m) => ({
-                    offer_id: `mi:${m.name_de}`,
-                    name_de: m.name_de,
-                    name_en: m.name_en,
-                    provider_count: m.provider_count,
-                  }));
-                  const seen = new Map<string, FoodConcept>();
-                  for (const item of [...wasResults, ...menuAsConcepts]) {
-                    const key = (item.name_de || '').toLowerCase();
-                    const existing = seen.get(key);
-                    if (!existing || item.provider_count > existing.provider_count) {
-                      seen.set(key, item);
-                    }
-                  }
-                  return Array.from(seen.values()).sort(
-                    (a, b) =>
-                      b.provider_count - a.provider_count ||
-                      (a.name_de || '').localeCompare(b.name_de || ''),
-                  );
-                })()}
+                items={mergeDishSuggestions(wasResults, menuItemResults)}
                 query={wasQuery}
                 t={t}
                 onSelect={(itemName) =>
