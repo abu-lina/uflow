@@ -125,7 +125,7 @@ describe('#1283 round 1 — flooding one /api route cannot lock everyone out of 
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort();
-    expect([...API_RATE_LIMIT_SEGMENTS].sort()).toEqual(folders);
+    expect(Array.from(API_RATE_LIMIT_SEGMENTS).sort()).toEqual(folders);
   });
 
   it('a spoofed x-forwarded-for does not move the /api bucket when x-real-ip is set', async () => {
