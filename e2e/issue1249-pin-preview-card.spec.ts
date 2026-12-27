@@ -79,6 +79,11 @@ const FIXTURE_ROWS = [
       provider_images: null,
       address_street: 'Eine sehr lange Beispielstraße mit Hausnummer 123 a',
       address_city: 'München',
+      muslim_owned: true,
+      makes_donations: true,
+      economic_solidarity: true,
+      has_parking: true,
+      has_prayer_space: true,
       category_id: null,
       categories: { name_de: 'Orientalisch', name_en: 'Oriental', category_images: null },
       food_providers: {
@@ -164,8 +169,6 @@ test.describe('#1249 pin preview card', () => {
     await expect(card).toBeVisible();
     await expect(card).not.toContainText(/null|undefined/);
     await expect(card).not.toContainText('Halal Check');
-    const box = await card.boundingBox();
-    expect(box?.height).toBe(128); // h-32: the card does not jump between pins
     await page.waitForTimeout(400); // slide-up finished
     await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-bare.png` });
   });
@@ -186,6 +189,33 @@ test.describe('#1249 pin preview card', () => {
     });
     expect(clipped, 'a text column clips its content').toBe(false);
     await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-full.png` });
+  });
+
+  test('the photo fills the card edge to edge and the card is sized to its content', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const locale = process.env.PIN_LOCALE ?? 'en';
+    await openMap(page, locale);
+    await tapPin(page, pinNamed(page, FULL_NAME));
+    const card = page.getByTestId('pin-preview-card');
+    await expect(card).toContainText('Halal Check');
+    await page.waitForTimeout(400);
+    const c = (await card.boundingBox()) as { x: number; y: number; width: number; height: number };
+    const p = (await page.getByTestId('pin-card-photo').boundingBox()) as typeof c;
+    const rtl = RTL_LOCALES.includes(locale);
+    // Flush: top, bottom and the start edge touch the card; no white frame (1px for the card ring).
+    expect(Math.abs(p.y - c.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(p.y + p.height - (c.y + c.height))).toBeLessThanOrEqual(1);
+    expect(
+      rtl ? Math.abs(p.x + p.width - (c.x + c.width)) : Math.abs(p.x - c.x),
+    ).toBeLessThanOrEqual(1);
+    if (WIDTH >= 768) expect(c.width).toBeLessThanOrEqual(440);
+    // Chips stay on one row, inside the card, with +N for what does not fit.
+    const chips = page.getByTestId('pin-card-chips');
+    await expect(chips).toContainText('+');
+    expect(await chips.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-${locale}-full.png` });
   });
 
   test('the card opens the place page; another pin switches the card', async ({ page }) => {
@@ -247,4 +277,32 @@ test.describe('#1249 pin preview card', () => {
     await page.waitForTimeout(400); // slide-up finished
     await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-ar.png` });
   });
+});
+
+// Review screenshots from the three places seeded in the LOCAL database for the PO check
+// (listing_address 'seed1249-*'). Skipped unless PIN_SEEDED=1; it reads real rows, no interception.
+test.describe('#1249 seeded places (local database)', () => {
+  test.skip(process.env.PIN_SEEDED !== '1', 'needs the local seed for #1249');
+  const names = [
+    ['full', 'Beirut Garden Grill'],
+    ['long', 'Familienrestaurant Al-Madina mit Spezialitäten aus dem ganzen Nahen Osten'],
+    ['store', 'Bismillah Bio Markt'],
+  ] as const;
+
+  for (const [label, name] of names) {
+    test(`card for ${label}`, async ({ page }) => {
+      test.setTimeout(240_000);
+      const locale = process.env.PIN_LOCALE ?? 'en';
+      await page.addInitScript((lang) => localStorage.setItem('preferred-language', lang), locale);
+      await page.addInitScript(() => localStorage.setItem('uf_halal_popup_view_count', '10'));
+      await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+      await page.goto(label === 'store' ? '/store?view=map' : '/food?view=map');
+      await page.locator(`.leaflet-marker-icon[title="${name}"]`).click({ timeout: 150_000 });
+      await expect(page.getByTestId('pin-preview-card')).toBeVisible();
+      await page.waitForTimeout(500);
+      await page.screenshot({
+        path: `${EVIDENCE}/1249-seed-${WIDTH}x${HEIGHT}-${locale}-${label}.png`,
+      });
+    });
+  }
 });

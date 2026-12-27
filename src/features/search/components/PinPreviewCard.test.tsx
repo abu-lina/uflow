@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import { PinPreviewCard } from './PinPreviewCard';
 import type { MapPin } from './SearchMap';
 
@@ -56,7 +56,10 @@ describe('#1249 PinPreviewCard', () => {
     expect(screen.getByText('Lebanese')).toBeInTheDocument();
     expect(screen.getByText('providerDetail.openStatus.open')).toBeInTheDocument();
     expect(screen.getByText('Hauptstr. 1, Berlin')).toBeInTheDocument();
-    expect(screen.getByText(/map\.halalCheck/)).toHaveTextContent('map.tierSilver');
+    const seal = screen.getByRole('img', { name: 'map.halalCheck:map.tierSilver' });
+    expect(decodeURIComponent(seal.getAttribute('src') ?? '')).toContain(
+      '/images/seals/seal-silver',
+    );
   });
 
   it('shows the closed state when the place is closed', () => {
@@ -67,7 +70,7 @@ describe('#1249 PinPreviewCard', () => {
 
   it('leaves out the Halal Check level for places outside food', () => {
     setup({ listing_type: 'ummah' });
-    expect(screen.queryByText(/map\.halalCheck/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /map\.halalCheck/ })).not.toBeInTheDocument();
   });
 
   it('stays complete with no photo, no hours, no address and no level: placeholder, no blank or "null" lines', () => {
@@ -96,7 +99,7 @@ describe('#1249 PinPreviewCard', () => {
     );
     expect(container.textContent).not.toMatch(/null|undefined/);
     expect(screen.queryByText(/openStatus/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/map\.halalCheck/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /map\.halalCheck/ })).not.toBeInTheDocument();
   });
 
   it('shows only the city when the street is missing', () => {
@@ -165,10 +168,40 @@ describe('#1249 PinPreviewCard', () => {
     });
   });
 
-  it('shows the Halal Check level as a badge with a tier-specific style', () => {
-    setup({ halal_tier: 'gold' });
-    const badge = screen.getByTestId('pin-card-tier');
-    expect(badge).toHaveTextContent('map.tierGold');
-    expect(badge.className).toMatch(/yellow|amber/);
+  it.each(['bronze', 'silver', 'gold'] as const)(
+    'shows the real %s seal as a medallion, with no text badge',
+    (tier) => {
+      setup({ halal_tier: tier });
+      const seal = within(screen.getByTestId('pin-card-seal')).getByRole('img', {
+        name: `map.halalCheck:map.tier${tier[0].toUpperCase()}${tier.slice(1)}`,
+      });
+      expect(decodeURIComponent(seal.getAttribute('src') ?? '')).toContain(
+        `/images/seals/seal-${tier}`,
+      );
+      expect(screen.queryByTestId('pin-card-tier')).not.toBeInTheDocument();
+    },
+  );
+
+  it('has no seal column when there is no level', () => {
+    setup({ halal_tier: null });
+    expect(screen.queryByTestId('pin-card-seal')).not.toBeInTheDocument();
+  });
+
+  it('separates cuisine and open state with a dot, only when both show', () => {
+    setup();
+    expect(screen.getByTestId('pin-card-dot')).toBeInTheDocument();
+    cleanup();
+    setup({ category: undefined });
+    expect(screen.queryByTestId('pin-card-dot')).not.toBeInTheDocument();
+  });
+
+  it('fills the row: a chip that only half fits is shown cut, before +N', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    setup({ amenities: ['muslim', 'spenden', 'solidaritaet', 'parken', 'gebet'] });
+    const cut = screen.getByText('suchen.filter.items.spenden.title').closest('[data-chip]');
+    expect((cut as HTMLElement).style.maxWidth).toBe('56px');
+    expect(screen.getByText('+3')).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 });
