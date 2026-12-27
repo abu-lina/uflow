@@ -19,6 +19,46 @@ const API_RATE_LIMIT_MAX_REQUESTS = 600;
 // Called by deploy health checks and uptime monitors, often from one IP.
 const API_RATE_LIMIT_EXEMPT = new Set(['/api/health']);
 
+// The /api bucket is per IP AND per first path segment, so flooding /api/cities cannot 429 /api/auth for
+// everyone behind the same key. Only real top-level folders of src/app/api get their own bucket; anything
+// else shares 'other', so made-up paths cannot open unlimited buckets. A test keeps this list in step.
+export const API_RATE_LIMIT_SEGMENTS = new Set([
+  'admin',
+  'auth',
+  'badges',
+  'chat',
+  'check-email-exists',
+  'cities',
+  'city-interest',
+  'confirm-email',
+  'generate-confirmation-token',
+  'health',
+  'instagram',
+  'manifest',
+  'outreach',
+  'places',
+  'providers',
+  'push',
+  'send-auth-email',
+  'user',
+  'waitlist',
+]);
+
+function apiBucket(pathname: string): string {
+  const segment = (pathname.split('/')[2] ?? '').toLowerCase();
+  return API_RATE_LIMIT_SEGMENTS.has(segment) ? segment : 'other';
+}
+
+function tooManyRequests(resetTime: number, headers: Record<string, string> = {}): NextResponse {
+  return NextResponse.json(
+    { error: 'Too many requests. Please try again later.' },
+    {
+      status: 429,
+      headers: { ...headers, 'Retry-After': String(Math.ceil((resetTime - Date.now()) / 1000)) },
+    },
+  );
+}
+
 export function getRateLimitKey(req: NextRequest): string {
   return getTrustedClientIp(req.headers);
 }
@@ -122,24 +162,16 @@ function checkRateLimit(
 function apiRateLimit(req: NextRequest, pathname: string): NextResponse {
   if (API_RATE_LIMIT_EXEMPT.has(pathname)) return NextResponse.next();
 
-  const rateLimit = checkRateLimit(`api:${getRateLimitKey(req)}`, API_RATE_LIMIT_MAX_REQUESTS);
+  const rateLimit = checkRateLimit(
+    `api:${getRateLimitKey(req)}:${apiBucket(pathname)}`,
+    API_RATE_LIMIT_MAX_REQUESTS,
+  );
   const headers = {
     'X-RateLimit-Limit': String(API_RATE_LIMIT_MAX_REQUESTS),
     'X-RateLimit-Remaining': String(rateLimit.remaining),
     'X-RateLimit-Reset': String(rateLimit.resetTime),
   };
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests. Please try again later.' },
-      {
-        status: 429,
-        headers: {
-          ...headers,
-          'Retry-After': String(Math.ceil((rateLimit.resetTime - Date.now()) / 1000)),
-        },
-      },
-    );
-  }
+  if (!rateLimit.allowed) return tooManyRequests(rateLimit.resetTime, headers);
   return NextResponse.next({ headers });
 }
 
@@ -171,17 +203,7 @@ export async function middleware(req: NextRequest) {
     const key = getRateLimitKey(req);
     const rateLimit = checkRateLimit(key, RATE_LIMIT_MAX_REQUESTS);
 
-    if (!rateLimit.allowed) {
-      return NextResponse.json(
-        { error: 'Too many requests. Please try again later.' },
-        {
-          status: 429,
-          headers: {
-            'Retry-After': String(Math.ceil((rateLimit.resetTime - Date.now()) / 1000)),
-          },
-        },
-      );
-    }
+    if (!rateLimit.allowed) return tooManyRequests(rateLimit.resetTime);
   }
 
   // Issue 533: unknown /food/<city>, /food/<city>/<category> and listing pages must answer with a real 404
