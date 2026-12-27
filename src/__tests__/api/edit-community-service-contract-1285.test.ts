@@ -64,7 +64,16 @@ describe('#1285 edit-community-service field contract', () => {
       communityServiceImages: urls,
     });
     expect(status).toBe(200);
-    expect(payload.provider_images).toEqual(urls);
+    // The shape the community-service read path checks first (services/communityServices.ts).
+    expect(payload.provider_images).toEqual({ urls });
+  });
+
+  it('a name that is empty after cleaning ("   ", "<b></b>") is rejected and nothing is written', async () => {
+    for (const serviceName of ['   ', '<b></b>']) {
+      const { status } = await patch({ communityServiceId: CS_ID, serviceName });
+      expect(status).toBe(400);
+    }
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it('when serviceName is absent, provider_name is left alone', async () => {

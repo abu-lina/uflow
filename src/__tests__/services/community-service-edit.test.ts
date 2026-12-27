@@ -153,7 +153,7 @@ describe('updateCommunityServiceFields', () => {
       string,
       unknown
     >;
-    expect(Array.isArray(updateArg.provider_images)).toBe(true);
+    expect(updateArg.provider_images).toEqual({ urls: ['https://example.com/img.jpg'] });
   });
 
   it('throws when community service not found', async () => {
