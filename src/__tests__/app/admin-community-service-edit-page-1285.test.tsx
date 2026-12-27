@@ -56,12 +56,12 @@ const ROW = {
   review_status: 'pending',
 };
 
-function mockApi() {
+function mockApi(row: Record<string, unknown>) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === 'PATCH') {
-      return new Response(JSON.stringify({ data: ROW }), { status: 200 });
+      return new Response(JSON.stringify({ data: row }), { status: 200 });
     }
-    return new Response(JSON.stringify({ data: ROW, canEditListingAddress: false }), {
+    return new Response(JSON.stringify({ data: row, canEditListingAddress: false }), {
       status: 200,
     });
   });
@@ -69,9 +69,9 @@ function mockApi() {
   return fetchMock;
 }
 
-async function renderPage(language: Lang = 'en') {
+async function renderPage(language: Lang = 'en', row: Record<string, unknown> = ROW) {
   lang.current = language;
-  const fetchMock = mockApi();
+  const fetchMock = mockApi(row);
   const params = Object.assign(Promise.resolve({ id: UUID }), { value: { id: UUID } });
   await act(async () => {
     render(<AdminCommunityServiceEditPage params={params} />);
@@ -80,13 +80,18 @@ async function renderPage(language: Lang = 'en') {
   return fetchMock;
 }
 
-async function saveAndReadParsedBody(fetchMock: ReturnType<typeof mockApi>) {
+async function saveAndReadBody(fetchMock: ReturnType<typeof mockApi>) {
   fireEvent.click(screen.getByRole('button', { name: /^(Save|Speichern)$/ }));
   await waitFor(() =>
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true),
   );
   const patch = fetchMock.mock.calls.find(([, i]) => i?.method === 'PATCH');
-  return communityServiceEditUpdateSchema.parse(JSON.parse(String(patch?.[1]?.body)));
+  return JSON.parse(String(patch?.[1]?.body)) as Record<string, unknown>;
+}
+
+// What the server will accept: the real schema, so a field name it strips or a value it rejects fails here.
+async function saveAndReadParsedBody(fetchMock: ReturnType<typeof mockApi>) {
+  return communityServiceEditUpdateSchema.parse(await saveAndReadBody(fetchMock));
 }
 
 describe('#1285 admin community-service edit page', () => {
@@ -109,10 +114,43 @@ describe('#1285 admin community-service edit page', () => {
     expect(parsed.serviceDescription).toBe('Neue Beschreibung');
   });
 
-  it('when the admin saves without touching name, the name stays as it was', async () => {
+  it('when the admin saves without touching name, the name is not sent, so it stays as it was', async () => {
     const fetchMock = await renderPage();
+    fireEvent.change(screen.getByLabelText(/Description/), { target: { value: 'Neu' } });
+    const body = await saveAndReadBody(fetchMock);
+    expect(body).not.toHaveProperty('serviceName');
+  });
+
+  it('when the admin changes only the phone, the stored multi-line description is not sent', async () => {
+    const description = 'Zeile eins\nZeile zwei <für Kinder>';
+    const fetchMock = await renderPage('en', { ...ROW, provider_description: description });
+    fireEvent.change(screen.getByPlaceholderText('Enter phone'), {
+      target: { value: '+49 30 1234567' },
+    });
+    const body = await saveAndReadBody(fetchMock);
+    expect(body).toEqual({ communityServiceId: UUID, contactPhone: '+49 30 1234567' });
+  });
+
+  it('when a stored website is invalid, a name-only save is still accepted by the server', async () => {
+    const fetchMock = await renderPage('en', { ...ROW, social_website: 'example.org' });
+    fireEvent.change(screen.getByLabelText(/Name/), { target: { value: 'Neuer Name' } });
     const parsed = await saveAndReadParsedBody(fetchMock);
-    expect(parsed.serviceName).toBe('Nachbarschaftshilfe Nord');
+    expect(parsed).toEqual({ communityServiceId: UUID, serviceName: 'Neuer Name' });
+  });
+
+  it('when the UI language is English, the address, phone and reject reason placeholders are English', async () => {
+    await renderPage('en');
+    for (const placeholder of ['Enter ZIP code', 'Enter city', 'Enter country', 'Enter phone']) {
+      expect(screen.getByPlaceholderText(placeholder)).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(screen.getByPlaceholderText('Reason for rejection (required)')).toBeInTheDocument();
+  });
+
+  it('when the UI language is Arabic, the reject reason placeholder is Arabic', async () => {
+    await renderPage('ar');
+    fireEvent.click(screen.getByRole('button', { name: 'رفض' }));
+    expect(screen.getByPlaceholderText('سبب الرفض (مطلوب)')).toBeInTheDocument();
   });
 
   // Literal expected labels, not read back from the catalogs: a catalog value left in English must fail.
