@@ -54,11 +54,12 @@ jobs:
           INPUT_LIMIT: ${{ github.event.inputs.limit }}
           INPUT_PROVIDER_ID: ${{ github.event.inputs.provider-id }}
         run: |
-          if [ -n "$INPUT_LIMIT" ] && ! printf '%s' "$INPUT_LIMIT" | grep -Eq '^[1-9][0-9]*$'; then
+          # Whole-value match: grep checks line by line, so '5<newline>--mode ...' would pass
+          if [ -n "$INPUT_LIMIT" ] && ! [[ $INPUT_LIMIT =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::limit must be a positive integer"
             exit 1
           fi
-          if [ -n "$INPUT_PROVIDER_ID" ] && ! printf '%s' "$INPUT_PROVIDER_ID" | grep -Eqi '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'; then
+          if [ -n "$INPUT_PROVIDER_ID" ] && ! [[ $INPUT_PROVIDER_ID =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
             echo "::error::provider-id must be a UUID"
             exit 1
           fi
