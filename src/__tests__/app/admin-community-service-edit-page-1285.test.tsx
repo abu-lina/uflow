@@ -85,8 +85,8 @@ async function saveAndReadParsedBody(fetchMock: ReturnType<typeof mockApi>) {
   await waitFor(() =>
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true),
   );
-  const [, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'PATCH')!;
-  return communityServiceEditUpdateSchema.parse(JSON.parse(init!.body as string));
+  const patch = fetchMock.mock.calls.find(([, i]) => i?.method === 'PATCH');
+  return communityServiceEditUpdateSchema.parse(JSON.parse(String(patch?.[1]?.body)));
 }
 
 describe('#1285 admin community-service edit page', () => {

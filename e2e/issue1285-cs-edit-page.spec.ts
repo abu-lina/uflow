@@ -107,7 +107,7 @@ test.describe('issue 1285: community-service edit page', () => {
         const { data } = await admin
           .from('providers')
           .select('provider_name, provider_description')
-          .eq('provider_id', serviceId!)
+          .eq('provider_id', String(serviceId))
           .single();
         return data;
       })
