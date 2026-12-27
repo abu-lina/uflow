@@ -5,7 +5,7 @@ import { expect, test } from './fixtures';
 // #1314: signed-out phone visitors choose the language on /login. Placement and RTL layout only
 // exist in a real browser, so this is an e2e spec. Nothing here writes to Supabase.
 const RTL_LOCALES = ['ar', 'ur', 'ps'];
-const NATIVE: Record<string, string> = {
+const NATIVE_NAME: Record<string, string> = {
   en: 'English',
   de: 'Deutsch',
   tr: 'Türkçe',
@@ -68,7 +68,15 @@ async function startIn(page: Page, locale: string, width = 390, height = 844): P
 
 async function pick(page: Page, locale: string): Promise<void> {
   await switcher(page).click();
-  await page.getByRole('menuitemradio', { name: new RegExp(`^${NATIVE[locale]}`) }).click();
+  await page.getByRole('menuitemradio', { name: new RegExp(`^${NATIVE_NAME[locale]}`) }).click();
+}
+
+// Starts in another language, marks the window, then picks `locale` from the switcher.
+async function startAndPick(page: Page, locale: string): Promise<void> {
+  await startIn(page, locale === 'en' ? 'de' : 'en');
+  await page.evaluate(() => Object.assign(window, { __noReload: true }));
+  await pick(page, locale);
+  await expectLoginIn(page, locale);
 }
 
 test.describe('sign-in language choice on phones (#1314)', () => {
@@ -85,50 +93,78 @@ test.describe('sign-in language choice on phones (#1314)', () => {
     ).toBe(true);
   });
 
-  for (const locale of Object.keys(NATIVE)) {
-    test(`picking ${locale} switches the page without a reload, survives a reload and /food, and sits on the end side clear of the header`, async ({
-      page,
-    }) => {
-      await startIn(page, locale === 'en' ? 'de' : 'en');
-      await page.evaluate(() => Object.assign(window, { __noReload: true }));
+  test('the choice works by keyboard: Tab reaches it, Enter opens, Escape closes', async ({
+    page,
+  }) => {
+    await startIn(page, 'en');
+    // Tab from the top of the page until the switcher has focus; it is in the first header row.
+    for (
+      let i = 0;
+      i < 10 && !(await switcher(page).evaluate((b) => b === document.activeElement));
+      i++
+    ) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(switcher(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
+    await expect(switcher(page)).toBeFocused();
+  });
 
-      await pick(page, locale);
-      await expectLoginIn(page, locale);
+  for (const locale of Object.keys(NATIVE_NAME)) {
+    test(`picking ${locale} switches the page immediately, without a reload`, async ({ page }) => {
+      await startAndPick(page, locale);
       expect(await page.evaluate(() => (window as { __noReload?: boolean }).__noReload)).toBe(true);
+    });
+
+    test(`after picking ${locale}, a reload and /food still show ${locale}`, async ({ page }) => {
+      await startAndPick(page, locale);
       expect(await page.evaluate(() => localStorage.getItem('preferred-language'))).toBe(locale);
-
-      // End side: right half in LTR, left half in RTL; not covering the title or the logo.
-      const layout = await switcher(page).evaluate((btn) => {
-        const header = btn.closest('header')!;
-        const r = btn.getBoundingClientRect();
-        const h1 = header.querySelector('h1')!;
-        const range = document.createRange();
-        range.selectNodeContents(h1);
-        const title = range.getBoundingClientRect();
-        const logo = header.querySelector('img')?.getBoundingClientRect();
-        const overlaps = (o?: DOMRect) =>
-          !!o && r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top;
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return {
-          center: r.left + r.width / 2,
-          half: window.innerWidth / 2,
-          overTitle: overlaps(title),
-          overLogo: overlaps(logo),
-          covered: !hit || !btn.contains(hit),
-        };
-      });
-      if (RTL_LOCALES.includes(locale)) expect(layout.center).toBeLessThan(layout.half);
-      else expect(layout.center).toBeGreaterThan(layout.half);
-      expect(layout).toMatchObject({ overTitle: false, overLogo: false, covered: false });
-
       await page.reload();
       await expectLoginIn(page, locale);
-
       await page.goto('/food');
       await expectLocale(page, locale);
       await expect(
         page.locator(`input[placeholder="${SEARCH_PLACEHOLDER[locale]}"]`).first(),
       ).toBeAttached();
+    });
+
+    test(`in ${locale} the choice sits on the end side without overlapping the page header`, async ({
+      page,
+    }) => {
+      await startAndPick(page, locale);
+      // 320px too: the narrowest phone, where a long ur or ps title has the least room.
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        // End side: right half in LTR, left half in RTL; not covering the title or the logo.
+        const layout = await switcher(page).evaluate((btn, rtl) => {
+          const header = btn.closest('header')!;
+          const r = btn.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(header.querySelector('h1')!);
+          const title = range.getBoundingClientRect();
+          const logo = header.querySelector('img')?.getBoundingClientRect();
+          const overlaps = (o?: DOMRect) =>
+            !!o && r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top;
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return {
+            endSide: rtl ? r.right < window.innerWidth / 2 : r.left > window.innerWidth / 2,
+            overTitle: overlaps(title),
+            overLogo: overlaps(logo),
+            covered: !hit || !btn.contains(hit),
+            inView: r.left >= 0 && r.right <= window.innerWidth,
+          };
+        }, RTL_LOCALES.includes(locale));
+        expect(layout, `${width}px`).toEqual({
+          endSide: true,
+          overTitle: false,
+          overLogo: false,
+          covered: false,
+          inView: true,
+        });
+      }
     });
   }
 
