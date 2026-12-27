@@ -56,12 +56,14 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
   return (
     <div
       className="pointer-events-none absolute inset-x-0 z-[1000] flex justify-center px-3 sm:ps-16 md:ps-3"
-      style={{ bottom: 'calc(64px + 1rem + max(12px, env(safe-area-inset-bottom)))' }}
+      // Same offset as the List/Map toggle, plus its height and a gap, so the card sits above it.
+      style={{ bottom: 'calc(64px + 4rem + max(12px, env(safe-area-inset-bottom)))' }}
     >
       <style>{SLIDE_UP_CSS}</style>
       <section
         aria-label={pin.providerName}
         className="uflow-card-up pointer-events-auto relative h-28 w-full rounded-2xl bg-white shadow-lg ring-1 ring-black/5 md:max-w-md"
+        data-testid="pin-preview-card"
         onKeyDown={(e) => {
           if (e.key === 'Escape') onClose();
         }}
