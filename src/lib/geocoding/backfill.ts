@@ -46,6 +46,8 @@ interface ProviderRow extends AddressFields {
 const ADDRESS = 'address_street, address_zip, address_city, address_country';
 const MISSING_COORDS = 'location_latitude.is.null,location_longitude.is.null';
 
+const cityKey = (a: AddressFields) => a.address_city?.trim().toLowerCase() ?? '';
+
 const labelOf = (a: AddressFields) =>
   [a.address_street, a.address_zip, a.address_city].filter(Boolean).join(', ') || '(no address)';
 
@@ -59,7 +61,7 @@ export async function backfillCoordinates(opts: BackfillOptions): Promise<Backfi
   const remaining = () => (limit === undefined ? Infinity : limit - summary.total);
 
   // Returns coordinates, or null after counting the skip or failure.
-  const resolve = async (id: string, address: AddressFields): Promise<Coords | null> => {
+  const resolve = async (id: string, address: AddressFields, via = ''): Promise<Coords | null> => {
     summary.total += 1;
     if (!hasEnoughAddress(address)) {
       log(`SKIP  ${id} — insufficient address: ${labelOf(address)}`);
@@ -70,7 +72,7 @@ export async function backfillCoordinates(opts: BackfillOptions): Promise<Backfi
       const coords = await geocode(address);
       await sleep(rateLimitMs);
       if (!coords) {
-        log(`MISS  ${id} — no geocode match: ${labelOf(address)}`);
+        log(`MISS  ${id} — no geocode match: ${labelOf(address)}${via}`);
         summary.failed += 1;
       }
       return coords;
@@ -103,14 +105,29 @@ export async function backfillCoordinates(opts: BackfillOptions): Promise<Backfi
     cursor = rows[rows.length - 1].location_id;
 
     for (const row of rows) {
-      // Like ensureProviderCoordinates, but stricter: only a row marked primary may
-      // fall back to the provider's address; a branch would get the head office's pin (#1323).
+      // Like ensureProviderCoordinates, but stricter (#1323): only a row marked primary,
+      // in the provider's own city, may borrow the provider's address. A branch would get
+      // the head office's pin; a city mismatch means the two rows disagree.
       const provider = Array.isArray(row.providers) ? row.providers[0] : row.providers;
-      const address = row.is_primary && !hasEnoughAddress(row) && provider ? provider : row;
-      const coords = await resolve(row.location_id, address);
+      const borrow =
+        row.is_primary === true &&
+        !hasEnoughAddress(row) &&
+        !!provider &&
+        hasEnoughAddress(provider);
+      if (borrow && cityKey(provider) !== cityKey(row)) {
+        summary.total += 1;
+        summary.skipped += 1;
+        log(
+          `SKIP  ${row.location_id} — provider address is in another city: ${labelOf(row)} (provider: ${labelOf(provider)})`,
+        );
+        continue;
+      }
+      const address = borrow ? provider : row;
+      const via = borrow ? ' (via provider address)' : '';
+      const coords = await resolve(row.location_id, address, via);
       if (!coords) continue;
       if (!apply) {
-        log(`WOULD ${row.location_id} — ${labelOf(address)} -> ${coords.lat}, ${coords.lon}`);
+        log(`WOULD ${row.location_id} — ${labelOf(address)}${via} -> ${coords.lat}, ${coords.lon}`);
         summary.updated += 1;
         continue;
       }
@@ -124,7 +141,7 @@ export async function backfillCoordinates(opts: BackfillOptions): Promise<Backfi
         summary.failed += 1;
         continue;
       }
-      log(`OK    ${row.location_id} — ${labelOf(address)} -> ${coords.lat}, ${coords.lon}`);
+      log(`OK    ${row.location_id} — ${labelOf(address)}${via} -> ${coords.lat}, ${coords.lon}`);
       summary.updated += 1;
     }
   }

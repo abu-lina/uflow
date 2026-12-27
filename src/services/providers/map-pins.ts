@@ -85,9 +85,10 @@ export async function getMapLocations(
     .eq('providers.review_status', reviewStatus ?? 'approved');
 
   // PO rule (#1323): Food always shows its pin; other sections honour a hidden
-  // address. null is the column default (shown), so only an explicit false hides it.
+  // address on either row (the edit forms write the provider flag). null is the
+  // column default (shown), so only an explicit false hides it.
   if (section !== 'food') {
-    query = query.not('show_address', 'is', false);
+    query = query.not('show_address', 'is', false).not('providers.show_address', 'is', false);
   }
 
   if (city) {
