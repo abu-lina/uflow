@@ -188,6 +188,19 @@ describe('migration 177: search_food_menu_items speed (#1322)', () => {
       }
     });
 
+    it('177 mirrors the newest result list: a later search_providers_for_query must update the count too', () => {
+      // 177 re-states 139's match rules; a newer definition would make these equality tests compare against a stale body.
+      const definers = readdirSync(migrationDir)
+        .filter((file) => file.endsWith('.sql'))
+        .filter((file) =>
+          readFileSync(join(migrationDir, file), 'utf8').includes(
+            'CREATE OR REPLACE FUNCTION public.search_providers_for_query(',
+          ),
+        )
+        .sort();
+      expect(definers.at(-1)).toBe('139_issue254_provider_categories.sql');
+    });
+
     it('stops counting at 500, where the result list stops', async () => {
       await db.exec('BEGIN');
       try {
