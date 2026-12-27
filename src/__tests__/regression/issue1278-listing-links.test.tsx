@@ -197,6 +197,27 @@ describe('when more results load (infinite scroll), cards already on screen keep
   });
 });
 
+describe('addresses found once stay known past the default 5-minute cache cleanup', () => {
+  it('after 6 minutes the address link is still there, with no second read', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      providersRead.result = { data: [approvedRows()[0]], error: null };
+      const { result, rerender } = renderHook(({ ids }) => useListingPaths(ids), {
+        wrapper: Wrapper,
+        initialProps: { ids: [ID] },
+      });
+      await waitFor(() => expect(result.current(ID)).toBe('/p/antep-sofrasi-stuttgart'));
+      rerender({ ids: [ID] });
+      await vi.advanceTimersByTimeAsync(6 * 60 * 1000);
+      rerender({ ids: [ID] });
+      expect(result.current(ID)).toBe('/p/antep-sofrasi-stuttgart');
+      expect(providersRead.calls).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('long lists (saved, profile) read addresses in chunks so the request URL stays short', () => {
   it('reads 250 IDs in requests of at most 100 and returns an entry for every ID', async () => {
     providersRead.result = { data: [], error: null };
