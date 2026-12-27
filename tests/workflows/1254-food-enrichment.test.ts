@@ -26,6 +26,14 @@ describe('#1254 AC1: a manual run with default inputs completes inside its timeo
   });
 });
 
+describe('#1254 review: the limit input must be a positive integer before it reaches a script', () => {
+  it.each(['Run enrichment sources', 'Run delivery menu enrichment'])('%s', (name) => {
+    const s = step(name);
+    expect(s).toContain("grep -Eq '^[1-9][0-9]*$'");
+    expect(s.indexOf('^[1-9][0-9]*$')).toBeLessThan(s.indexOf('--limit'));
+  });
+});
+
 describe('#1254 AC3: a non-zero exit turns the job red', () => {
   it('a failed source is remembered and the sources step exits 1 at the end', () => {
     const sources = step('Run enrichment sources');
