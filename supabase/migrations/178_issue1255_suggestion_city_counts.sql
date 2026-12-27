@@ -9,14 +9,18 @@
 -- With a city, dishes come only from that city's menus and offers only from its linked providers.
 -- Without a city, dish counts are unchanged; offer and category counts change to the nationwide result list.
 -- The old (text, integer) signatures are dropped: city_filter defaults to NULL, so the current app keeps working
--- once this is applied. Apply before deploying the app change (it sends city_filter).
--- To be applied by hand on UAT, then prod, after merge; safe to re-run. No table changes.
+-- once this is applied. UAT deploys on every merge to main, so apply this by hand on UAT, then prod, BEFORE the
+-- PR is merged (the app change sends city_filter). If a call then fails with PGRST202: NOTIFY pgrst, 'reload schema';
+-- Safe to re-run, one transaction, no table changes. Capped like 177: queries at 100 characters, at most 20 offer
+-- or dish rows (each row runs food_query_provider_count).
 --
--- Rollback: before applying, save the deployed bodies with
+-- Rollback: roll back the APP first (the new app sends city_filter, which the old functions reject). Before applying,
+-- save the deployed bodies with
 --   SELECT pg_get_functiondef(p.oid) FROM pg_proc p
 --    WHERE p.proname IN ('search_food_concepts', 'search_food_categories', 'search_food_menu_items');
 -- then DROP the three (text, integer, text) functions and food_query_provider_count(text, text), re-run the saved
--- output and re-grant EXECUTE to anon, authenticated. Fallback bodies: 134 (concepts, categories), 177 (menu items).
+-- output, then for each restored (text, integer) function REVOKE ALL ... FROM PUBLIC before
+-- GRANT EXECUTE ... TO anon, authenticated. Fallback bodies: 134 (concepts, categories), 177 (menu items).
 
 BEGIN;
 
@@ -32,9 +36,14 @@ STABLE
 SECURITY INVOKER
 SET search_path = public
 AS $$
-  WITH dq AS (
+  WITH input AS (
+    -- same 100-char cap as 177's suggestion box; ~20k words overflow the stack in search_prefix_query
+    SELECT left(btrim(coalesce(search_query, '')), 100) AS normalized
+  ),
+  dq AS (
     -- the two queries search_providers_for_query builds from its search_query
-    SELECT plainto_tsquery('simple', btrim(search_query)) AS plain, public.search_prefix_query(search_query) AS prefix
+    SELECT plainto_tsquery('simple', normalized) AS plain, public.search_prefix_query(normalized) AS prefix
+    FROM input
   )
   SELECT count(*)
   FROM (
@@ -161,8 +170,13 @@ STABLE
 SECURITY INVOKER
 SET search_path = public
 AS $$
-  WITH q AS (
-    SELECT btrim(coalesce(search_query, '')) AS normalized, public.search_prefix_query(search_query) AS prefix_query
+  WITH input AS (
+    -- same 100-char cap as 177; ~20k words overflow the stack in search_prefix_query
+    SELECT left(btrim(coalesce(search_query, '')), 100) AS normalized
+  ),
+  q AS (
+    SELECT normalized, public.search_prefix_query(normalized) AS prefix_query
+    FROM input
   ),
   matched AS (
     SELECT o.offer_id, o.name_de, o.name_en,
@@ -188,7 +202,8 @@ AS $$
      AND (nullif(city_filter, '') IS NULL OR p.address_city = city_filter)
     GROUP BY m.offer_id, m.name_de, m.name_en, m.rank
     ORDER BY m.rank DESC, linked DESC, m.name_de
-    LIMIT greatest(limit_count, 0)
+    -- same cap as menu items: each row runs food_query_provider_count
+    LIMIT least(greatest(limit_count, 0), 20)
   )
   SELECT r.offer_id, r.name_de, r.name_en, public.food_query_provider_count(r.name_de, city_filter) AS provider_count
   FROM ranked r
@@ -211,8 +226,13 @@ STABLE
 SECURITY INVOKER
 SET search_path = public
 AS $$
-  WITH q AS (
-    SELECT btrim(coalesce(search_query, '')) AS normalized, public.search_prefix_query(search_query) AS prefix_query
+  WITH input AS (
+    -- same 100-char cap as 177; ~20k words overflow the stack in search_prefix_query
+    SELECT left(btrim(coalesce(search_query, '')), 100) AS normalized
+  ),
+  q AS (
+    SELECT normalized, public.search_prefix_query(normalized) AS prefix_query
+    FROM input
   ),
   matched AS (
     SELECT c.*,

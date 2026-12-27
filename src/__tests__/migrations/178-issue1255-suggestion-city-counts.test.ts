@@ -308,6 +308,41 @@ describe('migration 178: suggestion counts use the chosen city (#1255)', () => {
     });
   });
 
+  describe('caps: a public endpoint does bounded work', () => {
+    it('search_food_concepts returns at most 20 rows for limit_count = 100000', async () => {
+      await db.exec('BEGIN');
+      try {
+        await db.exec(`
+          INSERT INTO public.offers (offer_id, name_de, category_id)
+            SELECT ('00000000-0000-0000-0002-' || lpad(n::text, 12, '0'))::uuid, 'Kebap ' || n, '${turkish}'
+            FROM generate_series(1, 25) n;
+          INSERT INTO public.provider_offers (provider_id, offer_id)
+            SELECT '${pid(1)}', ('00000000-0000-0000-0002-' || lpad(n::text, 12, '0'))::uuid
+            FROM generate_series(1, 25) n;
+        `);
+        expect(await call('search_food_concepts', 'Kebap', null, 100000)).toHaveLength(20);
+      } finally {
+        await db.exec('ROLLBACK');
+      }
+    });
+
+    it('a 20,000-word query is cut to 100 characters instead of overflowing the stack', async () => {
+      const huge = Array.from({ length: 20000 }, (_, i) => `w${i}`).join(' ');
+      for (const fn of [
+        'search_food_concepts',
+        'search_food_categories',
+        'search_food_menu_items',
+      ]) {
+        await expect(call(fn, huge, 'Stuttgart'), fn).resolves.toBeDefined();
+      }
+      const { rows } = await db.query<{ n: number }>(
+        'SELECT public.food_query_provider_count($1, NULL) AS n',
+        [huge],
+      );
+      expect(Number(rows[0].n)).toBe(0);
+    });
+  });
+
   describe('AC4: one signature each, same return type, grants', () => {
     it('each function has exactly one signature, with city_filter last', async () => {
       const { rows } = await db.query<{ name: string; args: string }>(
