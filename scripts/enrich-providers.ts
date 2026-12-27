@@ -39,6 +39,7 @@ import {
 import { resolveOfferIds, type Offer } from '../src/lib/import/joinhalal';
 import {
   buildEnrichmentCandidates,
+  hasStoredMenu,
   joinHalalSnapshot,
   missingDeliveryLinks,
   type LocationCoords,
@@ -417,11 +418,11 @@ async function main(): Promise<void> {
 
       if (parsed.menu_items && parsed.menu_items.length > 0) {
         if (isAutoApply) {
-          // An existing menu is never overwritten, so it is not a change.
-          // A missing embed counts as "has a menu" so the RPC never replaces one blindly.
-          const hasMenu =
-            !Array.isArray(provider.food_menu) || (provider.food_menu[0]?.count ?? 0) > 0;
-          if (!hasMenu && (await autoApplyMenuItems(provider, parsed.menu_items, stats))) {
+          // An existing menu is never overwritten, so it is not a change
+          if (
+            !hasStoredMenu(provider.food_menu) &&
+            (await autoApplyMenuItems(provider, parsed.menu_items, stats))
+          ) {
             statusParts.push(`${parsed.menu_items.length} menu item(s) auto-applied`);
           }
         } else {

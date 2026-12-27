@@ -188,6 +188,15 @@ export function joinHalalSnapshot(row: JoinHalalProviderRow): ProviderSnapshot {
   };
 }
 
+/**
+ * True when the provider already has menu items, from a `food_menu(count)` embed.
+ * A missing embed counts as "has a menu", so the replace-all menu write never
+ * runs blind over an existing menu.
+ */
+export function hasStoredMenu(embed: { count: number }[] | null | undefined): boolean {
+  return !Array.isArray(embed) || (embed[0]?.count ?? 0) > 0;
+}
+
 /** Links whose platform the provider has no stored link for yet. */
 export function missingDeliveryLinks<T extends { platform: string }>(
   found: T[],
