@@ -121,4 +121,41 @@ describe('backfillCoordinates (#756 AC4)', () => {
     expect(firstProviders && hasFilter(firstProviders, 'gt')).toBe(false);
     expect(gts).toHaveLength(1); // second locations page uses the real cursor 'l1'
   });
+
+  it("geocodes from the provider's address when the location row has only a city (#1323)", async () => {
+    const providerAddr = { ...addr, address_street: 'Ledergasse 11', address_zip: null };
+    const writes: RecordedQuery[] = [];
+    const locationPages = [
+      [
+        {
+          location_id: 'l1',
+          address_street: null,
+          address_zip: null,
+          address_city: 'Schwäbisch Gmünd',
+          address_country: null,
+          providers: { ...providerAddr, address_city: 'Schwäbisch Gmünd' },
+        },
+      ],
+      [],
+    ];
+    const supabase = recordingSupabase((q) => {
+      if (q.action !== 'select') {
+        writes.push(q);
+        return {};
+      }
+      if (q.table === 'providers') return { data: [] };
+      return { data: locationPages.shift() ?? [] };
+    });
+    const geocode = vi.fn().mockResolvedValue(coords);
+    const summary = await backfillCoordinates({ supabase, geocode, apply: true });
+    expect(geocode).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address_street: 'Ledergasse 11',
+        address_city: 'Schwäbisch Gmünd',
+      }),
+    );
+    expect(summary).toMatchObject({ updated: 1, skipped: 0 });
+    const update = writes.find((w) => w.action === 'update');
+    expect(update && hasFilter(update, 'eq', 'location_id')).toBe(true);
+  });
 });
