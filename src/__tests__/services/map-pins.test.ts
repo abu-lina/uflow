@@ -229,12 +229,12 @@ describe('getMapLocations', () => {
       for (const column of AMENITY_COLUMNS) expect(ummah).not.toContain(column);
     });
 
-    it('never sends the certificate path: only its first character, enough to tell it is on file (#1342)', async () => {
+    it('keeps the plain certificate_url column: the seal needs a path on file, and #1342 handles the path itself', async () => {
       await getMapLocations({ section: 'food' });
 
       const select = mockSelect.mock.calls[0]?.[0] as string;
-      expect(select).toContain('certificate_url::char');
-      expect(select.replace('certificate_url::char', '')).not.toContain('certificate_url');
+      expect(select).toContain('certificate_url');
+      expect(select).not.toContain('::char');
     });
 
     it('selects no halal check column the seal does not read', async () => {

@@ -104,7 +104,7 @@ describe('#1249 toMapPin carries the preview card data', () => {
     });
   });
 
-  describe('seal tier from the trimmed halal check fields (certificate path is one character)', () => {
+  describe('seal tier from the trimmed halal check fields ', () => {
     const tier = (food: Record<string, unknown>) =>
       toMapPin(row({ food_providers: food }))?.halal_tier;
     const attested = { no_alcohol: true, no_pork: true, no_gambling: true };
@@ -115,7 +115,7 @@ describe('#1249 toMapPin carries the preview card data', () => {
           ...attested,
           verification_method: 'online',
           has_certificate: true,
-          certificate_url: 'p',
+          certificate_url: 'https://example.com/cert.pdf',
         }),
       ).toBe('gold');
       expect(
@@ -123,7 +123,7 @@ describe('#1249 toMapPin carries the preview card data', () => {
           ...attested,
           verification_method: 'onsite',
           has_certificate: true,
-          certificate_url: 'p',
+          certificate_url: 'https://example.com/cert.pdf',
         }),
       ).toBe('gold');
     });
@@ -153,7 +153,7 @@ describe('#1249 toMapPin carries the preview card data', () => {
           ...attested,
           verification_method: 'online',
           has_certificate: false,
-          certificate_url: 'p',
+          certificate_url: 'https://example.com/cert.pdf',
         }),
       ).toBe('bronze');
     });
