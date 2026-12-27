@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { PinPreviewCard } from './PinPreviewCard';
+import type { MapPin } from './SearchMap';
+
+let openStatus = { visible: true, isOpen: true, nextChangeTime: '22:00', nextChangeDay: null };
+
+vi.mock('@/utils/openStatus', () => ({
+  getOpenStatus: () => openStatus,
+}));
+
+vi.mock('@/providers/LanguageProvider', () => ({
+  useLanguage: () => ({
+    language: 'en',
+    t: (key: string, params?: Record<string, unknown>) =>
+      params ? `${key}:${Object.values(params).join(',')}` : key,
+  }),
+}));
+
+const pin: MapPin = {
+  providerId: 'p1',
+  providerName: 'Beirut Grill',
+  lat: 52.5,
+  lng: 13.4,
+  href: '/p/beirut-grill',
+  listing_type: 'food',
+  address_street: 'Hauptstr. 1',
+  address_city: 'Berlin',
+  halal_tier: 'silver',
+  provider_images: { urls: ['https://example.com/a.jpg'] },
+  opening_hours: {},
+  category: { name_de: 'Libanesisch', name_en: 'Lebanese' },
+};
+
+function setup(overrides: Partial<MapPin> = {}) {
+  const onOpen = vi.fn();
+  const onClose = vi.fn();
+  render(<PinPreviewCard pin={{ ...pin, ...overrides }} onClose={onClose} onOpen={onOpen} />);
+  return { onOpen, onClose };
+}
+
+describe('#1249 PinPreviewCard', () => {
+  beforeEach(() => {
+    openStatus = { visible: true, isOpen: true, nextChangeTime: '22:00', nextChangeDay: null };
+  });
+
+  it('shows name, cuisine, open state, street and city, and the Halal Check level', () => {
+    setup();
+    expect(screen.getByText('Beirut Grill')).toBeInTheDocument();
+    expect(screen.getByText('Lebanese')).toBeInTheDocument();
+    expect(screen.getByText('providerDetail.openStatus.open')).toBeInTheDocument();
+    expect(screen.getByText('Hauptstr. 1, Berlin')).toBeInTheDocument();
+    expect(screen.getByText(/map\.halalCheck/)).toHaveTextContent('map.tierSilver');
+  });
+
+  it('shows the closed state when the place is closed', () => {
+    openStatus = { visible: true, isOpen: false, nextChangeTime: '09:00', nextChangeDay: null };
+    setup();
+    expect(screen.getByText('providerDetail.openStatus.closed')).toBeInTheDocument();
+  });
+
+  it('leaves out the Halal Check level for places outside food', () => {
+    setup({ listing_type: 'ummah' });
+    expect(screen.queryByText(/map\.halalCheck/)).not.toBeInTheDocument();
+  });
+
+  it('stays complete with no photo, no hours, no address and no level: placeholder, no blank or "null" lines', () => {
+    openStatus = { visible: false, isOpen: false, nextChangeTime: null, nextChangeDay: null };
+    const { container } = render(
+      <PinPreviewCard
+        pin={{
+          providerId: 'p2',
+          providerName: 'Bare Place',
+          lat: 1,
+          lng: 1,
+          href: '/p/p2',
+          listing_type: 'food',
+          address_street: null,
+          address_city: null,
+          halal_tier: null,
+          provider_images: null,
+        }}
+        onClose={vi.fn()}
+        onOpen={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Bare Place')).toBeInTheDocument();
+    expect(decodeURIComponent(container.querySelector('img')?.getAttribute('src') ?? '')).toContain(
+      '/images/placeholder.jpg',
+    );
+    expect(container.textContent).not.toMatch(/null|undefined/);
+    expect(screen.queryByText(/openStatus/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/map\.halalCheck/)).not.toBeInTheDocument();
+  });
+
+  it('shows only the city when the street is missing', () => {
+    setup({ address_street: null });
+    expect(screen.getByText('Berlin')).toBeInTheDocument();
+  });
+
+  it('swaps a broken photo for the placeholder', () => {
+    const { container } = render(<PinPreviewCard pin={pin} onClose={vi.fn()} onOpen={vi.fn()} />);
+    const img = container.querySelector('img') as HTMLImageElement;
+    fireEvent.error(img);
+    expect(decodeURIComponent((container.querySelector('img') as HTMLImageElement).src)).toContain(
+      '/images/placeholder.jpg',
+    );
+  });
+
+  it('opens the place page when the card is pressed', () => {
+    const { onOpen } = setup();
+    fireEvent.click(screen.getByRole('button', { name: /Beirut Grill/ }));
+    expect(onOpen).toHaveBeenCalledWith('/p/beirut-grill');
+  });
+
+  it('closes from the close button, which is named for screen readers', () => {
+    const { onClose, onOpen } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'map.previewClose' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('closes on Escape from inside the card', () => {
+    const { onClose } = setup();
+    fireEvent.keyDown(screen.getByRole('button', { name: /Beirut Grill/ }), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('is a labelled region named after the place, not a modal dialog', () => {
+    setup();
+    expect(screen.getByRole('region', { name: 'Beirut Grill' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

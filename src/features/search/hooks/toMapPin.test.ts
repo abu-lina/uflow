@@ -1,0 +1,57 @@
+import { describe, it, expect } from 'vitest';
+import { toMapPin } from './useMapDiscovery';
+import type { RawLocationRow } from '@/services/providers';
+
+function row(provider: Record<string, unknown>): RawLocationRow {
+  return {
+    provider_id: 'p1',
+    location_latitude: 52.5,
+    location_longitude: 13.4,
+    providers: { provider_name: 'Test', listing_type: 'food', ...provider },
+  } as RawLocationRow;
+}
+
+describe('#1249 toMapPin carries the preview card data', () => {
+  it('keeps the street address', () => {
+    expect(toMapPin(row({ address_street: 'Hauptstr. 1' }))?.address_street).toBe('Hauptstr. 1');
+  });
+
+  it('gives a food place with an onsite check and an attestation the silver level', () => {
+    const pin = toMapPin(
+      row({ food_providers: { verification_method: 'onsite', no_pork: true, no_alcohol: true } }),
+    );
+    expect(pin?.halal_tier).toBe('silver');
+  });
+
+  it('gives gold only with a certificate on file', () => {
+    const pin = toMapPin(
+      row({
+        food_providers: {
+          verification_method: 'online',
+          has_certificate: true,
+          certificate_url: 'https://example.com/cert.pdf',
+        },
+      }),
+    );
+    expect(pin?.halal_tier).toBe('gold');
+  });
+
+  it('reads the embed when PostgREST returns it as a one-item array', () => {
+    const pin = toMapPin(
+      row({ food_providers: [{ verification_method: 'online', no_pork: true }] }),
+    );
+    expect(pin?.halal_tier).toBe('bronze');
+  });
+
+  it('has no level without a check, and none outside food', () => {
+    expect(toMapPin(row({ food_providers: null }))?.halal_tier).toBeNull();
+    expect(
+      toMapPin(
+        row({
+          listing_type: 'ummah',
+          food_providers: { verification_method: 'onsite', no_pork: true },
+        }),
+      )?.halal_tier,
+    ).toBeNull();
+  });
+});

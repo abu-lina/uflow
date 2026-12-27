@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { render, waitFor, screen, fireEvent, act } from '@testing-library/react';
 import { SearchMap } from './SearchMap';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,11 +8,14 @@ import { logApp } from '@/lib/logger';
 
 const mockPush = vi.fn();
 let capturedClickHandler: (() => void) | undefined;
+const markerClickHandlers: Array<() => void> = [];
+const mapHandlers: Record<string, () => void> = {};
 
 const mapRoot = path.resolve(__dirname, '../../../..');
 
 vi.mock('@/providers/LanguageProvider', () => ({
   useLanguage: () => ({
+    language: 'en',
     t: (key: string) => key,
   }),
 }));
@@ -56,15 +59,23 @@ vi.mock('leaflet', () => {
     addTo: vi.fn().mockReturnThis(),
     bindPopup: vi.fn().mockReturnThis(),
     remove: vi.fn(),
+    setIcon: vi.fn().mockReturnThis(),
+    getElement: vi.fn(() => document.body.appendChild(document.createElement('div'))),
     on: vi.fn((event: string, handler: () => void) => {
-      if (event === 'click') capturedClickHandler = handler;
+      if (event === 'click') {
+        capturedClickHandler = handler;
+        markerClickHandlers.push(handler);
+      }
       return markerInstance;
     }),
   };
   const mapInstance = {
     setView: vi.fn().mockReturnThis(),
     fitBounds: vi.fn().mockReturnThis(),
-    on: vi.fn().mockReturnThis(),
+    on: vi.fn((event: string, handler: () => void) => {
+      mapHandlers[event] = handler;
+      return mapInstance;
+    }),
     remove: vi.fn(),
   };
   const tileLayerInstance = { addTo: vi.fn() };
@@ -90,6 +101,8 @@ describe('SearchMap', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     capturedClickHandler = undefined;
+    markerClickHandlers.length = 0;
+    for (const k of Object.keys(mapHandlers)) delete mapHandlers[k];
   });
 
   it('renders map container after data loads', async () => {
@@ -100,22 +113,15 @@ describe('SearchMap', () => {
     });
   });
 
-  it('navigates to provider detail on marker click', async () => {
+  // #1249: a pin tap shows the preview card; it no longer navigates (see the #1249 block below).
+  it('does not navigate on marker click', async () => {
     const pins = [
       { providerId: 'p1', providerName: 'Test Restaurant', href: '/p/p1', lat: 52.52, lng: 13.405 },
     ];
     render(<SearchMap pins={pins} />);
-
-    await waitFor(() => {
-      expect(capturedClickHandler).toBeDefined();
-    });
-
-    expect(capturedClickHandler).toBeDefined();
-    if (!capturedClickHandler) {
-      throw new Error('expected capturedClickHandler to be defined');
-    }
-    capturedClickHandler();
-    expect(mockPush).toHaveBeenCalledWith('/p/p1');
+    await waitFor(() => expect(capturedClickHandler).toBeDefined());
+    act(() => capturedClickHandler?.());
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('[pre-fix FAILS / post-fix PASSES] pans map when userCoords is provided', async () => {
@@ -256,5 +262,103 @@ describe('#674 SearchMap zooms to the focused city', () => {
     const map = await mapInstance();
     await waitFor(() => expect(map.setView).toHaveBeenCalledWith([51.1657, 10.4515], 6));
     expect(map.fitBounds).not.toHaveBeenCalled();
+  });
+});
+
+describe('#1249 pin preview card', () => {
+  const pins = [
+    { providerId: 'p1', providerName: 'Alpha Grill', href: '/p/alpha', lat: 52.5, lng: 13.4 },
+    { providerId: 'p2', providerName: 'Beta Bakery', href: '/p/beta', lat: 52.6, lng: 13.5 },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    markerClickHandlers.length = 0;
+    for (const k of Object.keys(mapHandlers)) delete mapHandlers[k];
+    sessionStorage.clear();
+  });
+
+  async function renderMap() {
+    render(<SearchMap pins={pins} />);
+    await waitFor(() => expect(markerClickHandlers).toHaveLength(2));
+  }
+
+  it('tapping a pin shows its card and keeps the user on the map', async () => {
+    await renderMap();
+    act(() => markerClickHandlers[0]?.());
+    expect(screen.getByRole('region', { name: 'Alpha Grill' })).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('tapping the card opens the place page', async () => {
+    await renderMap();
+    act(() => markerClickHandlers[0]?.());
+    fireEvent.click(screen.getByRole('button', { name: /Alpha Grill/ }));
+    expect(mockPush).toHaveBeenCalledWith('/p/alpha');
+  });
+
+  it('tapping another pin switches the card to that place', async () => {
+    await renderMap();
+    act(() => markerClickHandlers[0]?.());
+    act(() => markerClickHandlers[1]?.());
+    expect(screen.queryByRole('region', { name: 'Alpha Grill' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Beta Bakery' })).toBeInTheDocument();
+  });
+
+  it('tapping empty map closes the card', async () => {
+    await renderMap();
+    act(() => markerClickHandlers[0]?.());
+    act(() => mapHandlers.click?.());
+    expect(screen.queryByRole('region', { name: 'Alpha Grill' })).not.toBeInTheDocument();
+  });
+
+  it('the close button closes the card', async () => {
+    await renderMap();
+    act(() => markerClickHandlers[0]?.());
+    fireEvent.click(screen.getByRole('button', { name: 'map.previewClose' }));
+    expect(screen.queryByRole('region', { name: 'Alpha Grill' })).not.toBeInTheDocument();
+  });
+
+  it('Escape on the map closes the card and focus goes back to the pin', async () => {
+    await renderMap();
+    act(() => markerClickHandlers[0]?.());
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Alpha Grill' })).not.toBeInTheDocument();
+    const L = await import('leaflet');
+    const marker = vi.mocked(L.default.marker).mock.results[0]?.value as {
+      getElement: ReturnType<typeof vi.fn>;
+    };
+    const el = marker.getElement.mock.results.at(-1)?.value as HTMLElement;
+    expect(document.activeElement).toBe(el);
+  });
+
+  it('marks the selected pin and restores it when the card closes', async () => {
+    await renderMap();
+    const L = await import('leaflet');
+    const marker = vi.mocked(L.default.marker).mock.results[0]?.value as {
+      setIcon: ReturnType<typeof vi.fn>;
+    };
+    act(() => markerClickHandlers[0]?.());
+    expect(marker.setIcon).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'map.previewClose' }));
+    expect(marker.setIcon).toHaveBeenCalledTimes(2);
+  });
+
+  it('a pin list without the selected place closes the card', async () => {
+    const { rerender } = render(<SearchMap pins={pins} />);
+    await waitFor(() => expect(markerClickHandlers).toHaveLength(2));
+    act(() => markerClickHandlers[0]?.());
+    rerender(<SearchMap pins={[pins[1]!]} />);
+    expect(screen.queryByRole('region', { name: 'Alpha Grill' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the zoom buttons clear of the card: the card never spans the start edge', () => {
+    // The buttons sit at the start edge on sm+; the card is a centred panel there (md:max-w, mx-auto).
+    const source = fs.readFileSync(
+      path.join(mapRoot, 'src/features/search/components/PinPreviewCard.tsx'),
+      'utf8',
+    );
+    expect(source).toMatch(/md:max-w-/);
+    expect(source).toMatch(/pointer-events-none/);
   });
 });
