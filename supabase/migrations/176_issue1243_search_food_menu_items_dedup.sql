@@ -36,7 +36,8 @@ COMMENT ON FUNCTION public.food_dish_name(text) IS
   '#1243: dish name without a leading menu number ("140. Döner" -> "Döner").';
 
 REVOKE ALL ON FUNCTION public.food_dish_name(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.food_dish_name(text) TO anon, authenticated;
+-- service_role explicitly: the dropdown must not depend on a default privilege of whoever applies 176
+GRANT EXECUTE ON FUNCTION public.food_dish_name(text) TO anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.search_food_menu_items(
   search_query TEXT DEFAULT '',
