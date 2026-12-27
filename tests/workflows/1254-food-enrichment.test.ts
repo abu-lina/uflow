@@ -38,8 +38,12 @@ describe('#1254 AC3: a non-zero exit turns the job red', () => {
   it('a failed source is remembered and the sources step exits 1 at the end', () => {
     const sources = step('Run enrichment sources');
     expect(sources).not.toMatch(/continuing/);
-    expect(sources).toMatch(/FAILED=/);
-    expect(sources).toMatch(/exit 1/);
+    // the failing branch records the source ...
+    expect(sources).toMatch(
+      /if \[ \$RC -ne 0 \]; then[^]*?FAILED="\$FAILED \$SOURCE"[^]*?\n\s+fi\n/,
+    );
+    // ... and after the loop a non-empty list ends the step red
+    expect(sources).toMatch(/done\n[^]*if \[ -n "\$FAILED" \]; then[^]*?\n\s+exit 1\n\s+fi/);
   });
 
   it('the delivery-menu step is not allowed to fail quietly', () => {
