@@ -85,6 +85,15 @@ describe('#1285 community-service images page keeps stored photos', () => {
     });
   });
 
+  it('when one photo is stored as a bare URL string, it shows and a save keeps it', async () => {
+    const fetchMock = mockApi(200, { data: { provider_id: UUID, provider_images: URLS[0] } });
+    await renderPage();
+    await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Save images' }));
+    await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(1));
+    expect(patchBodies(fetchMock)[0].communityServiceImages).toEqual([URLS[0]]);
+  });
+
   it('when the current photos cannot be loaded, the admin sees an error and Save sends nothing', async () => {
     const fetchMock = mockApi(500, { error: 'Failed' });
     await renderPage();
