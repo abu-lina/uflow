@@ -12,11 +12,11 @@ describe('#1254 AC1: a manual run with default inputs completes inside its timeo
     expect(wf).toMatch(/^ {4}timeout-minutes: 360$/m);
   });
 
-  it('the delivery-menu step still runs after a failed source', () => {
-    expect(step('Run delivery menu enrichment')).toMatch(/if: \$\{\{ !cancelled\(\) \}\}/);
-    expect(step('Install Playwright for delivery menu enrichment')).toMatch(
-      /if: \$\{\{ !cancelled\(\) \}\}/,
-    );
+  it('the delivery-menu step still runs after a failed source, but not after bad inputs', () => {
+    const gate = "if: ${{ !cancelled() && steps.validate.outcome == 'success' }}";
+    expect(step('Run delivery menu enrichment')).toContain(gate);
+    expect(step('Install Playwright for delivery menu enrichment')).toContain(gate);
+    expect(wf).not.toMatch(/if: \$\{\{ !cancelled\(\) \}\}/);
   });
 
   it('the delivery-menu step follows the chosen mode and limit', () => {
@@ -26,11 +26,45 @@ describe('#1254 AC1: a manual run with default inputs completes inside its timeo
   });
 });
 
-describe('#1254 review: the limit input must be a positive integer before it reaches a script', () => {
-  it.each(['Run enrichment sources', 'Run delivery menu enrichment'])('%s', (name) => {
-    const s = step(name);
-    expect(s).toContain("grep -Eq '^[1-9][0-9]*$'");
-    expect(s.indexOf('^[1-9][0-9]*$')).toBeLessThan(s.indexOf('--limit'));
+describe('#1254 review: inputs are validated once, before anything runs', () => {
+  const validate = step('Validate inputs');
+  const names = Array.from(wf.matchAll(/^ {6}- (?:name: (.+)|uses: (\S+))/gm), (m) => m[1] ?? m[2]);
+
+  it('a "Validate inputs" step with id validate runs right after checkout', () => {
+    expect(validate).toMatch(/^ {8}id: validate$/m);
+    const i = names.indexOf('Validate inputs');
+    expect(names[i - 1]).toMatch(/^actions\/checkout@/);
+  });
+
+  it('limit must be a positive integer and provider-id a UUID', () => {
+    expect(validate).toContain("grep -Eq '^[1-9][0-9]*$'");
+    expect(validate).toContain(
+      "grep -Eqi '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'",
+    );
+  });
+
+  it('the error message leaves the input value out', () => {
+    const errors = validate.split('\n').filter((l) => l.includes('::error::'));
+    expect(errors).toHaveLength(2);
+    for (const line of errors) expect(line).not.toMatch(/\$INPUT_/);
+  });
+
+  it('the run steps no longer carry their own checks', () => {
+    for (const name of ['Run enrichment sources', 'Run delivery menu enrichment']) {
+      expect(step(name)).not.toContain('::error::');
+    }
+  });
+});
+
+describe('#1254 review: a source that crashes still shows in the summary', () => {
+  it('the failure branch adds a crashed row when the script wrote none', () => {
+    expect(step('Run enrichment sources')).toMatch(
+      /grep -q "\^\| \$SOURCE \|" "\$GITHUB_STEP_SUMMARY" \|\|[^\n]*crashed/,
+    );
+  });
+
+  it('no step name still mentions the removed schedule', () => {
+    expect(wf).not.toMatch(/name: .*schedule/);
   });
 });
 
