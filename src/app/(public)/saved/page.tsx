@@ -176,8 +176,8 @@ export default function SavedProvidersPage() {
 
   const pathFor = useListingPaths(providers.map((provider) => provider.id));
   const handleProviderClick = useCallback(
-    (providerId: string, _isUmmah: boolean) => {
-      router.push(pathFor(providerId));
+    (providerId: string, isUmmah: boolean) => {
+      router.push(pathFor(providerId, isUmmah ? 'ummah' : null));
     },
     [router, pathFor],
   );

@@ -32,6 +32,8 @@ export function useListingPaths(
     queryKey: [KEY, missing],
     enabled: missing.length > 0,
     staleTime: Infinity,
+    // Kept after the last observer goes: found addresses are reused instead of read again.
+    gcTime: Infinity,
     retry: false,
     queryFn: () => fetchListingPaths(missing),
   });

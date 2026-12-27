@@ -864,8 +864,7 @@ export function ProfileContent({ user }: ProfileContentProps) {
                     imageUrl={getFirstImageUrl(provider.images)}
                     title={provider.name}
                     onClick={() => {
-                      // All entity types use /p/[id] (Plan 228)
-                      router.push(pathFor(provider.id));
+                      router.push(pathFor(provider.id, provider.listing_type));
                     }}
                     onRemove={() => handleRemoveFromSaved(provider.id)}
                   />

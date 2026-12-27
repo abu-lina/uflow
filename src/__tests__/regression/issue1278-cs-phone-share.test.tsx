@@ -90,5 +90,5 @@ describe('phone view of a community service', () => {
         `${window.location.origin}/community-services/zakat-foundation-stuttgart`,
       ),
     );
-  });
+  }, 30_000); // cold dynamic import of ProviderDetailPage under full-suite load
 });
