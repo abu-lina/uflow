@@ -115,12 +115,21 @@ describe('getMapLocations', () => {
     expect(mockNot).toHaveBeenCalledWith('location_longitude', 'is', null);
   });
 
-  it('gives no pin to a location set to hide its address (#1323)', async () => {
-    await getMapLocations();
+  it('a hidden Food location with coordinates still gets a pin (#1323)', async () => {
+    await getMapLocations({ section: 'food' });
 
-    // null is the column default (shown), so only an explicit false hides the pin
-    expect(mockNot).toHaveBeenCalledWith('show_address', 'is', false);
+    expect(mockNot).not.toHaveBeenCalledWith('show_address', expect.anything(), expect.anything());
   });
+
+  it.each(['store', 'ummah'] as const)(
+    'a hidden %s location gets no pin (#1323)',
+    async (section) => {
+      await getMapLocations({ section });
+
+      // null is the column default (shown), so only an explicit false hides the pin
+      expect(mockNot).toHaveBeenCalledWith('show_address', 'is', false);
+    },
+  );
 
   it('filters gold tier on the nested food_providers embed (#982)', async () => {
     await getMapLocations({ section: 'food', tier: 'gold' });
