@@ -81,7 +81,7 @@ test.describe('issue 1285: community-service edit page', () => {
     if (userId) await admin.auth.admin.deleteUser(userId);
   });
 
-  test('an admin sees name and description, English actions, and a saved name change persists', async ({
+  test('an admin sees name and description, English actions, and saved edits show on reopen', async ({
     page,
   }, testInfo) => {
     test.setTimeout(120_000); // a cold dev-server route compiles on first load
@@ -101,6 +101,7 @@ test.describe('issue 1285: community-service edit page', () => {
     await page.screenshot({ path: testInfo.outputPath('mobile.png') });
 
     await nameInput.fill(`${NAME} edited`);
+    await page.getByLabel('Description').fill('Help with shopping, edited');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect
       .poll(async () => {
@@ -111,6 +112,14 @@ test.describe('issue 1285: community-service edit page', () => {
           .single();
         return data;
       })
-      .toEqual({ provider_name: `${NAME} edited`, provider_description: DESCRIPTION });
+      .toEqual({
+        provider_name: `${NAME} edited`,
+        provider_description: 'Help with shopping, edited',
+      });
+
+    // Reopening the edit page shows the saved values.
+    await page.goto(`/dashboard/community-services/${serviceId}/edit`);
+    await expect(page.getByLabel(/^Name/)).toHaveValue(`${NAME} edited`, { timeout: 60_000 });
+    await expect(page.getByLabel('Description')).toHaveValue('Help with shopping, edited');
   });
 });

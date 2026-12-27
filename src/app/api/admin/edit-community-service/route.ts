@@ -68,8 +68,8 @@ export async function PATCH(request: Request) {
             communityServiceId:
               typeof body?.communityServiceId === 'string' ? body.communityServiceId : '[invalid]',
             communityServiceName:
-              typeof body?.communityServiceName === 'string'
-                ? String(body.communityServiceName).slice(0, 100)
+              typeof body?.serviceName === 'string'
+                ? String(body.serviceName).slice(0, 100)
                 : '[absent]',
             error: validationError.message,
           },

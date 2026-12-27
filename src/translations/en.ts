@@ -890,7 +890,6 @@ export const en = {
   },
   editProvider: {
     title: 'Edit Service',
-    requestRevision: 'Request revision',
     basics: 'Basics',
     location: 'Location',
     contact: 'Contact',
@@ -1510,6 +1509,7 @@ export const en = {
     halalReviewLink: 'Complete halal review',
     approve: 'Approve',
     reject: 'Reject',
+    requestRevision: 'Request revision',
     submitReject: 'Submit rejection',
     rejectPlaceholder: 'Reason for rejection (required)',
     halalGate: 'Complete halal review first.',
