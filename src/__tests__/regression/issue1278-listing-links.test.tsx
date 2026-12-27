@@ -138,6 +138,31 @@ describe('when a listing has no address (pending, rejected, draft) or its addres
   });
 });
 
+describe('when more results load (infinite scroll), cards already on screen keep their address link', () => {
+  it('keeps known addresses while the next read runs, and reads only the new IDs', async () => {
+    const { result, rerender } = renderHook(({ ids }) => useListingPaths(ids), {
+      wrapper,
+      initialProps: { ids: [ID] },
+    });
+    await waitFor(() => expect(result.current(ID)).toBe('/p/antep-sofrasi-stuttgart'));
+
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const rows = approvedRows();
+    providersRead.result = {
+      then: (resolve: (v: unknown) => unknown) =>
+        gate.then(() => resolve({ data: rows, error: null })),
+    } as never;
+    rerender({ ids: [ID, CS_ID] });
+    expect(result.current(ID)).toBe('/p/antep-sofrasi-stuttgart');
+    await waitFor(() => expect(providersRead.calls).toHaveLength(2));
+    expect(providersRead.calls[1].ops).toContainEqual(['in', 'provider_id', [CS_ID]]);
+    release();
+    await waitFor(() => expect(result.current(CS_ID)).toBe('/community-services/tafel-stuttgart'));
+    expect(result.current(ID)).toBe('/p/antep-sofrasi-stuttgart');
+  });
+});
+
 describe('when a community service is linked, the link uses /community-services/<address>; restaurants use /p/<address>', () => {
   it('builds the address path per listing type', () => {
     expect(
