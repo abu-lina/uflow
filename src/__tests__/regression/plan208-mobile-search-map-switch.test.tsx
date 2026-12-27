@@ -221,6 +221,30 @@ describe('Plan 208 mobile map switch', () => {
     });
   });
 
+  it('gives no pin to a location set to hide its address (#1323)', async () => {
+    const chain: Record<string, ReturnType<typeof vi.fn> | unknown> = {};
+    const not = vi.fn(() => chain);
+    chain.select = vi.fn(() => chain);
+    chain.not = not;
+    chain.eq = vi.fn(() => chain);
+    chain.then = (
+      onfulfilled?: (v: { data: unknown[] }) => unknown,
+      onrejected?: (e: unknown) => unknown,
+    ) => Promise.resolve({ data: [] }).then(onfulfilled, onrejected);
+    mockSupabaseFrom.mockReturnValueOnce(chain);
+
+    mockIsMobile = true;
+    mockSection = 'food';
+    mockView = 'map';
+
+    render(<SearchPage />);
+
+    await waitFor(() => {
+      expect(mockSupabaseFrom).toHaveBeenCalledWith('locations');
+    });
+    expect(not).toHaveBeenCalledWith('show_address', 'is', false);
+  });
+
   it('[post-fix] does not fetch pins when filters shown (mobile food, no view)', async () => {
     mockIsMobile = true;
     mockSection = 'food';
