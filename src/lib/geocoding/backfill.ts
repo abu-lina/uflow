@@ -36,6 +36,7 @@ export interface BackfillSummary {
 
 interface LocationRow extends AddressFields {
   location_id: string;
+  providers: AddressFields | AddressFields[] | null;
 }
 interface ProviderRow extends AddressFields {
   provider_id: string;
@@ -84,7 +85,7 @@ export async function backfillCoordinates(opts: BackfillOptions): Promise<Backfi
   while (remaining() > 0) {
     let query = supabase
       .from('locations')
-      .select(`location_id, ${ADDRESS}, providers!inner(listing_type, review_status)`)
+      .select(`location_id, ${ADDRESS}, providers!inner(listing_type, review_status, ${ADDRESS})`)
       .eq('providers.listing_type', 'food')
       .in('providers.review_status', ['approved', 'pending'])
       .or(MISSING_COORDS);
@@ -99,10 +100,14 @@ export async function backfillCoordinates(opts: BackfillOptions): Promise<Backfi
     cursor = rows[rows.length - 1].location_id;
 
     for (const row of rows) {
-      const coords = await resolve(row.location_id, row);
+      // Same rule as ensureProviderCoordinates: a thin location address falls
+      // back to the provider's address (#1323).
+      const provider = Array.isArray(row.providers) ? row.providers[0] : row.providers;
+      const address = !hasEnoughAddress(row) && provider ? provider : row;
+      const coords = await resolve(row.location_id, address);
       if (!coords) continue;
       if (!apply) {
-        log(`WOULD ${row.location_id} — ${labelOf(row)} -> ${coords.lat}, ${coords.lon}`);
+        log(`WOULD ${row.location_id} — ${labelOf(address)} -> ${coords.lat}, ${coords.lon}`);
         summary.updated += 1;
         continue;
       }
@@ -116,7 +121,7 @@ export async function backfillCoordinates(opts: BackfillOptions): Promise<Backfi
         summary.failed += 1;
         continue;
       }
-      log(`OK    ${row.location_id} — ${labelOf(row)} -> ${coords.lat}, ${coords.lon}`);
+      log(`OK    ${row.location_id} — ${labelOf(address)} -> ${coords.lat}, ${coords.lon}`);
       summary.updated += 1;
     }
   }
