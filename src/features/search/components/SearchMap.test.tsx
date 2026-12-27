@@ -538,4 +538,26 @@ describe('#1249 pin preview card', () => {
       expect(screen.getByRole('status')).toHaveTextContent('');
     });
   });
+
+  it('centres the pin on the card, not on the map, when the card is off-centre', async () => {
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const isCard = this.getAttribute('data-testid') === 'pin-preview-card';
+      return (
+        isCard ? { left: 150, width: 200, right: 350, x: 150 } : { left: 0, width: 0 }
+      ) as DOMRect;
+    });
+    await renderMap();
+    act(() => markerClickHandlers[0]?.());
+    const L = await import('leaflet');
+    const map = vi.mocked(L.default.map).mock.results[0]?.value as {
+      panBy: ReturnType<typeof vi.fn>;
+    };
+    // The mocked pin is at x 100; the map is 400 wide (centre 200) but the card's centre is 250.
+    expect((map.panBy.mock.calls[0] as [[number, number]])[0][0]).toBe(100 - 250);
+    HTMLElement.prototype.getBoundingClientRect = original;
+    vi.restoreAllMocks();
+  });
 });

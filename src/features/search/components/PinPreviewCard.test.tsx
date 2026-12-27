@@ -261,4 +261,11 @@ describe('#1249 PinPreviewCard', () => {
     const label = screen.getByText('suchen.filter.items.gebet.title');
     expect(label).toHaveAttribute('dir', 'auto');
   });
+
+  it('keeps the zoom buttons clear on the same physical side in both directions (sm:pl, not sm:ps)', () => {
+    const { container } = render(<PinPreviewCard pin={pin} onClose={vi.fn()} onOpen={vi.fn()} />);
+    const wrapper = (container.firstElementChild as HTMLElement).className;
+    expect(wrapper).toMatch(/sm:pl-16/);
+    expect(wrapper).not.toMatch(/sm:ps-16/);
+  });
 });

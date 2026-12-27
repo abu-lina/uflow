@@ -278,7 +278,7 @@ test.describe('#1249 pin preview card', () => {
     page,
   }) => {
     test.setTimeout(240_000);
-    await openMap(page, 'en');
+    await openMap(page, process.env.PIN_LOCALE ?? 'en');
     const zoomBefore = await page.evaluate(() => sessionStorage.getItem('uflow_map_view'));
     const check = async (pin: Locator) => {
       await tapPin(page, pin);
@@ -303,9 +303,12 @@ test.describe('#1249 pin preview card', () => {
       };
       const pinCentreY = box.y + box.height / 2;
       const bandCentre = headerBottom + (cardTop - headerBottom) / 2;
-      expect(Math.abs(box.x + box.width / 2 - WIDTH / 2), 'horizontal centre').toBeLessThanOrEqual(
-        8,
-      );
+      const cardBox = (await card.boundingBox()) as { x: number; width: number };
+      // On the card's centre line (the card is not centred in the map between 640 and 767 px).
+      expect(
+        Math.abs(box.x + box.width / 2 - (cardBox.x + cardBox.width / 2)),
+        'horizontal centre on the card',
+      ).toBeLessThanOrEqual(8);
       expect(
         Math.abs(pinCentreY - bandCentre),
         'vertical centre of the visible band',
@@ -420,7 +423,7 @@ test.describe('#1249 pin preview card', () => {
     page,
   }) => {
     test.setTimeout(240_000);
-    await openMap(page, 'en');
+    await openMap(page, process.env.PIN_LOCALE ?? 'en');
     await tapPin(page, pinNamed(page, 'Beispiel Grill'));
     await page.waitForTimeout(400); // the slide-up moves the box while it runs
     const cardBox = await page.getByTestId('pin-preview-card').boundingBox();
@@ -435,11 +438,14 @@ test.describe('#1249 pin preview card', () => {
         c.y + c.height > cardBox.y
       );
     };
-    const zoom = page.getByRole('button', { name: 'Zoom in' });
+    // By icon, not by name: the names are translated.
+    const zoom = page.locator('button').filter({ has: page.locator('svg.lucide-plus') });
     if (await zoom.isVisible()) {
       expect(await overlaps(zoom), 'card covers the zoom buttons').toBe(false);
     }
-    const toggle = page.getByRole('button', { name: 'Switch to list view' });
+    const toggle = page
+      .locator('button')
+      .filter({ has: page.locator('svg.lucide-list, svg.lucide-map') });
     await expect(toggle).toBeVisible();
     expect(await overlaps(toggle), 'card covers the List toggle').toBe(false);
     // Outside the card, the card's row lets pointer events through to the map.
