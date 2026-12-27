@@ -890,6 +890,7 @@ export const en = {
   },
   editProvider: {
     title: 'Edit Service',
+    requestRevision: 'Request revision',
     basics: 'Basics',
     location: 'Location',
     contact: 'Contact',

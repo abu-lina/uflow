@@ -905,6 +905,7 @@ export const de = {
   },
   editProvider: {
     title: 'Service bearbeiten',
+    requestRevision: 'Überarbeitung anfordern',
     basics: 'Basics',
     location: 'Standort',
     contact: 'Kontakt',

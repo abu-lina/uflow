@@ -899,6 +899,7 @@ export const ur = {
   },
   editProvider: {
     title: 'سروس میں ترمیم',
+    requestRevision: 'نظرثانی کی درخواست',
     basics: 'بنیادی',
     location: 'مقام',
     contact: 'رابطہ',

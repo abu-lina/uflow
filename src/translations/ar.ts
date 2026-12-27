@@ -886,6 +886,7 @@ export const ar = {
   },
   editProvider: {
     title: 'تعديل الخدمة',
+    requestRevision: 'طلب مراجعة',
     basics: 'الأساسيات',
     location: 'الموقع',
     contact: 'جهة الاتصال',

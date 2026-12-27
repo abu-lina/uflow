@@ -69,8 +69,8 @@ export default function AdminCommunityServiceEditPage({
         setCanEditListingAddress(data.canEditListingAddress === true);
 
         // Populate form
-        setName(cs.community_service_name || '');
-        setDescription(cs.community_service_description || '');
+        setName(cs.provider_name || '');
+        setDescription(cs.provider_description || '');
         setStreet(cs.address_street || '');
         setZip(cs.address_zip || '');
         setCity(cs.address_city || '');
@@ -102,8 +102,8 @@ export default function AdminCommunityServiceEditPage({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           communityServiceId,
-          communityServiceName: name.trim(),
-          communityServiceDescription: description.trim() || null,
+          serviceName: name.trim(),
+          serviceDescription: description.trim() || null,
           addressStreet: street.trim() || null,
           addressZip: zip.trim() || null,
           addressCity: city.trim() || null,
@@ -393,7 +393,9 @@ export default function AdminCommunityServiceEditPage({
       {showRejectModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="mb-3 text-base font-semibold text-gray-900">Ablehnen</h2>
+            <h2 className="mb-3 text-base font-semibold text-gray-900">
+              {t('providerReview.reject')}
+            </h2>
             <textarea
               autoFocus
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
@@ -412,7 +414,7 @@ export default function AdminCommunityServiceEditPage({
                   setRejectFeedback('');
                 }}
               >
-                Abbrechen
+                {t('common.cancel')}
               </button>
               <button
                 className="flex-1 rounded-xl bg-red-600 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
@@ -420,7 +422,7 @@ export default function AdminCommunityServiceEditPage({
                 type="button"
                 onClick={() => handleReview('rejected', rejectFeedback)}
               >
-                {reviewing ? '…' : 'Ablehnen'}
+                {reviewing ? '…' : t('providerReview.reject')}
               </button>
             </div>
           </div>
@@ -435,7 +437,7 @@ export default function AdminCommunityServiceEditPage({
           type="button"
           onClick={handleSave}
         >
-          {saving ? 'Speichern...' : 'Speichern'}
+          {saving ? t('actions.saving') : t('actions.save')}
         </button>
         <div className="flex gap-2">
           <button
@@ -444,7 +446,7 @@ export default function AdminCommunityServiceEditPage({
             type="button"
             onClick={() => handleReview('approved')}
           >
-            {reviewing ? '…' : 'Genehmigen'}
+            {reviewing ? '…' : t('providerReview.approve')}
           </button>
           <button
             className="flex-1 rounded-xl bg-yellow-500 py-2 text-sm font-medium text-white hover:bg-yellow-600 disabled:opacity-50"
@@ -452,7 +454,7 @@ export default function AdminCommunityServiceEditPage({
             type="button"
             onClick={() => handleReview('needs_revision')}
           >
-            Überarbeitung
+            {t('editProvider.requestRevision')}
           </button>
           <button
             className="flex-1 rounded-xl bg-red-600 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
@@ -460,7 +462,7 @@ export default function AdminCommunityServiceEditPage({
             type="button"
             onClick={() => setShowRejectModal(true)}
           >
-            Ablehnen
+            {t('providerReview.reject')}
           </button>
         </div>
       </div>

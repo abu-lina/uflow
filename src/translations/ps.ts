@@ -895,6 +895,7 @@ export const ps = {
   },
   editProvider: {
     title: 'خدمت سمون',
+    requestRevision: 'د بیاکتنې غوښتنه',
     basics: 'بنسټیز',
     location: 'ځای',
     contact: 'اړیکه',

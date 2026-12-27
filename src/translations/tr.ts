@@ -894,6 +894,7 @@ export const tr = {
   },
   editProvider: {
     title: 'Hizmeti Düzenle',
+    requestRevision: 'Düzeltme iste',
     basics: 'Temel Bilgiler',
     location: 'Konum',
     contact: 'İletişim',

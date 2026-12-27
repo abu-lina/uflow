@@ -45,7 +45,7 @@ vi.mock('@/providers/LanguageProvider', () => ({
 
 import AdminCommunityServiceEditPage from '@/app/(dashboard)/dashboard/community-services/[id]/edit/page';
 
-const UUID = '11111111-2222-3333-4444-555555555555';
+const UUID = '0b5e3c1a-6f2d-4c8e-9a71-3d2b8e4f5a60';
 
 // Shape of a raw providers row, as GET /api/admin/community-services/[id] returns it.
 const ROW = {
@@ -120,13 +120,13 @@ describe('#1285 admin community-service edit page', () => {
     async (language) => {
       await renderPage(language);
       const c = catalogs[language];
-      const footer = [c.actions.save, c.providers.approve, c.editProvider.requestRevision];
+      const footer = [c.actions.save, c.providerReview.approve, c.editProvider.requestRevision];
       for (const label of footer) {
         expect(label).toBeTruthy();
         expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
       }
-      fireEvent.click(screen.getByRole('button', { name: c.providers.reject }));
-      expect(screen.getByRole('heading', { name: c.providers.reject })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: c.providerReview.reject }));
+      expect(screen.getByRole('heading', { name: c.providerReview.reject })).toBeInTheDocument();
       if (language !== 'de') {
         for (const german of [
           'Speichern',
