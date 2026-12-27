@@ -65,8 +65,12 @@ vi.mock('@/providers/LanguageProvider', () => ({
 
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => false }));
 
+const { mockLogApp } = vi.hoisted(() => ({ mockLogApp: vi.fn() }));
+vi.mock('@/lib/logger', () => ({ logApp: mockLogApp }));
+
 import { listingHref } from '@/lib/listing-address';
 import { useListingPaths } from '@/hooks/useListingPaths';
+import { fetchListingPaths } from '@/services/listingPaths';
 import { DiscoveryResultsGrid } from '@/features/search/components/DiscoveryResultsGrid';
 import { HomeNearMeList } from '@/features/search/components/HomeNearMeList';
 import { ChatMessage } from '@/features/chat/components/ChatMessage';
@@ -85,6 +89,7 @@ function approvedRows() {
 }
 
 beforeEach(() => {
+  mockLogApp.mockReset();
   mockPush.mockReset();
   mockPrefetch.mockReset();
   providersRead.calls.length = 0;
@@ -100,6 +105,19 @@ describe('when a listing has no address (pending, rejected, draft) or its addres
           listing_type: 'food',
           listing_address: 'old-name-berlin',
           review_status,
+        }),
+      ).toBe(`/p/${ID}`);
+    }
+  });
+
+  it('a stored address that is not address-shaped is not used (ID form instead)', () => {
+    for (const listing_address of ['Bad Address', '../admin', ID, 'x'.repeat(101), 'trailing-']) {
+      expect(
+        listingHref({
+          provider_id: ID,
+          listing_type: 'food',
+          listing_address,
+          review_status: 'approved',
         }),
       ).toBe(`/p/${ID}`);
     }
@@ -121,12 +139,24 @@ describe('when a listing has no address (pending, rejected, draft) or its addres
 
   it('links stay in ID form until the address read returns, and when it fails (error logged, user sees nothing)', async () => {
     providersRead.result = { data: null, error: { message: 'boom' } };
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { result } = renderHook(() => useListingPaths([ID]), { wrapper });
     expect(result.current(ID, 'food')).toBe(`/p/${ID}`);
-    await waitFor(() => expect(errorSpy).toHaveBeenCalled());
+    await waitFor(() => expect(mockLogApp).toHaveBeenCalledWith('error', expect.anything()));
     expect(result.current(ID, 'food')).toBe(`/p/${ID}`);
-    errorSpy.mockRestore();
+  });
+
+  it('a failed read is not kept: the next mount reads again and gets the address', async () => {
+    const client = new QueryClient();
+    const shared = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    providersRead.result = { data: null, error: { message: 'boom' } };
+    const first = renderHook(() => useListingPaths([ID]), { wrapper: shared });
+    await waitFor(() => expect(mockLogApp).toHaveBeenCalled());
+    first.unmount();
+    providersRead.result = { data: approvedRows(), error: null };
+    const second = renderHook(() => useListingPaths([ID]), { wrapper: shared });
+    await waitFor(() => expect(second.result.current(ID)).toBe('/p/antep-sofrasi-stuttgart'));
   });
 
   it('the address read only asks for approved listings, so a pending one never gets an address link', async () => {
@@ -161,6 +191,23 @@ describe('when more results load (infinite scroll), cards already on screen keep
     release();
     await waitFor(() => expect(result.current(CS_ID)).toBe('/community-services/tafel-stuttgart'));
     expect(result.current(ID)).toBe('/p/antep-sofrasi-stuttgart');
+  });
+});
+
+describe('long lists (saved, profile) read addresses in chunks so the request URL stays short', () => {
+  it('reads 250 IDs in requests of at most 100 and returns an entry for every ID', async () => {
+    providersRead.result = { data: [], error: null };
+    const ids = Array.from(
+      { length: 250 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    );
+    const paths = await fetchListingPaths(ids);
+    const inArgs = providersRead.calls.map(
+      (c) => (c.ops.find((op) => op[0] === 'in') as [string, string, string[]])[2],
+    );
+    expect(inArgs.map((a) => a.length)).toEqual([100, 100, 50]);
+    expect(inArgs.flat().sort()).toEqual([...ids].sort());
+    expect(paths.size).toBe(250);
   });
 });
 
@@ -289,7 +336,16 @@ describe('when I use a share button on an approved listing, the shared link is t
 
 describe('links are built in one helper: no hand-built /p/${id} or /community-services/${id} remains', () => {
   const SRC = join(process.cwd(), 'src');
-  const HAND_BUILT = /[`'"]\/(p|community-services)\/(\$\{|['"`]\s*\+)/;
+  const SEG = '(p|community-services|providers)';
+  // A listing segment right after a non-route character (start, quote, `}`), then an interpolation or a concat.
+  const AFTER_ROOT = new RegExp(`(^|[^\\w/-])\\/${SEG}\\/(\\$\\{|['"\`]\\s*\\+)`);
+  // '/p' + '/' + id
+  const SPLIT_CONCAT = new RegExp(`['"\`]\\/${SEG}['"\`]\\s*\\+`);
+  // ['', 'p', id].join('/')
+  const JOINED = new RegExp(`['"\`]${SEG}['"\`]\\s*,.*\\.join\\(\\s*['"\`]\\/['"\`]\\s*\\)`);
+  const isHandBuilt = (line: string) =>
+    AFTER_ROOT.test(line) || SPLIT_CONCAT.test(line) || JOINED.test(line);
+
   function files(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
@@ -299,6 +355,27 @@ describe('links are built in one helper: no hand-built /p/${id} or /community-se
     });
   }
 
+  it.each([
+    'const shareUrl = `${window.location.origin}/p/${provider.provider_id}`;',
+    'return `${base}/community-services/${id}`;',
+    'router.push(`/providers/${id}`);',
+    "href={'/p/' + id}",
+    "const url = '/p' + '/' + id;",
+    "const url = ['', 'p', id].join('/');",
+    'router.push(`/p/${id}`)',
+  ])('the guard flags %s', (line) => {
+    expect(isHandBuilt(line)).toBe(true);
+  });
+
+  it.each([
+    'router.push(`/profile/providers/${providerId}/edit`);',
+    'fetch(`/api/admin/community-services/${id}`);',
+    'router.push(`/dashboard/community-services/${id}/edit`);',
+    'href={listingPath(listingType, current)}',
+  ])('the guard leaves %s alone', (line) => {
+    expect(isHandBuilt(line)).toBe(false);
+  });
+
   it('no source file outside the helper builds a listing path by hand', () => {
     const offenders = files(SRC)
       .filter((f) => !f.endsWith(join('lib', 'listing-address.ts')))
@@ -306,7 +383,7 @@ describe('links are built in one helper: no hand-built /p/${id} or /community-se
         readFileSync(f, 'utf8')
           .split('\n')
           .map((line, i) =>
-            HAND_BUILT.test(line) ? `${relative(SRC, f)}:${i + 1}: ${line.trim()}` : null,
+            isHandBuilt(line) ? `${relative(SRC, f)}:${i + 1}: ${line.trim()}` : null,
           )
           .filter(Boolean),
       );
