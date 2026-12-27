@@ -98,10 +98,12 @@ export function getFirstImageUrl(providerImages: ProviderImages): string {
 export function storedImageUrls(providerImages: unknown): string[] {
   let value = providerImages;
   if (typeof value === 'string') {
+    const raw = value;
     try {
-      value = JSON.parse(value);
+      value = JSON.parse(raw);
     } catch {
-      return [];
+      // A bare URL string (useImageFallback reads this shape too).
+      return /^https?:\/\//.test(raw) ? [raw] : [];
     }
   }
   const urls = Array.isArray(value) ? value : (value as ImageData | null)?.urls;
