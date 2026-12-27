@@ -2196,9 +2196,11 @@ async function autoApplyJoinHalalFields(
 
   // Fetch existing primary location_id to avoid the RPC's destructive
   // DELETE of all locations when location_id is missing from the payload.
-  let primaryLocationId: string | null = null;
+  // The joinhalal select embeds locations; the pending path does not, so it still queries.
+  let primaryLocationId: string | null =
+    provider.locations?.find((l) => l.is_primary)?.location_id ?? null;
   const hasLocationFields = candidates.some((c) => LOCATION_FIELDS.has(c.field_name));
-  if (hasLocationFields) {
+  if (hasLocationFields && !primaryLocationId) {
     const { data: locData } = await supabase
       .from('locations')
       .select('location_id')
