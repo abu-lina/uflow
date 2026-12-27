@@ -556,6 +556,9 @@ async function main(): Promise<void> {
   if (isDryRun) {
     console.log(`\n  Dry-run complete. Re-run without --dry-run to write.`);
   }
+
+  // Every fetch failing means the step is broken (e.g. Apify down), not "nothing to do" (#1254)
+  if (stats.failed > 0 && stats.processed === 0) process.exitCode = 1;
 }
 
 // Records that Apify was called for this link so later runs skip it (not in dry-run).
