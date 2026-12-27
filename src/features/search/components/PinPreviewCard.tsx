@@ -25,10 +25,11 @@ const SEAL_SRC = {
   gold: '/images/seals/seal-gold.webp',
 } as const;
 
-const TIER_KEY = {
-  bronze: 'map.tierBronze',
-  silver: 'map.tierSilver',
-  gold: 'map.tierGold',
+// The seal alt texts ProofTierCard uses.
+export const SEAL_ALT_KEY = {
+  bronze: 'providerDetail.proofTier.sealAltBronze',
+  silver: 'providerDetail.proofTier.sealAltSilver',
+  gold: 'providerDetail.proofTier.sealAltGold',
 } as const;
 
 const CHIP_GAP_PX = 4;
@@ -230,7 +231,7 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
                 <span className="relative block h-16 w-16 shrink-0" data-testid="pin-card-seal">
                   <Image
                     fill
-                    alt={t('map.halalCheck', { level: t(TIER_KEY[tier]) })}
+                    alt={t(SEAL_ALT_KEY[tier])}
                     className="scale-125 object-contain mix-blend-multiply"
                     sizes="64px"
                     src={SEAL_SRC[tier]}
@@ -246,7 +247,7 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
         {/* No visible close button (PO): closing is a map tap, another pin or Escape. This one is for
             keyboard and screen-reader users and shows only while it has keyboard focus. */}
         <button
-          aria-label={t('map.previewClose')}
+          aria-label={t('common.close')}
           className="sr-only rounded-full bg-white text-content-heading shadow-md focus-visible:not-sr-only focus-visible:absolute focus-visible:end-2 focus-visible:top-2 focus-visible:flex focus-visible:h-11 focus-visible:w-11 focus-visible:items-center focus-visible:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark"
           type="button"
           onClick={(e) => onClose(e.detail === 0)}

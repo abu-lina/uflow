@@ -1392,11 +1392,6 @@ export const tr = {
   map: {
     zoomIn: 'Yakınlaştır',
     zoomOut: 'Uzaklaştır',
-    previewClose: 'Kapat',
-    halalCheck: 'Halal Check: {{level}}',
-    tierBronze: 'Bronz',
-    tierSilver: 'Gümüş',
-    tierGold: 'Altın',
     noProviders: 'Sağlayıcı bulunamadı',
     noProvidersHint: 'Yakında tekrar kontrol edin.',
     noOpenProviders: 'Şu an açık sağlayıcı yok',

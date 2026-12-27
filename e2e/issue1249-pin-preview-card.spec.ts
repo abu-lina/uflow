@@ -160,7 +160,7 @@ test.describe('#1249 pin preview card', () => {
     await expect(card).toBeVisible();
     await expect(card).toContainText('Beispiel Grill');
     await expect(card).toContainText('Beispielstr. 1, Berlin');
-    await expect(card.getByRole('img', { name: 'Halal Check: Silver' })).toBeVisible();
+    await expect(card.getByRole('img', { name: 'Silver seal – on-site verified' })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe('/food');
     await page.waitForTimeout(400); // slide-up finished
     await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-en.png`);
@@ -194,7 +194,7 @@ test.describe('#1249 pin preview card', () => {
     await openMap(page, 'en');
     await tapPin(page, pinNamed(page, FULL_NAME));
     const card = page.getByTestId('pin-preview-card');
-    await expect(card.getByRole('img', { name: 'Halal Check: Gold' })).toBeVisible();
+    await expect(card.getByRole('img', { name: 'Gold seal – certificate verified' })).toBeVisible();
     await page.waitForTimeout(400);
     // The text column (last child of the open button) must fit; the clamped name inside it may overflow by design.
     const clipped = await card.evaluate((el) => {
@@ -454,7 +454,7 @@ test.describe('#1249 pin preview card', () => {
     await tapPin(page, pinNamed(page, 'Beispiel Grill'));
     const card = page.getByTestId('pin-preview-card');
     await expect(card).toBeVisible();
-    await expect(card.getByRole('img', { name: /فحص الحلال/ })).toBeVisible();
+    await expect(card.getByRole('img', { name: /ختم/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'إغلاق' })).toBeAttached();
     expect(await card.evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
     await page.waitForTimeout(400); // slide-up finished

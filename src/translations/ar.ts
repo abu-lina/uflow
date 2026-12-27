@@ -1370,11 +1370,6 @@ export const ar = {
   map: {
     zoomIn: 'تكبير',
     zoomOut: 'تصغير',
-    previewClose: 'إغلاق',
-    halalCheck: 'فحص الحلال: {{level}}',
-    tierBronze: 'برونزي',
-    tierSilver: 'فضي',
-    tierGold: 'ذهبي',
     noProviders: 'لم يتم العثور على مزودين',
     noProvidersHint: 'تحقق مرة أخرى قريباً.',
     noOpenProviders: 'لا يوجد مزودون مفتوحون الآن',
