@@ -10,6 +10,7 @@ const mockSearchFoodMenuItems = vi.fn();
 const mockFetchProviderCities = vi.fn();
 const mockCheckCityExists = vi.fn();
 const mockFetchAvailableFilters = vi.fn();
+const mockFetchPopularCities = vi.fn();
 const mockRouterPush = vi.fn();
 let mockSearchParams = new URLSearchParams('section=food');
 let replaceDelayMs = 0;
@@ -28,6 +29,9 @@ let lastWasMealProps: { isError?: boolean } | null = null;
 const mockTranslate = (key: string, variables?: Record<string, string | number>) => {
   if (key === 'suchen.was.selectedWhat') {
     return `Was: ${variables?.item ?? ''}`;
+  }
+  if (key === 'suchen.was.categoryCount') {
+    return `${variables?.count ?? ''} Restaurants`;
   }
 
   const map: Record<string, string> = {
@@ -253,6 +257,7 @@ vi.mock('@/services/providers', () => ({
   fetchProviderCities: (...args: unknown[]) => mockFetchProviderCities(...args),
   checkCityExists: (...args: unknown[]) => mockCheckCityExists(...args),
   fetchAvailableFilters: (...args: unknown[]) => mockFetchAvailableFilters(...args),
+  fetchPopularCities: (...args: unknown[]) => mockFetchPopularCities(...args),
 }));
 
 vi.mock('@/services/offers', () => ({
@@ -275,6 +280,7 @@ describe('/search page meal search wiring (Plan 096)', () => {
     mockRouterPush.mockReset();
     mockRouterReplace.mockReset();
     mockFetchProviderCities.mockResolvedValue([]);
+    mockFetchPopularCities.mockResolvedValue([]);
     mockCheckCityExists.mockResolvedValue(false);
     mockFetchAvailableFilters.mockResolvedValue([
       { key: 'muslim', count: 5 },
@@ -331,7 +337,62 @@ describe('/search page meal search wiring (Plan 096)', () => {
     expect(mockSearchFoodConcepts).toHaveBeenCalledWith({
       search_query: 'doe',
       limit_count: 10,
+      city_filter: null,
     });
+  });
+
+  it('#1255: with a city chosen, every "Was?" suggestion source is asked for that city', async () => {
+    mockSearchParams = new URLSearchParams('section=food&city=Stuttgart');
+    render(<SearchPage />);
+
+    const input = screen.getByRole('searchbox', { name: 'Angebote suchen' });
+    fireEvent.change(input, { target: { value: 'türk' } });
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+      await vi.runOnlyPendingTimersAsync();
+    });
+
+    const withCity = { search_query: 'türk', city_filter: 'Stuttgart' };
+    expect(mockSearchFoodConcepts).toHaveBeenLastCalledWith(expect.objectContaining(withCity));
+    expect(mockSearchFoodCategories).toHaveBeenLastCalledWith(expect.objectContaining(withCity));
+    expect(mockSearchFoodMenuItems).toHaveBeenLastCalledWith(expect.objectContaining(withCity));
+  });
+
+  it('#1255: a category picked with no city shows the Stuttgart count once Stuttgart is chosen', async () => {
+    mockFetchProviderCities.mockResolvedValue(['Stuttgart']);
+    mockFetchPopularCities.mockResolvedValue([{ city: 'Stuttgart', provider_count: 12 }]);
+    mockSearchFoodCategories.mockImplementation(
+      ({ city_filter }: { city_filter?: string | null }) =>
+        Promise.resolve([
+          {
+            category_id: 'cat-tr',
+            name_de: 'Türkisch',
+            name_en: 'Turkish',
+            description_de: null,
+            description_en: null,
+            category_images: null,
+            provider_count: city_filter === 'Stuttgart' ? 10 : 34,
+          },
+        ]),
+    );
+    render(<SearchPage />);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+      await vi.runOnlyPendingTimersAsync();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Türkisch - 34 Restaurants' }));
+    expect(screen.getByText('34 Restaurants')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Stuttgart/ }));
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+      await vi.runOnlyPendingTimersAsync();
+    });
+
+    expect(screen.queryByText('34 Restaurants')).toBeNull();
+    expect(screen.getAllByText('10 Restaurants').length).toBeGreaterThan(0);
   });
 
   it('selecting a result clears the Was input after selection', async () => {

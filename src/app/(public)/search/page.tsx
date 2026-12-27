@@ -348,6 +348,7 @@ function SearchPageContent() {
         const rows = await searchFoodConcepts({
           search_query: normalizedQuery,
           limit_count: 10,
+          city_filter: selectedWoCity,
         });
 
         if (isCancelled) {
@@ -373,7 +374,7 @@ function SearchPageContent() {
       isCancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [wasQuery, selectedSection]);
+  }, [wasQuery, selectedSection, selectedWoCity]);
 
   // Debounced cuisine category search in the "Was?" accordion.
   // Empty query (< 2 chars) → top categories by provider count.
@@ -397,6 +398,7 @@ function SearchPageContent() {
         const rows = await searchFoodCategories({
           search_query: queryForRpc,
           limit_count: 3,
+          city_filter: selectedWoCity,
         });
 
         if (isCancelled) {
@@ -422,7 +424,41 @@ function SearchPageContent() {
       isCancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [wasQuery, selectedSection]);
+  }, [wasQuery, selectedSection, selectedWoCity]);
+
+  // #1255: a picked (or restored recent) category keeps the count from when it was picked;
+  // re-read it for the current city so it equals the list it opens. Unknown → no count, never a stale one.
+  const selectedCategoryId = selectedWas?.type === 'category' ? selectedWas.categoryId : undefined;
+  const selectedCategoryLabel = selectedWas?.type === 'category' ? selectedWas.label : '';
+  useEffect(() => {
+    if (isDesktopNow() || !selectedCategoryId) return;
+    let isCancelled = false;
+    const setCount = (count: number | undefined) =>
+      setSelectedWas((prev) =>
+        prev?.type === 'category' && prev.categoryId === selectedCategoryId
+          ? { ...prev, providerCount: count }
+          : prev,
+      );
+
+    searchFoodCategories({
+      search_query: selectedCategoryLabel,
+      limit_count: 8,
+      city_filter: selectedWoCity,
+    }).then(
+      (rows) => {
+        if (!isCancelled) {
+          setCount(rows.find((row) => row.category_id === selectedCategoryId)?.provider_count);
+        }
+      },
+      () => {
+        if (!isCancelled) setCount(undefined);
+      },
+    );
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [selectedCategoryId, selectedCategoryLabel, selectedWoCity]);
 
   // Debounced menu item search in the "Was?" accordion.
   // Only fires when query >= 2 chars; never called with empty string.
@@ -453,6 +489,7 @@ function SearchPageContent() {
         const rows = await searchFoodMenuItems({
           search_query: normalizedQuery,
           limit_count: 10,
+          city_filter: selectedWoCity,
         });
 
         if (isCancelled) {
@@ -478,7 +515,7 @@ function SearchPageContent() {
       isCancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [wasQuery, selectedSection]);
+  }, [wasQuery, selectedSection, selectedWoCity]);
 
   // Hydrate Wo default from URL ?city= param or client storage.
   // URL param wins (coming from results page); session flag prevents re-hydration after explicit clear.

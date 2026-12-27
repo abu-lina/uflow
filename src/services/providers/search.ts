@@ -458,6 +458,7 @@ export async function searchProviders(
     // PostgREST embed filter: matches any junction row, so a secondary
     // category match returns the provider once (!inner never multiplies
     // parent rows) and count: 'exact' stays correct.
+    // #1255: search_food_categories (migration 178) copies this filter and the city match below for its count; change both together.
     req = req.eq('provider_categories.category_id', category);
   }
   if (isValidLocation(location)) {

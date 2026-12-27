@@ -85,12 +85,14 @@ export async function searchOffers(query: string): Promise<Offer[]> {
 export async function searchFoodConcepts(params: {
   search_query: string;
   limit_count?: number;
+  city_filter?: string | null;
 }): Promise<FoodConcept[]> {
-  const { search_query, limit_count = 10 } = params;
+  const { search_query, limit_count = 10, city_filter = null } = params;
 
   const { data, error } = await supabase.rpc('search_food_concepts', {
     search_query,
     limit_count,
+    city_filter,
   });
 
   if (error) {
@@ -103,12 +105,14 @@ export async function searchFoodConcepts(params: {
 export async function searchFoodCategories(params: {
   search_query: string;
   limit_count?: number;
+  city_filter?: string | null;
 }): Promise<FoodCategory[]> {
-  const { search_query, limit_count = 8 } = params;
+  const { search_query, limit_count = 8, city_filter = null } = params;
 
   const { data, error } = await supabase.rpc('search_food_categories', {
     search_query,
     limit_count,
+    city_filter,
   });
 
   if (error) {
@@ -121,12 +125,14 @@ export async function searchFoodCategories(params: {
 export async function searchFoodMenuItems(params: {
   search_query: string;
   limit_count?: number;
+  city_filter?: string | null;
 }): Promise<FoodMenuItem[]> {
-  const { search_query, limit_count = 10 } = params;
+  const { search_query, limit_count = 10, city_filter = null } = params;
 
   const { data, error } = await supabase.rpc('search_food_menu_items', {
     search_query,
     limit_count,
+    city_filter,
   });
 
   if (error) {
