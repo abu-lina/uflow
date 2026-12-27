@@ -170,8 +170,16 @@ describe('approveCandidate — ownership guard', () => {
     const ownershipChain = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
+      // The live row (#1285: the merge reads it, not current_value).
       single: vi.fn().mockResolvedValue({
-        data: { provider_owner_id: null },
+        data: {
+          provider_owner_id: null,
+          provider_images: {
+            urls: [
+              'https://abcdefgh.supabase.co/storage/v1/object/public/provider-images/old-image.webp',
+            ],
+          },
+        },
         error: null,
       }),
     };

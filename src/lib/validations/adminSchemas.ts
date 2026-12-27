@@ -3,6 +3,7 @@
  */
 
 import { z } from 'zod';
+import { sanitizeTextInput } from '@/utils/sanitizeInput';
 
 /**
  * Provider review update schema
@@ -154,7 +155,12 @@ export const providerEditUpdateSchema = z.object({
  */
 export const communityServiceEditUpdateSchema = z.object({
   communityServiceId: z.string().uuid('Invalid community service ID format'),
-  serviceName: z.string().min(1).max(200).optional(),
+  // Checked after the same cleaning the service applies, so "   " or "<b></b>" cannot store an empty name.
+  serviceName: z
+    .string()
+    .max(200)
+    .refine((name) => sanitizeTextInput(name).length > 0, 'Name is required')
+    .optional(),
   serviceDescription: z.string().max(5000).nullable().optional(),
   categoryId: z.string().uuid().optional(),
   addressStreet: z.string().max(500).nullable().optional(),
@@ -165,7 +171,12 @@ export const communityServiceEditUpdateSchema = z.object({
   contactPhone: z.string().max(50).nullable().optional(),
   socialWebsite: z.string().url().max(2000).nullable().optional(),
   socialInstagram: z.string().max(200).nullable().optional(),
-  communityServiceImages: z.array(z.string().url()).max(20).nullable().optional(),
+  // https only: no javascript:, data: or plain http: links in stored photos.
+  communityServiceImages: z
+    .array(z.string().url().startsWith('https://'))
+    .max(20)
+    .nullable()
+    .optional(),
 });
 
 /**

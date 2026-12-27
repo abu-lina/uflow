@@ -1015,6 +1015,9 @@ export const en = {
       saveAria: 'Save images',
       success: 'Images successfully updated!',
       error: 'Error saving images',
+      loadError: 'Could not load the current images. Reload the page to try again.',
+      invalidStoredUrl:
+        "A saved image doesn't start with https:// and can't be saved again. Remove it, then save.",
       candidates: {
         title: 'Pending image suggestions',
         loading: 'Loading suggestions...',
@@ -1509,6 +1512,7 @@ export const en = {
     halalReviewLink: 'Complete halal review',
     approve: 'Approve',
     reject: 'Reject',
+    requestRevision: 'Request revision',
     submitReject: 'Submit rejection',
     rejectPlaceholder: 'Reason for rejection (required)',
     halalGate: 'Complete halal review first.',

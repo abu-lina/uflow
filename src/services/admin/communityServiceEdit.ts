@@ -15,22 +15,35 @@
 
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { sanitizeTextInput } from '@/utils/sanitizeInput';
+import type { communityServiceEditUpdateSchema } from '@/lib/validations/adminSchemas';
+import type { z } from 'zod';
 
-export interface AdminCommunityServiceEditData {
-  serviceName?: string;
-  serviceDescription?: string | null;
-  categoryId?: string;
-  addressStreet?: string | null;
-  addressZip?: string | null;
-  addressCity?: string | null;
-  addressCountry?: string | null;
-  contactEmail?: string | null;
-  contactPhone?: string | null;
-  socialWebsite?: string | null;
-  socialInstagram?: string | null;
-  providerImages?: string[] | null;
+type CommunityServiceEditUpdate = z.infer<typeof communityServiceEditUpdateSchema>;
+
+// #1285: the service reads the schema's own field names, so a renamed request field is a type error here.
+export type AdminCommunityServiceEditData = Omit<
+  CommunityServiceEditUpdate,
+  'communityServiceId'
+> & {
   offersIds?: string[];
   needsIds?: string[];
+};
+
+/** The raw providers row GET /api/admin/community-services/[id] returns (columns the edit page reads). */
+export interface AdminCommunityServiceRow {
+  provider_id: string;
+  provider_name: string | null;
+  provider_description: string | null;
+  address_street: string | null;
+  address_zip: string | null;
+  address_city: string | null;
+  address_country: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  social_website: string | null;
+  social_instagram: string | null;
+  listing_address: string | null;
+  review_status: 'pending' | 'approved' | 'rejected' | 'needs_revision' | 'removed_by_owner' | null;
 }
 
 /**
@@ -119,9 +132,11 @@ export async function updateCommunityServiceFields(
       ? sanitizeTextInput(editData.socialInstagram)
       : null;
   }
-  if (editData.providerImages !== undefined) {
-    // Accept as TEXT[] (native Postgres array) — no JSON wrapping
-    updatePayload.provider_images = editData.providerImages ?? null;
+  if (editData.communityServiceImages !== undefined) {
+    // provider_images is JSONB; {urls} is the shape the community-service read path checks first.
+    updatePayload.provider_images = editData.communityServiceImages?.length
+      ? { urls: editData.communityServiceImages }
+      : null;
   }
 
   if (editData.offersIds !== undefined) {
