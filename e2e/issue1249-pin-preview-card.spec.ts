@@ -98,6 +98,14 @@ const FIXTURE_ROWS = [
   },
 ];
 
+/** Screenshot after the zoom buttons' icons arrived: they load from the Iconify CDN a moment after first paint. */
+async function shot(page: Page, path: string) {
+  const zoom = page.getByRole('button', { name: 'Zoom in' });
+  if (await zoom.isVisible()) await zoom.locator('svg').waitFor({ timeout: 15_000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path });
+}
+
 async function openMap(page: Page, locale: string) {
   await page.addInitScript((lang) => localStorage.setItem('preferred-language', lang), locale);
   await page.addInitScript(() => localStorage.setItem('uf_halal_popup_view_count', '10'));
@@ -149,7 +157,7 @@ test.describe('#1249 pin preview card', () => {
     await expect(card.getByRole('img', { name: 'Halal Check: Silver' })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe('/food');
     await page.waitForTimeout(400); // slide-up finished
-    await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-en.png` });
+    await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-en.png`);
 
     await page.keyboard.press('Escape');
     await expect(card).toBeHidden();
@@ -170,7 +178,7 @@ test.describe('#1249 pin preview card', () => {
     await expect(card).not.toContainText(/null|undefined/);
     await expect(card.getByTestId('pin-card-seal')).toHaveCount(0); // no level, no seal column
     await page.waitForTimeout(400); // slide-up finished
-    await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-bare.png` });
+    await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-bare.png`);
   });
 
   test('a place with every field and long text fits the card without clipping', async ({
@@ -188,10 +196,10 @@ test.describe('#1249 pin preview card', () => {
       return column.scrollHeight > column.clientHeight + 1;
     });
     expect(clipped, 'a text column clips its content').toBe(false);
-    await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-full.png` });
+    await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-full.png`);
   });
 
-  test('the photo fills the card edge to edge and the card is sized to its content', async ({
+  test('the photo sits in a thin frame, the seal matches the name and address block, the card is sized to its content', async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -204,18 +212,107 @@ test.describe('#1249 pin preview card', () => {
     const c = (await card.boundingBox()) as { x: number; y: number; width: number; height: number };
     const p = (await page.getByTestId('pin-card-photo').boundingBox()) as typeof c;
     const rtl = RTL_LOCALES.includes(locale);
-    // Flush: top, bottom and the start edge touch the card; no white frame (1px for the card ring).
-    expect(Math.abs(p.y - c.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(p.y + p.height - (c.y + c.height))).toBeLessThanOrEqual(1);
-    expect(
-      rtl ? Math.abs(p.x + p.width - (c.x + c.width)) : Math.abs(p.x - c.x),
-    ).toBeLessThanOrEqual(1);
+    // Thin frame: 4 to 8px of card padding on every side of the photo, never a wide white gap.
+    const startGap = rtl ? c.x + c.width - (p.x + p.width) : p.x - c.x;
+    for (const gap of [p.y - c.y, c.y + c.height - (p.y + p.height), startGap]) {
+      expect(gap).toBeGreaterThanOrEqual(4);
+      expect(gap).toBeLessThanOrEqual(8);
+    }
+    // Seal height = name top to address bottom, aligned with that block.
+    const seal = (await card.getByTestId('pin-card-seal').boundingBox()) as typeof c;
+    const name = (await card.getByTestId('pin-card-name').boundingBox()) as typeof c;
+    const address = (await card.getByTestId('pin-card-address').boundingBox()) as typeof c;
+    expect(Math.abs(seal.y - name.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(seal.height - (address.y + address.height - name.y))).toBeLessThanOrEqual(2);
     if (WIDTH >= 768) expect(c.width).toBeLessThanOrEqual(440);
     // Chips stay on one row, inside the card, with +N for what does not fit.
     const chips = page.getByTestId('pin-card-chips');
     await expect(chips).toContainText('+');
     expect(await chips.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-${locale}-full.png` });
+    await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-${locale}-full.png`);
+  });
+
+  test('there is no visible close button; the keyboard one appears on focus, closes the card and returns focus to the pin', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await openMap(page, 'en');
+    await tapPin(page, pinNamed(page, 'Beispiel Grill'));
+    const card = page.getByTestId('pin-preview-card');
+    const close = card.getByRole('button', { name: 'Close' });
+    const hidden = (await close.boundingBox()) as { width: number; height: number };
+    expect(hidden.width).toBeLessThanOrEqual(2);
+    // Keyboard: Enter on the focused pin would move focus in; here put focus on the open button, then Tab.
+    await card.getByRole('button').first().focus();
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+    const shown = (await close.boundingBox()) as { width: number; height: number };
+    expect(shown.width).toBeGreaterThanOrEqual(44);
+    expect(shown.height).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press('Enter');
+    await expect(card).toBeHidden();
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.className ?? ''))
+      .toContain('leaflet-marker-icon');
+  });
+
+  test('opening or switching a card centres the pin in the map area above the card, with no zoom change and the card staying open', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await openMap(page, 'en');
+    const zoomBefore = await page.evaluate(() => sessionStorage.getItem('uflow_map_view'));
+    const check = async (pin: Locator) => {
+      await tapPin(page, pin);
+      await page.waitForTimeout(900); // pan animation 350ms plus settling
+      const card = page.getByTestId('pin-preview-card');
+      await expect(card).toBeVisible(); // the pan itself did not close it
+      const cardTop = ((await card.boundingBox()) as { y: number }).y;
+      const headerBottom = await page.evaluate(() =>
+        Math.max(
+          0,
+          ...Array.from(document.querySelectorAll('header'))
+            .map((h) => h.getBoundingClientRect().bottom)
+            .filter((b) => b < 320),
+        ),
+      );
+      const selected = page
+        .locator('.leaflet-marker-icon')
+        .filter({ has: page.locator('svg[style*="scale"]') });
+      const box = (await selected.boundingBox()) as {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      };
+      const pinCentreY = box.y + box.height / 2;
+      const bandCentre = headerBottom + (cardTop - headerBottom) / 2;
+      expect(Math.abs(box.x + box.width / 2 - WIDTH / 2), 'horizontal centre').toBeLessThanOrEqual(
+        8,
+      );
+      expect(
+        Math.abs(pinCentreY - bandCentre),
+        'vertical centre of the visible band',
+      ).toBeLessThanOrEqual(16);
+    };
+    await check(pinNamed(page, 'Beispiel Grill'));
+    await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-centred-first.png`);
+    await check(page.locator('.leaflet-marker-icon').nth(1));
+    await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-centred-after-switch.png`);
+    expect(
+      await page.evaluate(() => JSON.parse(sessionStorage.getItem('uflow_map_view') ?? '{}').zoom),
+    ).toBe(JSON.parse(zoomBefore || '{"zoom":6}').zoom);
+  });
+
+  test('the zoom buttons show their + and - icons', async ({ page }) => {
+    test.setTimeout(240_000);
+    await openMap(page, 'en');
+    if (WIDTH < 640) return; // the buttons only show from sm up
+    for (const name of ['Zoom in', 'Zoom out']) {
+      await expect(page.getByRole('button', { name }).locator('svg')).toBeVisible({
+        timeout: 15_000,
+      });
+    }
   });
 
   test('the card opens the place page; another pin switches the card', async ({ page }) => {
@@ -272,10 +369,10 @@ test.describe('#1249 pin preview card', () => {
     const card = page.getByTestId('pin-preview-card');
     await expect(card).toBeVisible();
     await expect(card.getByRole('img', { name: /فحص الحلال/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'إغلاق' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'إغلاق' })).toBeAttached();
     expect(await card.evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
     await page.waitForTimeout(400); // slide-up finished
-    await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-ar.png` });
+    await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-ar.png`);
   });
 });
 
@@ -318,9 +415,29 @@ test.describe('#1249 seeded places (local database)', () => {
       await page.locator(`.leaflet-marker-icon[title="${name}"]`).click({ timeout: 150_000 });
       await expect(page.getByTestId('pin-preview-card')).toBeVisible();
       await page.waitForTimeout(500);
-      await page.screenshot({
-        path: `${EVIDENCE}/1249-seed-${WIDTH}x${HEIGHT}-${locale}-${label}.png`,
-      });
+      await shot(page, `${EVIDENCE}/1249-seed-${WIDTH}x${HEIGHT}-${locale}-${label}.png`);
     });
   }
+
+  test('capture right after switching pins (centring)', async ({ page }) => {
+    test.setTimeout(240_000);
+    const locale = process.env.PIN_LOCALE ?? 'en';
+    await page.addInitScript((lang) => localStorage.setItem('preferred-language', lang), locale);
+    await page.addInitScript(() => localStorage.setItem('uf_halal_popup_view_count', '10'));
+    await page.addInitScript(() =>
+      sessionStorage.setItem(
+        'uflow_map_view',
+        JSON.stringify({ lat: 52.515, lng: 13.383, zoom: 14 }),
+      ),
+    );
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await page.goto('/food?view=map');
+    await page
+      .locator('.leaflet-marker-icon[title="Beirut Garden Grill"]')
+      .click({ timeout: 150_000 });
+    await page.waitForTimeout(800);
+    await page.locator('.leaflet-marker-icon[title^="Familienrestaurant"]').click();
+    await page.waitForTimeout(900);
+    await shot(page, `${EVIDENCE}/1249-seed-${WIDTH}x${HEIGHT}-${locale}-after-switch.png`);
+  });
 });

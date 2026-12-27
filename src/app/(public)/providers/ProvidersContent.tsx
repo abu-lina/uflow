@@ -720,6 +720,7 @@ export function ProvidersContent({
             <SearchMap
               focus={scopeCity ? { key: scopeCity, center: mapCenter } : null}
               pins={pins}
+              topInset={headerHeight}
               userCoords={userCoords}
             />
             {mapStatus && (

@@ -128,6 +128,20 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
   const { t, language } = useLanguage();
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const openRef = useRef<HTMLButtonElement>(null);
+  const blockRef = useRef<HTMLSpanElement>(null);
+  const [sealPx, setSealPx] = useState(48);
+  const tierShown = pin.listing_type === 'food' ? pin.halal_tier : null;
+  // The seal is as tall as the name + address block; measured, as the name can take 1 or 2 lines.
+  useLayoutEffect(() => {
+    const block = blockRef.current;
+    if (!block || !tierShown) return;
+    const update = () => block.offsetHeight > 0 && setSealPx(block.offsetHeight);
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(block);
+    return () => observer.disconnect();
+  }, [tierShown, pin.providerId]);
   useEffect(() => {
     if (focusOnOpen) openRef.current?.focus();
   }, [focusOnOpen, pin.providerId]);
@@ -161,13 +175,13 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
       >
         <button
           ref={openRef}
-          className="flex min-h-32 w-full items-stretch text-start transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-dark active:bg-neutral-100"
+          className="flex min-h-32 w-full items-stretch gap-3 p-1.5 text-start transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-dark active:bg-neutral-100"
           type="button"
           onClick={() => onOpen(pin.href)}
         >
-          {/* Flush with the card's top, bottom and start edges; the card clips the outer corners. */}
+          {/* Thin frame: the button's 6px padding. Corners a step smaller than the card's. */}
           <span
-            className="relative w-24 shrink-0 self-stretch bg-neutral-200"
+            className="relative w-24 shrink-0 self-stretch overflow-hidden rounded-xl bg-neutral-200"
             data-testid="pin-card-photo"
           >
             <Image
@@ -179,53 +193,58 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
               onError={() => setFailedSrc(photo)}
             />
           </span>
-          <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 overflow-hidden py-2.5 pe-3 ps-3">
-            <span className="flex min-w-0 items-start gap-2">
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                {category || openStatus.visible ? (
-                  <span className={`flex items-center gap-1.5 text-xs ${tier ? '' : 'pe-9'}`}>
-                    {category ? (
-                      <span className="truncate text-content-muted">{category}</span>
-                    ) : null}
-                    {category && openStatus.visible ? (
-                      // Dot centred on the line box by flex items-center; equal gap both sides, RTL-safe.
-                      <span
-                        aria-hidden
-                        className="h-[3px] w-[3px] shrink-0 rounded-full bg-content-muted"
-                        data-testid="pin-card-dot"
-                      />
-                    ) : null}
-                    {openStatus.visible ? (
-                      <span
-                        className={`shrink-0 font-medium ${openStatus.isOpen ? 'text-green-700' : 'text-neutral-500'}`}
-                      >
-                        {openStatus.isOpen
-                          ? t('providerDetail.openStatus.open')
-                          : t('providerDetail.openStatus.closed')}
-                      </span>
-                    ) : null}
+          <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 overflow-hidden py-1 pe-2">
+            {category || openStatus.visible ? (
+              <span className="flex items-center gap-1.5 text-xs">
+                {category ? <span className="truncate text-content-muted">{category}</span> : null}
+                {category && openStatus.visible ? (
+                  // Dot centred on the line box by flex items-center; equal gap both sides, RTL-safe.
+                  <span
+                    aria-hidden
+                    className="h-[3px] w-[3px] shrink-0 rounded-full bg-content-muted"
+                    data-testid="pin-card-dot"
+                  />
+                ) : null}
+                {openStatus.visible ? (
+                  <span
+                    className={`shrink-0 font-medium ${openStatus.isOpen ? 'text-green-700' : 'text-neutral-500'}`}
+                  >
+                    {openStatus.isOpen
+                      ? t('providerDetail.openStatus.open')
+                      : t('providerDetail.openStatus.closed')}
                   </span>
                 ) : null}
+              </span>
+            ) : null}
+            <span className="flex min-w-0 items-start gap-2">
+              <span ref={blockRef} className="flex min-w-0 flex-1 flex-col gap-1">
                 <span
-                  className={`line-clamp-2 font-inter-tight text-base font-bold leading-snug text-content-heading ${tier ? '' : 'pe-9'}`}
+                  className="line-clamp-2 font-inter-tight text-base font-bold leading-snug text-content-heading"
+                  data-testid="pin-card-name"
                 >
                   {pin.providerName}
                 </span>
                 {address ? (
-                  <span className="truncate text-xs text-content-muted">{address}</span>
+                  <span
+                    className="truncate text-xs text-content-muted"
+                    data-testid="pin-card-address"
+                  >
+                    {address}
+                  </span>
                 ) : null}
               </span>
               {tier ? (
-                // Seal medallion, right-hand side, just under the 44px close button.
+                // Seal medallion: as tall as the name + address block, top aligned with the name.
                 <span
-                  className="relative -me-1 mt-8 block h-12 w-12 shrink-0"
+                  className="relative block shrink-0"
                   data-testid="pin-card-seal"
+                  style={{ height: sealPx, width: sealPx }}
                 >
                   <Image
                     fill
                     alt={t('map.halalCheck', { level: t(TIER_KEY[tier]) })}
                     className="scale-125 object-contain mix-blend-multiply"
-                    sizes="48px"
+                    sizes="64px"
                     src={SEAL_SRC[tier]}
                   />
                 </span>
@@ -236,9 +255,11 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
             ) : null}
           </span>
         </button>
+        {/* No visible close button (PO): closing is a map tap, another pin or Escape. This one is for
+            keyboard and screen-reader users and shows only while it has keyboard focus. */}
         <button
           aria-label={t('map.previewClose')}
-          className="absolute end-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-white/80 text-content-heading transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark active:bg-neutral-300"
+          className="sr-only rounded-full bg-white text-content-heading shadow-md focus-visible:not-sr-only focus-visible:absolute focus-visible:end-2 focus-visible:top-2 focus-visible:flex focus-visible:h-11 focus-visible:w-11 focus-visible:items-center focus-visible:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark"
           type="button"
           onClick={(e) => onClose(e.detail === 0)}
         >
