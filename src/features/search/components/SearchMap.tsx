@@ -6,7 +6,7 @@ import { Minus, Plus } from 'lucide-react';
 import L from 'leaflet';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { logApp } from '@/lib/logger';
-import { PinPreviewCard } from './PinPreviewCard';
+import { PinPreviewCard, SEAL_ALT_KEY } from './PinPreviewCard';
 import type { Section } from '@/config/sectionFilters';
 import type { OpeningHours } from '@/types/openingHours';
 import 'leaflet/dist/leaflet.css';
@@ -346,6 +346,19 @@ export function SearchMap({ userCoords = null, pins, focus = null, topInset = 0 
         >
           <Minus aria-hidden className="h-5 w-5" />
         </button>
+      </div>
+      {/* A tap or click moves no focus, so tell screen readers what opened (keypress still moves focus). */}
+      <div aria-live="polite" className="sr-only" role="status">
+        {selectedPin
+          ? [
+              selectedPin.providerName,
+              selectedPin.listing_type === 'food' && selectedPin.halal_tier
+                ? t(SEAL_ALT_KEY[selectedPin.halal_tier])
+                : null,
+            ]
+              .filter(Boolean)
+              .join('. ')
+          : ''}
       </div>
       {selectedPin ? (
         <PinPreviewCard
