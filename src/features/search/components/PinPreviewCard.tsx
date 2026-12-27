@@ -96,7 +96,7 @@ function AmenityChips({ keys, t }: { keys: string[]; t: (key: string) => string 
   const hidden = items.length - shown.length;
 
   return (
-    <div ref={rowRef} className="flex gap-1 overflow-hidden" data-testid="pin-card-chips">
+    <div ref={rowRef} className="-ms-2 flex gap-1 overflow-hidden" data-testid="pin-card-chips">
       {shown.map(({ key, titleKey, Icon }, index) => {
         const cut = !measuring && fit.cutWidth !== null && index === shown.length - 1;
         return (
@@ -128,20 +128,6 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
   const { t, language } = useLanguage();
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const openRef = useRef<HTMLButtonElement>(null);
-  const blockRef = useRef<HTMLSpanElement>(null);
-  const [sealPx, setSealPx] = useState(48);
-  const tierShown = pin.listing_type === 'food' ? pin.halal_tier : null;
-  // The seal is as tall as the name + address block; measured, as the name can take 1 or 2 lines.
-  useLayoutEffect(() => {
-    const block = blockRef.current;
-    if (!block || !tierShown) return;
-    const update = () => block.offsetHeight > 0 && setSealPx(block.offsetHeight);
-    update();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(update);
-    observer.observe(block);
-    return () => observer.disconnect();
-  }, [tierShown, pin.providerId]);
   useEffect(() => {
     if (focusOnOpen) openRef.current?.focus();
   }, [focusOnOpen, pin.providerId]);
@@ -175,7 +161,7 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
       >
         <button
           ref={openRef}
-          className="flex min-h-32 w-full items-stretch gap-3 p-1.5 text-start transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-dark active:bg-neutral-100"
+          className="flex min-h-32 w-full items-stretch gap-1 p-1.5 text-start transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-dark active:bg-neutral-100"
           type="button"
           onClick={() => onOpen(pin.href)}
         >
@@ -193,7 +179,7 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
               onError={() => setFailedSrc(photo)}
             />
           </span>
-          <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 overflow-hidden py-1 pe-2">
+          <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 overflow-hidden py-1 pe-2 ps-2">
             {category || openStatus.visible ? (
               <span className="flex items-center gap-1.5 text-xs">
                 {category ? <span className="truncate text-content-muted">{category}</span> : null}
@@ -216,8 +202,8 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
                 ) : null}
               </span>
             ) : null}
-            <span className="flex min-w-0 items-start gap-2">
-              <span ref={blockRef} className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span
                   className="line-clamp-2 font-inter-tight text-base font-bold leading-snug text-content-heading"
                   data-testid="pin-card-name"
@@ -234,12 +220,9 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
                 ) : null}
               </span>
               {tier ? (
-                // Seal medallion: as tall as the name + address block, top aligned with the name.
-                <span
-                  className="relative block shrink-0"
-                  data-testid="pin-card-seal"
-                  style={{ height: sealPx, width: sealPx }}
-                >
+                // Seal medallion: one fixed size (the two-line-name block height: 2 x 22 + 4 + 16), centred
+                // against the name and address, so it never changes with the name length.
+                <span className="relative block h-16 w-16 shrink-0" data-testid="pin-card-seal">
                   <Image
                     fill
                     alt={t('map.halalCheck', { level: t(TIER_KEY[tier]) })}

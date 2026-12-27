@@ -199,7 +199,7 @@ test.describe('#1249 pin preview card', () => {
     await shot(page, `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-full.png`);
   });
 
-  test('the photo sits in a thin frame, the seal matches the name and address block, the card is sized to its content', async ({
+  test('the photo sits in a thin frame, the seal is fixed and centred, chips align with the text, the card is sized to its content', async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -218,12 +218,23 @@ test.describe('#1249 pin preview card', () => {
       expect(gap).toBeGreaterThanOrEqual(4);
       expect(gap).toBeLessThanOrEqual(8);
     }
-    // Seal height = name top to address bottom, aligned with that block.
+    // The seal is a fixed 64px medallion, centred on the name and address block.
     const seal = (await card.getByTestId('pin-card-seal').boundingBox()) as typeof c;
     const name = (await card.getByTestId('pin-card-name').boundingBox()) as typeof c;
     const address = (await card.getByTestId('pin-card-address').boundingBox()) as typeof c;
-    expect(Math.abs(seal.y - name.y)).toBeLessThanOrEqual(2);
-    expect(Math.abs(seal.height - (address.y + address.height - name.y))).toBeLessThanOrEqual(2);
+    expect(Math.abs(seal.height - 64)).toBeLessThanOrEqual(1);
+    expect(Math.abs(seal.width - 64)).toBeLessThanOrEqual(1);
+    const blockCentre = (name.y + address.y + address.height) / 2;
+    expect(Math.abs(seal.y + seal.height / 2 - blockCentre)).toBeLessThanOrEqual(3);
+    // The first chip's icon starts at the same edge as the name (right edge in RTL).
+    const icon = (await page
+      .getByTestId('pin-card-chips')
+      .locator('[data-chip] svg')
+      .first()
+      .boundingBox()) as typeof c;
+    expect(
+      rtl ? Math.abs(icon.x + icon.width - (name.x + name.width)) : Math.abs(icon.x - name.x),
+    ).toBeLessThanOrEqual(1);
     if (WIDTH >= 768) expect(c.width).toBeLessThanOrEqual(440);
     // Chips stay on one row, inside the card, with +N for what does not fit.
     const chips = page.getByTestId('pin-card-chips');
@@ -313,6 +324,22 @@ test.describe('#1249 pin preview card', () => {
         timeout: 15_000,
       });
     }
+  });
+
+  test('the seal has the same size on a one-line and a two-line name', async ({ page }) => {
+    test.setTimeout(240_000);
+    await openMap(page, 'en');
+    const heights: number[] = [];
+    for (const pin of [pinNamed(page, 'Beispiel Grill'), pinNamed(page, FULL_NAME)]) {
+      await tapPin(page, pin);
+      await page.waitForTimeout(900);
+      const seal = (await page.getByTestId('pin-card-seal').boundingBox()) as {
+        width: number;
+        height: number;
+      };
+      heights.push(seal.height, seal.width);
+    }
+    expect(heights.every((h) => Math.abs(h - 64) <= 1)).toBe(true);
   });
 
   test('the card opens the place page; another pin switches the card', async ({ page }) => {
@@ -439,5 +466,42 @@ test.describe('#1249 seeded places (local database)', () => {
     await page.locator('.leaflet-marker-icon[title^="Familienrestaurant"]').click();
     await page.waitForTimeout(900);
     await shot(page, `${EVIDENCE}/1249-seed-${WIDTH}x${HEIGHT}-${locale}-after-switch.png`);
+  });
+
+  test('one-line and two-line name side by side (equal seal, aligned chips)', async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    const locale = process.env.PIN_LOCALE ?? 'en';
+    await page.addInitScript((lang) => localStorage.setItem('preferred-language', lang), locale);
+    await page.addInitScript(() => localStorage.setItem('uf_halal_popup_view_count', '10'));
+    await page.addInitScript(() =>
+      sessionStorage.setItem(
+        'uflow_map_view',
+        JSON.stringify({ lat: 52.515, lng: 13.383, zoom: 14 }),
+      ),
+    );
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await page.goto('/food?view=map');
+    const shots: string[] = [];
+    for (const title of ['Beirut Garden Grill', 'Familienrestaurant Al-Madina']) {
+      await page.locator(`.leaflet-marker-icon[title^="${title}"]`).click({ timeout: 150_000 });
+      await page.waitForTimeout(1000);
+      const card = page.getByTestId('pin-preview-card');
+      await card.getByTestId('pin-card-seal').waitFor();
+      shots.push((await card.screenshot()).toString('base64'));
+    }
+    // Compose the two card crops into one image so they can be compared at a glance.
+    const sheet = await browser.newPage({ viewport: { width: WIDTH, height: 360 } });
+    await sheet.setContent(
+      `<body style="margin:0;padding:16px;background:#ddd;display:flex;flex-direction:column;gap:16px;align-items:center">${shots
+        .map((b) => `<img src="data:image/png;base64,${b}">`)
+        .join('')}</body>`,
+    );
+    await sheet.screenshot({
+      path: `${EVIDENCE}/1249-seed-${WIDTH}x${HEIGHT}-${locale}-side-by-side.png`,
+    });
+    await sheet.close();
   });
 });
