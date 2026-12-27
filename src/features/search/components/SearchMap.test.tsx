@@ -493,4 +493,49 @@ describe('#1249 pin preview card', () => {
       expect(screen.getByRole('region', { name: 'Alpha Grill' })).toBeInTheDocument();
     });
   });
+
+  describe('announces the card to screen readers when it opens by tap', () => {
+    const tiered = [
+      {
+        providerId: 'p1',
+        providerName: 'Alpha Grill',
+        href: '/p/alpha',
+        lat: 52.5,
+        lng: 13.4,
+        listing_type: 'food' as const,
+        halal_tier: 'gold' as const,
+      },
+      { providerId: 'p2', providerName: 'Beta Bakery', href: '/p/beta', lat: 52.6, lng: 13.5 },
+    ];
+
+    async function open() {
+      render(<SearchMap pins={tiered} />);
+      await waitFor(() => expect(markerClickHandlers).toHaveLength(2));
+    }
+
+    it('has a polite live region that is empty while no card is open', async () => {
+      await open();
+      const region = screen.getByRole('status');
+      expect(region).toHaveAttribute('aria-live', 'polite');
+      expect(region).toHaveTextContent('');
+    });
+
+    it('says the place name and the seal level when a card opens by pointer (no focus move)', async () => {
+      await open();
+      act(() => markerClickHandlers[0]?.());
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Alpha Grill. providerDetail.proofTier.sealAltGold',
+      );
+      expect(document.activeElement).not.toBe(screen.getByRole('button', { name: /Alpha Grill/ }));
+    });
+
+    it('says the new place on a switch, and clears when the card closes', async () => {
+      await open();
+      act(() => markerClickHandlers[0]?.());
+      act(() => markerClickHandlers[1]?.());
+      expect(screen.getByRole('status')).toHaveTextContent(/^Beta Bakery$/);
+      act(() => mapHandlers.get('click')?.());
+      expect(screen.getByRole('status')).toHaveTextContent('');
+    });
+  });
 });
