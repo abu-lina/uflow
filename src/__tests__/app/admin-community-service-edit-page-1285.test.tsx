@@ -115,29 +115,39 @@ describe('#1285 admin community-service edit page', () => {
     expect(parsed.serviceName).toBe('Nachbarschaftshilfe Nord');
   });
 
+  // Literal expected labels, not read back from the catalogs: a catalog value left in English must fail.
+  const expected: Record<
+    Lang,
+    { save: string; approve: string; revision: string; reject: string }
+  > = {
+    en: { save: 'Save', approve: 'Approve', revision: 'Request revision', reject: 'Reject' },
+    de: {
+      save: 'Speichern',
+      approve: 'Genehmigen',
+      revision: 'Überarbeitung anfordern',
+      reject: 'Ablehnen',
+    },
+    ar: { save: 'حفظ', approve: 'موافقة', revision: 'طلب مراجعة', reject: 'رفض' },
+    tr: { save: 'Kaydet', approve: 'Onayla', revision: 'Düzeltme iste', reject: 'Reddet' },
+    ur: {
+      save: 'محفوظ',
+      approve: 'منظور کریں',
+      revision: 'نظرثانی کی درخواست',
+      reject: 'مسترد کریں',
+    },
+    ps: { save: 'خوندي کړئ', approve: 'تصویب', revision: 'د بیاکتنې غوښتنه', reject: 'رد' },
+  };
+
   it.each(Object.keys(catalogs) as Lang[])(
     'when the UI language is %s, the action buttons and the reject heading use that language',
     async (language) => {
       await renderPage(language);
-      const c = catalogs[language];
-      const footer = [c.actions.save, c.providerReview.approve, c.editProvider.requestRevision];
-      for (const label of footer) {
-        expect(label).toBeTruthy();
+      const e = expected[language];
+      for (const label of [e.save, e.approve, e.revision]) {
         expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
       }
-      fireEvent.click(screen.getByRole('button', { name: c.providerReview.reject }));
-      expect(screen.getByRole('heading', { name: c.providerReview.reject })).toBeInTheDocument();
-      if (language !== 'de') {
-        for (const german of [
-          'Speichern',
-          'Genehmigen',
-          'Überarbeitung',
-          'Ablehnen',
-          'Abbrechen',
-        ]) {
-          expect(screen.queryByText(german)).toBeNull();
-        }
-      }
+      fireEvent.click(screen.getByRole('button', { name: e.reject }));
+      expect(screen.getByRole('heading', { name: e.reject })).toBeInTheDocument();
     },
   );
 });
