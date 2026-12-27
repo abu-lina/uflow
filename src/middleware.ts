@@ -4,13 +4,19 @@ import { shouldRedirectToWaitlist } from '@/lib/middleware-utils';
 import { routeListing, shouldServeFoodNotFound } from '@/lib/route-guard';
 import { getTrustedClientIp } from '@/lib/security/clientIp';
 
-// Simple in-memory rate limiting store (for production, use Redis or similar)
+// shortcut: per-instance memory, move to a shared store if we scale out
 const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
 
 // Rate limiting configuration
 const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
 const RATE_LIMIT_MAX_REQUESTS = 100; // 100 requests per minute per IP
-const API_RATE_LIMIT_MAX_REQUESTS = 30; // 30 requests per minute for API routes
+// #1283: a measured normal session (map, search, three listings, sign in, dashboard, an edit page) sends
+// 6 /api requests, so 60 is 10x headroom, and 2x the strictest per-route per-minute limiter (30) so those
+// routes' own rules still decide. Separate bucket from the page limit.
+const API_RATE_LIMIT_MAX_REQUESTS = 60;
+
+// Called by deploy health checks and uptime monitors, often from one IP.
+const API_RATE_LIMIT_EXEMPT = new Set(['/api/health']);
 
 export function getRateLimitKey(req: NextRequest): string {
   return getTrustedClientIp(req.headers);
@@ -112,8 +118,36 @@ function checkRateLimit(
   };
 }
 
+function apiRateLimit(req: NextRequest, pathname: string): NextResponse {
+  if (API_RATE_LIMIT_EXEMPT.has(pathname)) return NextResponse.next();
+
+  const rateLimit = checkRateLimit(`api:${getRateLimitKey(req)}`, API_RATE_LIMIT_MAX_REQUESTS);
+  const headers = {
+    'X-RateLimit-Limit': String(API_RATE_LIMIT_MAX_REQUESTS),
+    'X-RateLimit-Remaining': String(rateLimit.remaining),
+    'X-RateLimit-Reset': String(rateLimit.resetTime),
+  };
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please try again later.' },
+      {
+        status: 429,
+        headers: {
+          ...headers,
+          'Retry-After': String(Math.ceil((rateLimit.resetTime - Date.now()) / 1000)),
+        },
+      },
+    );
+  }
+  return NextResponse.next({ headers });
+}
+
 export async function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
+
+  // #1283: /api gets its own limit and nothing else; the waitlist redirect and the page 404 guards are for pages.
+  if (pathname === '/api' || pathname.startsWith('/api/')) return apiRateLimit(req, pathname);
+
   const accessToken = req.cookies.get('sb-access-token')?.value;
   const waitlistToken = req.cookies.get('waitlist_token')?.value;
 
@@ -131,34 +165,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL('/food', req.url));
   }
 
-  // Rate limiting for API routes
-  const isApiRoute = pathname.startsWith('/api');
-
-  if (isApiRoute) {
-    const key = getRateLimitKey(req);
-    const rateLimit = checkRateLimit(key, API_RATE_LIMIT_MAX_REQUESTS);
-
-    if (!rateLimit.allowed) {
-      return NextResponse.json(
-        { error: 'Too many requests. Please try again later.' },
-        {
-          status: 429,
-          headers: {
-            'Retry-After': String(Math.ceil((rateLimit.resetTime - Date.now()) / 1000)),
-            'X-RateLimit-Limit': String(API_RATE_LIMIT_MAX_REQUESTS),
-            'X-RateLimit-Remaining': String(rateLimit.remaining),
-            'X-RateLimit-Reset': String(rateLimit.resetTime),
-          },
-        },
-      );
-    }
-
-    // Add rate limit headers to successful responses
-    const response = NextResponse.next();
-    response.headers.set('X-RateLimit-Limit', String(API_RATE_LIMIT_MAX_REQUESTS));
-    response.headers.set('X-RateLimit-Remaining', String(rateLimit.remaining));
-    response.headers.set('X-RateLimit-Reset', String(rateLimit.resetTime));
-  } else if (!isStaticAssetRequest(pathname)) {
+  if (!isStaticAssetRequest(pathname)) {
     // Rate limiting for regular routes (less strict)
     const key = getRateLimitKey(req);
     const rateLimit = checkRateLimit(key, RATE_LIMIT_MAX_REQUESTS);
@@ -203,7 +210,7 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    // Apply to all routes except API routes and static files
-    '/((?!api|_next/static|_next/image|favicon.ico).*)',
+    // All routes, /api included (#1283), except build output and the favicon.
+    '/((?!_next/static|_next/image|favicon.ico).*)',
   ],
 };
