@@ -103,4 +103,81 @@ describe('#1249 toMapPin carries the preview card data', () => {
       expect(at({ address_street: 'A 1' }, { address_street: 'B 2' })?.virtual_venue).toBe(false);
     });
   });
+
+  describe('seal tier from the trimmed halal check fields (certificate path is one character)', () => {
+    const tier = (food: Record<string, unknown>) =>
+      toMapPin(row({ food_providers: food }))?.halal_tier;
+    const attested = { no_alcohol: true, no_pork: true, no_gambling: true };
+
+    it('gold needs the certificate flag and a path on file', () => {
+      expect(
+        tier({
+          ...attested,
+          verification_method: 'online',
+          has_certificate: true,
+          certificate_url: 'p',
+        }),
+      ).toBe('gold');
+      expect(
+        tier({
+          ...attested,
+          verification_method: 'onsite',
+          has_certificate: true,
+          certificate_url: 'p',
+        }),
+      ).toBe('gold');
+    });
+
+    it('a bare certificate flag with no path on file is not gold (upload failed, legacy row)', () => {
+      expect(
+        tier({
+          ...attested,
+          verification_method: 'onsite',
+          has_certificate: true,
+          certificate_url: null,
+        }),
+      ).toBe('silver');
+      expect(
+        tier({
+          ...attested,
+          verification_method: 'online',
+          has_certificate: true,
+          certificate_url: null,
+        }),
+      ).toBe('bronze');
+    });
+
+    it('a path without the flag is not gold either', () => {
+      expect(
+        tier({
+          ...attested,
+          verification_method: 'online',
+          has_certificate: false,
+          certificate_url: 'p',
+        }),
+      ).toBe('bronze');
+    });
+
+    it('silver is an onsite check with an attestation, bronze an online one, none without', () => {
+      expect(
+        tier({
+          no_pork: true,
+          verification_method: 'onsite',
+          has_certificate: false,
+          certificate_url: null,
+        }),
+      ).toBe('silver');
+      expect(
+        tier({
+          no_pork: true,
+          verification_method: 'online',
+          has_certificate: false,
+          certificate_url: null,
+        }),
+      ).toBe('bronze');
+      expect(
+        tier({ verification_method: 'onsite', has_certificate: false, certificate_url: null }),
+      ).toBeNull();
+    });
+  });
 });

@@ -202,23 +202,55 @@ describe('getMapLocations', () => {
       }
     });
 
-    it.each(['food', 'store', 'ummah'] as const)(
-      '%s pins select the five values and amenities columns for the card chips',
-      async (section) => {
-        await getMapLocations({ section });
+    const AMENITY_COLUMNS = [
+      'muslim_owned',
+      'makes_donations',
+      'economic_solidarity',
+      'has_parking',
+      'has_prayer_space',
+    ];
 
-        const select = mockSelect.mock.calls[0]?.[0] as string;
-        for (const column of [
-          'muslim_owned',
-          'makes_donations',
-          'economic_solidarity',
-          'has_parking',
-          'has_prayer_space',
-        ]) {
-          expect(select).toContain(column);
-        }
-      },
-    );
+    it('food pins select the five values and amenities columns for the card chips', async () => {
+      await getMapLocations({ section: 'food' });
+
+      const select = mockSelect.mock.calls[0]?.[0] as string;
+      for (const column of AMENITY_COLUMNS) expect(select).toContain(column);
+    });
+
+    it('selects only the amenity columns the section shows: store has no Muslim Owned, ummah none', async () => {
+      await getMapLocations({ section: 'store' });
+      const store = mockSelect.mock.calls[0]?.[0] as string;
+      expect(store).not.toContain('muslim_owned');
+      for (const column of AMENITY_COLUMNS.slice(1)) expect(store).toContain(column);
+
+      mockSelect.mockClear();
+      await getMapLocations({ section: 'ummah' });
+      const ummah = mockSelect.mock.calls[0]?.[0] as string;
+      for (const column of AMENITY_COLUMNS) expect(ummah).not.toContain(column);
+    });
+
+    it('never sends the certificate path: only its first character, enough to tell it is on file (#1342)', async () => {
+      await getMapLocations({ section: 'food' });
+
+      const select = mockSelect.mock.calls[0]?.[0] as string;
+      expect(select).toContain('certificate_url::char');
+      expect(select.replace('certificate_url::char', '')).not.toContain('certificate_url');
+    });
+
+    it('selects no halal check column the seal does not read', async () => {
+      await getMapLocations({ section: 'food' });
+
+      const select = mockSelect.mock.calls[0]?.[0] as string;
+      const embed = select.slice(select.indexOf('food_providers('));
+      for (const unused of [
+        'halal_screened_at',
+        'last_verified_at',
+        'next_audit_due',
+        'created_at',
+      ]) {
+        expect(embed).not.toContain(unused);
+      }
+    });
 
     it.each(['ummah', 'store'] as const)('%s pins load no halal check fields', async (section) => {
       await getMapLocations({ section });
