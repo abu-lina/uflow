@@ -185,4 +185,28 @@ describe('backfillCoordinates (#756 AC4)', () => {
     expect(geocode).not.toHaveBeenCalled();
     expect(summary).toMatchObject({ updated: 0, skipped: 1 });
   });
+
+  it('a primary location with its own address keeps it (#1323)', async () => {
+    const locationPages = [
+      [
+        {
+          location_id: 'l1',
+          is_primary: true,
+          ...addr,
+          providers: { ...addr, address_street: 'Other 9' },
+        },
+      ],
+      [],
+    ];
+    const supabase = recordingSupabase((q) => {
+      if (q.action !== 'select') return {};
+      if (q.table === 'providers') return { data: [] };
+      return { data: locationPages.shift() ?? [] };
+    });
+    const geocode = vi.fn().mockResolvedValue(coords);
+    await backfillCoordinates({ supabase, geocode, apply: false });
+    expect(geocode).toHaveBeenCalledWith(
+      expect.objectContaining({ address_street: 'Hauptstr. 1' }),
+    );
+  });
 });

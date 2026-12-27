@@ -103,8 +103,8 @@ export async function backfillCoordinates(opts: BackfillOptions): Promise<Backfi
     cursor = rows[rows.length - 1].location_id;
 
     for (const row of rows) {
-      // As in ensureProviderCoordinates: only the primary location may fall back
-      // to the provider's address; a branch would get the head office's pin (#1323).
+      // Like ensureProviderCoordinates, but stricter: only a row marked primary may
+      // fall back to the provider's address; a branch would get the head office's pin (#1323).
       const provider = Array.isArray(row.providers) ? row.providers[0] : row.providers;
       const address = row.is_primary && !hasEnoughAddress(row) && provider ? provider : row;
       const coords = await resolve(row.location_id, address);
