@@ -1034,6 +1034,8 @@ export const de = {
       error: 'Fehler beim Speichern der Bilder',
       loadError:
         'Die aktuellen Bilder konnten nicht geladen werden. Lade die Seite neu und versuche es erneut.',
+      invalidStoredUrl:
+        'Ein gespeichertes Bild beginnt nicht mit https:// und kann nicht erneut gespeichert werden. Entferne es und speichere dann.',
       candidates: {
         title: 'Ausstehende Bildvorschläge',
         loading: 'Vorschläge werden geladen...',

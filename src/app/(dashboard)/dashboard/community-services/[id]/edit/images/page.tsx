@@ -42,8 +42,10 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
         const res = await fetch(`/api/admin/community-services/${communityServiceId}`);
         if (!res.ok) throw new Error(`load failed: ${res.status}`);
         const { data } = (await res.json()) as { data?: { provider_images?: unknown } };
-        // Every stored shape must load, or the save would drop photos (#1285).
-        setExistingImageUrls(storedImageUrls(data?.provider_images));
+        // Every stored shape must load, or the save would drop photos; an unknown shape counts as failed (#1285).
+        const urls = storedImageUrls(data?.provider_images);
+        if (!urls) throw new Error('unknown provider_images shape');
+        setExistingImageUrls(urls);
         setLoadState('loaded');
       } catch (error) {
         console.error('Error loading existing images:', error);
@@ -80,8 +82,12 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
     }
   };
 
+  // The schema only takes https:// URLs; a stored entry that isn't blocks the save until it is removed.
+  const hasInvalidStoredUrl = existingImageUrls.some((url) => !url.startsWith('https://'));
+  const canSave = loadState === 'loaded' && !hasInvalidStoredUrl;
+
   const handleSave = async () => {
-    if (loadState !== 'loaded') return;
+    if (!canSave) return;
     setIsUploading(true);
     try {
       const uploadedUrls: string[] = [];
@@ -186,6 +192,12 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
             </p>
           )}
 
+          {loadState === 'loaded' && hasInvalidStoredUrl && (
+            <p className="mt-6 text-sm text-red-600" role="alert">
+              {t('editProvider.editImages.invalidStoredUrl')}
+            </p>
+          )}
+
           {allDisplayImages.length > 0 && (
             <div className="mt-8 flex w-full flex-col gap-4">
               <h3 className="text-sm font-medium text-[#232323]">
@@ -258,7 +270,7 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
           icon: isUploading ? 'lucide:loader-2' : 'lucide:save',
           onClick: handleSave,
           variant: 'primary',
-          disabled: isUploading || loadState !== 'loaded',
+          disabled: isUploading || !canSave,
           loading: isUploading,
           'aria-label': t('editProvider.editImages.saveAria'),
         }}

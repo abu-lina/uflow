@@ -1020,6 +1020,8 @@ export const tr = {
       success: 'Resimler başarıyla güncellendi!',
       error: 'Resimler kaydedilirken hata',
       loadError: 'Mevcut görseller yüklenemedi. Sayfayı yenileyip tekrar deneyin.',
+      invalidStoredUrl:
+        'Kayıtlı bir görsel https:// ile başlamıyor ve tekrar kaydedilemez. Görseli kaldırıp sonra kaydedin.',
       candidates: {
         title: 'Bekleyen görsel önerileri',
         loading: 'Öneriler yükleniyor...',

@@ -1016,6 +1016,8 @@ export const en = {
       success: 'Images successfully updated!',
       error: 'Error saving images',
       loadError: 'Could not load the current images. Reload the page to try again.',
+      invalidStoredUrl:
+        "A saved image doesn't start with https:// and can't be saved again. Remove it, then save.",
       candidates: {
         title: 'Pending image suggestions',
         loading: 'Loading suggestions...',

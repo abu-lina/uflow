@@ -92,10 +92,12 @@ export function getFirstImageUrl(providerImages: ProviderImages): string {
 }
 
 /**
- * Every stored image URL, whatever shape provider_images has ({urls}, a JSON string of it, or an array).
- * No host filter: an editor that saves the list back must not drop URLs it cannot show (#1285).
+ * Every stored image URL, whatever known shape provider_images has: {urls}, a JSON string of it, an array,
+ * or a bare URL string. No host filter. Returns null for a stored value in any other shape, so a caller that
+ * writes the list back can refuse instead of replacing photos it could not read (#1285).
  */
-export function storedImageUrls(providerImages: unknown): string[] {
+export function storedImageUrls(providerImages: unknown): string[] | null {
+  if (providerImages === null || providerImages === undefined || providerImages === '') return [];
   let value = providerImages;
   if (typeof value === 'string') {
     const raw = value;
@@ -103,11 +105,13 @@ export function storedImageUrls(providerImages: unknown): string[] {
       value = JSON.parse(raw);
     } catch {
       // A bare URL string (useImageFallback reads this shape too).
-      return /^https?:\/\//.test(raw) ? [raw] : [];
+      return /^https?:\/\//.test(raw) ? [raw] : null;
     }
+    if (value === null) return [];
   }
   const urls = Array.isArray(value) ? value : (value as ImageData | null)?.urls;
-  return Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [];
+  if (!Array.isArray(urls) || !urls.every((url) => typeof url === 'string')) return null;
+  return urls;
 }
 
 /**

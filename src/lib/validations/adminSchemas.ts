@@ -171,7 +171,12 @@ export const communityServiceEditUpdateSchema = z.object({
   contactPhone: z.string().max(50).nullable().optional(),
   socialWebsite: z.string().url().max(2000).nullable().optional(),
   socialInstagram: z.string().max(200).nullable().optional(),
-  communityServiceImages: z.array(z.string().url()).max(20).nullable().optional(),
+  // https only: no javascript:, data: or plain http: links in stored photos.
+  communityServiceImages: z
+    .array(z.string().url().startsWith('https://'))
+    .max(20)
+    .nullable()
+    .optional(),
 });
 
 /**

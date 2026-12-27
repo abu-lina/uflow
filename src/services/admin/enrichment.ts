@@ -10,6 +10,7 @@ import { IMAGE_MAX_BYTES, IMAGE_TYPES } from '@/lib/validations/image';
 import { FOOD_PROVIDER_FIELDS, isAdminField } from '@/lib/enrichment/enrichment-fields';
 import { applyDeliveryLinksCandidate } from '@/services/admin/enrichment-delivery-links';
 import { flagApprovedProviderForRevision } from '@/services/admin/flagForRevision';
+import { storedImageUrls } from '@/utils/imageUtils';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -372,7 +373,6 @@ export async function approveCandidate(
       return [];
     };
 
-    const currentUrls = getUrls(candidate.current_value);
     let proposedUrls: string[];
     try {
       proposedUrls = await copyImagesToStorage(
@@ -391,7 +391,7 @@ export async function approveCandidate(
     // The copy can be slow; re-check ownership so a claim in the meantime isn't overwritten.
     const { data: ownerRecheck, error: recheckError } = await supabase
       .from('providers')
-      .select('provider_owner_id')
+      .select('provider_owner_id, provider_images')
       .eq('provider_id', candidate.provider_id)
       .single();
     if (recheckError || !ownerRecheck || ownerRecheck.provider_owner_id !== null) {
@@ -402,6 +402,14 @@ export async function approveCandidate(
       };
     }
 
+    // Merge with the live row, not candidate.current_value: photos saved since staging must survive (#1285).
+    const currentUrls = storedImageUrls(ownerRecheck.provider_images);
+    if (!currentUrls) {
+      return {
+        success: false,
+        error: 'Current provider images are in an unknown format. Candidate left as pending.',
+      };
+    }
     const mergedUrls = Array.from(new Set([...currentUrls, ...proposedUrls]));
 
     providerUpdatePayload = {
