@@ -60,6 +60,20 @@ describe('createSupabaseCallerClient with the sb-access-token cookie', () => {
     await expect(options.accessToken()).resolves.toBe(token);
   });
 
+  it('a token passed in by a write route (already verified) is used as is, even in its last seconds', async () => {
+    const verified = jwt(nowSec() + 2); // inside isJWTExpired's 5 s skew buffer
+    cookieValue.current = jwt(nowSec() - 60);
+    await expect(createSupabaseCallerClient(verified)).resolves.toEqual({ kind: 'caller' });
+    const options = (
+      mockCreateClient.mock.calls[0] as unknown as [
+        string,
+        string,
+        { accessToken: () => Promise<string> },
+      ]
+    )[2];
+    await expect(options.accessToken()).resolves.toBe(verified);
+  });
+
   it('no cookie queries as anon', async () => {
     await expect(createSupabaseCallerClient()).resolves.toEqual({ kind: 'anon' });
   });
