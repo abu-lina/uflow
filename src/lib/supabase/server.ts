@@ -49,9 +49,10 @@ export function createSupabaseServerClient() {
  * Caveats:
  * - `supabase.auth` is disabled on this client (the `accessToken` option
  *   turns it into a throwing proxy). Use `getUserFromCookie()` for identity.
- * - An expired token makes PostgREST answer 401; reads fail instead of
- *   silently downgrading to anon. Middleware already treats that as
- *   "could not determine" and fails open.
+ * - An expired or unreadable cookie token is downgraded to anon (#1278):
+ *   PostgREST would reject it, so sending it only made every read fail.
+ *   Anon sees approved rows and nothing else. A token passed in by a route
+ *   (`accessTokenOverride`) was already verified and is used as is.
  * - No cookie means a plain anon client — never silently "logged in".
  */
 export async function createSupabaseCallerClient(accessTokenOverride?: string | null) {
@@ -66,7 +67,8 @@ export async function createSupabaseCallerClient(accessTokenOverride?: string | 
   // #1278: the cookie can still hold an expired token until the browser writes the refreshed one. Postgres
   // rejects it, which made every read fail (/p/<address> showed "Provider not found"). Such a token
   // authenticates nobody, so query as anon: approved listings stay visible, nothing extra is granted.
-  if (!accessToken || isJWTExpired(accessToken)) {
+  // A route's override token was already verified by the auth server: never downgrade it near expiry.
+  if (!accessToken || (!accessTokenOverride && isJWTExpired(accessToken))) {
     return createSupabaseServerClient();
   }
 
