@@ -11,6 +11,7 @@ const [WIDTH, HEIGHT] = (process.env.PIN_VIEWPORT ?? '1440x900').split('x').map(
 const RTL_LOCALES = ['ar', 'ur', 'ps'];
 const EVIDENCE = '.lane-evidence';
 
+const FULL_NAME = 'Vollständiges Restaurant mit einem wirklich sehr langen Namen für zwei Zeilen';
 const ALL_DAY = { open: '00:00', close: '23:59' };
 const OPEN_ALL_WEEK = Object.fromEntries(
   ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((d) => [
@@ -64,6 +65,32 @@ const FIXTURE_ROWS = [
       food_providers: null,
     },
   },
+  {
+    provider_id: 'aaaaaaaa-0000-4000-8000-000000000003',
+    location_latitude: 48.14,
+    location_longitude: 11.58,
+    providers: {
+      provider_name:
+        'Vollständiges Restaurant mit einem wirklich sehr langen Namen für zwei Zeilen',
+      listing_type: 'food',
+      listing_address: 'vollstaendig-muenchen',
+      review_status: 'approved',
+      opening_hours: OPEN_ALL_WEEK,
+      provider_images: null,
+      address_street: 'Eine sehr lange Beispielstraße mit Hausnummer 123 a',
+      address_city: 'München',
+      category_id: null,
+      categories: { name_de: 'Orientalisch', name_en: 'Oriental', category_images: null },
+      food_providers: {
+        verification_method: 'online',
+        has_certificate: true,
+        certificate_url: 'https://example.com/cert.pdf',
+        no_alcohol: true,
+        no_pork: true,
+        no_gambling: true,
+      },
+    },
+  },
 ];
 
 async function openMap(page: Page, locale: string) {
@@ -86,7 +113,7 @@ async function openMap(page: Page, locale: string) {
     RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr',
   );
   const markers = page.locator('.leaflet-marker-icon');
-  await expect(markers).toHaveCount(2, { timeout: 150_000 });
+  await expect(markers).toHaveCount(3, { timeout: 150_000 });
   return markers;
 }
 
@@ -138,9 +165,27 @@ test.describe('#1249 pin preview card', () => {
     await expect(card).not.toContainText(/null|undefined/);
     await expect(card).not.toContainText('Halal Check');
     const box = await card.boundingBox();
-    expect(box?.height).toBe(112); // h-28: the card does not jump between pins
+    expect(box?.height).toBe(128); // h-32: the card does not jump between pins
     await page.waitForTimeout(400); // slide-up finished
     await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-bare.png` });
+  });
+
+  test('a place with every field and long text fits the card without clipping', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await openMap(page, 'en');
+    await tapPin(page, pinNamed(page, FULL_NAME));
+    const card = page.getByTestId('pin-preview-card');
+    await expect(card).toContainText('Halal Check: Gold');
+    await page.waitForTimeout(400);
+    // The text column (last child of the open button) must fit; the clamped name inside it may overflow by design.
+    const clipped = await card.evaluate((el) => {
+      const column = el.querySelector('button > span:last-child') as HTMLElement;
+      return column.scrollHeight > column.clientHeight + 1;
+    });
+    expect(clipped, 'a text column clips its content').toBe(false);
+    await page.screenshot({ path: `${EVIDENCE}/1249-${WIDTH}x${HEIGHT}-full.png` });
   });
 
   test('the card opens the place page; another pin switches the card', async ({ page }) => {

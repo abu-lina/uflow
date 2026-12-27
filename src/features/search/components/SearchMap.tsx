@@ -235,6 +235,8 @@ export function SearchMap({ userCoords = null, pins, focus = null }: SearchMapPr
 
   const closeCard = useCallback((restoreFocus: boolean) => {
     const id = selectedIdRef.current;
+    if (!id) return; // Escape can reach the card and the wrapper in one keypress
+    selectedIdRef.current = null;
     setSelectedId(null);
     if (restoreFocus && id) markersRef.current.get(id)?.getElement()?.focus();
   }, []);
@@ -244,7 +246,8 @@ export function SearchMap({ userCoords = null, pins, focus = null }: SearchMapPr
       className="fixed inset-0 z-[20] overflow-hidden"
       style={{ isolation: 'isolate' }}
       onKeyDown={(e) => {
-        // Scoped to the map wrapper, so Escape inside a portal dialog never reaches it (#1176).
+        // Scoped to the map wrapper, not document (#1176). React events bubble through portals, so
+        // never portal a dialog out of SearchMap without stopping Escape there.
         if (e.key === 'Escape' && selectedIdRef.current) closeCard(true);
       }}
     >
@@ -281,7 +284,7 @@ export function SearchMap({ userCoords = null, pins, focus = null }: SearchMapPr
         <PinPreviewCard
           focusOnOpen={focusCard}
           pin={selectedPin}
-          onClose={() => closeCard(true)}
+          onClose={closeCard}
           onOpen={(href) => router.push(href)}
         />
       ) : null}

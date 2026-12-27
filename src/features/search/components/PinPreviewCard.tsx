@@ -12,7 +12,8 @@ import type { MapPin } from './SearchMap';
 interface PinPreviewCardProps {
   pin: MapPin;
   onOpen: (href: string) => void;
-  onClose: () => void;
+  /** restoreFocus: true when closed from the keyboard, so focus goes back to the pin. */
+  onClose: (restoreFocus: boolean) => void;
   /** Keyboard activation moves focus into the card; a pointer tap leaves focus alone. */
   focusOnOpen?: boolean;
 }
@@ -55,22 +56,22 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
 
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 z-[1000] flex justify-center px-3 sm:ps-16 md:ps-3"
+      className="pointer-events-none absolute inset-x-0 z-[1000] flex justify-center px-[max(0.75rem,env(safe-area-inset-left))] sm:ps-16 md:ps-[max(0.75rem,env(safe-area-inset-left))]"
       // Same offset as the List/Map toggle, plus its height and a gap, so the card sits above it.
       style={{ bottom: 'calc(64px + 4rem + max(12px, env(safe-area-inset-bottom)))' }}
     >
       <style>{SLIDE_UP_CSS}</style>
       <section
         aria-label={pin.providerName}
-        className="uflow-card-up pointer-events-auto relative h-28 w-full rounded-2xl bg-white shadow-lg ring-1 ring-black/5 md:max-w-md"
+        className="uflow-card-up pointer-events-auto relative h-32 w-full rounded-2xl bg-white shadow-lg ring-1 ring-black/5 md:max-w-md"
         data-testid="pin-preview-card"
         onKeyDown={(e) => {
-          if (e.key === 'Escape') onClose();
+          if (e.key === 'Escape') onClose(true);
         }}
       >
         <button
           ref={openRef}
-          className="flex h-full w-full items-center gap-3 rounded-2xl p-3 pe-14 text-start hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#589D96] active:bg-neutral-100"
+          className="flex h-full w-full items-center gap-3 rounded-2xl p-3 pe-14 text-start transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark active:scale-[0.99] active:bg-neutral-100"
           type="button"
           onClick={() => onOpen(pin.href)}
         >
@@ -84,23 +85,27 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
               onError={() => setFailedSrc(photo)}
             />
           </span>
-          <span className="flex h-20 min-w-0 flex-1 flex-col justify-center gap-0.5 overflow-hidden">
-            {category ? (
-              <span className="text-content-body truncate text-xs">{category}</span>
+          <span className="flex h-24 min-w-0 flex-1 flex-col justify-center gap-0.5 overflow-hidden">
+            {category || openStatus.visible ? (
+              <span className="flex items-center gap-1.5 text-xs">
+                {category ? <span className="truncate text-content-muted">{category}</span> : null}
+                {openStatus.visible ? (
+                  <span
+                    className={`shrink-0 font-medium ${openStatus.isOpen ? 'text-green-700' : 'text-neutral-500'}`}
+                  >
+                    {openStatus.isOpen
+                      ? t('providerDetail.openStatus.open')
+                      : t('providerDetail.openStatus.closed')}
+                  </span>
+                ) : null}
+              </span>
             ) : null}
             <span className="line-clamp-2 font-inter-tight text-sm font-semibold leading-tight text-content-heading">
               {pin.providerName}
             </span>
-            {openStatus.visible ? (
-              <span
-                className={`text-xs font-medium ${openStatus.isOpen ? 'text-green-700' : 'text-neutral-500'}`}
-              >
-                {openStatus.isOpen
-                  ? t('providerDetail.openStatus.open')
-                  : t('providerDetail.openStatus.closed')}
-              </span>
+            {address ? (
+              <span className="truncate text-xs text-content-muted">{address}</span>
             ) : null}
-            {address ? <span className="text-content-body truncate text-xs">{address}</span> : null}
             {tier ? (
               <span className="flex items-center gap-1 text-xs font-medium text-content-heading">
                 <Icon className={TIER_COLOR[tier]} height={12} icon={mdiStar} width={12} />
@@ -111,9 +116,9 @@ export function PinPreviewCard({ pin, onOpen, onClose, focusOnOpen }: PinPreview
         </button>
         <button
           aria-label={t('map.previewClose')}
-          className="absolute end-1 top-1 flex h-11 w-11 items-center justify-center rounded-full text-content-heading hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#589D96] active:bg-neutral-200"
+          className="absolute bottom-1 end-1 flex h-11 w-11 items-center justify-center rounded-full text-content-heading transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark focus-visible:ring-offset-2 active:bg-neutral-300 md:bottom-auto md:top-1"
           type="button"
-          onClick={onClose}
+          onClick={(e) => onClose(e.detail === 0)}
         >
           <Icon height={20} icon="material-symbols:close-rounded" width={20} />
         </button>
