@@ -199,18 +199,20 @@ describe('migration 176: search_food_menu_items dedup (#1243)', () => {
   });
 
   describe('food_dish_name: the one place the menu-number rule lives', () => {
-    it('is IMMUTABLE STRICT with search_path pg_catalog; anon and authenticated may execute, PUBLIC not', async () => {
+    it('is IMMUTABLE STRICT with search_path pg_catalog; anon, authenticated and service_role may execute, PUBLIC not', async () => {
       const { rows } = await db.query<{
         volatile: string;
         strict: boolean;
         config: string[];
         anon: boolean;
         auth: boolean;
+        service: boolean;
         pub: boolean;
       }>(
         `SELECT provolatile AS volatile, proisstrict AS strict, proconfig AS config,
                 has_function_privilege('anon', oid, 'EXECUTE') AS anon,
                 has_function_privilege('authenticated', oid, 'EXECUTE') AS auth,
+                has_function_privilege('service_role', oid, 'EXECUTE') AS service,
                 has_function_privilege('public', oid, 'EXECUTE') AS pub
            FROM pg_proc WHERE proname = 'food_dish_name'`,
       );
@@ -221,6 +223,7 @@ describe('migration 176: search_food_menu_items dedup (#1243)', () => {
           config: ['search_path=pg_catalog'],
           anon: true,
           auth: true,
+          service: true,
           pub: false,
         },
       ]);
