@@ -137,4 +137,38 @@ describe('#1249 PinPreviewCard', () => {
     expect(screen.getByRole('region', { name: 'Beirut Grill' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  describe('values and amenities chips', () => {
+    const all = ['muslim', 'spenden', 'solidaritaet', 'parken', 'gebet'];
+
+    it('shows each amenity with the filter label', () => {
+      setup({ amenities: ['gebet', 'parken'] });
+      expect(screen.getByText('suchen.filter.items.gebet.title')).toBeInTheDocument();
+      expect(screen.getByText('suchen.filter.items.parken.title')).toBeInTheDocument();
+    });
+
+    it('has no chips row without amenities', () => {
+      setup({ amenities: [] });
+      expect(screen.queryByTestId('pin-card-chips')).not.toBeInTheDocument();
+      setup({ amenities: undefined });
+      expect(screen.queryByTestId('pin-card-chips')).not.toBeInTheDocument();
+    });
+
+    it('shows what fits in one row, then +N', () => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(60);
+      setup({ amenities: all });
+      expect(screen.getByText('+3')).toBeInTheDocument();
+      expect(screen.getByText('suchen.filter.items.muslim.title')).toBeInTheDocument();
+      expect(screen.queryByText('suchen.filter.items.gebet.title')).not.toBeInTheDocument();
+      vi.restoreAllMocks();
+    });
+  });
+
+  it('shows the Halal Check level as a badge with a tier-specific style', () => {
+    setup({ halal_tier: 'gold' });
+    const badge = screen.getByTestId('pin-card-tier');
+    expect(badge).toHaveTextContent('map.tierGold');
+    expect(badge.className).toMatch(/yellow|amber/);
+  });
 });

@@ -54,4 +54,20 @@ describe('#1249 toMapPin carries the preview card data', () => {
       )?.halal_tier,
     ).toBeNull();
   });
+
+  it('lists the amenities a place has, in the filter order, with their filter keys', () => {
+    const pin = toMapPin(row({ has_prayer_space: true, muslim_owned: true, has_parking: false }));
+    expect(pin?.amenities).toEqual(['muslim', 'gebet']);
+  });
+
+  it('has an empty list when no amenity is set or the values are null', () => {
+    expect(toMapPin(row({}))?.amenities).toEqual([]);
+    expect(toMapPin(row({ muslim_owned: null }))?.amenities).toEqual([]);
+  });
+
+  it('leaves out Muslim Owned for stores, as the filter does, and lists nothing for ummah', () => {
+    const flags = { muslim_owned: true, makes_donations: true };
+    expect(toMapPin(row({ listing_type: 'store', ...flags }))?.amenities).toEqual(['spenden']);
+    expect(toMapPin(row({ listing_type: 'ummah', ...flags }))?.amenities).toEqual([]);
+  });
 });

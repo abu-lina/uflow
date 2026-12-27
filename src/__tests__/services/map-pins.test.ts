@@ -195,6 +195,24 @@ describe('getMapLocations', () => {
       }
     });
 
+    it.each(['food', 'store', 'ummah'] as const)(
+      '%s pins select the five values and amenities columns for the card chips',
+      async (section) => {
+        await getMapLocations({ section });
+
+        const select = mockSelect.mock.calls[0]?.[0] as string;
+        for (const column of [
+          'muslim_owned',
+          'makes_donations',
+          'economic_solidarity',
+          'has_parking',
+          'has_prayer_space',
+        ]) {
+          expect(select).toContain(column);
+        }
+      },
+    );
+
     it.each(['ummah', 'store'] as const)('%s pins load no halal check fields', async (section) => {
       await getMapLocations({ section });
 
