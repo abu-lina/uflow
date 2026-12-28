@@ -93,22 +93,23 @@ describe('#1249 toMapPin carries the preview card data', () => {
       expect(pin?.address_city).toBe('Berlin');
     });
 
-    it("uses the provider's whole address when the location has no street, never a mix", () => {
+    // ProviderCard's rule: the location's address counts when it has a city; otherwise the provider's.
+    it("uses the location's address when it has a city but no street (as ProviderCard does)", () => {
       const pin = at(
         { address_street: null, address_city: 'Hamburg' },
         { address_street: 'Hauptstr. 1', address_city: 'Berlin' },
       );
-      expect(pin?.address_street).toBe('Hauptstr. 1');
-      expect(pin?.address_city).toBe('Berlin');
+      expect(pin?.address_street).toBeNull();
+      expect(pin?.address_city).toBe('Hamburg');
     });
 
-    it("uses the location's whole address when it has a street, even without a city", () => {
+    it("uses the provider's whole address when the location has a street but no city, never a mix", () => {
       const pin = at(
         { address_street: 'Zweigstr. 2', address_city: null },
         { address_street: 'Hauptstr. 1', address_city: 'Berlin' },
       );
-      expect(pin?.address_street).toBe('Zweigstr. 2');
-      expect(pin?.address_city).toBeNull();
+      expect(pin?.address_street).toBe('Hauptstr. 1');
+      expect(pin?.address_city).toBe('Berlin');
     });
 
     it('flags a delivery-only place when either street says virtual venue', () => {
