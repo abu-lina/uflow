@@ -82,9 +82,10 @@ export function toMapPin(row: RawLocationRow): MapPin | null {
     listing_type: p?.listing_type ?? undefined,
     opening_hours: p?.opening_hours ?? null,
     provider_images: p?.provider_images ?? null,
-    // The pin stands on the location row, so its address comes first; the provider's is the fallback.
-    address_street: row.address_street ?? p?.address_street ?? null,
-    address_city: row.address_city ?? p?.address_city ?? null,
+    // The pin stands on the location row: use its address when it has a street, else the provider's
+    // whole address, never a mix (as ProviderCard does).
+    address_street: row.address_street ? row.address_street : (p?.address_street ?? null),
+    address_city: row.address_street ? (row.address_city ?? null) : (p?.address_city ?? null),
     virtual_venue: isVirtualVenueStreet(row.address_street, p?.address_street),
     halal_tier: halalTier,
     amenities,

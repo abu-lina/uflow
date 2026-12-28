@@ -216,8 +216,18 @@ export function SearchMap({ userCoords = null, pins, focus = null, topInset = 0 
         title: pin.providerName,
       }).addTo(map);
       marker.on('click', (e?: L.LeafletMouseEvent) => {
-        // Enter on a focused pin arrives as a keypress; only then move focus into the card.
-        setFocusCard(e?.originalEvent?.type === 'keypress');
+        // A pointer tap leaves focus where it is. A click that came from a key (older Leaflet) keeps
+        // the focus move that the key handler below asked for.
+        const fromKey = !!e?.originalEvent && e.originalEvent.type !== 'click';
+        if (!fromKey) setFocusCard(false);
+        setSelectedId(pin.providerId);
+      });
+      // Leaflet 1.9 turns no key into a click, so the pin handles Enter and Space itself, as a
+      // button does: open the card and move focus into it (the live region stays silent then).
+      marker.getElement()?.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault(); // Space must not scroll the page
+        setFocusCard(true);
         setSelectedId(pin.providerId);
       });
       markers.set(pin.providerId, marker);
@@ -353,9 +363,9 @@ export function SearchMap({ userCoords = null, pins, focus = null, topInset = 0 
           <Minus aria-hidden className="h-5 w-5" />
         </button>
       </div>
-      {/* A tap or click moves no focus, so tell screen readers what opened (keypress still moves focus). */}
+      {/* A tap or click moves no focus, so tell screen readers what opened. A key open moves focus into the card, whose button speaks for itself. */}
       <div aria-live="polite" className="sr-only" role="status">
-        {selectedPin
+        {selectedPin && !focusCard
           ? [
               selectedPin.providerName,
               selectedPin.listing_type === 'food' && selectedPin.halal_tier
