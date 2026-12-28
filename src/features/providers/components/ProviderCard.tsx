@@ -21,6 +21,7 @@ import { openNavigation, isAddressNavigable } from '@/utils/navigationUtils';
 import { computeHalalStars } from '@/utils/sectionBadges';
 import { getOpenStatus } from '@/utils/openStatus';
 import { isVirtualVenueStreet } from '@/features/providers/virtualVenue';
+import { formatAddress } from '@/features/providers/formatAddress';
 import { formatDistance } from '@/utils/distance';
 import type { Location } from '@/types/location';
 
@@ -159,36 +160,16 @@ export const ProviderCard = React.memo(
       const isVirtualVenue = isVirtualVenueStreet(address_street, primaryLocation?.address_street);
       const virtualVenueCity = primaryLocation?.address_city ?? address_city;
 
-      let address = '';
-      if (primaryLocation) {
-        const {
-          address_street: locStreet,
-          address_zip: locZip,
-          address_city: locCity,
-        } = primaryLocation;
-        if (locStreet && locZip && locCity) {
-          address = `${locStreet}, ${locZip} ${locCity}`;
-        } else if (locStreet && locCity) {
-          address = `${locStreet}, ${locCity}`;
-        } else if (locZip && locCity) {
-          address = `${locZip} ${locCity}`;
-        } else if (locCity) {
-          address = locCity;
-        }
-      }
-
+      // The location's address counts when it has a city; otherwise the provider's (formatAddress).
+      let address = primaryLocation
+        ? formatAddress(
+            primaryLocation.address_street,
+            primaryLocation.address_zip,
+            primaryLocation.address_city,
+          )
+        : '';
       if (!address) {
-        if (address_street && address_zip && address_city) {
-          address = `${address_street}, ${address_zip} ${address_city}`;
-        } else if (address_street && address_city) {
-          address = `${address_street}, ${address_city}`;
-        } else if (address_zip && address_city) {
-          address = `${address_zip} ${address_city}`;
-        } else if (address_city) {
-          address = address_city;
-        } else {
-          address = t('providers.online');
-        }
+        address = formatAddress(address_street, address_zip, address_city) || t('providers.online');
       }
 
       // Get category name based on current language

@@ -10,6 +10,7 @@ import { filterOpenNow } from '@/utils/filterOpenNow';
 import type { MapPin } from '@/features/search/components/SearchMap';
 import { listingHref } from '@/lib/listing-address';
 import { isVirtualVenueStreet } from '@/features/providers/virtualVenue';
+import { formatAddress } from '@/features/providers/formatAddress';
 import { filterItemsForSection } from '@/features/search/constants/filterItems';
 import { SEARCH_FILTER_KEY_TO_PROVIDER_COLUMN } from '@/features/search/constants/filterKeys';
 import { computeSealTier } from '@/features/providers/computeSealTier';
@@ -73,6 +74,7 @@ export function toMapPin(row: RawLocationRow): MapPin | null {
         )
         .map(({ key }) => key)
     : [];
+  const locationHasAddress = formatAddress(row.address_street, null, row.address_city) !== '';
   return {
     providerId: row.provider_id,
     providerName: name,
@@ -82,10 +84,10 @@ export function toMapPin(row: RawLocationRow): MapPin | null {
     listing_type: p?.listing_type ?? undefined,
     opening_hours: p?.opening_hours ?? null,
     provider_images: p?.provider_images ?? null,
-    // The pin stands on the location row: use its address when it has a street, else the provider's
-    // whole address, never a mix (as ProviderCard does).
-    address_street: row.address_street ? row.address_street : (p?.address_street ?? null),
-    address_city: row.address_street ? (row.address_city ?? null) : (p?.address_city ?? null),
+    // The pin stands on the location row. ProviderCard's rule (formatAddress): the location's address
+    // counts when it has a city, otherwise the provider's whole address, never a mix.
+    address_street: locationHasAddress ? (row.address_street ?? null) : (p?.address_street ?? null),
+    address_city: locationHasAddress ? row.address_city : (p?.address_city ?? null),
     virtual_venue: isVirtualVenueStreet(row.address_street, p?.address_street),
     halal_tier: halalTier,
     amenities,
