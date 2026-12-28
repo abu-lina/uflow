@@ -93,11 +93,14 @@ test.describe('sign-in language choice on phones (#1314)', () => {
   // #1343: the server streams the login content into a hidden <div id="S:0"> in the default
   // language (de). React's $RC reveal script removes it on a throttle: up to 300 ms after $RT
   // (its first-frame time). On a loaded CI runner the client re-renders in the saved language
-  // before that, so two login headers sit in the DOM for a moment. Setting $RT in the future
-  // holds that hidden copy for 3 s on every run, so CI's worst case is the normal case here.
+  // before that, so two login headers sit in the DOM for a moment. Pinning $RT 3 s ahead (React's
+  // own writes ignored) holds that hidden copy on every run, so CI's worst case is the normal case.
+  // shortcut: $RT is a React streaming internal; if React renames it this hold silently stops,
+  // re-check the red (old switcher locator must fail) after a React or Next upgrade.
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      Object.assign(window, { $RT: performance.now() + 3000 });
+      const heldUntil = performance.now() + 3000;
+      Object.defineProperty(window, '$RT', { get: () => heldUntil, set: () => {} });
     });
   });
 
