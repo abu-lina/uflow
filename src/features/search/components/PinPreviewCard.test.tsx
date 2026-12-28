@@ -303,4 +303,9 @@ describe('#1249 PinPreviewCard', () => {
       );
     });
   });
+
+  it('lets the cuisine label truncate on the right side in RTL (dir=auto)', () => {
+    setup();
+    expect(screen.getByTestId('pin-card-category')).toHaveAttribute('dir', 'auto');
+  });
 });

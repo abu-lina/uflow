@@ -567,4 +567,59 @@ describe('#1249 pin preview card', () => {
     expect(css).toContain('var(--color-primary)');
     expect(css).not.toMatch(/rgba\(88/);
   });
+
+  describe('keyboard: Leaflet 1.9 turns no key into a click, so the pin handles its own keys', () => {
+    const one = [
+      {
+        providerId: 'p1',
+        providerName: 'Alpha Grill',
+        href: '/p/alpha',
+        lat: 52.5,
+        lng: 13.4,
+        listing_type: 'food' as const,
+        halal_tier: 'gold' as const,
+      },
+    ];
+
+    async function renderOne() {
+      render(<SearchMap pins={one} />);
+      await waitFor(() => expect(markerElement).toBeDefined());
+    }
+
+    it.each(['Enter', ' '])(
+      'key %j on a focused pin opens the card and moves focus into it',
+      async (key) => {
+        await renderOne();
+        act(() => {
+          fireEvent.keyDown(markerElement as HTMLElement, { key });
+        });
+        const open = screen.getByRole('button', { name: /Alpha Grill/ });
+        expect(screen.getByRole('region', { name: 'Alpha Grill' })).toBeInTheDocument();
+        await waitFor(() => expect(document.activeElement).toBe(open));
+      },
+    );
+
+    it('does not open on other keys, and does not scroll the page on Space', async () => {
+      await renderOne();
+      fireEvent.keyDown(markerElement as HTMLElement, { key: 'a' });
+      expect(screen.queryByRole('region', { name: 'Alpha Grill' })).not.toBeInTheDocument();
+      const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+      act(() => {
+        (markerElement as HTMLElement).dispatchEvent(space);
+      });
+      expect(space.defaultPrevented).toBe(true);
+    });
+
+    it('keeps the live region silent when the card took focus, and speaks on a tap', async () => {
+      await renderOne();
+      act(() => {
+        fireEvent.keyDown(markerElement as HTMLElement, { key: 'Enter' });
+      });
+      expect(screen.getByRole('status')).toHaveTextContent('');
+      // A later tap (no focus move) is announced.
+      act(() => mapHandlers.get('click')?.());
+      act(() => markerClickHandlers[0]?.());
+      expect(screen.getByRole('status')).toHaveTextContent('Alpha Grill');
+    });
+  });
 });

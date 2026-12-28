@@ -458,6 +458,50 @@ test.describe('#1249 pin preview card', () => {
     await page.waitForURL((url) => url.pathname.startsWith('/p/'), { timeout: 150_000 });
   });
 
+  test('keyboard: Tab to a pin, Enter opens the card with focus inside it, Escape puts focus back on the pin', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await openMap(page, process.env.PIN_LOCALE ?? 'en');
+    // Real keys, no clicks: tab until a pin has focus.
+    let onPin = false;
+    for (let i = 0; i < 80 && !onPin; i++) {
+      await page.keyboard.press('Tab');
+      onPin = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        return (
+          !!el?.classList.contains('leaflet-marker-icon') && el.getAttribute('role') === 'button'
+        );
+      });
+    }
+    expect(onPin, 'a pin reached by Tab').toBe(true);
+    const title = await page.evaluate(() => document.activeElement?.getAttribute('title'));
+    await page.keyboard.press('Enter');
+    const card = page.getByTestId('pin-preview-card');
+    await expect(card).toBeVisible();
+    await expect(card).toHaveAttribute('aria-label', title as string);
+    await expect
+      .poll(() =>
+        page.evaluate(() => !!document.activeElement?.closest('[data-testid="pin-preview-card"]')),
+      )
+      .toBe(true);
+    // Keyboard open: the focused button speaks for itself, so the live region stays silent.
+    await expect(page.getByRole('status')).toHaveText('');
+    await page.keyboard.press('Escape');
+    await expect(card).toBeHidden();
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.getAttribute('title')))
+      .toBe(title);
+  });
+
+  test('keyboard: Space on a focused pin opens the card too', async ({ page }) => {
+    test.setTimeout(240_000);
+    await openMap(page, 'en');
+    await pinNamed(page, 'Beispiel Grill').focus();
+    await page.keyboard.press('Space');
+    await expect(page.getByTestId('pin-preview-card')).toBeVisible();
+  });
+
   test('the card opens the place page; another pin switches the card', async ({ page }) => {
     test.setTimeout(240_000);
     await openMap(page, 'en');

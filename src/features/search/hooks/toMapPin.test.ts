@@ -93,6 +93,24 @@ describe('#1249 toMapPin carries the preview card data', () => {
       expect(pin?.address_city).toBe('Berlin');
     });
 
+    it("uses the provider's whole address when the location has no street, never a mix", () => {
+      const pin = at(
+        { address_street: null, address_city: 'Hamburg' },
+        { address_street: 'Hauptstr. 1', address_city: 'Berlin' },
+      );
+      expect(pin?.address_street).toBe('Hauptstr. 1');
+      expect(pin?.address_city).toBe('Berlin');
+    });
+
+    it("uses the location's whole address when it has a street, even without a city", () => {
+      const pin = at(
+        { address_street: 'Zweigstr. 2', address_city: null },
+        { address_street: 'Hauptstr. 1', address_city: 'Berlin' },
+      );
+      expect(pin?.address_street).toBe('Zweigstr. 2');
+      expect(pin?.address_city).toBeNull();
+    });
+
     it('flags a delivery-only place when either street says virtual venue', () => {
       expect(
         at({ address_street: 'Virtual Venue 1' }, { address_street: 'Hauptstr. 1' })?.virtual_venue,
