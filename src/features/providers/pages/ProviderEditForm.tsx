@@ -890,21 +890,23 @@ export function ProviderEditForm({
               {!formData.isOnlineBusiness ? (
                 <>
                   {/* Street Field */}
-                  <div className="flex h-[54px] w-full items-center rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm">
-                    <div className="flex flex-1 flex-col gap-1">
-                      <span className="text-xs font-normal leading-[15px] text-[#999999]">
-                        {t('editProvider.street')}
-                      </span>
-                      <input
-                        className="border-0 bg-transparent p-0 text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727] outline-none placeholder:text-[#999999] focus:border-0 focus:outline-none focus:ring-0"
-                        placeholder={t('editProvider.streetPlaceholder')}
-                        type="text"
-                        value={formData.street}
-                        onChange={(e) => handleInputChange('street', e.target.value)}
-                      />
+                  <div className="flex flex-col gap-1">
+                    <div className="flex h-[54px] w-full items-center rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm">
+                      <div className="flex flex-1 flex-col gap-1">
+                        <span className="text-xs font-normal leading-[15px] text-[#999999]">
+                          {t('editProvider.street')}
+                        </span>
+                        <input
+                          className="border-0 bg-transparent p-0 text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727] outline-none placeholder:text-[#999999] focus:border-0 focus:outline-none focus:ring-0"
+                          placeholder={t('editProvider.streetPlaceholder')}
+                          type="text"
+                          value={formData.street}
+                          onChange={(e) => handleInputChange('street', e.target.value)}
+                        />
+                      </div>
                     </div>
+                    <StreetPublicNote />
                   </div>
-                  <StreetPublicNote />
 
                   {/* ZIP Code Field */}
                   <div className="flex h-[54px] w-full items-center rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm">

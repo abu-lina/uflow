@@ -141,13 +141,15 @@ export default function EditLocationsPage({ params }: { params: Promise<{ id: st
                   </button>
                 )}
               </div>
-              <input
-                className="rounded-lg border border-[#E5E5E5] bg-transparent px-2 py-1 text-xs text-[#999999] outline-none"
-                placeholder="Street"
-                value={loc.address_street}
-                onChange={(e) => updateLocation(i, 'address_street', e.target.value)}
-              />
-              <StreetPublicNote className="text-xs text-[#999999]" />
+              <div className="flex flex-col gap-1">
+                <input
+                  className="rounded-lg border border-[#E5E5E5] bg-transparent px-2 py-1 text-xs text-[#999999] outline-none"
+                  placeholder="Street"
+                  value={loc.address_street}
+                  onChange={(e) => updateLocation(i, 'address_street', e.target.value)}
+                />
+                <StreetPublicNote className="text-xs text-[#999999]" />
+              </div>
               <div className="flex gap-2">
                 <input
                   className="flex-1 rounded-lg border border-[#E5E5E5] bg-transparent px-2 py-1 text-xs text-[#999999] outline-none"

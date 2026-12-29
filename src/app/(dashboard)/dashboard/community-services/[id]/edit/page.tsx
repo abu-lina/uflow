@@ -316,14 +316,16 @@ export default function AdminCommunityServiceEditPage({
               {t('editProvider.location')}
             </legend>
             <div className="space-y-3">
-              <input
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                placeholder={t('editProvider.street')}
-                type="text"
-                value={form.street}
-                onChange={(e) => setField('street')(e.target.value)}
-              />
-              <StreetPublicNote className="text-xs text-gray-500" />
+              <div className="flex flex-col gap-1">
+                <input
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  placeholder={t('editProvider.street')}
+                  type="text"
+                  value={form.street}
+                  onChange={(e) => setField('street')(e.target.value)}
+                />
+                <StreetPublicNote className="text-xs text-gray-500" />
+              </div>
               <div className="flex gap-2">
                 <input
                   className="w-24 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
