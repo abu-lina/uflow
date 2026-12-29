@@ -57,6 +57,10 @@ export function buildAutoApplyPayload(input: AutoApplyInput): AutoApplyOutput {
 
     if (proposed_value === null || proposed_value === undefined || proposed_value === '') continue;
 
+    // providers.offers_ids was dropped in migration 006 and admin_update_provider has no
+    // offers write path, so reporting it as applied made every run look like a change (#1254).
+    if (field_name === 'offers_ids') continue;
+
     appliedFields.push(field_name);
 
     if (field_name === 'delivery_links' && Array.isArray(proposed_value)) {

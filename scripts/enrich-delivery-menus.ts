@@ -37,6 +37,7 @@ import {
 } from '../src/lib/enrichment/delivery-platform/apify-wolt-client';
 import type { MenuItemRow } from '../src/lib/enrichment/delivery-platform/apify-actor-run';
 import { fetchUberEatsMenu } from '../src/lib/enrichment/delivery-platform/apify-ubereats-client';
+import { appendStepSummary } from '../src/lib/enrichment/run-summary';
 
 export type Platform = 'wolt' | 'ubereats';
 
@@ -539,9 +540,25 @@ async function main(): Promise<void> {
   }
   console.log(`${'─'.repeat(50)}`);
 
+  appendStepSummary({
+    source: 'delivery-menus',
+    processed: stats.processed,
+    unchanged: stats.skipped,
+    written: isDryRun
+      ? 0
+      : stats.menuItemsWritten +
+        stats.openingHoursWritten +
+        stats.contactFieldsWritten +
+        stats.addressFieldsWritten,
+    failed: stats.failed,
+  });
+
   if (isDryRun) {
     console.log(`\n  Dry-run complete. Re-run without --dry-run to write.`);
   }
+
+  // Every fetch failing means the step is broken (e.g. Apify down), not "nothing to do" (#1254)
+  if (stats.failed > 0 && stats.processed === 0) process.exitCode = 1;
 }
 
 // Records that Apify was called for this link so later runs skip it (not in dry-run).
