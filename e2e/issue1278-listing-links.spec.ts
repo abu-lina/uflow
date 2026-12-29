@@ -219,10 +219,11 @@ test.describe('issue 1278 — listing links use the readable address', () => {
     await expectListingShown(page, CS_NAME);
   });
 
-  test('map pin: a click goes straight to /p/<address>', async ({ page }) => {
+  test('map pin: pin, then card, goes straight to /p/<address>', async ({ page }) => {
     test.setTimeout(180_000);
     await page.goto(`/food?location=${CITY}&view=map`);
-    const markers = page.locator('.leaflet-marker-icon');
+    // Pins only (role=button); the selection ring is also a marker.
+    const markers = page.locator('.leaflet-marker-icon[role="button"]');
     await expect(markers.first()).toBeAttached({ timeout: 150_000 });
     await page.waitForLoadState('networkidle');
     // Which pins exist and where the map opens depends on the data, so the first marker can be off-screen:
@@ -244,6 +245,8 @@ test.describe('issue 1278 — listing links use the readable address', () => {
     const pin = markers.nth(await inView());
     const redirects = await listingRedirectsDuring(page, async () => {
       await pin.click();
+      // #1249: a pin tap shows the preview card first; the card opens the page.
+      await page.getByTestId('pin-preview-card').getByRole('button').first().click();
       // Other approved listings with a location may share the map, so the first pin can be any of them;
       // every approved listing has an address, and the click must land on it (not an ID) with no 3xx.
       await page.waitForURL((url) => /^\/p\/[a-z0-9]+(-[a-z0-9]+)*$/.test(url.pathname), {

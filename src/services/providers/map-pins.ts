@@ -8,13 +8,17 @@ import {
 import { getSupabaseClient } from './client';
 import type { OpeningHours } from '@/types/openingHours';
 import { parseTier, type HalalTier } from '@/features/search/discoveryQuery';
-import { TIER_EMBED, TIER_OR_RULES } from './tierFilter';
+import { CHECK_EMBED, TIER_EMBED, TIER_OR_RULES } from './tierFilter';
+import { filterItemsForSection } from '@/features/search/constants/filterItems';
 
 /** Raw row shape returned by the locations+providers join query for map pins. */
 export interface RawLocationRow {
   provider_id: string;
   location_latitude: number | null;
   location_longitude: number | null;
+  /** The location row's own address: the one the pin stands on (a place can have several). */
+  address_street?: string | null;
+  address_city?: string | null;
   providers: RawProviderRow | RawProviderRow[] | null;
 }
 
@@ -24,10 +28,28 @@ export interface RawProviderRow {
   provider_images?: string | { urls?: string[] } | null;
   listing_type?: Section | null;
   listing_address?: string | null;
+  address_street?: string | null;
   review_status?: string | null;
   address_city?: string | null;
   category_id?: string | null;
   categories?: RawCategoryRow | RawCategoryRow[] | null;
+  /** Values and amenities shown as chips on the map card (#1249); null counts as no. */
+  muslim_owned?: boolean | null;
+  makes_donations?: boolean | null;
+  economic_solidarity?: boolean | null;
+  has_parking?: boolean | null;
+  has_prayer_space?: boolean | null;
+  /** Halal check fields (food only); an object or a one-item array, as PostgREST returns it. */
+  food_providers?: RawHalalCheckRow | RawHalalCheckRow[] | null;
+}
+
+export interface RawHalalCheckRow {
+  verification_method?: 'online' | 'onsite' | null;
+  has_certificate?: boolean | null;
+  certificate_url?: string | null;
+  no_alcohol?: boolean | null;
+  no_pork?: boolean | null;
+  no_gambling?: boolean | null;
 }
 
 export interface RawCategoryRow {
@@ -71,10 +93,16 @@ export async function getMapLocations(
   // #982: tier applies to food only, as in searchProvidersAndCommunityServices.
   // parseTier drops values outside the allowlist, so they add no join.
   const minTier = section === 'food' ? parseTier(tier ?? null) : undefined;
-  const tierEmbed = minTier ? `, ${TIER_EMBED}` : '';
+  // #1249: food pins always carry the halal check fields for the preview card; a
+  // tier filter swaps in the inner join, which also drops places below the tier.
+  // Only the amenity columns this section shows (same rule as the Values & Amenities filter).
+  const amenityColumns = filterItemsForSection(section)
+    .map(({ key }) => `${SEARCH_FILTER_KEY_TO_PROVIDER_COLUMN[key as SearchFilterKey]}, `)
+    .join('');
+  const checkEmbed = minTier ? `, ${TIER_EMBED}` : section === 'food' ? `, ${CHECK_EMBED}` : '';
 
   // Typed as string: the select-type parser cannot read an interpolated embed.
-  const select: string = `provider_id, location_latitude, location_longitude, providers!inner(provider_name, listing_type, listing_address, review_status, opening_hours, provider_images, address_city, category_id, categories!providers_category_id_fkey(name_de, name_en, category_images)${tierEmbed})`;
+  const select: string = `provider_id, location_latitude, location_longitude, address_street, address_city, providers!inner(provider_name, listing_type, listing_address, review_status, opening_hours, provider_images, address_street, address_city, category_id, ${amenityColumns}categories!providers_category_id_fkey(name_de, name_en, category_images)${checkEmbed})`;
 
   let query = supabase
     .from('locations')

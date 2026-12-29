@@ -143,7 +143,8 @@ describe('getMapLocations', () => {
   it('adds no tier join for a value outside the allowlist (#982)', async () => {
     await getMapLocations({ section: 'food', tier: 'platinum' as never });
 
-    expect(mockSelect).toHaveBeenCalledWith(expect.not.stringContaining('food_providers'));
+    // #1249: food always carries an outer embed for the card, but never the tier join.
+    expect(mockSelect).toHaveBeenCalledWith(expect.not.stringContaining('food_providers!inner'));
     expect(mockOr).not.toHaveBeenCalled();
     expect(mockFilter).not.toHaveBeenCalled();
   });
@@ -167,5 +168,102 @@ describe('getMapLocations', () => {
     setResult({ data: null, error: { message: 'postgrest exploded' } });
 
     await expect(getMapLocations()).rejects.toThrow('postgrest exploded');
+  });
+
+  describe('#1249 preview card data', () => {
+    it("selects the location's own street and city, the address the pin stands on", async () => {
+      await getMapLocations({ section: 'food' });
+
+      const select = mockSelect.mock.calls[0]?.[0] as string;
+      expect(select).toMatch(/location_longitude, address_street, address_city, providers!inner\(/);
+    });
+
+    it('selects the street address with the pin data', async () => {
+      await getMapLocations({ section: 'food' });
+
+      expect(mockSelect).toHaveBeenCalledWith(expect.stringContaining('address_street'));
+    });
+
+    it('food pins carry the halal check fields through an outer embed, so places without a check keep their pin', async () => {
+      await getMapLocations({ section: 'food' });
+
+      const select = mockSelect.mock.calls[0]?.[0] as string;
+      expect(select).toContain('food_providers(');
+      expect(select).not.toContain('food_providers!inner');
+      for (const column of [
+        'verification_method',
+        'has_certificate',
+        'certificate_url',
+        'no_alcohol',
+        'no_pork',
+        'no_gambling',
+      ]) {
+        expect(select).toContain(column);
+      }
+    });
+
+    const AMENITY_COLUMNS = [
+      'muslim_owned',
+      'makes_donations',
+      'economic_solidarity',
+      'has_parking',
+      'has_prayer_space',
+    ];
+
+    it('food pins select the five values and amenities columns for the card chips', async () => {
+      await getMapLocations({ section: 'food' });
+
+      const select = mockSelect.mock.calls[0]?.[0] as string;
+      for (const column of AMENITY_COLUMNS) expect(select).toContain(column);
+    });
+
+    it('selects only the amenity columns the section shows: store has no Muslim Owned, ummah none', async () => {
+      await getMapLocations({ section: 'store' });
+      const store = mockSelect.mock.calls[0]?.[0] as string;
+      expect(store).not.toContain('muslim_owned');
+      for (const column of AMENITY_COLUMNS.slice(1)) expect(store).toContain(column);
+
+      mockSelect.mockClear();
+      await getMapLocations({ section: 'ummah' });
+      const ummah = mockSelect.mock.calls[0]?.[0] as string;
+      for (const column of AMENITY_COLUMNS) expect(ummah).not.toContain(column);
+    });
+
+    it('keeps the plain certificate_url column: the seal needs a path on file, and #1342 handles the path itself', async () => {
+      await getMapLocations({ section: 'food' });
+
+      const select = mockSelect.mock.calls[0]?.[0] as string;
+      expect(select).toContain('certificate_url');
+      expect(select).not.toContain('::char');
+    });
+
+    it('selects no halal check column the seal does not read', async () => {
+      await getMapLocations({ section: 'food' });
+
+      const select = mockSelect.mock.calls[0]?.[0] as string;
+      const embed = select.slice(select.indexOf('food_providers('));
+      for (const unused of [
+        'halal_screened_at',
+        'last_verified_at',
+        'next_audit_due',
+        'created_at',
+      ]) {
+        expect(embed).not.toContain(unused);
+      }
+    });
+
+    it.each(['ummah', 'store'] as const)('%s pins load no halal check fields', async (section) => {
+      await getMapLocations({ section });
+
+      expect(mockSelect).toHaveBeenCalledWith(expect.not.stringContaining('food_providers'));
+    });
+
+    it('keeps the inner tier join when a tier filter is set (#982 unchanged)', async () => {
+      await getMapLocations({ section: 'food', tier: 'silver' });
+
+      const select = mockSelect.mock.calls[0]?.[0] as string;
+      expect(select).toContain(TIER_EMBED);
+      expect(select.match(/food_providers/g)).toHaveLength(1);
+    });
   });
 });
