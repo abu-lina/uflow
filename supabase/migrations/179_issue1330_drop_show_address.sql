@@ -3,11 +3,18 @@
 -- Rollout (foreman): deploy the code first (it no longer reads or writes show_address),
 -- then hand-apply this file on UAT, check, then prod. Dropping first breaks the live app.
 -- Rollback: ALTER TABLE ... ADD COLUMN show_address boolean DEFAULT true (providers, locations).
+-- That loses the old values: save the ids of rows with show_address = false first.
+--
+-- Apply after the service worker has had time to roll the new code out to browsers. An old
+-- cached bundle that still sends show_address in a direct insert or update fails once the
+-- column is gone, until the page reloads.
 --
 -- The two functions that wrote the column are recreated without it. Bodies are copied from
 -- their latest file definitions (admin_update_provider from 139, upsert_joinhalal_providers
 -- from 132). Before applying, diff them against pg_get_functiondef on the target database.
--- CREATE OR REPLACE keeps the existing grants; they are restated at the end (157).
+-- CREATE OR REPLACE keeps the existing grants. The REVOKE and GRANT lines at the end restate
+-- the state 139 (admin_update_provider) and 170 (upsert_joinhalal_providers) already set.
+-- They change nothing on a database where those migrations ran.
 
 BEGIN;
 

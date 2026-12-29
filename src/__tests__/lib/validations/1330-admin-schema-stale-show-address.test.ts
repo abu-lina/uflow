@@ -20,4 +20,21 @@ describe('#1330 AC5: admin saves still work after show_address is gone', () => {
     expect(payload).toMatchObject({ address_street: 'Example Street 1' });
     expect(Object.keys(payload)).not.toContain('show_address');
   });
+
+  it('a stale show_address inside a location is stripped before it reaches the RPC', () => {
+    const parsed = providerEditUpdateSchema.safeParse({
+      providerId: PROVIDER_ID,
+      locations: [
+        {
+          location_id: 'loc-1',
+          address_street: 'Example Street 1',
+          show_address: false,
+          is_primary: true,
+        },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(Object.keys(parsed.data.locations?.[0] ?? {})).not.toContain('show_address');
+  });
 });
