@@ -43,7 +43,6 @@ describe('JoinHalal upsert field classification (Plan 052)', () => {
       'review_status',
       'user_created_id',
       'provider_owner_id',
-      'show_address',
       'needs_ids',
     ];
     for (const field of importPayloadFields) {
@@ -93,7 +92,6 @@ describe('JoinHalal upsert field classification (Plan 052)', () => {
         'provider_owner_id',
         'user_created_id',
         'provider_images',
-        'show_address',
         'needs_ids',
       ].sort(),
     );

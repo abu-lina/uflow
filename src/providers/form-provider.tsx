@@ -31,7 +31,6 @@ export interface ProviderFormData {
   country: string;
   latitude: number | null;
   longitude: number | null;
-  showAddress: boolean;
 
   // Contact
   website: string;
@@ -84,7 +83,6 @@ const initialFormData: ProviderFormData = {
   country: '',
   latitude: null,
   longitude: null,
-  showAddress: true,
   website: '',
   instagram: '',
   phone: '',

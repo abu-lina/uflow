@@ -69,7 +69,6 @@ interface FakeProvider {
   review_feedback: string | null;
   offers_ids: string[];
   needs_ids: string[];
-  show_address: boolean;
 }
 
 async function fetchCategories(): Promise<Category[]> {
@@ -124,7 +123,7 @@ function generateFakeProvider(
   const isOnlineBusiness = city ? false : faker.datatype.boolean({ probability: 0.3 });
   const hasAddress =
     !isOnlineBusiness && (city ? true : faker.datatype.boolean({ probability: 0.8 }));
-  const showAddress = hasAddress && (city ? true : faker.datatype.boolean({ probability: 0.7 }));
+  const includeAddress = hasAddress && (city ? true : faker.datatype.boolean({ probability: 0.7 }));
 
   // Random category (or null)
   const category =
@@ -153,7 +152,7 @@ function generateFakeProvider(
   // Generate location if address is shown
   let latitude: number | null = null;
   let longitude: number | null = null;
-  if (hasAddress && showAddress) {
+  if (hasAddress && includeAddress) {
     // German coordinates (approximate: latitude 47-51, longitude 6-15)
     latitude = faker.location.latitude({ min: 47.0, max: 51.0 });
     longitude = faker.location.longitude({ min: 6.0, max: 15.0 });
@@ -210,7 +209,7 @@ function generateFakeProvider(
     ? hasAddress
       ? city
       : null // If city specified and has address, use it
-    : hasAddress && showAddress
+    : hasAddress && includeAddress
       ? faker.helpers.arrayElement(germanCities)
       : null;
 
@@ -221,10 +220,10 @@ function generateFakeProvider(
       : null,
     provider_images: null, // Can be added later if needed
     category_id: category?.category_id || null,
-    address_street: hasAddress && showAddress ? `${faker.location.streetAddress()}` : null,
-    address_zip: hasAddress && showAddress ? faker.string.numeric(5) : null,
-    address_city: hasAddress && showAddress ? selectedCity : null,
-    address_country: hasAddress && showAddress ? 'DE' : null,
+    address_street: hasAddress && includeAddress ? `${faker.location.streetAddress()}` : null,
+    address_zip: hasAddress && includeAddress ? faker.string.numeric(5) : null,
+    address_city: hasAddress && includeAddress ? selectedCity : null,
+    address_country: hasAddress && includeAddress ? 'DE' : null,
     location_latitude: latitude,
     location_longitude: longitude,
     contact_email: hasEmail ? faker.internet.email() : null,
@@ -240,7 +239,6 @@ function generateFakeProvider(
         : null,
     offers_ids: selectedOffers.map((o) => o.offer_id),
     needs_ids: selectedNeeds.map((n) => n.need_id),
-    show_address: showAddress,
   };
 
   return provider;

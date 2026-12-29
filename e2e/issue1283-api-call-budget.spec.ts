@@ -41,7 +41,6 @@ test.describe('issue 1283 — /api call budget of a normal session', () => {
           provider_name: `E2E Budget ${i} ${RUN}`,
           listing_type: 'food',
           address_city: 'Berlin',
-          show_address: true,
           review_status: 'approved',
         })
         .select('provider_id')

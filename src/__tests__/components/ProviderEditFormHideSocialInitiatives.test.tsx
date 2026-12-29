@@ -138,7 +138,6 @@ const mockProvider = {
 
   offers_ids: [],
   needs_ids: [],
-  show_address: true,
 };
 
 describe('ProviderEditForm — hideSocialInitiatives prop (Plan 083 D9)', () => {

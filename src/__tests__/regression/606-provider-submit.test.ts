@@ -90,7 +90,6 @@ function validBody(over: Record<string, unknown> = {}) {
     country: '',
     latitude: null,
     longitude: null,
-    showAddress: true,
     website: '',
     instagram: '',
     phone: '',

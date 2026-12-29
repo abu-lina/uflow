@@ -81,7 +81,6 @@ export function toPendingProviderRecord(v: DiscoveredVenue, botUserId: string) {
     listing_type: 'food',
     user_created_id: botUserId,
     provider_owner_id: null,
-    show_address: true,
     enrichment_eligible: true,
   };
 }
@@ -230,7 +229,6 @@ export async function writeDiscovered(
         location_latitude: venue.lat,
         location_longitude: venue.lon,
         is_primary: true,
-        show_address: true,
       });
       if (locError) halfWritten(row.provider_id, 'locations', locError.message);
     }

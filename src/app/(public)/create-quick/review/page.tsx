@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, Suspense } from 'react';
+import { StreetPublicNote } from '@/components/shared/StreetPublicNote';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { toast } from 'sonner';
@@ -77,7 +78,6 @@ function ReviewPageContent() {
         address_zip: editedData.zip || null,
         address_city: editedData.city || null,
         address_country: editedData.country || null,
-        show_address: true,
         contact_email: editedData.email || null,
         contact_phone: editedData.phone || null,
         social_website: editedData.website || null,
@@ -213,6 +213,7 @@ function ReviewPageContent() {
                         value={editedData.street}
                         onChange={(e) => setEditedData({ ...editedData, street: e.target.value })}
                       />
+                      <StreetPublicNote className="text-xs text-[#999999]" />
                     </div>
 
                     {/* City & ZIP */}

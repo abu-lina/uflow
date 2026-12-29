@@ -23,7 +23,6 @@ export interface LocationEditData {
   location_latitude?: number | null;
   location_longitude?: number | null;
   opening_hours?: Record<string, unknown> | null;
-  show_address?: boolean;
   contact_phone?: string | null;
   is_primary?: boolean;
 }
@@ -60,7 +59,6 @@ export interface AdminProviderEditData {
   makesDonations?: boolean;
   hasParking?: boolean;
   economicSolidarity?: boolean;
-  showAddress?: boolean;
   menuItems?: Array<{
     name_de: string;
     name_en?: string | null;
@@ -99,7 +97,6 @@ export function buildBasicFieldsPayload(
   if (data.socialInstagram !== undefined) payload.social_instagram = data.socialInstagram;
   if (data.providerImages !== undefined) payload.provider_images = data.providerImages;
   if (data.openingHours !== undefined) payload.opening_hours = data.openingHours;
-  if (data.showAddress !== undefined) payload.show_address = data.showAddress;
 
   return payload;
 }

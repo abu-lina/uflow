@@ -160,7 +160,6 @@ describe.skipIf(!LIVE)('#606 live repro — real Supabase submission path', () =
         country: 'DE',
         latitude: null,
         longitude: null,
-        showAddress: true,
         website: '',
         instagram: '',
         phone: '',

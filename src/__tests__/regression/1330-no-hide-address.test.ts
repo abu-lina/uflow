@@ -23,6 +23,7 @@ function sourceFiles(dir: string): string[] {
 // Forms with a street input (owner create, owner/admin edit, quick-create, multi-location, Ummah edit).
 const STREET_FORMS = [
   'src/features/providers/UnifiedProviderCreateForm.tsx',
+  'src/features/providers/ProviderCreateForm.tsx',
   'src/features/providers/pages/ProviderEditForm.tsx',
   'src/app/(public)/create/location/page.tsx',
   'src/app/(public)/create-quick/review/page.tsx',

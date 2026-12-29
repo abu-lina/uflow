@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
+import { StreetPublicNote } from '@/components/shared/StreetPublicNote';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -322,6 +323,7 @@ export default function AdminCommunityServiceEditPage({
                 value={form.street}
                 onChange={(e) => setField('street')(e.target.value)}
               />
+              <StreetPublicNote className="text-xs text-gray-500" />
               <div className="flex gap-2">
                 <input
                   className="w-24 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"

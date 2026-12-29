@@ -132,7 +132,6 @@ function baseFormData(over: Partial<ProviderFormData> = {}): ProviderFormData {
     country: 'Deutschland',
     latitude: null,
     longitude: null,
-    showAddress: true,
     website: '',
     instagram: '',
     phone: '',

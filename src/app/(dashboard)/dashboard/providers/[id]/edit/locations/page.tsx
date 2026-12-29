@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
+import { StreetPublicNote } from '@/components/shared/StreetPublicNote';
 import { Icon } from '@iconify/react';
 
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
@@ -15,7 +16,6 @@ interface LocationFormData {
   address_city: string;
   address_country: string;
   contact_phone: string;
-  show_address: boolean;
   is_primary: boolean;
 }
 
@@ -28,7 +28,6 @@ function createDefaultLocation(): LocationFormData {
     address_city: '',
     address_country: '',
     contact_phone: '',
-    show_address: true,
     is_primary: false,
   };
 }
@@ -68,7 +67,6 @@ export default function EditLocationsPage({ params }: { params: Promise<{ id: st
             address_city: loc.address_city ?? '',
             address_country: loc.address_country ?? '',
             contact_phone: loc.contact_phone ?? '',
-            show_address: loc.show_address,
             is_primary: loc.is_primary,
           }));
           setLocations(mapped);
@@ -149,6 +147,7 @@ export default function EditLocationsPage({ params }: { params: Promise<{ id: st
                 value={loc.address_street}
                 onChange={(e) => updateLocation(i, 'address_street', e.target.value)}
               />
+              <StreetPublicNote className="text-xs text-[#999999]" />
               <div className="flex gap-2">
                 <input
                   className="flex-1 rounded-lg border border-[#E5E5E5] bg-transparent px-2 py-1 text-xs text-[#999999] outline-none"
@@ -177,14 +176,6 @@ export default function EditLocationsPage({ params }: { params: Promise<{ id: st
                 onChange={(e) => updateLocation(i, 'contact_phone', e.target.value)}
               />
               <div className="flex gap-4">
-                <label className="flex items-center gap-2 text-xs text-[#999999]">
-                  <input
-                    checked={loc.show_address}
-                    type="checkbox"
-                    onChange={(e) => updateLocation(i, 'show_address', e.target.checked)}
-                  />
-                  Show address
-                </label>
                 <label className="flex items-center gap-2 text-xs text-[#999999]">
                   <input
                     checked={loc.is_primary}

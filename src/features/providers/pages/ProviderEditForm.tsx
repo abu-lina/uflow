@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 
 import { useAuth } from '@/providers/auth-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { StreetPublicNote } from '@/components/shared/StreetPublicNote';
 import { supabase } from '@/lib/supabase/client';
 import type { Category } from '@/types/supabase';
 import type { Provider } from '@/services/providers';
@@ -52,7 +53,6 @@ export interface ProviderEditFormData {
   city: string;
   country: string;
   isOnlineBusiness: boolean;
-  showAddress: boolean;
   website: string;
   instagram: string;
   email: string;
@@ -85,7 +85,6 @@ export interface ProviderEditFormData {
     address_city: string | null;
     address_country: string | null;
     contact_phone: string | null;
-    show_address: boolean;
     is_primary: boolean;
   }>;
   openingHours: Record<string, { open: string; close: string } | null> | null;
@@ -186,7 +185,6 @@ export function ProviderEditForm({
     city: provider.address_city || '',
     country: provider.address_country || '',
     isOnlineBusiness: !provider.address_city && !provider.address_zip, // If no address, assume online
-    showAddress: provider.show_address !== undefined ? provider.show_address : true,
     website: provider.social_website || '',
     instagram: provider.social_instagram || '',
     email: provider.contact_email || '',
@@ -380,7 +378,6 @@ export function ProviderEditForm({
           city: parsed.city || prev.city,
           country: parsed.country || prev.country,
           isOnlineBusiness: !(parsed.city || prev.city) && !(parsed.zipCode || prev.zipCode),
-          showAddress: parsed.showAddress !== undefined ? parsed.showAddress : prev.showAddress,
           website: parsed.website || prev.website,
           instagram: parsed.instagram || prev.instagram,
           email: parsed.email || prev.email,
@@ -424,7 +421,6 @@ export function ProviderEditForm({
       city: formData.city,
       country: formData.country,
       isOnlineBusiness: formData.isOnlineBusiness,
-      showAddress: formData.showAddress,
       website: formData.website,
       instagram: formData.instagram,
       email: formData.email,
@@ -587,8 +583,6 @@ export function ProviderEditForm({
             submitData.isOnlineBusiness && !submitData.city ? null : submitData.city || null,
           address_country:
             submitData.isOnlineBusiness && !submitData.country ? null : submitData.country || null,
-          show_address:
-            submitData.isOnlineBusiness && !submitData.city ? false : submitData.showAddress,
           social_website: submitData.website || null,
           social_instagram: submitData.instagram,
           contact_email: submitData.email,
@@ -874,13 +868,12 @@ export function ProviderEditForm({
                     setFormData((prev) => ({
                       ...prev,
                       isOnlineBusiness: newIsOnline,
-                      // If switching to online, clear address fields and set showAddress to false
+                      // If switching to online, clear address fields
                       ...(newIsOnline && {
                         street: '',
                         zipCode: '',
                         city: '',
                         country: '',
-                        showAddress: false,
                       }),
                     }));
                   }}
@@ -911,6 +904,7 @@ export function ProviderEditForm({
                       />
                     </div>
                   </div>
+                  <StreetPublicNote />
 
                   {/* ZIP Code Field */}
                   <div className="flex h-[54px] w-full items-center rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm">

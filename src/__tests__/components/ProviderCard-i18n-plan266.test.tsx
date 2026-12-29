@@ -20,7 +20,6 @@ const location = (id: string, city: string) => ({
   location_latitude: null,
   location_longitude: null,
   opening_hours: null,
-  show_address: true,
   contact_phone: null,
   is_primary: id === 'loc-1',
   created_at: null,

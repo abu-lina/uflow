@@ -36,7 +36,6 @@ const createProviderBodySchema = z
     country: shortText(100),
     latitude: z.number().min(-90).max(90).nullable().optional().default(null),
     longitude: z.number().min(-180).max(180).nullable().optional().default(null),
-    showAddress: z.boolean().optional().default(true),
     website: shortText(500),
     instagram: shortText(),
     phone: z.string().max(50).optional().default(''),

@@ -50,7 +50,6 @@ vi.mock('@/providers/form-provider', () => ({
       street: '',
       zip: '',
       country: '',
-      showAddress: false,
       needs_ids: [],
       images: [],
       selectedCommunityServiceIds: [],

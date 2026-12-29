@@ -34,7 +34,6 @@ const baseService: CommunityService = {
   social_instagram: 'example_ig',
   location_latitude: 52.5,
   location_longitude: 13.4,
-  show_address: true,
 };
 
 describe('buildProviderShapeFromCommunityService (Plan 082)', () => {

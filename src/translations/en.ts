@@ -20,6 +20,8 @@ export const en = {
     errorGeneric: "Couldn't save the address. Try again.",
   },
   common: {
+    streetPublicNote:
+      'Your street is shown publicly. Leave it out if you only want your city shown.',
     imageTooLargeOrType: 'Some images were not added. Use JPG, PNG or WebP files of up to 5 MB.',
     greeting: 'As-Salamu-Aleikum',
     supportYourUmmah: 'Support your Ummah.',
@@ -656,8 +658,6 @@ export const en = {
       enterCity: 'Enter city',
       country: 'Country *',
       enterCountry: 'Enter country',
-      showAddress: 'Show address',
-      othersCanSeeAddress: 'Others can see your address',
       enterAddress: 'Start typing an address...',
       typeToSearch: 'Type at least 3 characters to search',
       validationError: 'Please complete the required location fields.',
@@ -920,8 +920,6 @@ export const en = {
     cityPlaceholder: 'Enter city',
     country: 'Country',
     countryPlaceholder: 'Enter country',
-    showAddress: 'Show address',
-    showAddressDescription: 'Others can see your address',
     website: 'Website',
     websitePlaceholder: 'Enter website',
     instagram: 'Instagram',

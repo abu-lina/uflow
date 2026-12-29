@@ -19,7 +19,6 @@ export const ADMIN_CONTROLLED_FIELDS: ReadonlyArray<string> = [
   'created_at',
   'provider_images',
   'needs_ids',
-  'show_address',
   // #1276: set by the database at approval, admin-only. Stopgap until the allowlist in #1280.
   'listing_address',
 ] as const;

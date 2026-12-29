@@ -20,6 +20,8 @@ export const de = {
     errorGeneric: 'Die Adresse konnte nicht gespeichert werden. Versuch es noch einmal.',
   },
   common: {
+    streetPublicNote:
+      'Deine Straße wird öffentlich angezeigt. Lass sie weg, wenn nur deine Stadt angezeigt werden soll.',
     imageTooLargeOrType:
       'Einige Bilder wurden nicht hinzugefügt. Verwende JPG-, PNG- oder WebP-Dateien bis 5 MB.',
     greeting: 'As-Salamu-Aleikum',
@@ -662,8 +664,6 @@ export const de = {
       enterCity: 'Stadt eingeben',
       country: 'Land *',
       enterCountry: 'Land eingeben',
-      showAddress: 'Adresse anzeigen',
-      othersCanSeeAddress: 'Andere können deine Adresse sehen',
       enterAddress: 'Beginne eine Adresse einzutippen...',
       typeToSearch: 'Tippe mindestens 3 Zeichen zum Suchen',
       validationError: 'Bitte fülle die erforderlichen Standortfelder aus.',
@@ -935,8 +935,6 @@ export const de = {
     cityPlaceholder: 'Stadt eingeben',
     country: 'Land',
     countryPlaceholder: 'Land eingeben',
-    showAddress: 'Adresse anzeigen',
-    showAddressDescription: 'Andere können deine Adresse sehen',
     website: 'Website',
     websitePlaceholder: 'Website eingeben',
     instagram: 'Instagram',

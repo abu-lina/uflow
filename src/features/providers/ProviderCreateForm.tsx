@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { StreetPublicNote } from '@/components/shared/StreetPublicNote';
 
 import { useRouter } from 'next/navigation';
 
@@ -8,7 +9,6 @@ import { Icon } from '@iconify/react';
 import { toast } from 'sonner';
 
 import { StepIndicator } from '@/components/shared/StepIndicator';
-import { getFeatureFlag } from '@/config/feature-flags';
 import { supabase } from '@/lib/supabase/client';
 import { useFormData, type ProviderFormData } from '@/providers/form-provider';
 import type { Category } from '@/types/supabase';
@@ -212,12 +212,7 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
         if (data.isOnlineBusiness) {
           return true;
         }
-        // If address visibility toggle is enabled, check based on showAddress. Otherwise, always require city and country.
-        if (getFeatureFlag('enableAddressVisibilityToggle')) {
-          return !data.showAddress || (!!data.city && !!data.country);
-        } else {
-          return !!data.city && !!data.country;
-        }
+        return !!data.city && !!data.country;
       case 2:
         // All optional, so always valid
         return true;
@@ -415,7 +410,6 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
                           handleInputChange('zip', '');
                           handleInputChange('city', '');
                           handleInputChange('country', '');
-                          handleInputChange('showAddress', false);
                         }
                       }}
                     >
@@ -445,6 +439,7 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
                           />
                         </div>
                       </div>
+                      <StreetPublicNote />
 
                       <div className="flex h-[54px] w-full items-center rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm">
                         <div className="flex flex-1 flex-col gap-1">
@@ -502,25 +497,6 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
                           />
                         </div>
                       </div>
-
-                      {/* Address Visibility Checkbox - Feature Flagged */}
-                      {getFeatureFlag('enableAddressVisibilityToggle') && (
-                        <div className="flex w-full items-center gap-3 px-3 py-3">
-                          <input
-                            checked={formData.showAddress}
-                            className="h-5 w-5 rounded border-2 border-[#E5E5E5] bg-white text-primary focus:ring-2 focus:ring-primary focus:ring-offset-0"
-                            id="showAddress"
-                            type="checkbox"
-                            onChange={(e) => handleInputChange('showAddress', e.target.checked)}
-                          />
-                          <label
-                            className="cursor-pointer text-sm font-medium leading-[18px] text-[#272727]"
-                            htmlFor="showAddress"
-                          >
-                            Adresse anzeigen
-                          </label>
-                        </div>
-                      )}
                     </>
                   ) : (
                     <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E5E5E5] bg-white px-4 py-8">

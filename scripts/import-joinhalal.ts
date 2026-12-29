@@ -128,7 +128,6 @@ interface ProviderUpsert {
   review_status: 'pending' | 'rejected';
   user_created_id: string;
   provider_owner_id: null;
-  show_address: boolean;
   offer_ids: string[];
   verification_method: 'online' | 'onsite';
   has_certificate: boolean;
@@ -411,7 +410,6 @@ function transformPageToProvider(
     review_status: hasAlkoholverkauf(schema, html) ? 'rejected' : 'pending',
     user_created_id: IMPORT_BOT_UUID,
     provider_owner_id: null,
-    show_address: true,
     offer_ids: matchedIds,
     verification_method: 'online',
     has_certificate: false,
@@ -1377,7 +1375,6 @@ async function main() {
         review_status: record.review_status,
         user_created_id: record.user_created_id,
         provider_owner_id: record.provider_owner_id,
-        show_address: record.show_address,
         import_source: record.import_source,
         import_source_id: record.import_source_id,
         import_source_url: record.import_source_url,

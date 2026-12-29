@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
+import { StreetPublicNote } from '@/components/shared/StreetPublicNote';
 import { useRouter } from 'next/navigation';
 
 import { Icon } from '@iconify/react';
@@ -315,13 +316,12 @@ export default function LocationPage() {
               const newIsOnline = !formData.isOnlineBusiness;
               updateFormData({
                 isOnlineBusiness: newIsOnline,
-                // If switching to online, clear address fields and set showAddress to false
+                // If switching to online, clear address fields
                 ...(newIsOnline && {
                   street: '',
                   zip: '',
                   city: '',
                   country: '',
-                  showAddress: false,
                 }),
               });
             }}
@@ -415,6 +415,7 @@ export default function LocationPage() {
                 {validationErrors.street && (
                   <p className="-mt-3 px-3 text-xs text-red-500">{validationErrors.street}</p>
                 )}
+                <StreetPublicNote />
 
                 {/* ZIP */}
                 <div className="flex h-[56px] w-full items-center rounded-2xl border border-[#D4D4D4] bg-white px-3 py-2">

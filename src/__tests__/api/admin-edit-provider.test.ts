@@ -219,7 +219,7 @@ describe('PATCH /api/admin/edit-provider', () => {
       expect(response.status).toBe(200);
     });
 
-    it('[post-fix PASSES] location with show_address: undefined should succeed', async () => {
+    it('[post-fix PASSES] location with only the required fields should succeed', async () => {
       const body = {
         ...validBody,
         locations: [

@@ -131,7 +131,6 @@ interface ProviderRow {
   address_country: string | null;
   category_id: string | null;
   contact_phone: string | null;
-  show_address: boolean | null;
 }
 
 interface LocationRow {
@@ -363,7 +362,7 @@ async function main(): Promise<void> {
 
 async function fetchProvidersNeedingBackfill(): Promise<ProviderRow[]> {
   const selectFields =
-    'provider_id, provider_name, import_source, import_source_url, opening_hours, location_latitude, location_longitude, address_street, address_zip, address_city, address_country, category_id, contact_phone, show_address';
+    'provider_id, provider_name, import_source, import_source_url, opening_hours, location_latitude, location_longitude, address_street, address_zip, address_city, address_country, category_id, contact_phone';
 
   // Single provider mode
   if (providerIdFilter) {
@@ -530,7 +529,6 @@ async function createPrimaryLocation(provider: ProviderRow): Promise<void> {
     opening_hours: isOpeningHoursBroken(provider.opening_hours)
       ? fixOpeningHours(provider)
       : provider.opening_hours,
-    show_address: provider.show_address ?? true,
     contact_phone: provider.contact_phone,
   };
 

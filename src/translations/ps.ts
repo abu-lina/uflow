@@ -20,6 +20,8 @@ export const ps = {
     errorGeneric: 'پته خوندي نشوه. بیا هڅه وکړئ.',
   },
   common: {
+    streetPublicNote:
+      'ستاسو د سړک نوم ټولو ته ښکاري. که تاسو یوازې خپل ښار ښودل غواړئ، دا خالي پریږدئ.',
     imageTooLargeOrType:
       'ځینې انځورونه ور زیات نه شول. د ۵ MB پورې JPG، PNG یا WebP فایلونه وکاروئ.',
     greeting: 'السلام علیکم',
@@ -659,8 +661,6 @@ export const ps = {
       enterCity: 'ښار داخل کړئ',
       country: 'هیواد *',
       enterCountry: 'هیواد داخل کړئ',
-      showAddress: 'پته وښایاست',
-      othersCanSeeAddress: 'نور ستاسو پته لیدلی شي',
       enterAddress: 'پته ټایپ کول پیل کړئ...',
       typeToSearch: 'د لټون لپاره لږترلږه 3 حروف ټایپ کړئ',
       invalidZipCode: 'ناسمه پوستي کوډ بڼه',
@@ -925,8 +925,6 @@ export const ps = {
     cityPlaceholder: 'ښار داخل کړئ',
     country: 'هیواد',
     countryPlaceholder: 'هیواد داخل کړئ',
-    showAddress: 'پته وښایاست',
-    showAddressDescription: 'نور ستاسو پته لیدلی شي',
     website: 'وېب پاڼه',
     websitePlaceholder: 'وېب پاڼه داخل کړئ',
     instagram: 'انسټاګرام',

@@ -409,7 +409,6 @@ export async function executeToolCall(toolCall: ToolCall, userId?: string): Prom
         contact_email: formData.email || null,
         contact_phone: formData.phone || null,
         social_website: formData.website || null,
-        show_address: formData.showAddress !== false,
         review_status: 'pending',
         user_created_id: userId,
         muslim_owned: formData.tags?.includes('muslim') || false,
@@ -430,7 +429,6 @@ export async function executeToolCall(toolCall: ToolCall, userId?: string): Prom
         address_zip: formData.zip || null,
         address_city: formData.city || null,
         address_country: formData.country || 'DE',
-        show_address: formData.showAddress !== false,
         contact_phone: formData.phone || null,
         is_primary: true,
       });
@@ -550,7 +548,6 @@ export async function mapChatArgsToFormData(
     country: (args.country as string) || 'DE',
     latitude: null,
     longitude: null,
-    showAddress: true,
     website: (args.website as string) || '',
     instagram: '',
     phone: (args.phone as string) || '',

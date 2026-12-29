@@ -36,6 +36,5 @@ export const ADMIN_CONTROLLED_FIELDS = [
   'provider_owner_id',
   'user_created_id',
   'provider_images',
-  'show_address',
   'needs_ids',
 ] as const;

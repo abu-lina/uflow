@@ -242,7 +242,6 @@ const baseProvider: Provider = {
   updated_at: null,
   offers_ids: [],
   needs_ids: [],
-  show_address: true,
   description: null,
 };
 
@@ -711,7 +710,6 @@ describe('ProviderEditForm inline localStorage (Plan 152)', () => {
     expect(updateArg.address_street).toBeNull();
     expect(updateArg.address_zip).toBeNull();
     expect(updateArg.address_country).toBeNull();
-    expect(updateArg.show_address).toBe(false);
   });
 
   it('empty string in localStorage does not overwrite phone field', () => {

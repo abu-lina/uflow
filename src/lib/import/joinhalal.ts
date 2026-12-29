@@ -294,7 +294,6 @@ interface ProviderRecord {
   review_status: 'pending' | 'rejected';
   user_created_id: string;
   provider_owner_id: null;
-  show_address: boolean;
   offer_ids: string[];
   needs_ids: string[];
   import_source: string | null;
@@ -504,7 +503,6 @@ export function transformPage(
     review_status: hasAlkoholverkauf(schema, html) ? 'rejected' : 'pending',
     user_created_id: IMPORT_BOT_UUID,
     provider_owner_id: null,
-    show_address: true,
     offer_ids: matchedIds,
     needs_ids: [],
     import_source: postId ? 'joinhalal' : null,
