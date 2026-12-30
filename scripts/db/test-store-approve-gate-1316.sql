@@ -413,6 +413,14 @@ BEGIN
   SET CONSTRAINTS ALL DEFERRED;
   IF pg_temp.status_of(v_pid) = 'approved' THEN RAISE EXCEPTION 'update_provider: approve with a false answer ended approved'; END IF;
 
+  -- Every question name is a real column: a typo would read as NULL and silently block every approval.
+  SELECT string_agg(q, ', ') INTO v_msg
+    FROM unnest(public.store_halal_questions(pg_temp.cat('groceries')) || public.store_halal_questions(pg_temp.cat('cosmetics-care'))
+                || public.store_halal_questions(pg_temp.cat('clothing-fashion'))) q
+   WHERE NOT EXISTS (SELECT 1 FROM information_schema.columns
+                      WHERE table_schema = 'public' AND table_name = 'store_providers' AND column_name = q);
+  IF v_msg IS NOT NULL THEN RAISE EXCEPTION 'questions: not a store_providers column: %', v_msg; END IF;
+
   -- Grants: the new functions are not API endpoints.
   IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
                AND p.proname IN ('store_halal_questions', 'store_halal_unmet_answers', 'guard_providers_store_approve',
