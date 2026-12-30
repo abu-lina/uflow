@@ -15,7 +15,7 @@ export default function EnrichmentPage() {
         variant="back-and-title"
         onBack={() => router.push('/dashboard')}
       />
-      <main className="flex-1 overflow-y-auto px-4 py-6 pt-24">
+      <main className="flex-1 overflow-y-auto px-4 py-6 pt-24 md:pt-[calc(var(--desktop-header-height)+theme(height.header-spacing-md))]">
         <EnrichmentReviewPanel />
       </main>
     </div>

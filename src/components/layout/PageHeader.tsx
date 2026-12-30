@@ -193,14 +193,16 @@ export function PageHeader({
       ref={headerRef}
       className={cn(
         'fixed left-0 right-0 top-0 z-50 pb-2 pt-[calc(env(safe-area-inset-top)+16px)] sm:pt-[calc(env(safe-area-inset-top)+24px)]',
-        createDesktopLayout &&
-          'md:static md:z-auto md:!mx-auto md:w-full md:max-w-2xl md:pb-0 md:pt-[calc(var(--desktop-header-height)_+_16px)]',
+        // Pinned under the fixed desktop header; the offset follows it when it hides on scroll (#1122).
+        createDesktopLayout
+          ? 'md:static md:z-auto md:!mx-auto md:w-full md:max-w-2xl md:pb-0 md:pt-[calc(var(--desktop-header-height)_+_16px)]'
+          : 'md:top-[var(--desktop-header-offset)]',
         className,
       )}
       style={{
         // Smooth transition for all properties including backdrop-filter
         transition:
-          'background 300ms ease-in-out, backdrop-filter 300ms ease-in-out, -webkit-backdrop-filter 300ms ease-in-out, border-bottom 300ms ease-in-out',
+          'top 300ms ease-in-out, background 300ms ease-in-out, backdrop-filter 300ms ease-in-out, -webkit-backdrop-filter 300ms ease-in-out, border-bottom 300ms ease-in-out',
         // Glassy blur effect when scrolled - transparent with blur only
         // backdropFilter blurs everything behind the header element
         // blur(20px) creates the frosted glass blur effect

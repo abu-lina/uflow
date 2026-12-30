@@ -36,7 +36,8 @@ export function HeaderSpacer({ className }: HeaderSpacerProps) {
     <div
       aria-hidden="true"
       className={cn(
-        'h-header-spacing w-full flex-shrink-0 sm:h-header-spacing-sm md:h-header-spacing-md',
+        // From md the title row sits below the fixed desktop header (#1122).
+        'h-header-spacing w-full flex-shrink-0 sm:h-header-spacing-sm md:h-[calc(var(--desktop-header-height)+theme(height.header-spacing-md))]',
         className,
       )}
       role="presentation"

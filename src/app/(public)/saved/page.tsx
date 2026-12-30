@@ -506,12 +506,8 @@ export default function SavedProvidersPage() {
   // Render authenticated states with ScrollablePageLayout
   return (
     <ScrollablePageLayout>
-      {/* Desktop: pin the title row under the fixed desktop header; md:pt-20 clears that 80px row. */}
-      <PageHeader
-        className="md:top-[var(--desktop-header-offset)] md:transition-[top] md:duration-300"
-        title={t('saved.title')}
-        variant="title-only"
-      />
+      {/* Desktop: PageHeader pins under the fixed desktop header; md:pt-20 clears that 80px row. */}
+      <PageHeader title={t('saved.title')} variant="title-only" />
 
       <PageContent
         className={
