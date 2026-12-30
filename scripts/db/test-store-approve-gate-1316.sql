@@ -38,6 +38,9 @@ INSERT INTO public.providers (provider_id, provider_name, listing_type, provider
 CREATE POLICY "any select 1316" ON public.store_providers FOR SELECT USING (true);
 CREATE POLICY "any update 1316" ON public.store_providers FOR UPDATE USING (true);
 CREATE POLICY "any insert 1316" ON public.store_providers FOR INSERT WITH CHECK (true);
+-- anon has table grants on categories but no write policy; these stand-ins let anon reach the slug guard.
+CREATE POLICY "anon update 1316" ON public.categories FOR UPDATE TO anon USING (true);
+CREATE POLICY "anon delete 1316" ON public.categories FOR DELETE TO anon USING (true);
 
 CREATE FUNCTION pg_temp.cat(s text) RETURNS uuid LANGUAGE sql AS
   $f$ SELECT category_id FROM public.categories WHERE slug = s $f$;
@@ -475,26 +478,31 @@ BEGIN
   -- would let a grocery be approved without the grocery questions, then renamed back. API roles may not change a slug
   -- FROM or TO groceries / clothing-fashion / cosmetics-care, nor delete those categories. RLS lets admins and
   -- moderators update and delete categories, so the trigger is what is under test.
-  FOR v_role, v_uid IN SELECT * FROM (VALUES ('authenticated', v_mod), ('authenticated', v_admin)) x LOOP
+  FOR v_role, v_uid IN SELECT * FROM (VALUES ('anon', NULL::uuid), ('authenticated', v_mod), ('authenticated', v_admin)) x LOOP
     -- (a) rename away is refused at the rename (so the approve-then-rename-back sequence never starts).
     PERFORM pg_temp.as_role(v_role, v_uid);
     BEGIN
       UPDATE public.categories SET slug = 'groceries-renamed-1316' WHERE slug = 'groceries';
-      RAISE EXCEPTION 'F1: % renamed the groceries slug', v_uid;
+      RAISE EXCEPTION 'F1: % (%) renamed the groceries slug', v_role, v_uid;
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
     -- (b) delete is refused.
     BEGIN
       DELETE FROM public.categories WHERE slug = 'cosmetics-care';
-      RAISE EXCEPTION 'F1: % deleted the cosmetics-care category', v_uid;
+      RAISE EXCEPTION 'F1: % (%) deleted the cosmetics-care category', v_role, v_uid;
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
-    -- (c) renaming an unrelated category still works (and back).
+    -- (c) renaming an unrelated category still works: the new slug must exist before renaming back.
     UPDATE public.categories SET slug = 'electronics-renamed-1316' WHERE slug = 'electronics';
+    PERFORM set_config('role', 'postgres', true);
+    IF (SELECT count(*) FROM public.categories WHERE slug = 'electronics-renamed-1316') <> 1 THEN
+      RAISE EXCEPTION 'F1: % (%) unrelated rename did not land', v_role, v_uid;
+    END IF;
+    PERFORM pg_temp.as_role(v_role, v_uid);
     UPDATE public.categories SET slug = 'electronics' WHERE slug = 'electronics-renamed-1316';
     PERFORM set_config('role', 'postgres', true);
     IF (SELECT count(*) FROM public.categories WHERE slug IN ('groceries', 'clothing-fashion', 'cosmetics-care')) <> 3 THEN
-      RAISE EXCEPTION 'F1: a question category changed under %', v_uid;
+      RAISE EXCEPTION 'F1: a question category changed under % (%)', v_role, v_uid;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM public.categories WHERE slug = 'electronics') THEN RAISE EXCEPTION 'F1: electronics rename did not land'; END IF;
     -- Rename TO a question slug is refused too (the real one moved away first by postgres).
@@ -502,7 +510,7 @@ BEGIN
     PERFORM pg_temp.as_role(v_role, v_uid);
     BEGIN
       UPDATE public.categories SET slug = 'clothing-fashion' WHERE slug = 'electronics';
-      RAISE EXCEPTION 'F1: % renamed a category to clothing-fashion', v_uid;
+      RAISE EXCEPTION 'F1: % (%) renamed a category to clothing-fashion', v_role, v_uid;
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
     PERFORM set_config('role', 'postgres', true);
@@ -510,12 +518,20 @@ BEGIN
   END LOOP;
   -- Other column edits on a question category still work for admins (only the slug is guarded).
   PERFORM pg_temp.as_role('authenticated', v_admin);
-  UPDATE public.categories SET description_en = coalesce(description_en, '') || ' ' WHERE slug = 'groceries';
+  UPDATE public.categories SET description_en = 'edited 1316' WHERE slug = 'groceries';
   PERFORM set_config('role', 'postgres', true);
+  IF (SELECT description_en FROM public.categories WHERE slug = 'groceries') IS DISTINCT FROM 'edited 1316' THEN
+    RAISE EXCEPTION 'F1: admin edit of another column on a question category did not land';
+  END IF;
   -- (d) postgres and service_role can still change it.
   FOREACH v_role IN ARRAY ARRAY['postgres', 'service_role'] LOOP
     PERFORM pg_temp.as_role(v_role, NULL);
     UPDATE public.categories SET slug = 'groceries-renamed-1316' WHERE slug = 'groceries';
+    PERFORM set_config('role', 'postgres', true);
+    IF (SELECT count(*) FROM public.categories WHERE slug = 'groceries-renamed-1316') <> 1 THEN
+      RAISE EXCEPTION 'F1: % rename did not land', v_role;
+    END IF;
+    PERFORM pg_temp.as_role(v_role, NULL);
     UPDATE public.categories SET slug = 'groceries' WHERE slug = 'groceries-renamed-1316';
     PERFORM set_config('role', 'postgres', true);
     IF NOT EXISTS (SELECT 1 FROM public.categories WHERE slug = 'groceries') THEN RAISE EXCEPTION 'F1: % rename failed', v_role; END IF;
