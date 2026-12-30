@@ -8,7 +8,7 @@
 -- the marker; commit-time gate on direct UPDATE and
 -- INSERT for every writer, multi-row rollback, admin_update_provider (approve, approve + answers, approve + category
 -- change); absent key vs null for the eight keys in both RPCs; no API write on store_rules_checked_at; food not
--- gated by store answers; no EXECUTE for API roles.
+-- gated by store answers; API roles cannot rename or delete the three question categories; no EXECUTE for API roles.
 -- The commit-time gate is deferred, so each case forces it with SET CONSTRAINTS ALL IMMEDIATE.
 BEGIN;
 
@@ -20,13 +20,16 @@ END $$;
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-000000001316', 'admin-1316@example.com'),
-  ('00000000-0000-0000-0000-000000002316', 'owner-1316@example.com')
+  ('00000000-0000-0000-0000-000000002316', 'owner-1316@example.com'),
+  ('00000000-0000-0000-0000-000000003316', 'mod-1316@example.com')
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.users (user_id, email) VALUES
   ('00000000-0000-0000-0000-000000001316', 'admin-1316@example.com'),
-  ('00000000-0000-0000-0000-000000002316', 'owner-1316@example.com')
+  ('00000000-0000-0000-0000-000000002316', 'owner-1316@example.com'),
+  ('00000000-0000-0000-0000-000000003316', 'mod-1316@example.com')
 ON CONFLICT (user_id) DO NOTHING;
 UPDATE public.users SET role = 'admin' WHERE user_id = '00000000-0000-0000-0000-000000001316';
+UPDATE public.users SET role = 'moderator' WHERE user_id = '00000000-0000-0000-0000-000000003316';
 INSERT INTO public.providers (provider_id, provider_name, listing_type, provider_owner_id) VALUES
   ('10000000-0000-0000-0000-000000001316', 'Store gate 1316 A', 'store', '00000000-0000-0000-0000-000000002316'),
   ('10000000-0000-0000-0000-000000002316', 'Store gate 1316 B', 'store', NULL);
@@ -117,6 +120,7 @@ DECLARE
   v_res jsonb;
   v_col text;
   v_cat uuid;
+  v_mod uuid := '00000000-0000-0000-0000-000000003316';
 BEGIN
   v_grocery := v_base || '{"halal_meat_only": true, "no_pork_products": true}';
   v_review := format('SELECT public.admin_review_provider(%L, %L, NULL, %L)', v_pid, 'approved', v_admin);
@@ -467,6 +471,56 @@ BEGIN
   SET CONSTRAINTS ALL DEFERRED;
   IF pg_temp.status_of(v_pid) = 'approved' THEN RAISE EXCEPTION 'update_provider: approve with a false answer ended approved'; END IF;
 
+  -- Question categories (security F1): an admin or moderator renaming a question slug away (or deleting the category)
+  -- would let a grocery be approved without the grocery questions, then renamed back. API roles may not change a slug
+  -- FROM or TO groceries / clothing-fashion / cosmetics-care, nor delete those categories. RLS lets admins and
+  -- moderators update and delete categories, so the trigger is what is under test.
+  FOR v_role, v_uid IN SELECT * FROM (VALUES ('authenticated', v_mod), ('authenticated', v_admin)) x LOOP
+    -- (a) rename away is refused at the rename (so the approve-then-rename-back sequence never starts).
+    PERFORM pg_temp.as_role(v_role, v_uid);
+    BEGIN
+      UPDATE public.categories SET slug = 'groceries-renamed-1316' WHERE slug = 'groceries';
+      RAISE EXCEPTION 'F1: % renamed the groceries slug', v_uid;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    -- (b) delete is refused.
+    BEGIN
+      DELETE FROM public.categories WHERE slug = 'cosmetics-care';
+      RAISE EXCEPTION 'F1: % deleted the cosmetics-care category', v_uid;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    -- (c) renaming an unrelated category still works (and back).
+    UPDATE public.categories SET slug = 'electronics-renamed-1316' WHERE slug = 'electronics';
+    UPDATE public.categories SET slug = 'electronics' WHERE slug = 'electronics-renamed-1316';
+    PERFORM set_config('role', 'postgres', true);
+    IF (SELECT count(*) FROM public.categories WHERE slug IN ('groceries', 'clothing-fashion', 'cosmetics-care')) <> 3 THEN
+      RAISE EXCEPTION 'F1: a question category changed under %', v_uid;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.categories WHERE slug = 'electronics') THEN RAISE EXCEPTION 'F1: electronics rename did not land'; END IF;
+    -- Rename TO a question slug is refused too (the real one moved away first by postgres).
+    UPDATE public.categories SET slug = 'clothing-fashion-away-1316' WHERE slug = 'clothing-fashion';
+    PERFORM pg_temp.as_role(v_role, v_uid);
+    BEGIN
+      UPDATE public.categories SET slug = 'clothing-fashion' WHERE slug = 'electronics';
+      RAISE EXCEPTION 'F1: % renamed a category to clothing-fashion', v_uid;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    PERFORM set_config('role', 'postgres', true);
+    UPDATE public.categories SET slug = 'clothing-fashion' WHERE slug = 'clothing-fashion-away-1316';
+  END LOOP;
+  -- Other column edits on a question category still work for admins (only the slug is guarded).
+  PERFORM pg_temp.as_role('authenticated', v_admin);
+  UPDATE public.categories SET description_en = coalesce(description_en, '') || ' ' WHERE slug = 'groceries';
+  PERFORM set_config('role', 'postgres', true);
+  -- (d) postgres and service_role can still change it.
+  FOREACH v_role IN ARRAY ARRAY['postgres', 'service_role'] LOOP
+    PERFORM pg_temp.as_role(v_role, NULL);
+    UPDATE public.categories SET slug = 'groceries-renamed-1316' WHERE slug = 'groceries';
+    UPDATE public.categories SET slug = 'groceries' WHERE slug = 'groceries-renamed-1316';
+    PERFORM set_config('role', 'postgres', true);
+    IF NOT EXISTS (SELECT 1 FROM public.categories WHERE slug = 'groceries') THEN RAISE EXCEPTION 'F1: % rename failed', v_role; END IF;
+  END LOOP;
+
   -- Every question name is a real column: a typo would read as NULL and silently block every approval.
   SELECT string_agg(q, ', ') INTO v_msg
     FROM unnest(public.store_halal_questions(pg_temp.cat('groceries')) || public.store_halal_questions(pg_temp.cat('cosmetics-care'))
@@ -479,7 +533,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
                AND p.proname IN ('store_halal_questions', 'store_halal_unmet_answers', 'guard_providers_store_approve',
                                  'guard_store_provider_answers', 'clear_store_rules_checked_at', 'guard_store_rules_checked_at',
-                                 'store_halal_unmet_feedback', 'guard_providers_store_category_change')
+                                 'store_halal_unmet_feedback', 'guard_providers_store_category_change',
+                                 'guard_store_question_categories')
                AND (has_function_privilege('anon', p.oid, 'EXECUTE') OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
                     OR has_function_privilege('public', p.oid, 'EXECUTE'))) THEN
     RAISE EXCEPTION 'grants: anon, authenticated or PUBLIC can execute a #1316 function';
@@ -487,8 +542,9 @@ BEGIN
   IF (SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
         AND proname IN ('store_halal_questions', 'store_halal_unmet_answers', 'guard_providers_store_approve',
                         'guard_store_provider_answers', 'clear_store_rules_checked_at', 'guard_store_rules_checked_at',
-                        'store_halal_unmet_feedback', 'guard_providers_store_category_change')) <> 8 THEN
-    RAISE EXCEPTION 'grants: expected the eight #1316 functions';
+                        'store_halal_unmet_feedback', 'guard_providers_store_category_change',
+                        'guard_store_question_categories')) <> 9 THEN
+    RAISE EXCEPTION 'grants: expected the nine #1316 functions';
   END IF;
 
   RAISE NOTICE '#1316 store approve gate: all checks passed';
