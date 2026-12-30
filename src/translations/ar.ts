@@ -20,7 +20,7 @@ export const ar = {
     errorGeneric: 'تعذّر حفظ العنوان. حاول مرة أخرى.',
   },
   common: {
-    streetPublicNote: 'يظهر اسم شارعك للجميع. اتركه فارغًا إذا كنت تريد إظهار مدينتك فقط.',
+    streetPublicNote: 'يظهر اسم شارعك للجميع.',
     imageTooLargeOrType:
       'لم تتم إضافة بعض الصور. استخدم ملفات JPG أو PNG أو WebP بحجم أقصاه 5 ميغابايت.',
     greeting: 'السلام عليكم',

@@ -12,9 +12,11 @@
 -- The two functions that wrote the column are recreated without it. Bodies are copied from
 -- their latest file definitions (admin_update_provider from 139, upsert_joinhalal_providers
 -- from 132). Before applying, diff them against pg_get_functiondef on the target database.
--- CREATE OR REPLACE keeps the existing grants. The REVOKE and GRANT lines at the end restate
--- the state 139 (admin_update_provider) and 170 (upsert_joinhalal_providers) already set.
--- They change nothing on a database where those migrations ran.
+-- CREATE OR REPLACE keeps the existing grants, but 157 requires every function change to restate
+-- them: only service_role may execute either function, never PUBLIC, anon or authenticated
+-- (157 revoked admin_update_provider from all three; 170 did the same for upsert_joinhalal_providers).
+-- The REVOKE and GRANT lines at the end restate that state. They change nothing on a database
+-- where 157 and 170 ran.
 
 BEGIN;
 
@@ -443,7 +445,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.admin_update_provider(UUID, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_update_provider(UUID, JSONB) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_update_provider(UUID, JSONB) TO service_role;
 REVOKE ALL ON FUNCTION public.upsert_joinhalal_providers(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.upsert_joinhalal_providers(jsonb) TO service_role;

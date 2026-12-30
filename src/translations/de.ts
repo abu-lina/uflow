@@ -20,8 +20,7 @@ export const de = {
     errorGeneric: 'Die Adresse konnte nicht gespeichert werden. Versuch es noch einmal.',
   },
   common: {
-    streetPublicNote:
-      'Deine Straße wird öffentlich angezeigt. Lass sie weg, wenn nur deine Stadt angezeigt werden soll.',
+    streetPublicNote: 'Deine Straße wird öffentlich angezeigt.',
     imageTooLargeOrType:
       'Einige Bilder wurden nicht hinzugefügt. Verwende JPG-, PNG- oder WebP-Dateien bis 5 MB.',
     greeting: 'As-Salamu-Aleikum',

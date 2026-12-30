@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { StreetPublicNote } from '@/components/shared/StreetPublicNote';
+import { useState, useEffect, useRef, useCallback, useId } from 'react';
+import { StreetPublicNote } from '@/features/providers/components/StreetPublicNote';
 
 import { useRouter } from 'next/navigation';
 
@@ -23,6 +23,7 @@ interface ProviderCreateFormProps {
 }
 
 export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
+  const streetNoteId = useId();
   const [currentStep, setCurrentStep] = useState(0);
   // No submit path exists in this form anymore (#415); the submit button styles stay.
   const isSubmitting = false;
@@ -431,6 +432,7 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
                             </span>
                             <input
                               ref={streetInputRef}
+                              aria-describedby={streetNoteId}
                               className="border-0 bg-transparent p-0 text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727] outline-none placeholder:text-[#999999] focus:border-0 focus:outline-none focus:ring-0"
                               placeholder="Straße eingeben"
                               type="text"
@@ -440,7 +442,7 @@ export function ProviderCreateForm({ onNextStep }: ProviderCreateFormProps) {
                             />
                           </div>
                         </div>
-                        <StreetPublicNote />
+                        <StreetPublicNote id={streetNoteId} />
                       </div>
 
                       <div className="flex h-[54px] w-full items-center rounded-2xl border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm">

@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { StreetPublicNote } from '@/components/shared/StreetPublicNote';
+import { useState, useEffect, useRef, useCallback, useId } from 'react';
+import { StreetPublicNote } from '@/features/providers/components/StreetPublicNote';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { toast } from 'sonner';
@@ -29,6 +29,7 @@ interface UnifiedProviderCreateFormProps {
 }
 
 export function UnifiedProviderCreateForm({ onSuccess }: UnifiedProviderCreateFormProps) {
+  const streetNoteId = useId();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -452,7 +453,7 @@ export function UnifiedProviderCreateForm({ onSuccess }: UnifiedProviderCreateFo
                   </button>
                 </div>
               )}
-              {!showManualFields && <StreetPublicNote />}
+              {!showManualFields && <StreetPublicNote id={streetNoteId} />}
             </div>
 
             {/* Manual Fields */}
@@ -467,6 +468,7 @@ export function UnifiedProviderCreateForm({ onSuccess }: UnifiedProviderCreateFo
                       </label>
                       <input
                         required
+                        aria-describedby={streetNoteId}
                         className="h-[18px] w-full border-none bg-transparent p-0 text-[15px] font-medium leading-[18px] tracking-[0.15px] text-content focus:outline-none focus:ring-0"
                         placeholder={t('create.location.enterStreet')}
                         type="text"
@@ -481,7 +483,7 @@ export function UnifiedProviderCreateForm({ onSuccess }: UnifiedProviderCreateFo
                   {validationErrors.street && (
                     <p className="px-3 text-xs text-red-500">{validationErrors.street}</p>
                   )}
-                  <StreetPublicNote />
+                  <StreetPublicNote id={streetNoteId} />
                 </div>
 
                 {/* ZIP */}

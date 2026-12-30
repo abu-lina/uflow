@@ -20,8 +20,7 @@ export const tr = {
     errorGeneric: 'Adres kaydedilemedi. Tekrar dene.',
   },
   common: {
-    streetPublicNote:
-      'Sokak bilgin herkese açık gösterilir. Yalnızca şehrinin gösterilmesini istiyorsan sokağı boş bırak.',
+    streetPublicNote: 'Sokak bilgin herkese açık gösterilir.',
     imageTooLargeOrType:
       'Bazı görseller eklenmedi. En fazla 5 MB boyutunda JPG, PNG veya WebP dosyaları kullan.',
     greeting: 'Selamün Aleyküm',

@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
-import { StreetPublicNote } from '@/components/shared/StreetPublicNote';
+import { useCallback, useRef, useState, useId } from 'react';
+import { StreetPublicNote } from '@/features/providers/components/StreetPublicNote';
 import { useRouter } from 'next/navigation';
 
 import { Icon } from '@iconify/react';
@@ -19,6 +19,7 @@ import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 
 export default function LocationPage() {
+  const streetNoteId = useId();
   const [validationErrors, setValidationErrors] = useState<{
     street?: string;
     zip?: string;
@@ -388,7 +389,7 @@ export default function LocationPage() {
                   )}
                 </div>
               )}
-              {!showManualFields && <StreetPublicNote />}
+              {!showManualFields && <StreetPublicNote id={streetNoteId} />}
             </div>
 
             {/* Manual Fields - Collapsible */}
@@ -403,6 +404,7 @@ export default function LocationPage() {
                       </label>
                       <input
                         required
+                        aria-describedby={streetNoteId}
                         className="h-[18px] w-full border-none bg-transparent p-0 text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727] focus:outline-none focus:ring-0"
                         placeholder={t('create.location.enterStreet')}
                         type="text"
@@ -417,7 +419,7 @@ export default function LocationPage() {
                   {validationErrors.street && (
                     <p className="px-3 text-xs text-red-500">{validationErrors.street}</p>
                   )}
-                  <StreetPublicNote />
+                  <StreetPublicNote id={streetNoteId} />
                 </div>
 
                 {/* ZIP */}

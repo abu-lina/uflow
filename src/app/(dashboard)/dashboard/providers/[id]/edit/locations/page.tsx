@@ -1,7 +1,7 @@
 'use client';
 
-import { use, useCallback, useEffect, useState } from 'react';
-import { StreetPublicNote } from '@/components/shared/StreetPublicNote';
+import { use, useCallback, useEffect, useState, useId } from 'react';
+import { StreetPublicNote } from '@/features/providers/components/StreetPublicNote';
 import { Icon } from '@iconify/react';
 
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
@@ -33,6 +33,7 @@ function createDefaultLocation(): LocationFormData {
 }
 
 export default function EditLocationsPage({ params }: { params: Promise<{ id: string }> }) {
+  const streetNoteId = useId();
   const { id } = use(params);
   const goBack = useBackOrParent();
   const STORAGE_KEY = `admin_edit_locations_${id}`;
@@ -143,12 +144,13 @@ export default function EditLocationsPage({ params }: { params: Promise<{ id: st
               </div>
               <div className="flex flex-col gap-1">
                 <input
+                  aria-describedby={`${streetNoteId}-${i}`}
                   className="rounded-lg border border-[#E5E5E5] bg-transparent px-2 py-1 text-xs text-[#999999] outline-none"
                   placeholder="Street"
                   value={loc.address_street}
                   onChange={(e) => updateLocation(i, 'address_street', e.target.value)}
                 />
-                <StreetPublicNote className="text-xs text-[#999999]" />
+                <StreetPublicNote id={`${streetNoteId}-${i}`} />
               </div>
               <div className="flex gap-2">
                 <input

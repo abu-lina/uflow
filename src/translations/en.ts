@@ -20,8 +20,7 @@ export const en = {
     errorGeneric: "Couldn't save the address. Try again.",
   },
   common: {
-    streetPublicNote:
-      'Your street is shown publicly. Leave it out if you only want your city shown.',
+    streetPublicNote: 'Your street is shown publicly.',
     imageTooLargeOrType: 'Some images were not added. Use JPG, PNG or WebP files of up to 5 MB.',
     greeting: 'As-Salamu-Aleikum',
     supportYourUmmah: 'Support your Ummah.',

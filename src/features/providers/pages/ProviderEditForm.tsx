@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { toast } from 'sonner';
 
 import { useAuth } from '@/providers/auth-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
-import { StreetPublicNote } from '@/components/shared/StreetPublicNote';
+import { StreetPublicNote } from '@/features/providers/components/StreetPublicNote';
 import { supabase } from '@/lib/supabase/client';
 import type { Category } from '@/types/supabase';
 import type { Provider } from '@/services/providers';
@@ -134,6 +134,7 @@ export function ProviderEditForm({
   hasPendingHalalCandidates = false,
   afterFields,
 }: ProviderEditFormProps) {
+  const streetNoteId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const websiteInputRef = useRef<HTMLInputElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -897,6 +898,7 @@ export function ProviderEditForm({
                           {t('editProvider.street')}
                         </span>
                         <input
+                          aria-describedby={streetNoteId}
                           className="border-0 bg-transparent p-0 text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727] outline-none placeholder:text-[#999999] focus:border-0 focus:outline-none focus:ring-0"
                           placeholder={t('editProvider.streetPlaceholder')}
                           type="text"
@@ -905,7 +907,7 @@ export function ProviderEditForm({
                         />
                       </div>
                     </div>
-                    <StreetPublicNote />
+                    <StreetPublicNote id={streetNoteId} />
                   </div>
 
                   {/* ZIP Code Field */}

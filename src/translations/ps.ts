@@ -20,8 +20,7 @@ export const ps = {
     errorGeneric: 'پته خوندي نشوه. بیا هڅه وکړئ.',
   },
   common: {
-    streetPublicNote:
-      'ستاسو د سړک نوم ټولو ته ښکاري. که تاسو یوازې خپل ښار ښودل غواړئ، دا خالي پریږدئ.',
+    streetPublicNote: 'ستاسو د سړک نوم ټولو ته ښکاري.',
     imageTooLargeOrType:
       'ځینې انځورونه ور زیات نه شول. د ۵ MB پورې JPG، PNG یا WebP فایلونه وکاروئ.',
     greeting: 'السلام علیکم',
