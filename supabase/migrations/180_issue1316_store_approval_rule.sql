@@ -30,6 +30,10 @@
 --      category or type changes becomes needs_revision.
 --   8. No API role (anon, authenticated, admins included) may write store_rules_checked_at, on INSERT or UPDATE.
 --      New functions: no EXECUTE for PUBLIC, anon, authenticated; none needs an allow-list entry.
+--   9. The questions are keyed on three category slugs, so API roles (admins and moderators included) may not
+--      change a slug FROM or TO groceries / clothing-fashion / cosmetics-care, nor delete those categories:
+--      otherwise rename -> approve -> rename back would skip the category questions (security F1).
+--      postgres and service_role can still change them.
 --
 -- Lock order (same window as 165, accepted, fails closed): the commit-time gate holds the providers row (the
 -- approving write) and then takes FOR SHARE on the store_providers row. The flag trigger and admin_review_provider
@@ -42,6 +46,8 @@
 -- Idempotent: running it twice changes nothing.
 
 BEGIN;
+
+SET LOCAL lock_timeout = '5s';
 
 DO $$
 DECLARE
@@ -891,5 +897,39 @@ CREATE TRIGGER guard_store_rules_checked_at_update
     AND NEW.store_rules_checked_at IS DISTINCT FROM OLD.store_rules_checked_at
   )
   EXECUTE FUNCTION public.guard_store_rules_checked_at();
+
+
+-- 9. Question categories. SECURITY INVOKER: it only reads OLD/NEW and raises.
+CREATE OR REPLACE FUNCTION public.guard_store_question_categories()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.slug IN ('groceries', 'clothing-fashion', 'cosmetics-care') THEN
+      RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF NEW.slug IS DISTINCT FROM OLD.slug
+     AND (OLD.slug IN ('groceries', 'clothing-fashion', 'cosmetics-care')
+          OR NEW.slug IN ('groceries', 'clothing-fashion', 'cosmetics-care')) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.guard_store_question_categories() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS categories_store_question_slug_guard ON public.categories;
+
+-- WHEN cannot read NEW in a trigger that also fires on DELETE, so the slug checks live in the function.
+CREATE TRIGGER categories_store_question_slug_guard
+  BEFORE UPDATE OR DELETE ON public.categories
+  FOR EACH ROW
+  WHEN (CURRENT_USER = ANY (ARRAY['anon'::name, 'authenticated'::name]))
+  EXECUTE FUNCTION public.guard_store_question_categories();
 
 COMMIT;
