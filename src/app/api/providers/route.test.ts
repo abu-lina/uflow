@@ -218,6 +218,27 @@ describe('/api/providers POST', () => {
     expect(payload.provider_owner_id).toBe('user-1');
   });
 
+  it.each([true, false])(
+    '#1330: a draft saved before the hide-address switch was removed (showAddress: %s) still submits, and the flag reaches no insert',
+    async (showAddress) => {
+      const { getUserFromCookie } = await import('@/lib/supabase/getUserFromCookie');
+      const { getSupabaseAdmin } = await import('@/lib/supabase/admin');
+
+      vi.mocked(getUserFromCookie).mockResolvedValue(mockSession('user-1') as never);
+      const { client, mocks } = makeAdminClient();
+      vi.mocked(getSupabaseAdmin).mockReturnValue(client as never);
+
+      const response = await POST(makeRequest(validBody({ creationMode: 'owner', showAddress })));
+
+      expect(response.status).toBe(200);
+      const written = JSON.stringify([
+        mocks.providerInsert.mock.calls,
+        mocks.locationInsert.mock.calls,
+      ]);
+      expect(written).not.toMatch(/show_?[aA]ddress/);
+    },
+  );
+
   it('#1038: an owner POST for a store category without offers is rejected with OFFERS_REQUIRED', async () => {
     const { getUserFromCookie } = await import('@/lib/supabase/getUserFromCookie');
     const { getSupabaseAdmin } = await import('@/lib/supabase/admin');

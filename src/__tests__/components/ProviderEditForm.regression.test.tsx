@@ -319,6 +319,21 @@ describe('ProviderEditForm regressions', () => {
     consoleErrorSpy.mockRestore();
   });
 
+  it('#1330: the street input is described by the street note', () => {
+    render(
+      <ProviderEditForm
+        cancelUrl="/p/test-id"
+        enableLocalStorage={false}
+        provider={baseProvider}
+      />,
+    );
+
+    const street = screen.getByPlaceholderText('Street');
+    const noteId = street.getAttribute('aria-describedby');
+    expect(noteId, 'street input has aria-describedby').toBeTruthy();
+    expect(document.getElementById(noteId as string)).toHaveTextContent('common.streetPublicNote');
+  });
+
   it('admin footer shows cancel and save buttons', () => {
     render(
       <ProviderEditForm
