@@ -9,7 +9,7 @@ import { useLanguage } from '@/providers/LanguageProvider';
 export function StreetPublicNote({ id }: { id: string }) {
   const { t } = useLanguage();
   return (
-    <p className="px-3 text-xs text-gray-500 rtl:text-sm" id={id}>
+    <p className="px-3 text-xs text-gray-600 rtl:text-sm" id={id}>
       {t('common.streetPublicNote')}
     </p>
   );
