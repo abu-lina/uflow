@@ -3,8 +3,9 @@
 -- and store_providers. Never run it by hand against UAT or prod.
 -- Covers: admin_review_provider store gate per main category (base four + groceries / clothing-fashion /
 -- cosmetics-care extras), missing row, legacy answers ignored, store_rules_checked_at stamped only there;
--- change-to-no flag on store_providers (applicable only, unchanged values never fire, insert path); category
--- change clears the marker; food -> store keeps approval without the marker; commit-time gate on direct UPDATE and
+-- change-to-no flag on store_providers (applicable only, unchanged values never fire, insert path); category or
+-- listing type change on an approved store re-checks the new category at commit (unmet -> needs_revision) and clears
+-- the marker; commit-time gate on direct UPDATE and
 -- INSERT for every writer, multi-row rollback, admin_update_provider (approve, approve + answers, approve + category
 -- change); absent key vs null for the eight keys in both RPCs; no API write on store_rules_checked_at; food not
 -- gated by store answers; no EXECUTE for API roles.
@@ -238,14 +239,28 @@ BEGIN
   UPDATE public.store_providers SET halal_meat_only = false, no_riba = false WHERE provider_id = v_pid;
   IF pg_temp.status_of(v_pid) <> 'approved' THEN RAISE EXCEPTION 'AC7: food listing flagged by store answers'; END IF;
 
-  -- AC8: approved clothing store moves to Lebensmittel: stays approved, marker cleared, re-approval needs the grocery answers.
+  -- AC8 (PO decision, replaces "stays approved"): an approved store whose main category or listing type changes is
+  -- re-checked at commit against the NEW category. Unmet -> needs_revision with the unmet questions named, marker cleared.
+  -- Met -> stays approved, marker cleared. Decided on the final answers of the transaction.
+  -- Owner moves clothing -> groceries without meat answers (RLS path, deferred check fired as the owner).
   PERFORM pg_temp.put(v_pid, 'store', 'clothing-fashion', v_base || '{"modest_clothing": true}', 'pending');
   IF pg_temp.gate(v_review) IS NOT NULL THEN RAISE EXCEPTION 'AC8: setup approval refused'; END IF;
-  IF pg_temp.gate(format('UPDATE public.providers SET category_id = %L WHERE provider_id = %L', pg_temp.cat('groceries'), v_pid)) IS NOT NULL THEN
-    RAISE EXCEPTION 'AC8: category change was refused';
+  UPDATE public.providers SET reviewed_by = v_admin WHERE provider_id = v_pid;
+  v_cat := pg_temp.cat('groceries');  -- API roles cannot call pg_temp helpers
+  PERFORM pg_temp.as_role('authenticated', v_owner);
+  UPDATE public.providers SET category_id = v_cat WHERE provider_id = v_pid;
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  PERFORM set_config('role', 'postgres', true);
+  SELECT * INTO v_row FROM public.providers WHERE provider_id = v_pid;
+  IF v_row.category_id IS DISTINCT FROM v_cat THEN RAISE EXCEPTION 'AC8: owner category change did not land'; END IF;
+  IF v_row.review_status <> 'needs_revision' THEN RAISE EXCEPTION 'AC8: owner clothing -> groceries stayed %', v_row.review_status; END IF;
+  IF coalesce(v_row.review_feedback, '') NOT LIKE '%Nur Halal-Fleisch%Keine Schweinefleischprodukte%' THEN
+    RAISE EXCEPTION 'AC8: feedback does not name the unmet questions: %', v_row.review_feedback;
   END IF;
-  IF pg_temp.status_of(v_pid) <> 'approved' THEN RAISE EXCEPTION 'AC8: category change changed status'; END IF;
-  IF pg_temp.sp(v_pid)->>'store_rules_checked_at' IS NOT NULL THEN RAISE EXCEPTION 'AC8: store_rules_checked_at not cleared'; END IF;
+  IF v_row.reviewed_by IS NOT NULL OR v_row.reviewed_at IS NULL THEN RAISE EXCEPTION 'AC8: reviewed_by/at not reset'; END IF;
+  IF pg_temp.sp(v_pid)->>'store_rules_checked_at' IS NOT NULL THEN RAISE EXCEPTION 'AC8: marker not cleared'; END IF;
+  -- Re-approval then asks the grocery answers, and passes with them.
   IF pg_temp.gate(v_review) IS DISTINCT FROM 'HALAL_GATE: denied=[], unanswered=[halal_meat_only,no_pork_products]' THEN
     RAISE EXCEPTION 'AC8: re-approval did not ask the grocery answers';
   END IF;
@@ -254,23 +269,62 @@ BEGIN
     RAISE EXCEPTION 'AC8: re-approval with the grocery answers refused';
   END IF;
   IF pg_temp.sp(v_pid)->>'store_rules_checked_at' IS NULL THEN RAISE EXCEPTION 'AC8: re-approval did not set the marker'; END IF;
-  -- Owner changing the category (RLS allows it): the marker is cleared all the same.
-  v_cat := pg_temp.cat('clothing-fashion');  -- API roles cannot call pg_temp helpers
+  -- Owner moves groceries -> clothing with modest_clothing true: met, stays approved, marker cleared.
+  v_cat := pg_temp.cat('clothing-fashion');
   PERFORM pg_temp.as_role('authenticated', v_owner);
   UPDATE public.providers SET category_id = v_cat WHERE provider_id = v_pid;
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
   PERFORM set_config('role', 'postgres', true);
-  IF (SELECT category_id FROM public.providers WHERE provider_id = v_pid) IS DISTINCT FROM pg_temp.cat('clothing-fashion') THEN
-    RAISE EXCEPTION 'AC8: owner category change did not land';
-  END IF;
+  IF pg_temp.status_of(v_pid) <> 'approved' THEN RAISE EXCEPTION 'AC8: owner move with answers met was flagged'; END IF;
   IF pg_temp.sp(v_pid)->>'store_rules_checked_at' IS NOT NULL THEN RAISE EXCEPTION 'AC8: owner category change kept the marker'; END IF;
-  -- Food listing switched to store (decision 6): stays approved, marker NULL.
+  -- Clothing -> another base-only category with the base four true: stays approved, marker cleared.
+  PERFORM pg_temp.put(v_pid, 'store', 'clothing-fashion',
+    v_base || '{"modest_clothing": true, "store_rules_checked_at": "2026-01-01T00:00:00Z"}', 'approved');
+  IF pg_temp.gate(format('UPDATE public.providers SET category_id = %L WHERE provider_id = %L', pg_temp.cat('electronics'), v_pid)) IS NOT NULL THEN
+    RAISE EXCEPTION 'AC8: category change was refused';
+  END IF;
+  IF pg_temp.status_of(v_pid) <> 'approved' OR pg_temp.sp(v_pid)->>'store_rules_checked_at' IS NOT NULL THEN
+    RAISE EXCEPTION 'AC8: clothing -> electronics not approved without marker';
+  END IF;
+  -- Same admin_update_provider call changes the category AND supplies the new answers: stays approved
+  -- (providers is written before store_providers, so this proves the check reads the final state).
+  PERFORM pg_temp.put(v_pid, 'store', 'clothing-fashion', v_base || '{"modest_clothing": true}', 'approved');
+  IF pg_temp.gate(format($q$SELECT public.admin_update_provider(%L, jsonb_build_object(
+       'providers', jsonb_build_object('category_id', %L::text),
+       'store_providers', '{"halal_meat_only": true, "no_pork_products": true}'::jsonb))$q$, v_pid, pg_temp.cat('groceries'))) IS NOT NULL THEN
+    RAISE EXCEPTION 'AC8: same-call category change + answers refused';
+  END IF;
+  IF pg_temp.status_of(v_pid) <> 'approved' THEN RAISE EXCEPTION 'AC8: same-call category change + answers was flagged'; END IF;
+  -- Same call without the new answers: flagged.
+  PERFORM pg_temp.put(v_pid, 'store', 'clothing-fashion', v_base || '{"modest_clothing": true}', 'approved');
+  PERFORM pg_temp.gate(format($q$SELECT public.admin_update_provider(%L, jsonb_build_object(
+       'providers', jsonb_build_object('category_id', %L::text)))$q$, v_pid, pg_temp.cat('cosmetics-care')));
+  IF pg_temp.status_of(v_pid) <> 'needs_revision' THEN RAISE EXCEPTION 'AC8: admin category change with unmet answers not flagged'; END IF;
+  -- Legacy approved store (new answers NULL, old ones set) whose category changes: flagged.
+  PERFORM pg_temp.put(v_pid, 'store', 'electronics', '{"no_alcohol": true, "no_pork": true, "no_gambling": true}', 'approved');
+  PERFORM pg_temp.gate(format('UPDATE public.providers SET category_id = %L WHERE provider_id = %L', pg_temp.cat('household-living'), v_pid));
+  IF pg_temp.status_of(v_pid) <> 'needs_revision' THEN RAISE EXCEPTION 'AC8: legacy approved store category change not flagged'; END IF;
+  -- Approved store with no store_providers row whose category changes: flagged.
+  PERFORM pg_temp.put(v_pid, 'store', 'electronics', NULL, 'approved');
+  PERFORM pg_temp.gate(format('UPDATE public.providers SET category_id = %L WHERE provider_id = %L', pg_temp.cat('groceries'), v_pid));
+  IF pg_temp.status_of(v_pid) <> 'needs_revision' THEN RAISE EXCEPTION 'AC8: approved store without a row not flagged'; END IF;
+  -- Pending store category change: untouched.
+  PERFORM pg_temp.put(v_pid, 'store', 'electronics', NULL, 'pending');
+  PERFORM pg_temp.gate(format('UPDATE public.providers SET category_id = %L WHERE provider_id = %L', pg_temp.cat('groceries'), v_pid));
+  SELECT * INTO v_row FROM public.providers WHERE provider_id = v_pid;
+  IF v_row.review_status <> 'pending' OR v_row.review_feedback IS NOT NULL THEN RAISE EXCEPTION 'AC8: pending store touched'; END IF;
+  -- Food listing switched to store: same rule. Answers met: approved, marker NULL. Unmet: flagged.
   PERFORM pg_temp.put(v_pid, 'food', NULL, v_base || '{"store_rules_checked_at": "2026-01-01T00:00:00Z"}', 'approved');
   IF pg_temp.gate(format('UPDATE public.providers SET listing_type = %L WHERE provider_id = %L', 'store', v_pid)) IS NOT NULL THEN
     RAISE EXCEPTION 'AC8: food -> store refused';
   END IF;
   IF pg_temp.status_of(v_pid) <> 'approved' OR pg_temp.sp(v_pid)->>'store_rules_checked_at' IS NOT NULL THEN
-    RAISE EXCEPTION 'AC8: food -> store not approved without marker';
+    RAISE EXCEPTION 'AC8: food -> store with answers met not approved without marker';
   END IF;
+  PERFORM pg_temp.put(v_pid, 'food', 'groceries', v_base, 'approved');
+  PERFORM pg_temp.gate(format('UPDATE public.providers SET listing_type = %L WHERE provider_id = %L', 'store', v_pid));
+  IF pg_temp.status_of(v_pid) <> 'needs_revision' THEN RAISE EXCEPTION 'AC8: food -> store with unmet answers not flagged'; END IF;
 
   -- AC9: anon / authenticated (owner and admin) cannot write store_rules_checked_at, insert or update.
   FOR v_role, v_uid IN SELECT * FROM (VALUES ('anon', NULL::uuid), ('authenticated', v_owner), ('authenticated', v_admin)) x LOOP
@@ -424,15 +478,17 @@ BEGIN
   -- Grants: the new functions are not API endpoints.
   IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
                AND p.proname IN ('store_halal_questions', 'store_halal_unmet_answers', 'guard_providers_store_approve',
-                                 'guard_store_provider_answers', 'clear_store_rules_checked_at', 'guard_store_rules_checked_at')
+                                 'guard_store_provider_answers', 'clear_store_rules_checked_at', 'guard_store_rules_checked_at',
+                                 'store_halal_unmet_feedback', 'guard_providers_store_category_change')
                AND (has_function_privilege('anon', p.oid, 'EXECUTE') OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
                     OR has_function_privilege('public', p.oid, 'EXECUTE'))) THEN
     RAISE EXCEPTION 'grants: anon, authenticated or PUBLIC can execute a #1316 function';
   END IF;
   IF (SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
         AND proname IN ('store_halal_questions', 'store_halal_unmet_answers', 'guard_providers_store_approve',
-                        'guard_store_provider_answers', 'clear_store_rules_checked_at', 'guard_store_rules_checked_at')) <> 6 THEN
-    RAISE EXCEPTION 'grants: expected the six #1316 functions';
+                        'guard_store_provider_answers', 'clear_store_rules_checked_at', 'guard_store_rules_checked_at',
+                        'store_halal_unmet_feedback', 'guard_providers_store_category_change')) <> 8 THEN
+    RAISE EXCEPTION 'grants: expected the eight #1316 functions';
   END IF;
 
   RAISE NOTICE '#1316 store approve gate: all checks passed';

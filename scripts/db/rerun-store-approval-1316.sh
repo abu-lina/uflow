@@ -23,7 +23,8 @@ fingerprint="SELECT md5(concat_ws('|',
   (SELECT string_agg(pg_get_functiondef(p.oid) || coalesce(p.proacl::text, ''), '' ORDER BY p.proname)
      FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('admin_review_provider',
        'admin_update_provider', 'store_halal_questions', 'store_halal_unmet_answers', 'guard_providers_store_approve',
-       'guard_store_provider_answers', 'clear_store_rules_checked_at', 'guard_store_rules_checked_at')),
+       'guard_store_provider_answers', 'clear_store_rules_checked_at', 'guard_store_rules_checked_at',
+       'store_halal_unmet_feedback', 'guard_providers_store_category_change')),
   (SELECT string_agg(pg_get_triggerdef(t.oid), '' ORDER BY t.tgname) FROM pg_trigger t
      WHERE t.tgrelid IN ('public.providers'::regclass, 'public.store_providers'::regclass) AND NOT t.tgisinternal),
   (SELECT string_agg(column_name || data_type || is_nullable || coalesce(column_default, ''), '' ORDER BY column_name)
@@ -41,6 +42,7 @@ END \$\$;
 DROP TRIGGER IF EXISTS providers_store_approve_gate ON public.providers;
 DROP TRIGGER IF EXISTS providers_store_approve_gate_insert ON public.providers;
 DROP TRIGGER IF EXISTS providers_store_rules_recheck ON public.providers;
+DROP TRIGGER IF EXISTS providers_store_category_flag ON public.providers;
 DROP TRIGGER IF EXISTS store_providers_answers_guard_insert ON public.store_providers;
 DROP TRIGGER IF EXISTS store_providers_answers_guard_update ON public.store_providers;
 DROP TRIGGER IF EXISTS guard_store_rules_checked_at_insert ON public.store_providers;
