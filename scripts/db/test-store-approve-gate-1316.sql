@@ -54,6 +54,13 @@ BEGIN
   END IF;
   UPDATE public.providers SET listing_type = t, category_id = CASE WHEN p_slug IS NULL THEN NULL ELSE pg_temp.cat(p_slug) END,
     review_status = s, review_feedback = NULL, reviewed_by = NULL, reviewed_at = NULL WHERE provider_id = p;
+  -- The sync trigger is off too: keep provider_categories valid for the deferred category check.
+  -- Deferred while rewriting, then checked before the triggers come back.
+  SET CONSTRAINTS ALL DEFERRED;
+  DELETE FROM public.provider_categories WHERE provider_id = p;
+  INSERT INTO public.provider_categories (provider_id, category_id)
+    SELECT p, category_id FROM public.providers WHERE provider_id = p AND category_id IS NOT NULL;
+  SET CONSTRAINTS ALL IMMEDIATE;
   ALTER TABLE public.providers ENABLE TRIGGER USER;
   ALTER TABLE public.store_providers ENABLE TRIGGER USER;
   SET CONSTRAINTS ALL DEFERRED;
@@ -108,6 +115,7 @@ DECLARE
   v_uid uuid;
   v_res jsonb;
   v_col text;
+  v_cat uuid;
 BEGIN
   v_grocery := v_base || '{"halal_meat_only": true, "no_pork_products": true}';
   v_review := format('SELECT public.admin_review_provider(%L, %L, NULL, %L)', v_pid, 'approved', v_admin);
@@ -247,8 +255,9 @@ BEGIN
   END IF;
   IF pg_temp.sp(v_pid)->>'store_rules_checked_at' IS NULL THEN RAISE EXCEPTION 'AC8: re-approval did not set the marker'; END IF;
   -- Owner changing the category (RLS allows it): the marker is cleared all the same.
+  v_cat := pg_temp.cat('clothing-fashion');  -- API roles cannot call pg_temp helpers
   PERFORM pg_temp.as_role('authenticated', v_owner);
-  UPDATE public.providers SET category_id = pg_temp.cat('clothing-fashion') WHERE provider_id = v_pid;
+  UPDATE public.providers SET category_id = v_cat WHERE provider_id = v_pid;
   PERFORM set_config('role', 'postgres', true);
   IF (SELECT category_id FROM public.providers WHERE provider_id = v_pid) IS DISTINCT FROM pg_temp.cat('clothing-fashion') THEN
     RAISE EXCEPTION 'AC8: owner category change did not land';
