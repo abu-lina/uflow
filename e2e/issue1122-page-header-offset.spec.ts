@@ -50,7 +50,9 @@ async function signIn(page: Page): Promise<void> {
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
 }
 
-// One locale per page: init scripts stack and run in an undefined order.
+// One locale per page: init scripts stack and run in an undefined order. Each test loads a page
+// once and then only resizes: a production build prefetches every header and footer link, and a
+// reload per width spends the per-test rate-limit bucket (100 page requests/min) and gets a 429.
 async function open(page: Page, path: string, width: number, locale: string): Promise<void> {
   await page.setViewportSize({ width, height: 900 });
   await page.goto(path);
@@ -187,8 +189,9 @@ test.describe('page title row clears the desktop header (#1122)', () => {
         if (signed === 'signed in') await signIn(page);
         const paths = signed === 'signed in' ? signedIn() : SIGNED_OUT;
         for (const path of paths) {
+          await open(page, path, WIDTHS[0], locale);
           for (const width of WIDTHS) {
-            await open(page, path, width, locale);
+            await page.setViewportSize({ width, height: 900 });
             await expect
               .poll(() => layoutProblems(page), { message: `${path} ${width}px` })
               .toEqual([]);
@@ -218,8 +221,9 @@ test.describe('page title row clears the desktop header (#1122)', () => {
             ]
           : ['/reset-password'];
       for (const path of paths) {
+        await open(page, path, WIDTHS[0], 'de');
         for (const width of WIDTHS) {
-          await open(page, path, width, 'de');
+          await page.setViewportSize({ width, height: 900 });
           await expect
             .poll(() => layoutProblems(page), { message: `${path} ${width}px` })
             .toEqual([]);
@@ -234,9 +238,10 @@ test.describe('page title row clears the desktop header (#1122)', () => {
     test.setTimeout(120_000);
     await page.addInitScript(() => localStorage.setItem('preferred-language', 'de'));
     await signIn(page);
+    await open(page, `/dashboard/community-services/${randomUUID()}/edit`, WIDTHS[0], 'de');
+    await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
     for (const width of WIDTHS) {
-      await open(page, `/dashboard/community-services/${randomUUID()}/edit`, width, 'de');
-      await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+      await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => layoutProblems(page), { message: `${width}px` }).toEqual([]);
     }
   });
@@ -247,43 +252,48 @@ test.describe('page title row clears the desktop header (#1122)', () => {
     test.setTimeout(120_000);
     await page.addInitScript(() => localStorage.setItem('preferred-language', 'de'));
     await signIn(page);
-    for (const width of [768, 1024, 1440]) {
-      await open(page, '/profile/edit', width, 'de');
-      const back = page.locator('header:not([data-desktop-header]) button[aria-label]').first();
-      const covered = await back.evaluate((b) => {
-        const r = b.getBoundingClientRect();
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return !hit || !b.contains(hit);
+    // Tab order is the same at every width (DOM order), so walk it once at 1024 from a fresh load.
+    await open(page, '/profile/edit', 1024, 'de');
+    const back = page.locator('header:not([data-desktop-header]) button[aria-label]').first();
+    const order: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      const where = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el) return 'none';
+        if (el.closest('header[data-desktop-header]')) return 'desktop-header';
+        if (el.closest('header')) return 'back';
+        if (el.closest('form')) return 'form';
+        return 'other';
       });
-      expect(covered, `${width}px back button covered`).toBe(false);
-
-      // Tab from the top of the page until the first form field; record where focus went.
-      await page.locator('body').focus();
-      const order: string[] = [];
-      for (let i = 0; i < 40; i++) {
-        await page.keyboard.press('Tab');
-        const where = await page.evaluate(() => {
-          const el = document.activeElement;
-          if (!el) return 'none';
-          if (el.closest('header[data-desktop-header]')) return 'desktop-header';
-          if (el.closest('header')) return 'back';
-          if (el.closest('form')) return 'form';
-          return 'other';
+      order.push(where);
+      if (where === 'back') {
+        const ring = await back.evaluate((b) => {
+          const s = getComputedStyle(b);
+          return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
         });
-        order.push(where);
-        if (where === 'back') {
-          const ring = await back.evaluate((b) => {
-            const s = getComputedStyle(b);
-            return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
-          });
-          expect(ring, `${width}px focus ring on back`).toBe(true);
-        }
-        if (where === 'form') break;
+        expect(ring, 'focus ring on back').toBe(true);
       }
-      const firstBack = order.indexOf('back');
-      expect(order.indexOf('desktop-header'), `${width}px ${order}`).toBeGreaterThanOrEqual(0);
-      expect(order.indexOf('desktop-header'), `${width}px ${order}`).toBeLessThan(firstBack);
-      expect(firstBack, `${width}px ${order}`).toBeLessThan(order.indexOf('form'));
+      if (where === 'form') break;
+    }
+    const firstBack = order.indexOf('back');
+    expect(order.indexOf('desktop-header'), `${order}`).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('desktop-header'), `${order}`).toBeLessThan(firstBack);
+    expect(firstBack, `${order}`).toBeLessThan(order.indexOf('form'));
+
+    for (const width of [768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(
+          () =>
+            back.evaluate((b) => {
+              const r = b.getBoundingClientRect();
+              const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              return !!hit && b.contains(hit);
+            }),
+          { message: `${width}px back button not covered` },
+        )
+        .toBe(true);
     }
   });
 
