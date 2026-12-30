@@ -21,7 +21,13 @@
 --      reviewed_by = NULL). Unchanged values and non-applicable columns never fire. INSERT fires only on an
 --      applicable false: a new row with NULL answers changes nothing (before it, every answer was unanswered),
 --      so legacy approved stores without a row are not hidden when one is created.
---   7. A store's main category or listing type changing clears store_rules_checked_at. The store stays approved.
+--   7. A store's main category or listing type changing clears store_rules_checked_at at once. PO decision
+--      (2026-12-30, replaces AC8 "stays approved" and decision 6): an APPROVED store is then re-checked at commit
+--      against its new category. Unmet answers -> needs_revision (unmet questions named in review_feedback,
+--      reviewed_at = now(), reviewed_by = NULL); all met -> stays approved. Deferred, so an admin_update_provider
+--      call that changes the category AND supplies the new answers (providers is written first) stays approved.
+--      Food -> store follows the same rule. Consequence: a legacy approved store (new answers NULL) whose
+--      category or type changes becomes needs_revision.
 --   8. No API role (anon, authenticated, admins included) may write store_rules_checked_at, on INSERT or UPDATE.
 --      New functions: no EXECUTE for PUBLIC, anon, authenticated; none needs an allow-list entry.
 --
@@ -30,6 +36,8 @@
 -- write store_providers, then providers. admin_update_provider writes providers, then store_providers. An approve
 -- can therefore deadlock (40P01) against a concurrent writer of the store row; one side aborts, no bad approval
 -- commits, and the app maps 40P01/40001 to a retryable 409.
+-- The category re-check (7) takes the same order as the commit gate: the providers row (held by the category
+-- write), then FOR SHARE on store_providers, then an UPDATE of the providers row it already holds.
 --
 -- Idempotent: running it twice changes nothing.
 
@@ -110,6 +118,29 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.store_halal_unmet_answers(uuid) FROM PUBLIC, anon, authenticated;
+
+-- review_feedback text for a flag: German labels of the unmet questions, in question order.
+CREATE OR REPLACE FUNCTION public.store_halal_unmet_feedback(p_unmet text[])
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public, pg_temp
+AS $$
+  SELECT 'Halal-Attestierung unvollständig: ' || array_to_string(ARRAY(
+    SELECT CASE u
+         WHEN 'no_riba' THEN 'Keine Zinsfinanzierung'
+         WHEN 'no_gambling_products' THEN 'Keine Glücksspielprodukte'
+         WHEN 'no_adult_products' THEN 'Keine Erwachsenenprodukte'
+         WHEN 'no_alcohol_tobacco' THEN 'Kein Alkohol, Tabak oder Vapes'
+         WHEN 'halal_meat_only' THEN 'Nur Halal-Fleisch'
+         WHEN 'no_pork_products' THEN 'Keine Schweinefleischprodukte'
+         WHEN 'no_pork_alcohol_ingredients' THEN 'Keine Schwein- oder Alkoholbestandteile'
+         WHEN 'modest_clothing' THEN 'Nur dezente Kleidung'
+       END
+    FROM unnest(p_unmet) WITH ORDINALITY AS t(u, n) ORDER BY n), ', ');
+$$;
+
+REVOKE ALL ON FUNCTION public.store_halal_unmet_feedback(text[]) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.admin_review_provider(
   p_provider_id uuid,
@@ -719,18 +750,7 @@ BEGIN
   IF v_fire THEN
     UPDATE public.providers
        SET review_status = 'needs_revision',
-           review_feedback = 'Halal-Attestierung unvollständig: ' || array_to_string(ARRAY(
-             SELECT CASE u
-         WHEN 'no_riba' THEN 'Keine Zinsfinanzierung'
-         WHEN 'no_gambling_products' THEN 'Keine Glücksspielprodukte'
-         WHEN 'no_adult_products' THEN 'Keine Erwachsenenprodukte'
-         WHEN 'no_alcohol_tobacco' THEN 'Kein Alkohol, Tabak oder Vapes'
-         WHEN 'halal_meat_only' THEN 'Nur Halal-Fleisch'
-         WHEN 'no_pork_products' THEN 'Keine Schweinefleischprodukte'
-         WHEN 'no_pork_alcohol_ingredients' THEN 'Keine Schwein- oder Alkoholbestandteile'
-         WHEN 'modest_clothing' THEN 'Nur dezente Kleidung'
-             END
-             FROM unnest(v_unmet) WITH ORDINALITY AS t(u, n) ORDER BY n), ', '),
+           review_feedback = public.store_halal_unmet_feedback(v_unmet),
            reviewed_at = now(),
            reviewed_by = NULL
      WHERE provider_id = NEW.provider_id;
@@ -765,7 +785,7 @@ CREATE TRIGGER store_providers_answers_guard_update
   )
   EXECUTE FUNCTION public.guard_store_provider_answers();
 
--- 7. Main category or listing type change on a store clears the marker. SECURITY DEFINER: owners may change
+-- 7. Main category or listing type change on a store clears the marker at once. SECURITY DEFINER: owners may change
 --    category_id (RLS) but must not need write access to store_providers for this.
 CREATE OR REPLACE FUNCTION public.clear_store_rules_checked_at()
 RETURNS trigger
@@ -793,6 +813,53 @@ CREATE TRIGGER providers_store_rules_recheck
     AND (NEW.category_id IS DISTINCT FROM OLD.category_id OR NEW.listing_type IS DISTINCT FROM OLD.listing_type)
   )
   EXECUTE FUNCTION public.clear_store_rules_checked_at();
+
+-- 7b. Re-check at commit (current rows, not the row version that queued the event), like 165's listing-type flag.
+CREATE OR REPLACE FUNCTION public.guard_providers_store_category_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_denied text[];
+  v_unanswered text[];
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.providers
+     WHERE provider_id = NEW.provider_id AND listing_type = 'store' AND review_status = 'approved'
+  ) THEN
+    SELECT u.denied, u.unanswered INTO v_denied, v_unanswered FROM public.store_halal_unmet_answers(NEW.provider_id) u;
+    IF cardinality(v_denied) > 0 OR cardinality(v_unanswered) > 0 THEN
+      -- Question order, not denied-then-unanswered.
+      UPDATE public.providers
+         SET review_status = 'needs_revision',
+             review_feedback = public.store_halal_unmet_feedback(ARRAY(
+               SELECT q FROM unnest(public.store_halal_questions(category_id)) WITH ORDINALITY AS t(q, n)
+                WHERE q = ANY (v_denied || v_unanswered) ORDER BY n)),
+             reviewed_at = now(),
+             reviewed_by = NULL
+       WHERE provider_id = NEW.provider_id;
+    END IF;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.guard_providers_store_category_change() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS providers_store_category_flag ON public.providers;
+
+CREATE CONSTRAINT TRIGGER providers_store_category_flag
+  AFTER UPDATE OF category_id, listing_type ON public.providers
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW
+  WHEN (
+    NEW.listing_type = 'store'
+    AND OLD.review_status = 'approved' AND NEW.review_status = 'approved'
+    AND (NEW.category_id IS DISTINCT FROM OLD.category_id OR NEW.listing_type IS DISTINCT FROM OLD.listing_type)
+  )
+  EXECUTE FUNCTION public.guard_providers_store_category_change();
 
 -- 8. No API-role write on the marker. A separate function: the 166/167 guard functions stay untouched.
 CREATE OR REPLACE FUNCTION public.guard_store_rules_checked_at()
