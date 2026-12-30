@@ -52,4 +52,10 @@ if ! DB_URL="$DB_URL" bash race-listing-address-1276.sh; then
   echo "FAIL race-listing-address-1276.sh" >&2
   exit 1
 fi
+# Applies migration 180 inside a rolled-back transaction (prod-like data, second run, missing slug).
+echo "run rerun-store-approval-1316.sh"
+if ! DB_URL="$DB_URL" bash rerun-store-approval-1316.sh; then
+  echo "FAIL rerun-store-approval-1316.sh" >&2
+  exit 1
+fi
 echo "db tests: all passed"
