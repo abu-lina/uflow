@@ -207,7 +207,7 @@ function ReviewPageContent() {
                     {/* Street */}
                     <div className="flex flex-col gap-2">
                       <label className="text-xs font-medium uppercase text-[#999999]">Street</label>
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-1 [&>p]:px-4">
                         <input
                           aria-describedby={streetNoteId}
                           className="w-full rounded-2xl border border-[#D4D4D4] bg-white px-4 py-3 text-[15px] font-medium text-[#272727] placeholder:text-[#999999] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
