@@ -10,7 +10,8 @@ import { expect, test, resolveSupabaseEnv, type SupabaseEnv } from './fixtures';
  * header; HeaderSpacer reserved only a phone-sized gap. From 768px the title row must sit directly
  * below the desktop header and the page content below the title row. Phones (375) stay unchanged.
  * Layout only exists in a real browser, so this is an e2e spec. Signed-in pages use a real admin
- * token written through /api/auth/set against the local database, no mocks.
+ * signed in through the login form (which writes the cookie via /api/auth/set), no mocks.
+ * Creates real auth users, so it only runs against the local stack (`resolveSupabaseEnv()` refuses others).
  */
 
 const WIDTHS = [768, 1024, 1280, 1440];
@@ -226,6 +227,65 @@ test.describe('page title row clears the desktop header (#1122)', () => {
       }
     });
   }
+
+  test('the community-service "not found" message and its button show below the title row at 768-1440px', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(() => localStorage.setItem('preferred-language', 'de'));
+    await signIn(page);
+    for (const width of WIDTHS) {
+      await open(page, `/dashboard/community-services/${randomUUID()}/edit`, width, 'de');
+      await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+      await expect.poll(() => layoutProblems(page), { message: `${width}px` }).toEqual([]);
+    }
+  });
+
+  test('the back button is not covered, comes after the desktop header and before the form in tab order, and shows a focus ring', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(() => localStorage.setItem('preferred-language', 'de'));
+    await signIn(page);
+    for (const width of [768, 1024, 1440]) {
+      await open(page, '/profile/edit', width, 'de');
+      const back = page.locator('header:not([data-desktop-header]) button[aria-label]').first();
+      const covered = await back.evaluate((b) => {
+        const r = b.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !hit || !b.contains(hit);
+      });
+      expect(covered, `${width}px back button covered`).toBe(false);
+
+      // Tab from the top of the page until the first form field; record where focus went.
+      await page.locator('body').focus();
+      const order: string[] = [];
+      for (let i = 0; i < 40; i++) {
+        await page.keyboard.press('Tab');
+        const where = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el) return 'none';
+          if (el.closest('header[data-desktop-header]')) return 'desktop-header';
+          if (el.closest('header')) return 'back';
+          if (el.closest('form')) return 'form';
+          return 'other';
+        });
+        order.push(where);
+        if (where === 'back') {
+          const ring = await back.evaluate((b) => {
+            const s = getComputedStyle(b);
+            return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
+          });
+          expect(ring, `${width}px focus ring on back`).toBe(true);
+        }
+        if (where === 'form') break;
+      }
+      const firstBack = order.indexOf('back');
+      expect(order.indexOf('desktop-header'), `${width}px ${order}`).toBeGreaterThanOrEqual(0);
+      expect(order.indexOf('desktop-header'), `${width}px ${order}`).toBeLessThan(firstBack);
+      expect(firstBack, `${width}px ${order}`).toBeLessThan(order.indexOf('form'));
+    }
+  });
 
   test('at 1024px the title row follows the desktop header when it hides on scroll and comes back', async ({
     page,
