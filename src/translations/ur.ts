@@ -20,6 +20,7 @@ export const ur = {
     errorGeneric: 'ایڈریس محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
   },
   common: {
+    streetPublicNote: 'آپ کی گلی کا نام سب کو نظر آتا ہے۔',
     imageTooLargeOrType:
       'کچھ تصاویر شامل نہیں ہوئیں۔ زیادہ سے زیادہ 5 MB کی JPG، PNG یا WebP فائلیں استعمال کریں۔',
     greeting: 'السلام علیکم',
@@ -663,8 +664,6 @@ export const ur = {
       enterCity: 'شہر درج کریں',
       country: 'ملک *',
       enterCountry: 'ملک درج کریں',
-      showAddress: 'پتہ دکھائیں',
-      othersCanSeeAddress: 'دوسرے آپ کا پتہ دیکھ سکتے ہیں',
       enterAddress: 'پتہ ٹائپ کرنا شروع کریں...',
       typeToSearch: 'تلاش کرنے کے لیے کم از کم 3 حروف ٹائپ کریں',
       invalidZipCode: 'غیر درست ڈاک کوڈ فارمیٹ',
@@ -929,8 +928,6 @@ export const ur = {
     cityPlaceholder: 'شہر درج کریں',
     country: 'ملک',
     countryPlaceholder: 'ملک درج کریں',
-    showAddress: 'پتہ دکھائیں',
-    showAddressDescription: 'دوسرے آپ کا پتہ دیکھ سکتے ہیں',
     website: 'ویب سائٹ',
     websitePlaceholder: 'ویب سائٹ درج کریں',
     instagram: 'انسٹاگرام',

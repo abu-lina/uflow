@@ -55,7 +55,6 @@ export interface CommunityService {
   needs_ids?: string[];
   offers?: Array<{ name_de: string }>;
   needs?: Array<{ name_de: string }>;
-  show_address?: boolean;
   user_created_id?: string;
   /** Maps to providers.provider_owner_id — the linked provider organisation */
   provider_id?: string;
@@ -92,7 +91,6 @@ const UMMAH_SELECT = `
   review_status,
   review_feedback,
   listing_address,
-  show_address,
   user_created_id,
   recommender_email,
   created_at,
@@ -136,7 +134,6 @@ function mapRowToCS(row: any): CommunityService {
     review_status: row.review_status ?? undefined,
     review_feedback: row.review_feedback ?? undefined,
     listing_address: row.listing_address ?? null,
-    show_address: row.show_address ?? true,
     user_created_id: row.user_created_id ?? undefined,
     provider_id: row.provider_owner_id ?? undefined,
     created_at: row.created_at,

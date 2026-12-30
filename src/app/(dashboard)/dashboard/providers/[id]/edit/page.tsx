@@ -195,7 +195,6 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         noAlcohol: formData.noAlcohol,
         noPork: formData.noPork,
         noGambling: formData.noGambling,
-        showAddress: formData.isOnlineBusiness ? false : formData.showAddress,
       };
 
       // Only include providerImages if normalisation returned a value

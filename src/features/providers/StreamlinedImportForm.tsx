@@ -967,7 +967,6 @@ export function StreamlinedImportForm({
         creationMode: 'recommendation' as const,
         entityType: 'provider' as const,
         isOnlineBusiness: false,
-        showAddress: !!formData.street,
         needs_ids: [],
         images: [],
         selectedCommunityServiceIds: [],

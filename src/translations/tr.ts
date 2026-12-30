@@ -20,6 +20,7 @@ export const tr = {
     errorGeneric: 'Adres kaydedilemedi. Tekrar dene.',
   },
   common: {
+    streetPublicNote: 'Sokak bilgin herkese açık gösterilir.',
     imageTooLargeOrType:
       'Bazı görseller eklenmedi. En fazla 5 MB boyutunda JPG, PNG veya WebP dosyaları kullan.',
     greeting: 'Selamün Aleyküm',
@@ -658,8 +659,6 @@ export const tr = {
       enterCity: 'Şehir girin',
       country: 'Ülke *',
       enterCountry: 'Ülke girin',
-      showAddress: 'Adresi göster',
-      othersCanSeeAddress: 'Başkaları adresinizi görebilir',
       enterAddress: 'Bir adres yazmaya başlayın...',
       typeToSearch: 'Aramak için en az 3 karakter yazın',
       validationError: 'Lütfen gerekli konum alanlarını doldurun.',
@@ -924,8 +923,6 @@ export const tr = {
     cityPlaceholder: 'Şehir girin',
     country: 'Ülke',
     countryPlaceholder: 'Ülke girin',
-    showAddress: 'Adresi göster',
-    showAddressDescription: 'Diğerleri adresinizi görebilir',
     website: 'Web Sitesi',
     websitePlaceholder: 'Web sitesi girin',
     instagram: 'Instagram',

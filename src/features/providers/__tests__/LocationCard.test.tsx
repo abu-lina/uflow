@@ -17,7 +17,6 @@ describe('LocationCard', () => {
     location_latitude: 52.52,
     location_longitude: 13.405,
     opening_hours: null,
-    show_address: true,
     contact_phone: null,
     is_primary: true,
     created_at: '2024-01-01',

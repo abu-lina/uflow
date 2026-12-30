@@ -65,7 +65,6 @@ describe('OpenStatusLine', () => {
           opening_hours: {
             monday: { open: '10:00', close: '18:00' },
           },
-          show_address: true,
           contact_phone: null,
           is_primary: true,
           created_at: null,
@@ -95,7 +94,6 @@ describe('OpenStatusLine', () => {
           location_latitude: null,
           location_longitude: null,
           opening_hours: null,
-          show_address: true,
           contact_phone: null,
           is_primary: true,
           created_at: null,

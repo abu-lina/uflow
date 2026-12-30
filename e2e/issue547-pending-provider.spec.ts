@@ -146,7 +146,6 @@ test.describe('issue 547 — pending provider visibility', () => {
         // provider from the original bug report is a food listing.
         listing_type: 'food',
         address_city: 'Berlin',
-        show_address: true,
         review_status: 'pending',
         // Production shape: all 1,127 real pending rows have
         // provider_owner_id NULL and identify their creator only through
@@ -167,7 +166,6 @@ test.describe('issue 547 — pending provider visibility', () => {
         provider_name: 'E2E Rejected Provider 568',
         listing_type: 'food',
         address_city: 'Berlin',
-        show_address: true,
         review_status: 'rejected',
         user_created_id: creatorId,
         provider_owner_id: null,

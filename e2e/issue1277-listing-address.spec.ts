@@ -95,7 +95,6 @@ test.describe('issue 1277 — readable listing addresses', () => {
         provider_name: `E2E Listing ${RUN}`,
         listing_type: 'food',
         address_city: 'Berlin',
-        show_address: true,
         review_status: 'approved',
       })
       .select('provider_id')
@@ -112,7 +111,6 @@ test.describe('issue 1277 — readable listing addresses', () => {
         provider_name: HIDDEN_NAME,
         listing_type: 'food',
         address_city: 'Berlin',
-        show_address: true,
         review_status: 'pending',
       })
       .select('provider_id')
@@ -128,7 +126,6 @@ test.describe('issue 1277 — readable listing addresses', () => {
         provider_name: REJECTED_NAME,
         listing_type: 'food',
         address_city: 'Berlin',
-        show_address: true,
         review_status: 'approved',
       })
       .select('provider_id')

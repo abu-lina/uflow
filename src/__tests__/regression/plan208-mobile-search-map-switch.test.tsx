@@ -242,7 +242,6 @@ describe('Plan 208 mobile map switch', () => {
     await waitFor(() => {
       expect(mockSupabaseFrom).toHaveBeenCalledWith('locations');
     });
-    expect(not).not.toHaveBeenCalledWith('show_address', expect.anything(), expect.anything());
   });
 
   it('[post-fix] does not fetch pins when filters shown (mobile food, no view)', async () => {

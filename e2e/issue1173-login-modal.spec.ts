@@ -38,7 +38,6 @@ test.beforeAll(async () => {
       provider_name: NAME,
       listing_type: 'food',
       address_city: 'Berlin',
-      show_address: true,
       review_status: 'approved',
       // Gives the Values & amenities section a confirm control, which asks a signed-out visitor to log in.
       has_prayer_space: true,

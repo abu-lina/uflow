@@ -226,7 +226,6 @@ function ownerFormData(over: Partial<ProviderFormData> = {}): ProviderFormData {
     country: '',
     latitude: null,
     longitude: null,
-    showAddress: true,
     website: '',
     instagram: '',
     phone: '',
@@ -418,7 +417,6 @@ describe('H1: ProviderEditForm keeps an explicit null ("not sure")', () => {
     address_zip: '10115',
     address_city: 'Berlin',
     address_country: 'DE',
-    show_address: true,
     provider_images: '{}',
     review_status: 'pending',
     food_providers: {

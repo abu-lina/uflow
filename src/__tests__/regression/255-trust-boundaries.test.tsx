@@ -190,7 +190,6 @@ function ownerFormData(over: Partial<ProviderFormData> = {}): ProviderFormData {
     country: '',
     latitude: null,
     longitude: null,
-    showAddress: true,
     website: '',
     instagram: '',
     phone: '',

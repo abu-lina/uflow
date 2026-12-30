@@ -47,7 +47,6 @@ export interface Provider {
   updated_at: string | null;
   offers_ids: string[];
   needs_ids: string[];
-  show_address?: boolean;
   /** Readable address (#921), set at approval; null before. */
   listing_address?: string | null;
   /** Maps to DB column: provider_description */

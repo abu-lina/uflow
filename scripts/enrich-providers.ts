@@ -1680,7 +1680,6 @@ async function woltDirectUpsertPrimaryLocation(
     const { error: insertError } = await supabase.from('locations').insert({
       provider_id: providerId,
       is_primary: true,
-      show_address: true,
       address_country: 'DE',
       ...data,
     });

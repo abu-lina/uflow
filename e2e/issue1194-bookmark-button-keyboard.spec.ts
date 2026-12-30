@@ -32,7 +32,6 @@ test.beforeAll(async () => {
       provider_name: NAME,
       listing_type: 'food',
       address_city: 'Berlin',
-      show_address: true,
       review_status: 'approved',
     })
     .select('provider_id')

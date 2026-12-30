@@ -128,7 +128,6 @@ test.describe('issue 548 — halal check approve/reject', () => {
         provider_name: `E2E Halal Review 548 ${randomUUID().slice(0, 8)}`,
         listing_type: 'food',
         address_city: 'Berlin',
-        show_address: true,
         review_status: 'pending',
         user_created_id: userUserId,
       })

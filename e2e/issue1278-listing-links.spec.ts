@@ -108,7 +108,6 @@ test.describe('issue 1278 — listing links use the readable address', () => {
         address_city: CITY,
         location_latitude: LAT,
         location_longitude: LNG,
-        show_address: true,
         review_status: status,
         user_created_id: createdBy,
       })

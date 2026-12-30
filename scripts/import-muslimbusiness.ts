@@ -121,7 +121,6 @@ interface ProviderUpsert {
   review_status: 'pending';
   user_created_id: string;
   provider_owner_id: null;
-  show_address: boolean;
   offers_ids: string[];
   needs_ids: string[];
 }
@@ -607,7 +606,6 @@ function transformCardToProvider(
     review_status: 'pending',
     user_created_id: IMPORT_BOT_UUID,
     provider_owner_id: null,
-    show_address: true,
     offers_ids: [],
     needs_ids: [],
   };

@@ -74,7 +74,6 @@ function basePayload(over: Partial<CreateProviderPayload> = {}): CreateProviderP
     country: 'DE',
     latitude: null,
     longitude: null,
-    showAddress: true,
     website: '',
     instagram: '',
     phone: '+49 30 123456',

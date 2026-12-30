@@ -20,12 +20,18 @@ const shortText = (max = 200) => z.string().max(max).optional().default('');
  * already-deployed clients, but it is IGNORED: enforcement of the closed
  * recommend city list is bound to the route that handled the request
  * (#606 code review — a client-sent flag must not decide validation).
+ *
+ * `showAddress` is the hide-address switch removed in #1330. Drafts saved in browser
+ * storage and cached app copies from before that release still send it, and `.strict()`
+ * would turn every one of those submits into a 400. It is accepted for one release and
+ * dropped before anything is written. Remove it from this schema in the release after.
  */
 const createProviderBodySchema = z
   .object({
     creationMode: z.enum(['owner', 'recommendation']),
     entityType: z.enum(['provider', 'community_service']).optional().default('provider'),
     submissionSource: z.enum(['recommend', 'import', 'owner']).optional(),
+    showAddress: z.boolean().optional(),
     title: z.string().trim().min(1, 'Title is required').max(200),
     category: z.union([z.literal(''), z.string().uuid()]),
     description: z.string().max(5000).optional().default(''),
@@ -36,7 +42,6 @@ const createProviderBodySchema = z
     country: shortText(100),
     latitude: z.number().min(-90).max(90).nullable().optional().default(null),
     longitude: z.number().min(-180).max(180).nullable().optional().default(null),
-    showAddress: z.boolean().optional().default(true),
     website: shortText(500),
     instagram: shortText(),
     phone: z.string().max(50).optional().default(''),
@@ -131,6 +136,7 @@ export async function handleProviderSubmit(request: NextRequest, submissionSourc
     }
 
     const formData = validation.data;
+    delete formData.showAddress; // #1330: legacy field, never written
     // Route-derived source wins over anything the client sent (#606).
     formData.submissionSource = submissionSource;
 

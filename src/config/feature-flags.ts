@@ -11,7 +11,6 @@ export interface FeatureFlags {
 
   // UI features
   enablePWAInstallPrompt: boolean;
-  enableAddressVisibilityToggle: boolean;
   enableQuickImport: boolean;
   enableProviderSelectionModal: boolean;
   enableOSMImport: boolean;
@@ -43,7 +42,6 @@ export const defaultFeatureFlags: FeatureFlags = {
 
   // UI features - enabled by default
   enablePWAInstallPrompt: true,
-  enableAddressVisibilityToggle: false, // Disabled by default
   enableQuickImport: false, // Disabled by default - Beta feature
   enableProviderSelectionModal: false, // Disabled by default - Skip provider question
   enableOSMImport: true, // Enabled for testing - Beta feature
@@ -96,7 +94,6 @@ export function getAllFeatureFlags(overrides?: Partial<FeatureFlags>): FeatureFl
     pwaPromptDebug: getFeatureFlag('pwaPromptDebug', overrides),
     forceMobileFooter: getFeatureFlag('forceMobileFooter', overrides),
     enablePWAInstallPrompt: getFeatureFlag('enablePWAInstallPrompt', overrides),
-    enableAddressVisibilityToggle: getFeatureFlag('enableAddressVisibilityToggle', overrides),
     enableQuickImport: getFeatureFlag('enableQuickImport', overrides),
     enableProviderSelectionModal: getFeatureFlag('enableProviderSelectionModal', overrides),
     enableOSMImport: getFeatureFlag('enableOSMImport', overrides),

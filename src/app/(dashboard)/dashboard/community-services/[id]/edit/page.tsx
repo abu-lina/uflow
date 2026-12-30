@@ -1,6 +1,7 @@
 'use client';
 
-import { use, useCallback, useEffect, useState } from 'react';
+import { use, useCallback, useEffect, useState, useId } from 'react';
+import { StreetPublicNote } from '@/features/providers/components/StreetPublicNote';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -77,6 +78,7 @@ interface AdminCommunityServiceEditPageProps {
 export default function AdminCommunityServiceEditPage({
   params,
 }: AdminCommunityServiceEditPageProps) {
+  const streetNoteId = useId();
   const { id: communityServiceId } = use(params);
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -315,13 +317,17 @@ export default function AdminCommunityServiceEditPage({
               {t('editProvider.location')}
             </legend>
             <div className="space-y-3">
-              <input
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                placeholder={t('editProvider.street')}
-                type="text"
-                value={form.street}
-                onChange={(e) => setField('street')(e.target.value)}
-              />
+              <div className="flex flex-col gap-1">
+                <input
+                  aria-describedby={streetNoteId}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  placeholder={t('editProvider.street')}
+                  type="text"
+                  value={form.street}
+                  onChange={(e) => setField('street')(e.target.value)}
+                />
+                <StreetPublicNote id={streetNoteId} />
+              </div>
               <div className="flex gap-2">
                 <input
                   className="w-24 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"

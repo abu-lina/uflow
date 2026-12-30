@@ -20,6 +20,7 @@ export const ar = {
     errorGeneric: 'تعذّر حفظ العنوان. حاول مرة أخرى.',
   },
   common: {
+    streetPublicNote: 'يظهر اسم شارعك للجميع.',
     imageTooLargeOrType:
       'لم تتم إضافة بعض الصور. استخدم ملفات JPG أو PNG أو WebP بحجم أقصاه 5 ميغابايت.',
     greeting: 'السلام عليكم',
@@ -653,8 +654,6 @@ export const ar = {
       enterCity: 'أدخل المدينة',
       country: 'الدولة *',
       enterCountry: 'أدخل الدولة',
-      showAddress: 'إظهار العنوان',
-      othersCanSeeAddress: 'يمكن للآخرين رؤية عنوانك',
       enterAddress: 'ابدأ بكتابة عنوان...',
       typeToSearch: 'اكتب 3 أحرف على الأقل للبحث',
       validationError: 'يرجى إكمال حقول الموقع المطلوبة.',
@@ -916,8 +915,6 @@ export const ar = {
     cityPlaceholder: 'أدخل المدينة',
     country: 'البلد',
     countryPlaceholder: 'أدخل البلد',
-    showAddress: 'إظهار العنوان',
-    showAddressDescription: 'يمكن للآخرين رؤية عنوانك',
     website: 'الموقع الإلكتروني',
     websitePlaceholder: 'أدخل الموقع الإلكتروني',
     instagram: 'إنستغرام',

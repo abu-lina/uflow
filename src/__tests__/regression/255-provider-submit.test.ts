@@ -115,7 +115,6 @@ const ownerFormData: CreateProviderPayload = {
   country: 'DE',
   latitude: null,
   longitude: null,
-  showAddress: true,
   website: '',
   instagram: '',
   phone: '',

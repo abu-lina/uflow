@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, Suspense, useId } from 'react';
+import { StreetPublicNote } from '@/features/providers/components/StreetPublicNote';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { toast } from 'sonner';
@@ -13,6 +14,7 @@ import { useFormData } from '@/providers/form-provider';
 import { supabase } from '@/lib/supabase/client';
 
 function ReviewPageContent() {
+  const streetNoteId = useId();
   const router = useRouter();
   const searchParams = useSearchParams();
   const source = searchParams.get('source');
@@ -77,7 +79,6 @@ function ReviewPageContent() {
         address_zip: editedData.zip || null,
         address_city: editedData.city || null,
         address_country: editedData.country || null,
-        show_address: true,
         contact_email: editedData.email || null,
         contact_phone: editedData.phone || null,
         social_website: editedData.website || null,
@@ -206,13 +207,17 @@ function ReviewPageContent() {
                     {/* Street */}
                     <div className="flex flex-col gap-2">
                       <label className="text-xs font-medium uppercase text-[#999999]">Street</label>
-                      <input
-                        className="w-full rounded-2xl border border-[#D4D4D4] bg-white px-4 py-3 text-[15px] font-medium text-[#272727] placeholder:text-[#999999] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
-                        placeholder="Street address"
-                        type="text"
-                        value={editedData.street}
-                        onChange={(e) => setEditedData({ ...editedData, street: e.target.value })}
-                      />
+                      <div className="flex flex-col gap-1 [&>p]:px-4">
+                        <input
+                          aria-describedby={streetNoteId}
+                          className="w-full rounded-2xl border border-[#D4D4D4] bg-white px-4 py-3 text-[15px] font-medium text-[#272727] placeholder:text-[#999999] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+                          placeholder="Street address"
+                          type="text"
+                          value={editedData.street}
+                          onChange={(e) => setEditedData({ ...editedData, street: e.target.value })}
+                        />
+                        <StreetPublicNote id={streetNoteId} />
+                      </div>
                     </div>
 
                     {/* City & ZIP */}

@@ -476,7 +476,6 @@ describe('Tool Executor', () => {
         expect(result.formData.creationMode).toBe('owner');
         expect(result.formData.entityType).toBe('provider');
         expect(result.formData.isOnlineBusiness).toBe(false);
-        expect(result.formData.showAddress).toBe(true);
         expect(result.formData.country).toBe('DE');
         expect(result.user.id).toBe('user-123');
       });
@@ -504,7 +503,6 @@ describe('Tool Executor', () => {
           'zip',
           'city',
           'country',
-          'showAddress',
           'website',
           'instagram',
           'phone',

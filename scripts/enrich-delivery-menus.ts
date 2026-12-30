@@ -724,7 +724,6 @@ async function writeApifyAddressFields(
     const newLoc: Record<string, unknown> = {
       provider_id: providerId,
       is_primary: true,
-      show_address: true,
       address_country: 'DE',
     };
     if (result.address) newLoc.address_street = result.address;

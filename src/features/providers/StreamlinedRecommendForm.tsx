@@ -1170,7 +1170,6 @@ export function StreamlinedRecommendForm({
         street: '',
         zip: '',
         country: '',
-        showAddress: false,
         needs_ids: [],
         images: [],
         selectedCommunityServiceIds: [],

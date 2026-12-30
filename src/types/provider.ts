@@ -6,5 +6,4 @@ export interface ProviderFormData {
   zip: string;
   city: string;
   country: string;
-  showAddress: boolean;
 }

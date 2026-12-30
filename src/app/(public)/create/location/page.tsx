@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, useId } from 'react';
+import { StreetPublicNote } from '@/features/providers/components/StreetPublicNote';
 import { useRouter } from 'next/navigation';
 
 import { Icon } from '@iconify/react';
@@ -18,6 +19,7 @@ import { useLanguage } from '@/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 
 export default function LocationPage() {
+  const streetNoteId = useId();
   const [validationErrors, setValidationErrors] = useState<{
     street?: string;
     zip?: string;
@@ -315,13 +317,12 @@ export default function LocationPage() {
               const newIsOnline = !formData.isOnlineBusiness;
               updateFormData({
                 isOnlineBusiness: newIsOnline,
-                // If switching to online, clear address fields and set showAddress to false
+                // If switching to online, clear address fields
                 ...(newIsOnline && {
                   street: '',
                   zip: '',
                   city: '',
                   country: '',
-                  showAddress: false,
                 }),
               });
             }}
@@ -388,33 +389,38 @@ export default function LocationPage() {
                   )}
                 </div>
               )}
+              {!showManualFields && <StreetPublicNote id={streetNoteId} />}
             </div>
 
             {/* Manual Fields - Collapsible */}
             {showManualFields && (
               <div className="flex flex-col gap-4 border-t border-gray-100 pt-2">
                 {/* Street */}
-                <div className="flex h-[56px] w-full items-center rounded-2xl border border-[#D4D4D4] bg-white px-3 py-2">
-                  <div className="flex w-full flex-col gap-1">
-                    <label className="text-xs leading-[15px] text-[#999999]">
-                      {t('create.location.street')}
-                    </label>
-                    <input
-                      required
-                      className="h-[18px] w-full border-none bg-transparent p-0 text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727] focus:outline-none focus:ring-0"
-                      placeholder={t('create.location.enterStreet')}
-                      type="text"
-                      value={formData.street}
-                      onChange={(e) => {
-                        updateFormData({ street: e.target.value });
-                        validateField('street');
-                      }}
-                    />
+                <div className="flex flex-col gap-1">
+                  <div className="flex h-[56px] w-full items-center rounded-2xl border border-[#D4D4D4] bg-white px-3 py-2">
+                    <div className="flex w-full flex-col gap-1">
+                      <label className="text-xs leading-[15px] text-[#999999]">
+                        {t('create.location.street')}
+                      </label>
+                      <input
+                        required
+                        aria-describedby={streetNoteId}
+                        className="h-[18px] w-full border-none bg-transparent p-0 text-[15px] font-medium leading-[18px] tracking-[0.15px] text-[#272727] focus:outline-none focus:ring-0"
+                        placeholder={t('create.location.enterStreet')}
+                        type="text"
+                        value={formData.street}
+                        onChange={(e) => {
+                          updateFormData({ street: e.target.value });
+                          validateField('street');
+                        }}
+                      />
+                    </div>
                   </div>
+                  {validationErrors.street && (
+                    <p className="px-3 text-xs text-red-500">{validationErrors.street}</p>
+                  )}
+                  <StreetPublicNote id={streetNoteId} />
                 </div>
-                {validationErrors.street && (
-                  <p className="-mt-3 px-3 text-xs text-red-500">{validationErrors.street}</p>
-                )}
 
                 {/* ZIP */}
                 <div className="flex h-[56px] w-full items-center rounded-2xl border border-[#D4D4D4] bg-white px-3 py-2">

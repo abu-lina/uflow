@@ -21,7 +21,6 @@ describe('isAdminField', () => {
       'created_at',
       'provider_images',
       'needs_ids',
-      'show_address',
     ];
     for (const field of adminFields) {
       expect(isAdminField(field)).toBe(true);
@@ -57,7 +56,6 @@ describe('ADMIN_CONTROLLED_FIELDS', () => {
     expect(ADMIN_CONTROLLED_FIELDS).toContain('created_at');
     expect(ADMIN_CONTROLLED_FIELDS).toContain('provider_images');
     expect(ADMIN_CONTROLLED_FIELDS).toContain('needs_ids');
-    expect(ADMIN_CONTROLLED_FIELDS).toContain('show_address');
     // Plan 114 Phase 2: barakah_effects column dropped; booleans are sole source of truth
     expect(ADMIN_CONTROLLED_FIELDS).not.toContain('barakah_effects');
   });

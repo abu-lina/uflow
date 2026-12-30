@@ -625,7 +625,6 @@ async function writeToSupabase(
       listing_type: 'food' as const,
       user_created_id: IMPORT_BOT_UUID,
       provider_owner_id: null,
-      show_address: true,
       enrichment_eligible: true,
     }));
 

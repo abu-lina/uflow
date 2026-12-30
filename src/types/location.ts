@@ -11,7 +11,6 @@ export interface Location {
   location_latitude: number | null;
   location_longitude: number | null;
   opening_hours: OpeningHours | null;
-  show_address: boolean;
   contact_phone: string | null;
   is_primary: boolean;
   created_at: string | null;
