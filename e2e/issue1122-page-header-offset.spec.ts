@@ -91,6 +91,7 @@ interface Boxes {
   titleHeight: number;
   contentTop: number;
   content: string;
+  contentStart: number;
 }
 
 // The title row is the fixed <header> holding the page's h1; content is the first visible text or
@@ -113,6 +114,18 @@ function measure(page: Page): Promise<Boxes> {
       .filter(({ top }) => top < window.innerHeight)
       .sort((a, b) => a.top - b.top)[0];
     if (!content) throw new Error('no page content');
+    // Where the content area starts, independent of text and fonts: the HeaderSpacer after the
+    // title row, or the top padding of the <main> that follows it on pages without a spacer.
+    const next = title.nextElementSibling;
+    let contentStart: number;
+    if (next?.matches('div[role="presentation"][aria-hidden="true"]')) {
+      contentStart = next.getBoundingClientRect().bottom;
+    } else if (next?.tagName === 'MAIN') {
+      contentStart =
+        next.getBoundingClientRect().top + parseFloat(getComputedStyle(next).paddingTop);
+    } else {
+      throw new Error(`no spacer or main after the title row: ${next?.outerHTML.slice(0, 80)}`);
+    }
     return {
       // A slid-away header has a negative bottom; the title row then pins to 0.
       globalBottom: deskRect ? Math.max(0, deskRect.bottom) : 0,
@@ -121,6 +134,7 @@ function measure(page: Page): Promise<Boxes> {
       titleHeight: t.height,
       contentTop: content.top,
       content: (content.el.textContent || content.el.tagName).trim().slice(0, 30),
+      contentStart,
     };
   });
 }
@@ -342,26 +356,29 @@ test.describe('page title row clears the desktop header (#1122)', () => {
     await expect.poll(titleUnderHeader).toEqual([]);
   });
 
-  // Measured on main before the fix; phones must not move.
-  const row = (contentTop: number) => ({ titleTop: 0, titleHeight: 65, contentTop });
-  const PHONE_BASELINE: Record<string, ReturnType<typeof row>> = {
-    'de /signup': row(187),
-    'de /login': row(234),
-    'de /forgot-password': row(228),
-    'de /profile/edit': row(80),
-    'de /profile/delete': row(216),
-    'de /profile/providers/:id/edit/images': row(112),
-    'de /dashboard/community-services/:id/edit': row(108),
-    'de /dashboard/community-services/:id/edit/images': row(112),
-    'ar /signup': row(232),
-    'ar /login': row(267),
-    'ar /forgot-password': row(240),
-    'ar /profile/edit': row(80),
-    'ar /profile/delete': row(216),
-    'ar /profile/providers/:id/edit/images': row(112),
-    'ar /dashboard/community-services/:id/edit': row(108),
-    'ar /dashboard/community-services/:id/edit/images': row(112),
-  };
+  // Measured on main before the fix, in de and ar; phones must not move. All font-independent:
+  // the title row's top and height, and where the content area starts relative to the title row's
+  // bottom (HeaderSpacer bottom, or the <main> top padding on the community-service edit page,
+  // which starts 1px above the row's bottom on main too). Values snap to 0.5px for sub-pixel noise.
+  const PHONE_BASELINE: Record<
+    string,
+    { titleTop: number; titleHeight: number; contentOffset: number }
+  > = Object.fromEntries(
+    [
+      ['/signup', 15],
+      ['/login', 15],
+      ['/forgot-password', 15],
+      ['/profile/edit', 15],
+      ['/profile/delete', 15],
+      ['/profile/providers/:id/edit/images', 15],
+      ['/dashboard/community-services/:id/edit', -1],
+      ['/dashboard/community-services/:id/edit/images', 15],
+    ].map(([path, contentOffset]) => [
+      path,
+      { titleTop: 0, titleHeight: 65, contentOffset: contentOffset as number },
+    ]),
+  );
+  const snap = (n: number) => Math.round(n * 2) / 2;
   for (const locale of LOCALES) {
     for (const signed of ['signed out', 'signed in'] as const) {
       test(`${signed}, at 375px the title row and content are where they were before (${locale})`, async ({
@@ -380,13 +397,14 @@ test.describe('page title row clears the desktop header (#1122)', () => {
           await open(page, path, 375, locale);
           const b = await measure(page);
           // The seeded id differs per run; key by the route shape.
-          const key = `${locale} ${path.replace(String(serviceId), ':id')}`;
+          const route = path.replace(String(serviceId), ':id');
+          const key = `${locale} ${route}`;
           got[key] = {
-            titleTop: b.titleTop,
-            titleHeight: b.titleHeight,
-            contentTop: Math.round(b.contentTop),
+            titleTop: snap(b.titleTop),
+            titleHeight: snap(b.titleHeight),
+            contentOffset: snap(b.contentStart - b.titleBottom),
           };
-          want[key] = PHONE_BASELINE[key];
+          want[key] = PHONE_BASELINE[route];
         }
         expect(got).toEqual(want);
       });
