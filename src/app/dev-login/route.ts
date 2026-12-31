@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { setSessionCookies } from '@/lib/auth/session-cookies';
+import { isLocalDemoServiceKey } from '@/lib/auth/local-demo-key';
 
 /**
  * GET /dev-login?go=<path> (#1374): one-click login as a local test admin, for checking a lane on
@@ -20,12 +21,17 @@ const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 // JSON as a JS literal inside <script>: no "<" means no "</script>" breakout.
 const js = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 
-// Exact origin match on the raw string, so userinfo, path, query or fragment tricks fail (#1007).
+// Exact origin match on the raw string (one trailing slash allowed), so userinfo, path, query or
+// fragment tricks fail (#1007).
 function isLocalSupabaseUrl(raw: string | undefined): boolean {
   if (!raw) return false;
   try {
     const url = new URL(raw);
-    return url.protocol === 'http:' && LOCAL_HOSTS.includes(url.hostname) && raw === url.origin;
+    return (
+      url.protocol === 'http:' &&
+      LOCAL_HOSTS.includes(url.hostname) &&
+      (raw === url.origin || raw === `${url.origin}/`)
+    );
   } catch {
     return false;
   }
@@ -43,8 +49,11 @@ const notFound = () => new NextResponse(null, { status: 404 });
 export async function GET(req: NextRequest) {
   if (process.env.NODE_ENV !== 'development') return notFound();
   if (!isLocalSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL)) return notFound();
+  // A remote DB tunnelled to localhost passes the URL check; its service key never passes this one.
+  if (!isLocalDemoServiceKey(process.env.SUPABASE_SERVICE_ROLE_KEY)) return notFound();
   const host = req.headers.get('host') ?? '';
-  if (!LOCAL_HOST_HEADER.test(host)) return notFound();
+  // canParse rejects an out-of-range port like localhost:99999, which the regex lets through.
+  if (!LOCAL_HOST_HEADER.test(host) || !URL.canParse(`http://${host}`)) return notFound();
   // Next fills x-forwarded-for with the socket address when the client sent none, so a tunnel
   // (ngrok adds its own) or a LAN caller shows up here.
   // shortcut: a LAN client can forge both headers; the prize is a local test admin on local data,
@@ -53,6 +62,7 @@ export async function GET(req: NextRequest) {
     return notFound();
   }
   // Sec-Fetch-Site is not checked on purpose: the PO clicks these links on GitHub (cross-site).
+  // Accepted: any site can send the browser here and swap its local session to the test admin.
 
   const admin = getSupabaseAdmin();
   const { error: createError } = await admin.auth.admin.createUser({
