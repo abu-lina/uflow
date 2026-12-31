@@ -426,8 +426,11 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
 
   const headerAddress = formatHeaderAddress(selectedLocation, provider);
   const navAddress = formatNavigationAddress(selectedLocation, provider);
-  // The shown address decides, so a real street on the selected location is never hidden (#1369).
-  const isDeliveryOnly = isVirtualVenueStreet(headerAddress);
+  // Same inputs as the card and the map (#1369): either street carrying the marker.
+  const isDeliveryOnly = isVirtualVenueStreet(
+    provider.address_street,
+    selectedLocation?.address_street,
+  );
 
   return (
     <>
@@ -473,7 +476,7 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
                 {isDeliveryOnly ? (
                   <div className="self-stretch">
                     <DeliveryOnlyLabel
-                      city={selectedLocation?.address_city || provider.address_city}
+                      city={selectedLocation?.address_city ?? provider.address_city}
                       cityClassName="font-inter text-base font-normal text-uFlowText2"
                     />
                   </div>

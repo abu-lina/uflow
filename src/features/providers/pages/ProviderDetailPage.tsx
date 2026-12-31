@@ -95,8 +95,11 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
 
   const headerAddress = formatHeaderAddress(selectedLocation, provider);
   const navAddress = formatNavigationAddress(selectedLocation, provider);
-  // The shown address decides, so a real street on the selected location is never hidden (#1369).
-  const isDeliveryOnly = isVirtualVenueStreet(headerAddress);
+  // Same inputs as the card and the map (#1369): either street carrying the marker.
+  const isDeliveryOnly = isVirtualVenueStreet(
+    provider.address_street,
+    selectedLocation?.address_street,
+  );
 
   // Helper function to get category name based on language
   const getCategoryName = (category: { name_de?: string; name_en?: string } | undefined) => {
@@ -402,7 +405,7 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
               {isDeliveryOnly ? (
                 <div className="mt-1">
                   <DeliveryOnlyLabel
-                    city={selectedLocation?.address_city || provider.address_city}
+                    city={selectedLocation?.address_city ?? provider.address_city}
                     cityClassName="text-gray-600"
                   />
                 </div>
