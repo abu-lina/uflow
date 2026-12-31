@@ -15,14 +15,10 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/skeleton/Skeleton';
 import { HalalFindingsBanner } from '@/features/admin/components/HalalFindingsBanner';
 import { ApproveModal } from '@/features/admin/components/ApproveModal';
+import { ReviewActionRow } from '@/features/admin/components/ReviewActionRow';
 import { RejectModal } from '@/features/admin/components/RejectModal';
 import { useLanguage } from '@/providers/LanguageProvider';
-import {
-  mdiCheck,
-  mdiClose,
-  mdiFileDocumentOutline,
-  materialSymbolsSaveOutline,
-} from '@/lib/icons';
+import { mdiFileDocumentOutline, materialSymbolsSaveOutline } from '@/lib/icons';
 import { CERTIFICATE_TYPES, validateCertificateFile } from '@/lib/validations/certificate';
 import { buildResultsUrl } from '@/features/search/discoveryQuery';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
@@ -593,37 +589,13 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
           !!(storeUnmet && storeUnmet.denied.length + storeUnmet.unanswered.length > 0)
         : status === 'approved' || isUploading;
     return (
-      <div className="flex gap-2">
-        <Button
-          aria-label={t('adminHalalEdit.review.approve')}
-          className="h-12 flex-1 items-center justify-center gap-1.5"
-          disabled={approveDisabled}
-          icon={
-            <div className="flex items-center">
-              <Icon height={16} icon={mdiCheck} width={16} />
-            </div>
-          }
-          loading={reviewing}
-          variant="primary"
-          onClick={() => setApproveModalOpen(true)}
-        >
-          {t('adminHalalEdit.review.approve')}
-        </Button>
-        <Button
-          aria-label={t('adminHalalEdit.review.reject')}
-          className="h-12 flex-1 items-center justify-center gap-1.5"
-          disabled={reviewing || isUploading}
-          icon={
-            <div className="flex items-center">
-              <Icon height={16} icon={mdiClose} width={16} />
-            </div>
-          }
-          variant="danger"
-          onClick={() => setRejectModalOpen(true)}
-        >
-          {t('adminHalalEdit.review.reject')}
-        </Button>
-      </div>
+      <ReviewActionRow
+        approveDisabled={approveDisabled}
+        approving={reviewing}
+        rejectDisabled={reviewing || isUploading}
+        onApprove={() => setApproveModalOpen(true)}
+        onReject={() => setRejectModalOpen(true)}
+      />
     );
   })();
 

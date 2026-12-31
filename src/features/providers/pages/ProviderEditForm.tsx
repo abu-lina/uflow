@@ -41,6 +41,8 @@ interface ProviderEditFormProps {
   hasPendingHalalCandidates?: boolean;
   /** Rendered as the last section of the fields column, so it follows the form's own spacing (#1277). */
   afterFields?: React.ReactNode;
+  /** #1319: admin approve/reject row, rendered above Save in the same bottom bar (FooterAction topRow). */
+  reviewFooter?: React.ReactNode;
 }
 
 /** Exported form data shape so external save handlers can type their inputs. */
@@ -136,6 +138,7 @@ export function ProviderEditForm({
   hideSocialInitiatives = false,
   hasPendingHalalCandidates = false,
   afterFields,
+  reviewFooter,
 }: ProviderEditFormProps) {
   const streetNoteId = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -1350,6 +1353,7 @@ export function ProviderEditForm({
             onClick: goBack,
             'aria-label': 'Cancel editing and go back',
           }}
+          topRow={reviewFooter}
         />
       ) : (
         <FooterAction
@@ -1375,6 +1379,7 @@ export function ProviderEditForm({
             },
             'aria-label': t('editProvider.discardChanges'),
           }}
+          topRow={reviewFooter}
         />
       )}
     </form>

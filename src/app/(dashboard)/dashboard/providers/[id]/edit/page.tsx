@@ -11,8 +11,12 @@ import {
 } from '@/features/providers/pages/ProviderEditForm';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { HeaderSpacer } from '@/components/layout/HeaderSpacer';
+import { BottomSpacer } from '@/components/layout/BottomSpacer';
 import { Button } from '@/components/ui/Button';
 import { DeleteProviderModal } from '@/features/admin/components/DeleteProviderModal';
+import { ApproveModal } from '@/features/admin/components/ApproveModal';
+import { RejectModal } from '@/features/admin/components/RejectModal';
+import { ReviewActionRow } from '@/features/admin/components/ReviewActionRow';
 import { ListingAddressField } from '@/features/admin/components/ListingAddressField';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
@@ -50,17 +54,18 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     isOpen: false,
     isLoading: false,
   });
-  const [actionBar, setActionBar] = useState<{
-    busy: boolean;
-    rejecting: boolean;
-    feedback: string;
-    error: string | null;
-  }>({ busy: false, rejecting: false, feedback: '', error: null });
+  // #1319: approve/reject live in the bottom bar above Save (shared ReviewActionRow), each behind
+  // its confirm modal, as on the halal page; the result shows in the page content.
+  const [actionBar, setActionBar] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
+  const [reviewModal, setReviewModal] = useState<'approve' | 'reject' | null>(null);
 
   const handleReview = useCallback(
-    async (status: 'approved' | 'rejected') => {
-      if (status === 'rejected' && !actionBar.feedback.trim()) return;
-      setActionBar((prev) => ({ ...prev, busy: true, error: null }));
+    async (status: 'approved' | 'rejected', feedback?: string) => {
+      if (status === 'rejected' && !feedback?.trim()) return;
+      setActionBar({ busy: true, error: null });
       setStoreGateError(null);
       try {
         const res = await fetch('/api/admin/review-provider', {
@@ -69,7 +74,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
           body: JSON.stringify({
             providerId,
             reviewStatus: status,
-            ...(status === 'rejected' ? { reviewFeedback: actionBar.feedback.trim() } : {}),
+            ...(status === 'rejected' ? { reviewFeedback: feedback?.trim() } : {}),
           }),
         });
         if (res.status === 422) {
@@ -89,9 +94,11 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         router.push('/dashboard/providers/review');
       } catch {
         setActionBar((prev) => ({ ...prev, busy: false, error: t('providerReview.actionError') }));
+      } finally {
+        setReviewModal(null);
       }
     },
-    [providerId, actionBar.feedback, router, t, storeQuestions],
+    [providerId, router, t, storeQuestions],
   );
 
   useEffect(() => {
@@ -356,71 +363,14 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         <HeaderSpacer />
       </div>
 
-      {/* Persistent approve/reject action bar */}
-      {/* From md the bar sits below the fixed desktop header, on the same signal PageHeader uses
-          (--desktop-header-offset, #1357), so it follows the header when it hides (#1319). */}
-      <div className="sticky top-0 z-30 border-b border-neutral-200 bg-white px-4 py-2 shadow-sm md:top-[var(--desktop-header-offset)]">
-        {actionBar.error && <p className="mb-1 text-xs text-red-600">{actionBar.error}</p>}
-        {actionBar.rejecting ? (
-          <div className="flex flex-col gap-2">
-            <textarea
-              className="w-full rounded border border-gray-300 p-2 text-sm"
-              placeholder={t('providerReview.rejectPlaceholder')}
-              rows={2}
-              value={actionBar.feedback}
-              onChange={(e) => setActionBar((prev) => ({ ...prev, feedback: e.target.value }))}
-            />
-            <div className="flex gap-2">
-              <Button
-                disabled={actionBar.busy || !actionBar.feedback.trim()}
-                size="sm"
-                variant="danger"
-                onClick={() => handleReview('rejected')}
-              >
-                {t('providerReview.submitReject')}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  setActionBar((prev) => ({ ...prev, rejecting: false, feedback: '', error: null }))
-                }
-              >
-                {t('common.cancel')}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex gap-2">
-            <Button
-              disabled={
-                actionBar.busy ||
-                // Food enrichment suggestions (alcohol/pork) are food logic; stores follow the store gate.
-                (hasPendingHalal && !isStore) ||
-                (isStore && (storeHalalError || !!storeBlocked))
-              }
-              size="sm"
-              title={hasPendingHalal && !isStore ? t('providerReview.halalGateTooltip') : undefined}
-              variant="primary"
-              onClick={() => handleReview('approved')}
-            >
-              {t('providerReview.approve')}
-            </Button>
-            <Button
-              disabled={actionBar.busy}
-              size="sm"
-              variant="danger"
-              onClick={() => setActionBar((prev) => ({ ...prev, rejecting: true, error: null }))}
-            >
-              {t('providerReview.reject')}
-            </Button>
-          </div>
-        )}
-      </div>
-
       <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height)+16px)]">
         <div className="w-full sm:mx-auto sm:max-w-2xl">
-          {/* #1319: store review state in the content, under the sticky approve bar (never pinned). */}
+          {/* #1319: review result and store review state in the page content, never pinned in a bar. */}
+          {actionBar.error && (
+            <p className="mb-4 text-sm text-red-800" role="alert">
+              {actionBar.error}
+            </p>
+          )}
           {isStore &&
             (storeHalalError || storeBlocked || storeNotChecked || storeCertificateOnFile) && (
               <div className="mb-4 flex flex-col gap-3">
@@ -478,6 +428,20 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             hasPendingHalalCandidates={hasPendingHalal}
             localStoragePrefix="admin_"
             provider={provider}
+            reviewFooter={
+              <ReviewActionRow
+                approveDisabled={
+                  actionBar.busy ||
+                  // Food enrichment suggestions (alcohol/pork) are food logic; stores follow the store gate.
+                  (hasPendingHalal && !isStore) ||
+                  (isStore && (storeHalalError || !!storeBlocked))
+                }
+                approving={actionBar.busy && reviewModal === 'approve'}
+                rejectDisabled={actionBar.busy}
+                onApprove={() => setReviewModal('approve')}
+                onReject={() => setReviewModal('reject')}
+              />
+            }
             subPageBaseUrl={`/dashboard/providers/${providerId}/edit`}
             onSubmitForm={async (formData) => {
               const saved = await saveProviderEdits(formData);
@@ -496,7 +460,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
           />
 
           {/* Delete Provider Section */}
-          <div className="mb-[calc(5rem+env(safe-area-inset-bottom))] mt-8 border-t border-neutral-200 pt-6">
+          <div className="mt-8 border-t border-neutral-200 pt-6">
             <button
               aria-label="Delete provider permanently"
               className="w-full rounded-lg bg-danger px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-danger-dark"
@@ -511,6 +475,24 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             </p>
           </div>
         </div>
+
+        {/* The bottom bar holds approve/reject above Save, so reserve its measured height. */}
+        <BottomSpacer height="subpage-review" />
+
+        <ApproveModal
+          isLoading={actionBar.busy}
+          isOpen={reviewModal === 'approve'}
+          providerName={provider.provider_name}
+          onClose={() => setReviewModal(null)}
+          onConfirm={() => handleReview('approved')}
+        />
+        <RejectModal
+          isLoading={actionBar.busy}
+          isOpen={reviewModal === 'reject'}
+          providerName={provider.provider_name}
+          onClose={() => setReviewModal(null)}
+          onConfirm={(feedback) => handleReview('rejected', feedback)}
+        />
 
         <DeleteProviderModal
           isLoading={deleteModal.isLoading}
