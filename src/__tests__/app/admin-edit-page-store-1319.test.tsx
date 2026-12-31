@@ -36,12 +36,18 @@ vi.mock('@/components/layout/PageHeader', () => ({ PageHeader: () => <div /> }))
 vi.mock('@/features/providers/pages/ProviderEditForm', () => ({
   ProviderEditForm: ({
     onSubmitForm,
+    reviewFooter,
   }: {
     onSubmitForm: (d: Record<string, unknown>) => Promise<void>;
+    reviewFooter?: React.ReactNode;
   }) => (
-    <button type="button" onClick={() => onSubmitForm(submitData)}>
-      submit-form
-    </button>
+    <>
+      <button type="button" onClick={() => onSubmitForm(submitData)}>
+        submit-form
+      </button>
+      {/* The real form renders reviewFooter in its bottom bar, above Save (FooterAction topRow). */}
+      <div data-testid="form-footer-top-row">{reviewFooter}</div>
+    </>
   ),
 }));
 
@@ -111,7 +117,17 @@ function setup({
   );
 }
 
-const approve = () => screen.findByRole('button', { name: 'providerReview.approve' });
+const approve = () => screen.findByRole('button', { name: 'adminHalalEdit.review.approve' });
+
+/** Approve opens the confirm modal, as on the halal page. */
+async function approveAndConfirm() {
+  const button = await approve();
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'adminHalalEdit.review.approveConfirm.confirm' }),
+  );
+}
 const gateList = () => screen.findByRole('list', { name: 'adminStoreHalal.cantApprove' });
 
 beforeEach(() => {
@@ -140,13 +156,20 @@ describe('#1319 admin edit page for stores', () => {
     expect(items[1]).toHaveTextContent('adminStoreHalal.q.halal_meat_only');
   });
 
-  it('the blocking list is in the page content, not pinned in the sticky action bar', async () => {
+  it('approve and reject sit in the bottom bar above Save; there is no top strip, and the list stays in the content', async () => {
     const { container } = setup({ row: { store_providers: null } });
 
     const list = await gateList();
-    const sticky = container.querySelector('.sticky');
-    expect(sticky).not.toBeNull();
-    expect(sticky?.contains(list)).toBe(false);
+    const footerRow = screen.getByTestId('form-footer-top-row');
+    expect(
+      within(footerRow).getByRole('button', { name: 'adminHalalEdit.review.approve' }),
+    ).toBeTruthy();
+    expect(
+      within(footerRow).getByRole('button', { name: 'adminHalalEdit.review.reject' }),
+    ).toBeTruthy();
+    expect(footerRow.contains(list)).toBe(false);
+    expect(container.querySelector('.sticky')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'providerReview.approve' })).toBeNull();
   });
 
   it('when all applicable answers are yes, approve is enabled', async () => {
@@ -167,9 +190,7 @@ describe('#1319 admin edit page for stores', () => {
           status: 422,
         }),
     });
-    const button = await approve();
-    await waitFor(() => expect(button).toBeEnabled());
-    fireEvent.click(button);
+    await approveAndConfirm();
 
     const items = within(await gateList()).getAllByRole('listitem');
     expect(items).toHaveLength(1);
@@ -181,9 +202,7 @@ describe('#1319 admin edit page for stores', () => {
       review: () =>
         new Response(JSON.stringify({ error: 'x', denied: [], unanswered: [] }), { status: 422 }),
     });
-    const button = await approve();
-    await waitFor(() => expect(button).toBeEnabled());
-    fireEvent.click(button);
+    await approveAndConfirm();
 
     expect(await screen.findByText('providerReview.halalGate')).toBeInTheDocument();
   });
@@ -286,14 +305,6 @@ describe('#1319 review round 2 on /edit', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'common.retry' }));
     await waitFor(() => expect(screen.queryByText('adminStoreHalal.loadError')).toBeNull());
     await waitFor(async () => expect(await approve()).toBeEnabled());
-  });
-
-  it('the approve bar sits below the desktop header on the shared header-offset signal', async () => {
-    const { container } = setup({});
-    await approve();
-    expect(container.querySelector('.sticky')?.className).toContain(
-      'md:top-[var(--desktop-header-offset)]',
-    );
   });
 });
 

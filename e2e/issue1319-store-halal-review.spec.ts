@@ -200,44 +200,52 @@ test.describe('issue 1319: real database (migration 180)', () => {
     await expect(gateList(page)).toContainText('We offer no interest-based credit or financing.');
   });
 
-  test('/edit at 1280 px: Approve and Reject stay visible below the site header after scrolling', async ({
-    page,
-  }) => {
-    const id = await seedStore('groceries', { answers: allYes(GROCERY) });
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await signIn(page);
-    await page.goto(`/dashboard/providers/${id}/edit`);
-    const approve = page.getByRole('button', { name: 'Approve', exact: true });
-    await expect(approve).toBeEnabled();
+  for (const width of [390, 1280]) {
+    test(`/edit at ${width} px: Approve and Reject sit in the bottom bar above Save, full width, on screen after scrolling`, async ({
+      page,
+    }) => {
+      const id = await seedStore('groceries', { answers: allYes(GROCERY) });
+      await page.setViewportSize({ width, height: 800 });
+      await signIn(page);
+      await page.goto(`/dashboard/providers/${id}/edit`);
+      const approve = page.getByRole('button', { name: 'Approve', exact: true });
+      const reject = page.getByRole('button', { name: 'Reject', exact: true });
+      const save = page.getByRole('button', { name: 'Save changes' });
+      await expect(approve).toBeEnabled();
 
-    // The page scrolls inside <main>: scroll it, then check the bar is still on screen and on top.
-    const scrolled = await page
-      .locator('main')
-      .first()
-      .evaluate((m) => {
-        m.scrollTop = 400;
-        return m.scrollTop;
-      });
-    expect(scrolled).toBeGreaterThan(0);
-    for (const button of [approve, page.getByRole('button', { name: 'Reject', exact: true })]) {
-      await expect
-        .poll(async () =>
-          button.evaluate((el) => {
-            const header = document.querySelector('[data-desktop-header]');
-            const box = el.getBoundingClientRect();
-            const headerBottom = header ? header.getBoundingClientRect().bottom : 0;
-            const hit = document.elementFromPoint(
-              box.left + box.width / 2,
-              box.top + box.height / 2,
-            );
-            if (box.top < headerBottom - 1)
-              return `top ${box.top} above header bottom ${headerBottom}`;
-            return hit && el.contains(hit) ? 'visible' : `covered by ${hit?.tagName}`;
-          }),
-        )
-        .toBe('visible');
-    }
-  });
+      // The page scrolls inside <main>: scroll it, then check the bar is still on screen and on top.
+      const scrolled = await page
+        .locator('main')
+        .first()
+        .evaluate((m) => {
+          m.scrollTop = 400;
+          return m.scrollTop;
+        });
+      expect(scrolled).toBeGreaterThan(0);
+      for (const button of [approve, reject]) {
+        await expect
+          .poll(async () =>
+            button.evaluate((el) => {
+              const box = el.getBoundingClientRect();
+              const hit = document.elementFromPoint(
+                box.left + box.width / 2,
+                box.top + box.height / 2,
+              );
+              if (box.bottom > window.innerHeight) return 'below the viewport';
+              return hit && el.contains(hit) ? 'visible' : `covered by ${hit?.tagName}`;
+            }),
+          )
+          .toBe('visible');
+      }
+      const [a, r, s] = await Promise.all([approve, reject, save].map((b) => b.boundingBox()));
+      if (!a || !r || !s) throw new Error('missing button box');
+      expect(a.y + a.height, 'Approve sits above Save').toBeLessThanOrEqual(s.y);
+      expect(Math.round(a.y), 'Approve and Reject share one row').toBe(Math.round(r.y));
+      expect(a.height, 'same 48 px buttons as the halal page').toBeGreaterThanOrEqual(47);
+      // The old top strip (sticky) is gone.
+      expect(await page.locator('.sticky').count()).toBe(0);
+    });
+  }
 
   test('the server still refuses with HALAL_GATE: the moderator sees the named question, the store stays pending', async ({
     page,
