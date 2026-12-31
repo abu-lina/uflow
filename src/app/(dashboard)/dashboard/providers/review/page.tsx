@@ -20,13 +20,13 @@ export default function ProviderReviewPage() {
         scrollContainerRef={scrollRef}
         title={t('providerReview.title')}
         variant="back-and-title"
-        onBack={() => router.push('/')}
+        onBack={() => router.push('/food')}
       />
       <main
         ref={scrollRef}
         className="flex-1 overflow-y-auto px-4 pb-6 pt-24 md:pt-[calc(var(--desktop-header-height)+16px)]"
       >
-        <ProviderReviewQueue onBack={() => router.push('/')} />
+        <ProviderReviewQueue onBack={() => router.push('/food')} />
       </main>
     </div>
   );

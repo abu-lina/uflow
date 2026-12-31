@@ -41,13 +41,8 @@ test.describe('issue 1376: /dashboard', () => {
       .getByRole('button', { name: /back|zurück/i })
       .first()
       .click();
-    // Destination content, not just a changed URL: the /food listing page with its search box.
+    // Destination content, not just a changed URL: the /food page's mobile discovery header.
     await expect(page).toHaveURL(/^http:\/\/[^/]+\/food(\?|$)/);
-    await expect(
-      page
-        .getByPlaceholder(/search|such/i)
-        .filter({ visible: true })
-        .first(),
-    ).toBeVisible();
+    await expect(page.getByTestId('discovery-header')).toBeVisible();
   });
 });
