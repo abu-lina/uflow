@@ -1,11 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-
-const COOKIE_OPTIONS = {
-  httpOnly: true,
-  path: '/',
-  sameSite: 'lax',
-  secure: process.env.NODE_ENV === 'production',
-} as const;
+import { setSessionCookies } from '@/lib/auth/session-cookies';
 
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;
@@ -24,7 +18,6 @@ export async function POST(req: NextRequest) {
   }
 
   const res = NextResponse.json({ ok: true });
-  res.cookies.set('sb-access-token', access_token, COOKIE_OPTIONS);
-  res.cookies.set('sb-refresh-token', refresh_token, COOKIE_OPTIONS);
+  setSessionCookies(res, access_token, refresh_token);
   return res;
 }
