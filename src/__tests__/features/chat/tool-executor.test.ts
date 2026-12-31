@@ -171,6 +171,29 @@ describe('Tool Executor', () => {
         expect(parsed.provider_id).toBe('prov-123');
       });
 
+      it('#1369: omits the street of a delivery-only listing and says it is delivery only', async () => {
+        vi.mocked(getProviderById).mockResolvedValue({
+          provider_id: 'loco-ulm',
+          provider_name: 'Loco Chicken | Ulm',
+          address_street: 'This is a virtual venue',
+          address_city: 'Ulm',
+        } as never);
+        const result = await executeToolCall({
+          id: 'call_1369',
+          type: 'function',
+          function: {
+            name: 'get_provider_details',
+            arguments: JSON.stringify({ provider_id: 'loco-ulm' }),
+          },
+        });
+        expect(result).not.toMatch(/virtual venue/i);
+        expect(JSON.parse(result)).toMatchObject({
+          address_street: null,
+          address_city: 'Ulm',
+          delivery_only: true,
+        });
+      });
+
       it('throws if provider_id is missing', async () => {
         const toolCall: ToolCall = {
           id: 'call_3',
