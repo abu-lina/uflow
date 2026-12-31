@@ -33,18 +33,18 @@ afterEach(() => {
   push.mockReset();
 });
 
-// Pages that exist: `/` (home) and the review queue. `/dashboard` itself only redirects.
+// Pages that exist: `/food` and the review queue. `/dashboard` itself only redirects.
 describe('#1376 admin back buttons land on an existing page', () => {
-  it('when I click back on the review page (mobile header), I land on the home page', () => {
+  it('when I click back on the review page (mobile header), I land on /food', () => {
     render(<ProviderReviewPage />);
     fireEvent.click(screen.getByText('header back'));
-    expect(push).toHaveBeenCalledWith('/');
+    expect(push).toHaveBeenCalledWith('/food');
   });
 
-  it('when I click back on the review page (desktop queue), I land on the home page', () => {
+  it('when I click back on the review page (desktop queue), I land on /food', () => {
     render(<ProviderReviewPage />);
     fireEvent.click(screen.getByText('queue back'));
-    expect(push).toHaveBeenCalledWith('/');
+    expect(push).toHaveBeenCalledWith('/food');
   });
 
   it('when I click back on the halal review page, I land on the review queue', () => {

@@ -32,7 +32,7 @@ test.describe('issue 1376: /dashboard', () => {
     await expect(page).toHaveURL(/\/dashboard\/providers\/review$/);
   });
 
-  test('when I click back on the review page, I land on an existing page', async ({ page }) => {
+  test('when I click back on the review page, I land on /food', async ({ page }) => {
     test.skip(productionBuild, '/dev-login exists only on the dev server');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/dev-login');
@@ -41,9 +41,13 @@ test.describe('issue 1376: /dashboard', () => {
       .getByRole('button', { name: /back|zurück/i })
       .first()
       .click();
-    // Destination content, not just a changed URL: the home page rendered, not a not-found page.
-    await expect(page).toHaveURL(/^http:\/\/[^/]+\/$/);
-    await expect(page.getByRole('heading').first()).toBeVisible();
-    await expect(page.getByText(/404|not found|nicht gefunden/i)).toHaveCount(0);
+    // Destination content, not just a changed URL: the /food listing page with its search box.
+    await expect(page).toHaveURL(/^http:\/\/[^/]+\/food(\?|$)/);
+    await expect(
+      page
+        .getByPlaceholder(/search|such/i)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
   });
 });
