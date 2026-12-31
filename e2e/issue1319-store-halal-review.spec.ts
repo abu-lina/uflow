@@ -213,13 +213,25 @@ test.describe('issue 1319: real database (migration 180)', () => {
       const save = page.getByRole('button', { name: 'Save changes' });
       await expect(approve).toBeEnabled();
 
-      // The page scrolls inside <main>: scroll it, then check the bar is still on screen and on top.
+      // Scroll the element that really scrolls the form (the first scrollable ancestor of the
+      // form), then check the bar is still on screen and on top.
       const scrolled = await page
-        .locator('main')
+        .locator('form')
         .first()
-        .evaluate((m) => {
-          m.scrollTop = 400;
-          return m.scrollTop;
+        .evaluate((form) => {
+          let el: HTMLElement | null = form.parentElement;
+          while (
+            el &&
+            !(
+              el.scrollHeight > el.clientHeight + 1 &&
+              /(auto|scroll)/.test(getComputedStyle(el).overflowY)
+            )
+          ) {
+            el = el.parentElement;
+          }
+          const scroller = el ?? (document.scrollingElement as HTMLElement);
+          scroller.scrollTop = 400;
+          return scroller.scrollTop;
         });
       expect(scrolled).toBeGreaterThan(0);
       for (const button of [approve, reject]) {

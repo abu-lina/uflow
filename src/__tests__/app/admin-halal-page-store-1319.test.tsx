@@ -341,7 +341,7 @@ describe('#1319 admin halal page for stores', () => {
     expect(screen.queryByText('adminStoreHalal.notCheckedBody')).toBeNull();
   });
 
-  it('a store with a certificate on file shows the mark; it is not required for approval', async () => {
+  it('a store with a certificate on file says so in the Halal certificate section, with View, not at the top; not needed for approval', async () => {
     mockRequests(
       storeRow({
         store_providers: {
@@ -354,17 +354,55 @@ describe('#1319 admin halal page for stores', () => {
     );
     renderPage();
 
-    const mark = await screen.findByRole('link', { name: 'adminStoreHalal.certificateOnFile' });
-    expect(mark).toHaveAttribute('href', `/api/providers/${VALID_ID}/certificate`);
+    const uploaded = await screen.findByText('adminStoreHalal.certificateUploaded');
+    const sectionTitle = screen.getByText('createHalal.certificateTitle');
+    const lastQuestion = questionGroup('no_pork_products');
+    // In the certificate section: after its heading and after the store questions, not at the top.
+    expect(
+      sectionTitle.compareDocumentPosition(uploaded) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      lastQuestion.compareDocumentPosition(uploaded) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'adminStoreHalal.viewCertificate' })).toHaveAttribute(
+      'href',
+      `/api/providers/${VALID_ID}/certificate`,
+    );
+    expect(screen.getByText('adminStoreHalal.certificateOptional')).toBeInTheDocument();
+    expect(screen.queryByText('adminStoreHalal.certificateOnFile')).toBeNull();
+    await waitFor(async () => expect(await approveButton()).toBeEnabled());
   });
 
-  it('a store without a certificate shows no mark and can still be approved', async () => {
+  it('a store without a certificate shows no certificate line and can still be approved', async () => {
     mockRequests(storeRow(), GROCERY);
     renderPage();
 
     const approve = await approveButton();
     await waitFor(() => expect(approve).toBeEnabled());
-    expect(screen.queryByText('adminStoreHalal.certificateOnFile')).toBeNull();
+    expect(screen.queryByText('adminStoreHalal.certificateUploaded')).toBeNull();
+  });
+
+  it('each store question card has an anchor, and a #halal-q-<question> link scrolls to that card', async () => {
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id);
+    };
+    window.history.replaceState(null, '', '#halal-q-modest_clothing');
+    try {
+      mockRequests(
+        storeRow({ store_providers: { ...allYes(CLOTHING), modest_clothing: null } }),
+        CLOTHING,
+      );
+      renderPage();
+
+      await screen.findByRole('radiogroup', { name: 'adminStoreHalal.q.modest_clothing' });
+      expect(questionGroup('modest_clothing').closest('#halal-q-modest_clothing')).not.toBeNull();
+      await waitFor(() => expect(scrolled).toContain('halal-q-modest_clothing'));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+      window.history.replaceState(null, '', window.location.pathname);
+    }
   });
 
   it('saving without touching an answer stores no store answers in the draft (absent keys are not sent)', async () => {

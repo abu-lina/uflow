@@ -228,7 +228,7 @@ describe('#1319 admin edit page for stores', () => {
     );
   });
 
-  it('a store with a certificate on file shows the mark', async () => {
+  it('a store with a certificate on file shows no certificate badge on /edit (it lives in the halal page section)', async () => {
     setup({
       row: {
         store_providers: {
@@ -238,9 +238,38 @@ describe('#1319 admin edit page for stores', () => {
         },
       },
     });
-    expect(
-      await screen.findByRole('link', { name: 'adminStoreHalal.certificateOnFile' }),
-    ).toBeInTheDocument();
+    await approve();
+    expect(screen.queryByText('adminStoreHalal.certificateOnFile')).toBeNull();
+    expect(screen.queryByText('adminStoreHalal.certificateUploaded')).toBeNull();
+  });
+
+  it('the blocking list says where to answer and links to the first blocking question on the halal page', async () => {
+    // Question order decides "first": no_gambling_products (unanswered) comes before halal_meat_only (no).
+    setup({
+      row: {
+        store_providers: {
+          ...allYes(GROCERY),
+          no_gambling_products: null,
+          halal_meat_only: false,
+        },
+      },
+    });
+
+    const list = await gateList();
+    expect(screen.getByText('adminStoreHalal.answerOnHalalPage')).toBeInTheDocument();
+    const open = screen.getByRole('link', { name: 'adminStoreHalal.openHalalCheck' });
+    expect(open).toHaveAttribute(
+      'href',
+      `/dashboard/providers/${VALID_ID}/edit/halal#halal-q-no_gambling_products`,
+    );
+    // Part of the same box as the list.
+    expect(list.parentElement?.contains(open)).toBe(true);
+  });
+
+  it('a store with nothing blocking shows no Open Halal check link', async () => {
+    setup({});
+    await approve();
+    expect(screen.queryByRole('link', { name: 'adminStoreHalal.openHalalCheck' })).toBeNull();
   });
 
   it('after a save the stored status is shown: a store re-checked to needs_revision says so', async () => {
