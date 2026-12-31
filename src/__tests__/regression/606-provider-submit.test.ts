@@ -439,6 +439,41 @@ describe('#606 POST /api/providers — no more 500s on honest input', () => {
       expect(providerInsert).not.toHaveBeenCalled();
     });
 
+    it('#1368: stored "Frankfurt" (picker spelling) vs submitted "Frankfurt am Main" → duplicate', async () => {
+      const { response, json, providerInsert } = await post(
+        validBody({ city: 'Frankfurt am Main' }),
+        { providers: [{ ...existingApproved, address_city: 'Frankfurt' }] },
+      );
+      expect(response.status).toBe(409);
+      expect(json.code).toBe('PROVIDER_DUPLICATE');
+      expect(providerInsert).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['Muenchen', 'München'],
+      ['Koeln', 'Köln'],
+      ['Frankfurt a.M.', 'Frankfurt'],
+    ])(
+      '#1368: submitted "%s" vs stored "%s" (spelling only migration 181 maps) → duplicate',
+      async (submitted, stored) => {
+        const { response, json, providerInsert } = await post(validBody({ city: submitted }), {
+          providers: [{ ...existingApproved, address_city: stored }],
+        });
+        expect(response.status).toBe(409);
+        expect(json.code).toBe('PROVIDER_DUPLICATE');
+        expect(providerInsert).not.toHaveBeenCalled();
+      },
+    );
+
+    it('#1368: stored "Frankfurt" vs submitted "Frankfurt" → duplicate', async () => {
+      const { response, json, providerInsert } = await post(validBody({ city: 'Frankfurt' }), {
+        providers: [{ ...existingApproved, address_city: 'Frankfurt' }],
+      });
+      expect(response.status).toBe(409);
+      expect(json.code).toBe('PROVIDER_DUPLICATE');
+      expect(providerInsert).not.toHaveBeenCalled();
+    });
+
     it('a rejected provider is never revealed — submit proceeds', async () => {
       const { response, providerInsert } = await post(validBody(), {
         providers: [{ ...existingApproved, review_status: 'rejected' }],
