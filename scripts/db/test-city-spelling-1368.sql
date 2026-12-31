@@ -57,7 +57,44 @@ SELECT length(:'m181') > 500 AS m181_loaded \gset
   DO $$ BEGIN RAISE EXCEPTION '#1368 test: could not load migration 181 (needs exactly one BEGIN; and one COMMIT; line)'; END $$;
 \endif
 :m181
+-- When 181 runs a second time, it renames 0 rows: nothing left on a variant, no updated_at moves.
+SELECT (SELECT count(*) FROM public.providers
+         WHERE address_city IS DISTINCT FROM public.canonical_city(address_city, address_country))
+     + (SELECT count(*) FROM public.locations
+         WHERE address_city IS DISTINCT FROM public.canonical_city(address_city, address_country)) = 0
+       AS nothing_left \gset
+\if :nothing_left
+\else
+  DO $$ BEGIN RAISE EXCEPTION '#1368 check failed: rows still on a variant after the first run of 181'; END $$;
+\endif
+CREATE TEMP TABLE after_first_1368 AS SELECT provider_id, updated_at FROM public.providers;
+CREATE TEMP TABLE after_first_loc_1368 AS SELECT location_id, updated_at FROM public.locations;
 :m181
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.providers p JOIN after_first_1368 a USING (provider_id)
+              WHERE p.updated_at IS DISTINCT FROM a.updated_at)
+     OR EXISTS (SELECT 1 FROM public.locations l JOIN after_first_loc_1368 a USING (location_id)
+                 WHERE l.updated_at IS DISTINCT FROM a.updated_at) THEN
+    RAISE EXCEPTION '#1368 check failed: second run of 181 touched rows';
+  END IF;
+END $$;
+
+-- Grants (157): writers that run the trigger can execute canonical_city; anon and PUBLIC cannot.
+DO $$
+BEGIN
+  IF NOT has_function_privilege('authenticated', 'public.canonical_city(text, text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.canonical_city(text, text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.canonical_city(text, text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.normalize_address_city()', 'EXECUTE') THEN
+    RAISE EXCEPTION '#1368 check failed: canonical_city / normalize_address_city grants wrong';
+  END IF;
+  -- The value import and discovery code resolves for its name + city duplicate check.
+  IF public.canonical_city('Frankfurt am Main', 'DE') IS DISTINCT FROM 'Frankfurt'
+     OR public.canonical_city('Frankfurt am Main', NULL) IS DISTINCT FROM 'Frankfurt' THEN
+    RAISE EXCEPTION '#1368 check failed: canonical_city(Frankfurt am Main) is not Frankfurt';
+  END IF;
+END $$;
 
 CREATE FUNCTION pg_temp.city(p_pid uuid) RETURNS text LANGUAGE sql AS $f$
   SELECT address_city FROM public.providers WHERE provider_id = p_pid
@@ -103,6 +140,8 @@ BEGIN
 END $$;
 
 -- When the JoinHalal import upserts 'Munich', the stored city is München (new row and re-import).
+-- Runs as service_role, the role the import script uses.
+SET LOCAL ROLE service_role;
 DO $$
 BEGIN
   PERFORM pg_temp.import('a', 'Munich');
@@ -118,7 +157,9 @@ BEGIN
   PERFORM pg_temp.expect_city(pg_temp.imported('d'), 'Hannover', 'import upper case');
   PERFORM pg_temp.import('g', 'KÖLN');
   PERFORM pg_temp.expect_city(pg_temp.imported('g'), 'Köln', 'import upper case umlaut');
+  IF current_user <> 'service_role' THEN RAISE EXCEPTION '#1368 test: import block not run as service_role'; END IF;
 END $$;
+RESET ROLE;
 
 -- When I pick München on /food, the listing imported as 'Munich' is in the list (the list's query, as anon).
 SELECT set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
@@ -133,6 +174,8 @@ RESET ROLE;
 \endif
 
 -- When an admin saves a listing with 'Frankfurt am Main', it is stored as Frankfurt; a location upsert too.
+-- admin_update_provider is service_role only (157); the admin API route calls it with the service key.
+SET LOCAL ROLE service_role;
 DO $$
 DECLARE v_pid constant uuid := '20000000-0000-0000-0000-000000002368';
 BEGIN
@@ -150,6 +193,40 @@ BEGIN
     '{"locations": [{"location_id": "%s", "address_city": "Koeln", "is_primary": true}]}',
     (SELECT location_id FROM public.locations WHERE provider_id = v_pid))::jsonb);
   PERFORM pg_temp.expect_city(v_pid, 'Köln', 'admin location update + sync');
+  IF current_user <> 'service_role' THEN RAISE EXCEPTION '#1368 test: admin block not run as service_role'; END IF;
+END $$;
+RESET ROLE;
+
+-- An admin user editing a listing directly from the browser (authenticated, RLS in force).
+INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-000000002368', 'admin-1368@example.com')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.users (user_id, email) VALUES ('00000000-0000-0000-0000-000000002368', 'admin-1368@example.com')
+ON CONFLICT (user_id) DO NOTHING;
+UPDATE public.users SET role = 'admin' WHERE user_id = '00000000-0000-0000-0000-000000002368';
+SELECT set_config('request.jwt.claims',
+                  json_build_object('sub', '00000000-0000-0000-0000-000000002368', 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+UPDATE public.providers SET address_city = 'Nuremberg' WHERE provider_id = '20000000-0000-0000-0000-000000001368';
+RESET ROLE;
+SELECT pg_temp.expect_city('20000000-0000-0000-0000-000000001368', 'Nürnberg', 'admin user direct update');
+
+-- Trigger order: normalize runs before the /p/ address is built, on INSERT (approved import) and on an UPDATE
+-- that approves and changes the city in one statement.
+SET LOCAL ROLE service_role;
+INSERT INTO public.providers (provider_id, provider_name, address_city, listing_type, review_status)
+VALUES ('20000000-0000-0000-0000-000000006368', 'Order 1368', 'Munich', 'ummah', 'approved'),
+       ('20000000-0000-0000-0000-000000007368', 'Order Two 1368', 'Ulm', 'ummah', 'pending');
+UPDATE public.providers SET review_status = 'approved', address_city = 'Cologne'
+ WHERE provider_id = '20000000-0000-0000-0000-000000007368';
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT listing_address FROM public.providers WHERE provider_id = '20000000-0000-0000-0000-000000006368')
+       IS DISTINCT FROM 'order-1368-muenchen'
+     OR (SELECT listing_address FROM public.providers WHERE provider_id = '20000000-0000-0000-0000-000000007368')
+       IS DISTINCT FROM 'order-two-1368-koeln' THEN
+    RAISE EXCEPTION '#1368 check failed (trigger order): /p/ address built from the variant spelling';
+  END IF;
 END $$;
 
 -- Owner insert and update (browser role, RLS and column guards in force).
@@ -212,6 +289,36 @@ BEGIN
   PERFORM pg_temp.expect_city(pg_temp.imported('e'), 'Frankfurt (Oder)', 'other Frankfurt untouched');
   PERFORM pg_temp.import('f', NULL);
   PERFORM pg_temp.expect_city(pg_temp.imported('f'), NULL, 'null city');
+END $$;
+
+-- Owner rule: only Germany (or no country) is renamed; a US 'Hanover' or 'Munich' stays. Whitespace other than
+-- plain spaces (tab, line break, non-breaking space) is trimmed for every country.
+SET LOCAL ROLE service_role;
+INSERT INTO public.providers (provider_id, provider_name, address_city, address_country, listing_type)
+VALUES ('20000000-0000-0000-0000-000000008368', 'US 1368', 'Hanover', 'US', 'ummah'),
+       ('20000000-0000-0000-0000-000000009368', 'US Two 1368', E'\tMunich ', 'US', 'ummah'),
+       ('20000000-0000-0000-0000-000000010368', 'DE Word 1368', 'Munich', 'Deutschland', 'ummah'),
+       ('20000000-0000-0000-0000-000000011368', 'DE Space 1368', E'\u00A0Cologne\n', 'DE', 'ummah'),
+       ('20000000-0000-0000-0000-000000012368', 'Germany 1368', E'Nuremberg\r\n', ' Germany ', 'ummah');
+INSERT INTO public.locations (provider_id, address_city, address_country, is_primary)
+VALUES ('20000000-0000-0000-0000-000000008368', 'Cologne', 'US', false);
+-- A US listing moving to Germany gets the German spelling.
+UPDATE public.providers SET address_country = 'DE' WHERE provider_id = '20000000-0000-0000-0000-000000008368';
+RESET ROLE;
+DO $$
+BEGIN
+  PERFORM pg_temp.expect_city('20000000-0000-0000-0000-000000009368', 'Munich', 'US city trimmed, not renamed');
+  PERFORM pg_temp.expect_city('20000000-0000-0000-0000-000000010368', 'München', 'country Deutschland');
+  PERFORM pg_temp.expect_city('20000000-0000-0000-0000-000000011368', 'Köln', 'non-breaking space + newline');
+  PERFORM pg_temp.expect_city('20000000-0000-0000-0000-000000012368', 'Nürnberg', 'country Germany with spaces');
+  PERFORM pg_temp.expect_city('20000000-0000-0000-0000-000000008368', 'Hannover', 'country changed US -> DE');
+  IF (SELECT address_city FROM public.locations WHERE provider_id = '20000000-0000-0000-0000-000000008368')
+       IS DISTINCT FROM 'Cologne' THEN
+    RAISE EXCEPTION '#1368 check failed: US location city renamed';
+  END IF;
+  IF public.canonical_city('Hanover', 'US') IS DISTINCT FROM 'Hanover' THEN
+    RAISE EXCEPTION '#1368 check failed: US Hanover renamed';
+  END IF;
   RAISE NOTICE '#1368 city spelling checks: all passed';
 END $$;
 
