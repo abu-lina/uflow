@@ -7,6 +7,7 @@ import type { Section } from '@/config/sectionFilters';
 import { parseDiscoveryQuery, parseTier } from '@/features/search/discoveryQuery';
 import { resolveFilteredCategoryLabel, type FilteredCategoryLabel } from '@/lib/categoryFilter';
 import { generateProviderCanonicalUrl } from '@/utils/canonicalUrl';
+import { isDeliveryOnlyListing } from '@/features/providers/virtualVenue';
 
 import { ProvidersContent } from './ProvidersContent';
 
@@ -17,26 +18,30 @@ function buildItemListJsonLd(results: SearchResult[]) {
   return {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    itemListElement: results.map((r, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      item: {
-        '@type': 'LocalBusiness',
-        name: r.name,
-        url: generateProviderCanonicalUrl(r.id, SITE_URL),
-        ...(r.address_street || r.address_city || r.address_zip || r.address_country
-          ? {
-              address: {
-                '@type': 'PostalAddress',
-                ...(r.address_street && { streetAddress: r.address_street }),
-                ...(r.address_city && { addressLocality: r.address_city }),
-                ...(r.address_zip && { postalCode: r.address_zip }),
-                ...(r.address_country && { addressCountry: r.address_country }),
-              },
-            }
-          : {}),
-      },
-    })),
+    itemListElement: results.map((r, i) => {
+      // #1369: a delivery-only listing has no street to publish, only its city.
+      const street = isDeliveryOnlyListing(r) ? null : r.address_street;
+      return {
+        '@type': 'ListItem',
+        position: i + 1,
+        item: {
+          '@type': 'LocalBusiness',
+          name: r.name,
+          url: generateProviderCanonicalUrl(r.id, SITE_URL),
+          ...(street || r.address_city || r.address_zip || r.address_country
+            ? {
+                address: {
+                  '@type': 'PostalAddress',
+                  ...(street && { streetAddress: street }),
+                  ...(r.address_city && { addressLocality: r.address_city }),
+                  ...(r.address_zip && { postalCode: r.address_zip }),
+                  ...(r.address_country && { addressCountry: r.address_country }),
+                },
+              }
+            : {}),
+        },
+      };
+    }),
   };
 }
 

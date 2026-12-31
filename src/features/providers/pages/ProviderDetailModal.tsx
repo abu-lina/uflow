@@ -32,6 +32,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton/Skeleton';
 import { trackEvent } from '@/lib/analytics/plausible';
 import { OpenStatusLine } from '@/features/providers/components/OpenStatusLine';
+import { DeliveryOnlyLabel } from '@/features/providers/components/DeliveryOnlyLabel';
+import { isVirtualVenueStreet } from '@/features/providers/virtualVenue';
 import { ProviderDetailSections } from '@/features/providers/components/ProviderDetailSections';
 import { HalalTrustPopup } from '@/features/providers/components/HalalTrustPopup';
 import type { Location } from '@/types/location';
@@ -424,6 +426,11 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
 
   const headerAddress = formatHeaderAddress(selectedLocation, provider);
   const navAddress = formatNavigationAddress(selectedLocation, provider);
+  // Same inputs as the card and the map (#1369): either street carrying the marker.
+  const isDeliveryOnly = isVirtualVenueStreet(
+    provider.address_street,
+    selectedLocation?.address_street,
+  );
 
   return (
     <>
@@ -466,7 +473,14 @@ export const ProviderDetailModal: React.FC<ProviderDetailModalProps> = ({
                   </div>
                 </div>
                 <OpenStatusLine locationId={selectedLocationId ?? undefined} provider={provider} />
-                {headerAddress ? (
+                {isDeliveryOnly ? (
+                  <div className="self-stretch">
+                    <DeliveryOnlyLabel
+                      city={selectedLocation?.address_city ?? provider.address_city}
+                      cityClassName="font-inter text-base font-normal text-uFlowText2"
+                    />
+                  </div>
+                ) : headerAddress ? (
                   <div className="self-stretch">
                     <button
                       className="max-w-full justify-start break-words text-left font-inter text-base font-normal text-uFlowText2 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-uFlowText2 disabled:hover:no-underline"

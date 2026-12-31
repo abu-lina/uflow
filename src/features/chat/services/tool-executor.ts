@@ -10,6 +10,7 @@ import {
   resolveSubmissionCity,
 } from '@/features/providers/services/create-provider.server';
 import { getOpenStatus } from '@/utils/openStatus';
+import { isDeliveryOnlyListing } from '@/features/providers/virtualVenue';
 import type { OpeningHours } from '@/types/openingHours';
 import type { ToolCall, ToolDefinition } from '@/features/chat/types';
 
@@ -309,13 +310,16 @@ export async function executeToolCall(toolCall: ToolCall, userId?: string): Prom
         return JSON.stringify({ error: 'Provider not found' });
       }
 
+      // #1369: never hand the model the import marker as a street to give directions to.
+      const deliveryOnly = isDeliveryOnlyListing(provider);
       return JSON.stringify({
         provider_id: provider.provider_id,
         provider_name: provider.provider_name,
         provider_description: provider.description || provider.provider_name,
         address_city: provider.address_city,
-        address_street: provider.address_street,
+        address_street: deliveryOnly ? null : provider.address_street,
         address_zip: provider.address_zip,
+        delivery_only: deliveryOnly,
         category_name: provider.category?.name_de || null,
         listing_type: provider.listing_type,
         muslim_owned: provider.muslim_owned,

@@ -67,6 +67,7 @@ import { getFirstImageUrl, PLACEHOLDER_IMAGE } from '@/utils/imageUtils';
 import { dataExportService } from '@/services/dataExport';
 import { toast } from 'sonner';
 import type { SupabaseUser } from '@/types/supabase-user';
+import { isDeliveryOnlyListing } from '@/features/providers/virtualVenue';
 
 interface ProfileContentProps {
   user: SupabaseUser | null;
@@ -75,6 +76,20 @@ interface ProfileContentProps {
 export function ProfileContent({ user }: ProfileContentProps) {
   const { user: clientUser, isLoading: loading } = useAuth();
   const { t, language } = useLanguage();
+
+  // #1369: a delivery-only listing shows the label with its city, never the import marker.
+  const providerCardAddress = (
+    provider: Parameters<typeof isDeliveryOnlyListing>[0] & {
+      address_city?: string | null;
+    },
+  ) => {
+    const street = isDeliveryOnlyListing(provider)
+      ? t('providers.deliveryOnly')
+      : provider.address_street;
+    return street && provider.address_city
+      ? `${street}, ${provider.address_city}`
+      : street || provider.address_city || undefined;
+  };
   const router = useRouter();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<UserTab>('saved');
@@ -790,10 +805,7 @@ export function ProfileContent({ user }: ProfileContentProps) {
             ) : createdProviders.length > 0 || createdCommunityServices.length > 0 ? (
               <>
                 {createdProviders.map((provider) => {
-                  const address =
-                    provider.address_street && provider.address_city
-                      ? `${provider.address_street}, ${provider.address_city}`
-                      : provider.address_street || provider.address_city || undefined;
+                  const address = providerCardAddress(provider);
 
                   return (
                     <SelectableCard
@@ -849,10 +861,7 @@ export function ProfileContent({ user }: ProfileContentProps) {
               <LoadingSpinner text={t('providers.loadingProviders')} />
             ) : savedProviders.length > 0 ? (
               savedProviders.map((provider) => {
-                const address =
-                  provider.address_street && provider.address_city
-                    ? `${provider.address_street}, ${provider.address_city}`
-                    : provider.address_street || provider.address_city || undefined;
+                const address = providerCardAddress(provider);
 
                 return (
                   <SelectableCard
@@ -887,10 +896,7 @@ export function ProfileContent({ user }: ProfileContentProps) {
             ) : recommendations.length > 0 || recommendedCommunityServices.length > 0 ? (
               <>
                 {recommendations.map((provider) => {
-                  const address =
-                    provider.address_street && provider.address_city
-                      ? `${provider.address_street}, ${provider.address_city}`
-                      : provider.address_street || provider.address_city || undefined;
+                  const address = providerCardAddress(provider);
 
                   return (
                     <SelectableCard

@@ -100,14 +100,40 @@ const fakeProvider = {
   provider_owner_id: 'user-1',
 };
 
+// #1369: each provider list also holds a delivery-only listing (import marker as street) and a real street.
+const MARKER = 'This is a virtual venue';
+const listing = (id: string, street: string) => ({
+  ...fakeProvider,
+  provider_id: id,
+  provider_name: id,
+  address_street: street,
+  address_city: 'Ulm',
+});
+const lists: Record<string, unknown[]> = {
+  'created-providers': [
+    fakeProvider,
+    listing('Loco Created', MARKER),
+    listing('Real Created', 'Karlstraße 10'),
+  ],
+  'saved-providers': [
+    {
+      id: 'Loco Saved',
+      name: 'Loco Saved',
+      type: 'provider',
+      address_street: MARKER,
+      address_city: 'Ulm',
+      images: null,
+    },
+  ],
+  recommendations: [fakeProvider, listing('Loco Rec', MARKER)],
+};
+
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: ({ queryKey }: { queryKey: string[] }) => {
-    const key = queryKey[0];
-    if (key === 'created-providers' || key === 'recommendations') {
-      return { data: [fakeProvider], isLoading: false, error: null };
-    }
-    return { data: [], isLoading: false, error: null };
-  },
+  useQuery: ({ queryKey }: { queryKey: string[] }) => ({
+    data: lists[queryKey[0]] ?? [],
+    isLoading: false,
+    error: null,
+  }),
   useQueryClient: () => ({
     invalidateQueries: vi.fn(),
     setQueryData: vi.fn(),
@@ -146,9 +172,18 @@ vi.mock('@/components/shared/MobileProfileProviderCard', () => ({
 
 // SelectableCard: render a button so we can click it and capture onClick
 vi.mock('@/components/shared/SelectableCard', () => ({
-  SelectableCard: ({ title, onClick }: { title: string; onClick?: () => void }) => (
+  SelectableCard: ({
+    title,
+    bottomText,
+    onClick,
+  }: {
+    title: string;
+    bottomText?: string;
+    onClick?: () => void;
+  }) => (
     <button data-testid={`selectable-card-${title}`} onClick={onClick} type="button">
       {title}
+      <span data-testid={`bottom-text-${title}`}>{bottomText}</span>
     </button>
   ),
 }));
@@ -164,6 +199,9 @@ vi.mock('@/components/shared/UserNavigationTabs', () => ({
     <div>
       <button data-testid="tab-created" type="button" onClick={() => onTabChange('created')}>
         Created
+      </button>
+      <button data-testid="tab-saved" type="button" onClick={() => onTabChange('saved')}>
+        Saved
       </button>
       <button
         data-testid="tab-recommendations"
@@ -378,5 +416,34 @@ describe('Plan 085 — Desktop Created tab provider card navigation', () => {
     // The old code had NO onClick — mockPush must be called (proves handler was added)
     // AND the path must be correct
     expect(mockPush).toHaveBeenCalledWith(`/p/${fakeProvider.provider_id}`);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// #1369: delivery-only listings show the label with the city, never the import marker
+// ---------------------------------------------------------------------------
+describe('#1369 Profile lists: delivery-only listings show the label, never the marker', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockIsSmallMobile.mockReturnValue(false);
+  });
+
+  it.each([
+    ['created', 'Loco Created'],
+    ['saved', 'Loco Saved'],
+    ['recommendations', 'Loco Rec'],
+  ])('%s tab', (tab, title) => {
+    render(<ProfileContent user={fakeServerUser} />);
+    fireEvent.click(screen.getByTestId(`tab-${tab}`));
+    expect(screen.getByTestId(`bottom-text-${title}`)).toHaveTextContent(
+      'providers.deliveryOnly, Ulm',
+    );
+    expect(screen.queryByText(/virtual venue/i)).toBeNull();
+  });
+
+  it('keeps a real street', () => {
+    render(<ProfileContent user={fakeServerUser} />);
+    fireEvent.click(screen.getByTestId('tab-created'));
+    expect(screen.getByTestId('bottom-text-Real Created')).toHaveTextContent('Karlstraße 10, Ulm');
   });
 });
