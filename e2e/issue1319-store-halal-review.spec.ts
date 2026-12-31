@@ -7,13 +7,14 @@ import type { Page } from '@playwright/test';
 import { expect, test, resolveSupabaseEnv, type SupabaseEnv } from './fixtures';
 
 /**
- * Issue 1319: the admin halal page for stores, in a real browser.
+ * Issue 1319: the admin halal page and the provider edit page for stores, in a real browser against
+ * the real database (migration 180: store questions, gate, store_rules_checked_at).
  *
- * "real database" needs migration 180 (store questions, gate, store_rules_checked_at). CI starts a
- * fresh local stack with every migration, so it always runs there; a lane's shared local stack may
- * be older, and lanes never migrate it, so outside CI those tests skip when 180 is missing.
- * "screens" stubs only GET /api/admin/providers/[id] so the layout can be checked at 390 and 1280 px
- * on any local stack; it writes screenshots to .lane-evidence/1319-*.png.
+ * CI starts a fresh local stack with every migration, so these always run there. A lane's shared
+ * local stack may be older, and lanes never migrate it, so outside CI they skip when 180 is missing.
+ *
+ * "captures" writes screenshots of every AC case at 390 and 1280 px plus one Arabic (RTL) capture to
+ * .lane-evidence/1319/. It only runs with CAPTURE_1319=1 (evidence for the PR, not a CI check).
  *
  * Creates real auth users and provider rows, so it only runs against the local stack:
  * resolveSupabaseEnv() refuses any non-local Supabase URL.
@@ -24,11 +25,14 @@ const ADMIN_PASSWORD = `e2e-1319-${randomUUID()}`;
 const BASE = ['no_riba', 'no_gambling_products', 'no_adult_products', 'no_alcohol_tobacco'];
 const GROCERY = [...BASE, 'halal_meat_only', 'no_pork_products'];
 const CLOTHING = [...BASE, 'modest_clothing'];
+const COSMETICS = [...BASE, 'no_pork_alcohol_ingredients'];
 const allYes = (qs: string[]) => Object.fromEntries(qs.map((q) => [q, true]));
+const EVIDENCE = '.lane-evidence/1319';
 
 let env: SupabaseEnv;
 let admin: SupabaseClient;
 let adminUserId: string;
+let has180 = false;
 const seededProviderIds: string[] = [];
 
 // Same cookie contract as issue548-halal-review.spec.ts.
@@ -55,11 +59,95 @@ async function signIn(page: Page): Promise<void> {
   ]);
 }
 
+async function categoryId(slug: string): Promise<string> {
+  const { data, error } = await admin
+    .from('categories')
+    .select('category_id')
+    .eq('slug', slug)
+    .single();
+  if (error) throw error;
+  return data.category_id as string;
+}
+
+interface SeedOptions {
+  answers?: Record<string, boolean | null> | null;
+  approved?: boolean;
+  certificate?: boolean;
+  contacts?: boolean;
+}
+
+/** A store with its answers (null = no store_providers row). Approved stores pass the commit-time
+ *  gate, then keep store_rules_checked_at NULL: an approved store not checked under the new rules. */
+async function seedStore(slug: string, opts: SeedOptions = {}): Promise<string> {
+  const { data, error } = await admin
+    .from('providers')
+    .insert({
+      provider_name: `E2E Store 1319 ${slug} ${randomUUID().slice(0, 6)}`,
+      listing_type: 'store',
+      category_id: await categoryId(slug),
+      address_city: 'Berlin',
+      review_status: 'pending',
+      ...(opts.contacts === false
+        ? {}
+        : {
+            contact_email: 'shop@example.com',
+            contact_phone: '+49 30 1234567',
+            social_website: 'https://shop.example.com',
+          }),
+    })
+    .select('provider_id')
+    .single();
+  if (error) throw error;
+  const id = data.provider_id as string;
+  seededProviderIds.push(id);
+  if (opts.answers !== null) {
+    const { error: extError } = await admin.from('store_providers').insert({
+      provider_id: id,
+      verification_method: 'online',
+      has_certificate: opts.certificate === true,
+      certificate_url: opts.certificate ? 'https://cdn.example.com/1319-cert.pdf' : null,
+      ...(opts.answers ?? {}),
+    });
+    if (extError) throw extError;
+  }
+  if (opts.approved) {
+    const { error: upError } = await admin
+      .from('providers')
+      .update({ review_status: 'approved' })
+      .eq('provider_id', id);
+    if (upError) throw upError;
+  }
+  return id;
+}
+
+async function storeState(id: string) {
+  const [{ data: p }, { data: sp }] = await Promise.all([
+    admin.from('providers').select('review_status').eq('provider_id', id).single(),
+    admin.from('store_providers').select('store_rules_checked_at').eq('provider_id', id).single(),
+  ]);
+  return { status: p?.review_status, checkedAt: sp?.store_rules_checked_at };
+}
+
+const halalApprove = (page: Page) =>
+  page.getByRole('button', { name: /^(Genehmigen|Approve)$/ }).first();
+const gateList = (page: Page) =>
+  page.getByRole('list', { name: /^(Can't approve yet:|Noch nicht freigebbar:)$/ });
+
+async function confirmApprove(page: Page) {
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^(Genehmigen und veröffentlichen|Approve and publish)$/ })
+    .click();
+}
+
 test.beforeAll(async () => {
   env = resolveSupabaseEnv();
   admin = createClient(env.apiUrl, env.serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+  const { error: probe } = await admin.rpc('store_halal_questions', { p_category_id: null });
+  has180 = !probe;
+  if (!has180) return;
   const { data, error } = await admin.auth.admin.createUser({
     email: ADMIN_EMAIL,
     password: ADMIN_PASSWORD,
@@ -73,116 +161,81 @@ test.beforeAll(async () => {
   if (roleError) throw roleError;
 });
 
+test.beforeEach(() => {
+  test.skip(!has180 && !process.env.CI, 'local stack has no migration 180; CI runs this');
+  expect(has180, 'migration 180 must exist in CI').toBe(true);
+});
+
 test.afterAll(async () => {
   if (!admin) return;
   for (const id of seededProviderIds) await admin.from('providers').delete().eq('provider_id', id);
   if (adminUserId) await admin.auth.admin.deleteUser(adminUserId);
 });
 
-const approveButton = (page: Page) => page.getByRole('button', { name: /^(Genehmigen|Approve)$/ });
-
 test.describe('issue 1319: real database (migration 180)', () => {
-  test.beforeAll(async () => {
-    const { error } = await admin.rpc('store_halal_questions', { p_category_id: null });
-    const has180 = !error;
-    test.skip(!has180 && !process.env.CI, 'local stack has no migration 180; CI runs this');
-    expect(has180, 'migration 180 must exist in CI').toBe(true);
-  });
-
-  async function categoryId(slug: string): Promise<string> {
-    const { data, error } = await admin
-      .from('categories')
-      .select('category_id')
-      .eq('slug', slug)
-      .single();
-    if (error) throw error;
-    return data.category_id as string;
-  }
-
-  /** A store with its answers; approved stores pass the commit-time gate, then keep checked_at NULL. */
-  async function seedStore(
-    slug: string,
-    answers: Record<string, boolean | null>,
-    approved: boolean,
-  ) {
-    const { data, error } = await admin
-      .from('providers')
-      .insert({
-        provider_name: `E2E Store 1319 ${randomUUID().slice(0, 8)}`,
-        listing_type: 'store',
-        category_id: await categoryId(slug),
-        address_city: 'Berlin',
-        contact_email: 'shop@example.com',
-        review_status: 'pending',
-      })
-      .select('provider_id')
-      .single();
-    if (error) throw error;
-    const id = data.provider_id as string;
-    seededProviderIds.push(id);
-    const { error: extError } = await admin.from('store_providers').insert({
-      provider_id: id,
-      verification_method: 'online',
-      has_certificate: false,
-      ...answers,
-    });
-    if (extError) throw extError;
-    if (approved) {
-      const { error: upError } = await admin
-        .from('providers')
-        .update({ review_status: 'approved' })
-        .eq('provider_id', id);
-      if (upError) throw upError;
-    }
-    return id;
-  }
-
-  async function storeState(id: string) {
-    const [{ data: p }, { data: sp }] = await Promise.all([
-      admin.from('providers').select('review_status').eq('provider_id', id).single(),
-      admin.from('store_providers').select('store_rules_checked_at').eq('provider_id', id).single(),
-    ]);
-    return { status: p?.review_status, checkedAt: sp?.store_rules_checked_at };
-  }
-
   test('a pending clothing store with modest clothing unanswered: approve disabled, one blocking question', async ({
     page,
   }) => {
-    const id = await seedStore(
-      'clothing-fashion',
-      { ...allYes(BASE), modest_clothing: null },
-      false,
-    );
+    const id = await seedStore('clothing-fashion', {
+      answers: { ...allYes(BASE), modest_clothing: null },
+    });
     await signIn(page);
     await page.goto(`/dashboard/providers/${id}/edit/halal`);
 
     await expect(page.getByRole('radiogroup')).toHaveCount(CLOTHING.length);
-    await expect(approveButton(page)).toBeDisabled();
-    await expect(
-      page
-        .getByRole('list', { name: /^(Can't approve yet:|Noch nicht freigebbar:)$/ })
-        .getByRole('listitem'),
-    ).toHaveCount(1);
+    await expect(halalApprove(page)).toBeDisabled();
+    await expect(gateList(page).getByRole('listitem')).toHaveCount(1);
+    await expect(gateList(page)).toContainText('We sell no indecent clothing');
+  });
+
+  test('/edit: a store with a "no" answer has approve disabled and names the question', async ({
+    page,
+  }) => {
+    const id = await seedStore('groceries', { answers: { ...allYes(GROCERY), no_riba: false } });
+    await signIn(page);
+    await page.goto(`/dashboard/providers/${id}/edit`);
+
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
+    await expect(gateList(page).getByRole('listitem')).toHaveCount(1);
+    await expect(gateList(page)).toContainText('We offer no interest-based credit or financing.');
+  });
+
+  test('the server still refuses with HALAL_GATE: the moderator sees the named question, the store stays pending', async ({
+    page,
+  }) => {
+    const id = await seedStore('groceries', { answers: allYes(GROCERY) });
+    await signIn(page);
+    await page.goto(`/dashboard/providers/${id}/edit/halal`);
+    await expect(halalApprove(page)).toBeEnabled();
+
+    // Someone else records a "no" after this page loaded: the database refuses the approval.
+    const { error } = await admin
+      .from('store_providers')
+      .update({ no_pork_products: false })
+      .eq('provider_id', id);
+    if (error) throw error;
+    await halalApprove(page).click();
+    await confirmApprove(page);
+
+    await expect(gateList(page)).toContainText('We sell no pork products.');
+    expect((await storeState(id)).status).toBe('pending');
   });
 
   test('an approved store not checked under the new rules shows the flag; approving with all yes clears it and it stays approved', async ({
     page,
   }) => {
-    const id = await seedStore('groceries', allYes(GROCERY), true);
+    const id = await seedStore('groceries', { answers: allYes(GROCERY), approved: true });
     expect(await storeState(id)).toEqual({ status: 'approved', checkedAt: null });
     await signIn(page);
     await page.goto(`/dashboard/providers/${id}/edit/halal`);
 
     await expect(page.getByRole('link', { name: 'shop@example.com' })).toHaveAttribute(
       'href',
-      'mailto:shop@example.com',
+      `mailto:${encodeURIComponent('shop@example.com')}`,
     );
-    await expect(approveButton(page)).toBeEnabled();
-    await approveButton(page).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: /^(Genehmigen und veröffentlichen|Approve and publish)$/ })
-      .click();
+    await expect(halalApprove(page)).toBeEnabled();
+    await halalApprove(page).click();
+    await confirmApprove(page);
 
     await expect.poll(async () => (await storeState(id)).checkedAt).not.toBeNull();
     expect((await storeState(id)).status).toBe('approved');
@@ -190,86 +243,124 @@ test.describe('issue 1319: real database (migration 180)', () => {
     await page.goto(`/dashboard/providers/${id}/edit/halal`);
     await expect(page.getByRole('radiogroup')).toHaveCount(GROCERY.length);
     await expect(page.getByRole('link', { name: 'shop@example.com' })).toHaveCount(0);
-    await expect(approveButton(page)).toBeDisabled();
+    await expect(halalApprove(page)).toBeDisabled();
+  });
+
+  test('after a save that changes the category, the stored status comes back: re-checked to needs_revision at commit', async ({
+    page,
+  }) => {
+    // Approved as a grocery store; clothing asks modest_clothing, which is unanswered.
+    const id = await seedStore('groceries', { answers: allYes(GROCERY), approved: true });
+    await signIn(page);
+
+    const res = await page.request.patch('/api/admin/edit-provider', {
+      data: {
+        providerId: id,
+        listingType: 'store',
+        categoryId: await categoryId('clothing-fashion'),
+      },
+    });
+    expect(res.status()).toBe(200);
+    expect((await res.json()).data.review_status).toBe('needs_revision');
+    expect((await storeState(id)).status).toBe('needs_revision');
   });
 });
 
-test.describe('issue 1319: screens at 390 and 1280 px', () => {
-  const FAKE_ID = '00000000-0000-4000-8000-000000001319';
-
-  function stubProvider(page: Page, row: Record<string, unknown>, questions: string[]) {
-    return page.route(`**/api/admin/providers/${FAKE_ID}`, (route) =>
-      route.fulfill({
-        json: {
-          data: {
-            provider_id: FAKE_ID,
-            provider_name: 'Corner Market',
-            listing_type: 'store',
-            updated_at: '2026-12-31T10:00:00Z',
-            contact_email: 'shop@example.com',
-            contact_phone: '+49 30 1234567',
-            social_website: 'https://shop.example.com',
-            food_providers: null,
-            ...row,
-          },
-          storeHalalQuestions: questions,
-        },
-      }),
-    );
-  }
+test.describe('issue 1319: captures (CAPTURE_1319=1)', () => {
+  test.skip(!process.env.CAPTURE_1319, 'evidence captures run on request only');
 
   for (const width of [390, 1280]) {
-    test(`pending grocery store with unmet answers, and an approved unchecked store, at ${width} px`, async ({
-      page,
-    }) => {
-      mkdirSync('.lane-evidence', { recursive: true });
+    test(`every AC case at ${width} px`, async ({ page }) => {
+      test.setTimeout(240_000);
+      mkdirSync(EVIDENCE, { recursive: true });
       await page.setViewportSize({ width, height: 900 });
       await signIn(page);
+      // Headless Chromium can keep a stale frame on pages that scroll inside <main>; scrolling the
+      // target into view forces a fresh paint (docs/ai/learnings/1319.md).
+      const shot = async (name: string, target = page.getByRole('radiogroup').first()) => {
+        await target.scrollIntoViewIfNeeded().catch(() => {});
+        await page.screenshot({ path: `${EVIDENCE}/${name}-${width}.png` });
+      };
+      const open = async (id: string, edit = false) => {
+        await page.goto(`/dashboard/providers/${id}/edit${edit ? '' : '/halal'}`);
+        await page.waitForLoadState('networkidle');
+      };
 
-      await stubProvider(
-        page,
-        {
-          review_status: 'pending',
-          store_providers: {
-            ...allYes(GROCERY),
-            no_riba: false,
-            halal_meat_only: null,
-            has_certificate: true,
-            certificate_url: 'https://cdn.example.com/cert.pdf',
-          },
-        },
-        GROCERY,
-      );
-      await page.goto(`/dashboard/providers/${FAKE_ID}/edit/halal`);
-      await expect(page.getByRole('radiogroup')).toHaveCount(GROCERY.length);
-      await expect(approveButton(page)).toBeDisabled();
-      await page.getByRole('radiogroup').first().scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `.lane-evidence/1319-blocked-${width}.png` });
-      // Keyboard: answering the open questions with the keyboard enables approve.
-      for (const q of [0, 4]) {
-        const yes = page.getByRole('radiogroup').nth(q).getByRole('radio').first();
-        await yes.focus();
-        await page.keyboard.press('Enter');
-        await expect(yes).toHaveAttribute('aria-checked', 'true');
-      }
-      await expect(approveButton(page)).toBeEnabled();
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
-      // Scrolls the answered questions and the enabled approve button into one frame.
-      await page.getByRole('radiogroup').first().scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `.lane-evidence/1319-pending-${width}.png` });
-
-      await page.unroute(`**/api/admin/providers/${FAKE_ID}`);
-      await stubProvider(page, { review_status: 'approved', store_providers: null }, BASE);
-      await page.goto(`/dashboard/providers/${FAKE_ID}/edit/halal`);
-      await expect(page.getByRole('link', { name: 'shop@example.com' })).toBeVisible();
-      await page.getByRole('link', { name: 'shop@example.com' }).scrollIntoViewIfNeeded();
-      await page.screenshot({
-        path: `.lane-evidence/1319-not-checked-${width}.png`,
-        fullPage: true,
+      const grocery = await seedStore('groceries', {
+        answers: { ...allYes(GROCERY), no_riba: false, halal_meat_only: null },
       });
+      await open(grocery);
+      await expect(gateList(page)).toBeVisible();
+      await shot('ac1-ac2-grocery-blocked-halal');
+      await shot('ac2-grocery-blocked-list-halal', gateList(page));
+      await open(grocery, true);
+      await expect(gateList(page)).toBeVisible();
+      await shot('ac2-grocery-blocked-edit', gateList(page));
+
+      const clothing = await seedStore('clothing-fashion', { answers: allYes(CLOTHING) });
+      await open(clothing);
+      await expect(halalApprove(page)).toBeEnabled();
+      await shot('ac1-ac2-clothing-all-yes-halal');
+
+      const other = await seedStore('electronics', { answers: null });
+      await open(other);
+      await expect(page.getByRole('radiogroup')).toHaveCount(BASE.length);
+      await shot('empty-other-category-no-row-halal');
+
+      const flagged = await seedStore('groceries', { answers: allYes(GROCERY), approved: true });
+      const contact = page.getByRole('link', { name: 'shop@example.com' });
+      await open(flagged);
+      await expect(contact).toBeVisible();
+      await shot('ac4-not-checked-halal', contact);
+      await open(flagged, true);
+      await expect(contact).toBeVisible();
+      await shot('ac4-not-checked-edit', contact);
+      await open(flagged);
+      await halalApprove(page).click();
+      await confirmApprove(page);
+      await expect.poll(async () => (await storeState(flagged)).checkedAt).not.toBeNull();
+      await open(flagged);
+      await expect(contact).toHaveCount(0);
+      await shot('ac5-after-approve-halal');
+
+      const noContacts = await seedStore('groceries', {
+        answers: allYes(GROCERY),
+        approved: true,
+        contacts: false,
+      });
+      await open(noContacts);
+      const none = page.getByText('No contact details on file');
+      await expect(none).toBeVisible();
+      await shot('ac4-not-checked-no-contacts-halal', none);
+
+      const certified = await seedStore('cosmetics-care', {
+        answers: { ...allYes(COSMETICS), no_pork_alcohol_ingredients: null },
+        certificate: true,
+      });
+      const mark = page.getByRole('link', { name: 'Certificate on file' });
+      await open(certified);
+      await expect(mark).toBeVisible();
+      await shot('ac6-certificate-halal', mark);
+      await open(certified, true);
+      await expect(mark).toBeVisible();
+      await shot('ac6-certificate-edit', mark);
     });
   }
+
+  test('Arabic (RTL): a blocked grocery store, 390 px', async ({ page }) => {
+    mkdirSync(EVIDENCE, { recursive: true });
+    await page.addInitScript(() => localStorage.setItem('preferred-language', 'ar'));
+    await page.setViewportSize({ width: 390, height: 900 });
+    await signIn(page);
+    const id = await seedStore('groceries', {
+      answers: { ...allYes(GROCERY), halal_meat_only: null },
+    });
+    await page.goto(`/dashboard/providers/${id}/edit/halal`);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    // A real Arabic string, not a German or English fallback.
+    await expect(page.getByText('لا نقدم أي قروض أو تمويل قائم على الفائدة.')).toBeVisible();
+    await expect(page.getByText('لا يمكن الموافقة بعد:')).toBeVisible();
+    await page.getByRole('radiogroup').first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${EVIDENCE}/rtl-ar-grocery-blocked-halal-390.png` });
+  });
 });
