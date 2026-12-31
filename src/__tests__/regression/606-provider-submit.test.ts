@@ -138,6 +138,18 @@ function makeAdminClient(opts: AdminMockOptions = {}) {
       : opts.category;
 
   const client = {
+    // Stand-in for the database's canonical_city() (migration 181; real values pinned in
+    // scripts/db/test-city-spelling-1368.sql).
+    rpc: vi.fn(async (_fn: string, args: { p_city: string }) => {
+      const city = args.p_city.trim();
+      const map: Record<string, string> = {
+        Muenchen: 'München',
+        Koeln: 'Köln',
+        'Frankfurt a.M.': 'Frankfurt',
+        'Frankfurt am Main': 'Frankfurt',
+      };
+      return { data: map[city] ?? city, error: null };
+    }),
     from: vi.fn((table: string) => {
       if (table === 'providers') {
         return {
@@ -433,6 +445,41 @@ describe('#606 POST /api/providers — no more 500s on honest input', () => {
       // through CITY_ALIASES or the same provider inserts twice.
       const { response, json, providerInsert } = await post(validBody({ city: 'München' }), {
         providers: [{ ...existingApproved, address_city: 'Munich' }],
+      });
+      expect(response.status).toBe(409);
+      expect(json.code).toBe('PROVIDER_DUPLICATE');
+      expect(providerInsert).not.toHaveBeenCalled();
+    });
+
+    it('#1368: stored "Frankfurt" (picker spelling) vs submitted "Frankfurt am Main" → duplicate', async () => {
+      const { response, json, providerInsert } = await post(
+        validBody({ city: 'Frankfurt am Main' }),
+        { providers: [{ ...existingApproved, address_city: 'Frankfurt' }] },
+      );
+      expect(response.status).toBe(409);
+      expect(json.code).toBe('PROVIDER_DUPLICATE');
+      expect(providerInsert).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['Muenchen', 'München'],
+      ['Koeln', 'Köln'],
+      ['Frankfurt a.M.', 'Frankfurt'],
+    ])(
+      '#1368: submitted "%s" vs stored "%s" (spelling only migration 181 maps) → duplicate',
+      async (submitted, stored) => {
+        const { response, json, providerInsert } = await post(validBody({ city: submitted }), {
+          providers: [{ ...existingApproved, address_city: stored }],
+        });
+        expect(response.status).toBe(409);
+        expect(json.code).toBe('PROVIDER_DUPLICATE');
+        expect(providerInsert).not.toHaveBeenCalled();
+      },
+    );
+
+    it('#1368: stored "Frankfurt" vs submitted "Frankfurt" → duplicate', async () => {
+      const { response, json, providerInsert } = await post(validBody({ city: 'Frankfurt' }), {
+        providers: [{ ...existingApproved, address_city: 'Frankfurt' }],
       });
       expect(response.status).toBe(409);
       expect(json.code).toBe('PROVIDER_DUPLICATE');

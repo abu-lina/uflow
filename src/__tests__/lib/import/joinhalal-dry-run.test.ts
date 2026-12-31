@@ -98,8 +98,18 @@ function createMockSupabase(
     return { select: () => ({ order: () => Promise.resolve({ data: [], error: null }) }) };
   });
 
-  return { from: fromMock } as unknown as Parameters<typeof runJoinHalalDryRun>[0]['supabase'];
+  return { from: fromMock, rpc: canonicalCityRpc } as unknown as Parameters<
+    typeof runJoinHalalDryRun
+  >[0]['supabase'];
 }
+
+// Stand-in for the database's canonical_city() (migration 181; its real values are pinned in
+// scripts/db/test-city-spelling-1368.sql).
+const canonicalCityRpc = vi.fn(async (fn: string, args: { p_city: string | null }) => {
+  if (fn !== 'canonical_city') return { data: null, error: { message: `unexpected rpc ${fn}` } };
+  const city = args.p_city?.trim() ?? null;
+  return { data: city === 'Frankfurt am Main' ? 'Frankfurt' : city, error: null };
+});
 
 // ---------------------------------------------------------------------------
 // Mock fetch
@@ -143,6 +153,29 @@ describe('runJoinHalalDryRun — wouldInsert correctness', () => {
   afterEach(() => {
     global.fetch = originalFetch;
     vi.restoreAllMocks();
+  });
+
+  it('#1368: a source row in "Frankfurt am Main" matches an existing "Frankfurt" listing and is not inserted again', async () => {
+    const pageUrls = ['https://joinhalal.com/locations/restaurant/good-food-frankfurt/'];
+    setupFetchMock(makeSitemapXml(pageUrls), {
+      [pageUrls[0]]: makePageHtml(
+        'Good Food',
+        'Berger Str. 222, 60385 Frankfurt am Main, Deutschland',
+      ),
+    });
+    const supabase = createMockSupabase([
+      { provider_name: 'Good Food', address_city: 'Frankfurt' },
+    ]);
+
+    const result = await runJoinHalalDryRun({
+      supabase,
+      limit: 10,
+      sitemapUrls: ['https://joinhalal.com/test-sitemap.xml'],
+    });
+
+    expect(result.stats.parsed).toBe(1);
+    expect(result.stats.skipped).toBe(1);
+    expect(result.stats.wouldInsert).toBe(0);
   });
 
   it('[QA-1 regression] does NOT double-subtract when a record is both unmapped AND duplicate', async () => {
@@ -695,7 +728,9 @@ function createMockSupabaseWithImportSource(
     return { select: () => ({ order: () => Promise.resolve({ data: [], error: null }) }) };
   });
 
-  return { from: fromMock } as unknown as Parameters<typeof runJoinHalalDryRun>[0]['supabase'];
+  return { from: fromMock, rpc: canonicalCityRpc } as unknown as Parameters<
+    typeof runJoinHalalDryRun
+  >[0]['supabase'];
 }
 
 describe('runJoinHalalDryRun — wouldUpdate classification (Plan 052)', () => {

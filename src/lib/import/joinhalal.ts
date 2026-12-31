@@ -13,6 +13,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { createCanonicalCity } from '@/lib/cities/canonical-city';
 import {
   extractSchemaOrgFromHtml,
   extractDisplayNameFromHtml,
@@ -620,6 +621,7 @@ export async function runJoinHalalDryRun(options: DryRunOptions): Promise<DryRun
   // Track intra-run dedup: import-source keys for import-sourced records
   // (starts EMPTY — DB keys are checked via importSourceKeys.has() for wouldUpdate)
   const seenImportKeys = new Set<string>();
+  const canonicalCity = createCanonicalCity(supabase);
 
   const tPagesStart = performance.now();
   for (const url of locationUrls) {
@@ -684,7 +686,10 @@ export async function runJoinHalalDryRun(options: DryRunOptions): Promise<DryRun
         insertCount++;
       }
     } else {
-      const key = makeProviderKey(record.provider_name, record.address_city);
+      const key = makeProviderKey(
+        record.provider_name,
+        await canonicalCity(record.address_city, record.address_country),
+      );
       if (seenInRun.has(key)) {
         stats.skipped++;
         continue;

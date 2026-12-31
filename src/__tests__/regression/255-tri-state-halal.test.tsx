@@ -139,7 +139,10 @@ vi.mock('@/services/communityServices', () => ({
 
 const mockAdminFrom = vi.fn();
 vi.mock('@/lib/supabase/admin', () => ({
-  getSupabaseAdmin: () => ({ from: (table: string) => mockAdminFrom(table) }),
+  getSupabaseAdmin: () => ({
+    rpc: async (_fn: string, a: { p_city: string }) => ({ data: a.p_city, error: null }), // canonical_city stand-in (#1368)
+    from: (table: string) => mockAdminFrom(table),
+  }),
 }));
 
 // ── Mocks for HalalAttestationFields ─────────────────────────────────────────

@@ -68,6 +68,7 @@ import {
   type CorpusEntry,
   type LegacyProviderRow,
 } from '../src/lib/import/joinhalal';
+import { createCanonicalCity } from '../src/lib/cities/canonical-city';
 
 // ─── Env setup ────────────────────────────────────────────────────────────────
 
@@ -1178,6 +1179,7 @@ async function main() {
   // Load existing providers for deduplication
   console.log('\n▶ Loading existing provider keys for deduplication...');
   const existingKeys = await loadExistingProviderKeys();
+  const canonicalCity = createCanonicalCity(supabase);
   console.log(`  ✓ Loaded ${existingKeys.size} existing providers`);
 
   // Process each URL
@@ -1253,7 +1255,10 @@ async function main() {
       }
     } else {
       // No post ID — apply name+city dedup to prevent duplicates (insert-only fallback)
-      const providerKey = makeProviderKey(record.provider_name, record.address_city);
+      const providerKey = makeProviderKey(
+        record.provider_name,
+        await canonicalCity(record.address_city, record.address_country),
+      );
       if (existingKeys.has(providerKey)) {
         stats.skipped++;
         continue;
