@@ -15,7 +15,7 @@ const DEV_ADMIN_EMAIL = 'dev-admin@uflow.test';
 const DEV_ADMIN_PASSWORD = 'local-dev-admin-only';
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost'];
 const LOCAL_HOST_HEADER = /^(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/;
-// /dashboard itself has no page; the provider review queue is the admin landing.
+// The provider review queue is the admin landing; /dashboard redirects there (#1376).
 const DEFAULT_GO = '/dashboard/providers/review';
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 

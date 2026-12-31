@@ -41,7 +41,9 @@ test.describe('issue 1376: /dashboard', () => {
       .getByRole('button', { name: /back|zurück/i })
       .first()
       .click();
-    await expect(page).not.toHaveURL(/\/dashboard\/providers\/review$/);
+    // Destination content, not just a changed URL: the home page rendered, not a not-found page.
+    await expect(page).toHaveURL(/^http:\/\/[^/]+\/$/);
+    await expect(page.getByRole('heading').first()).toBeVisible();
     await expect(page.getByText(/404|not found|nicht gefunden/i)).toHaveCount(0);
   });
 });
