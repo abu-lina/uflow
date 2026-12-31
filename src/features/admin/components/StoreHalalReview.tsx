@@ -42,9 +42,9 @@ export function StoreGateList({
 export const mailtoAddress = (email: string) =>
   email.trim().replace(/[%?&#,;\s]/g, (c) => encodeURIComponent(c));
 
-/** Digits only, with a leading + kept, so a dialer gets a clean number. */
+/** Digits only, with a leading + kept and a "(0)" after the country code dropped, for dialers. */
 export const telNumber = (phone: string) =>
-  (phone.trim().startsWith('+') ? '+' : '') + phone.replace(/\D/g, '');
+  (phone.trim().startsWith('+') ? '+' : '') + phone.replace(/\(0\)/g, '').replace(/\D/g, '');
 
 interface StoreContacts {
   email: string | null;
@@ -113,32 +113,5 @@ export function StoreNotCheckedBanner({ email, phone, website }: StoreContacts) 
         </div>
       </div>
     </section>
-  );
-}
-
-/** #1319: in the Halal certificate section: "uploaded · View" plus a note that it isn't needed. */
-export function StoreCertificateUploaded({ providerId }: { providerId: string }) {
-  const { t } = useLanguage();
-  return (
-    <div className="flex flex-col gap-1 px-3">
-      <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-content-heading">
-        <Icon
-          aria-hidden="true"
-          className="h-4 w-4 text-primary"
-          icon="material-symbols:verified-outline"
-        />
-        <span>{t('adminStoreHalal.certificateUploaded')}</span>
-        <span aria-hidden="true">·</span>
-        <a
-          className="text-primary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-          href={`/api/providers/${providerId}/certificate`}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          {t('adminStoreHalal.viewCertificate')}
-        </a>
-      </p>
-      <p className="text-xs text-content-muted">{t('adminStoreHalal.certificateOptional')}</p>
-    </div>
   );
 }

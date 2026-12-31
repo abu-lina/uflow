@@ -1595,8 +1595,6 @@ export const de = {
       'Gespeichert. Das Geschäft erfüllt die Halal-Fragen seiner Kategorie nicht mehr und muss überarbeitet werden.',
     answerOnHalalPage: 'Beantworte diese Fragen auf der Seite Halal-Check.',
     openHalalCheck: 'Halal-Check öffnen',
-    certificateUploaded: 'Halal-Zertifikat hochgeladen',
-    viewCertificate: 'Ansehen',
     certificateOptional: 'Optional, für die Freigabe nicht nötig',
   },
   adminHalalEdit: {

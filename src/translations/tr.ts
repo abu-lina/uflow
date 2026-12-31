@@ -1579,8 +1579,6 @@ export const tr = {
       'Kaydedildi. Mağaza artık kategorisinin helal sorularını karşılamıyor ve düzeltilmesi gerekiyor.',
     answerOnHalalPage: 'Bunları Helal kontrol sayfasında yanıtlayın.',
     openHalalCheck: 'Helal kontrolü aç',
-    certificateUploaded: 'Helal sertifikası yüklendi',
-    viewCertificate: 'Görüntüle',
     certificateOptional: 'İsteğe bağlı, onay için gerekli değil',
   },
   adminHalalEdit: {

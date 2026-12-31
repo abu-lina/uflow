@@ -1566,8 +1566,6 @@ export const en = {
       'Saved. The store no longer meets the halal questions for its category and now needs revision.',
     answerOnHalalPage: 'Answer these on the Halal check page.',
     openHalalCheck: 'Open Halal check',
-    certificateUploaded: 'Halal certificate uploaded',
-    viewCertificate: 'View',
     certificateOptional: 'Optional, not needed for approval',
   },
   adminHalalEdit: {

@@ -1575,8 +1575,6 @@ export const ps = {
       'خوندي شو. پلورنځی نور د خپلې کټګورۍ د حلال پوښتنو سره سم نه دی او بیاکتنې ته اړتیا لري.',
     answerOnHalalPage: 'دې ته د حلال کتنې په پاڼه ځواب ورکړئ.',
     openHalalCheck: 'د حلال کتنه پرانیزئ',
-    certificateUploaded: 'د حلال سند پورته شو',
-    viewCertificate: 'کتل',
     certificateOptional: 'اختیاري، د منظورۍ لپاره اړین نه دی',
   },
   adminHalalEdit: {

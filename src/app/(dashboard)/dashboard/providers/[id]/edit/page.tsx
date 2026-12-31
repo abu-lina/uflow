@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useCallback, useEffect, useState } from 'react';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -58,6 +58,9 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     error: null,
   });
   const [reviewModal, setReviewModal] = useState<'approve' | 'reject' | null>(null);
+  // #1319: the buttons are at the bottom, the result at the top of the content; after a failed or
+  // refused review, bring the result into view and focus it so a scrolled-down moderator sees why.
+  const reviewFeedbackRef = useRef<HTMLDivElement>(null);
 
   const handleReview = useCallback(
     async (status: 'approved' | 'rejected', feedback?: string) => {
@@ -97,6 +100,13 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     },
     [providerId, router, t, storeQuestions],
   );
+
+  useEffect(() => {
+    if (!actionBar.error && !storeGateError) return;
+    const el = reviewFeedbackRef.current;
+    el?.scrollIntoView({ block: 'center' });
+    el?.focus();
+  }, [actionBar.error, storeGateError]);
 
   useEffect(() => {
     async function loadProvider() {
@@ -366,54 +376,56 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
       <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height)+16px)]">
         <div className="w-full sm:mx-auto sm:max-w-2xl">
           {/* #1319: review result and store review state in the page content, never pinned in a bar. */}
-          {actionBar.error && (
-            <p className="mb-4 text-sm text-red-800" role="alert">
-              {actionBar.error}
-            </p>
-          )}
-          {isStore && (storeHalalError || storeBlocked || storeNotChecked) && (
-            <div className="mb-4 flex flex-col gap-3">
-              {storeHalalError && (
-                <div
-                  className="flex flex-col items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3"
-                  role="alert"
-                >
-                  <p className="text-sm text-red-800">{t('adminStoreHalal.loadError')}</p>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setStoreHalalError(false);
-                      setLoadAttempt((n) => n + 1);
-                    }}
+          <div ref={reviewFeedbackRef} className="outline-none" tabIndex={-1}>
+            {actionBar.error && (
+              <p className="mb-4 text-sm text-red-800" role="alert">
+                {actionBar.error}
+              </p>
+            )}
+            {isStore && (storeHalalError || storeBlocked || storeNotChecked) && (
+              <div className="mb-4 flex flex-col gap-3">
+                {storeHalalError && (
+                  <div
+                    className="flex flex-col items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3"
+                    role="alert"
                   >
-                    {t('common.retry')}
-                  </Button>
-                </div>
-              )}
-              {storeBlocked && (
-                <StoreGateList denied={storeBlocked.denied} unanswered={storeBlocked.unanswered}>
-                  {/* The questions are answered on the halal page, not here. */}
-                  <p className="mt-3 text-xs text-red-800">
-                    {t('adminStoreHalal.answerOnHalalPage')}
-                  </p>
-                  <Link
-                    className="mt-2 inline-flex min-h-11 items-center rounded-full border border-red-300 bg-white px-4 text-sm font-semibold text-red-800 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                    href={`/dashboard/providers/${providerId}/edit/halal${firstBlocking ? `#halal-q-${firstBlocking}` : ''}`}
-                  >
-                    {t('adminStoreHalal.openHalalCheck')}
-                  </Link>
-                </StoreGateList>
-              )}
-              {storeNotChecked && (
-                <StoreNotCheckedBanner
-                  email={provider.contact_email ?? null}
-                  phone={provider.contact_phone ?? null}
-                  website={provider.social_website ?? null}
-                />
-              )}
-            </div>
-          )}
+                    <p className="text-sm text-red-800">{t('adminStoreHalal.loadError')}</p>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setStoreHalalError(false);
+                        setLoadAttempt((n) => n + 1);
+                      }}
+                    >
+                      {t('common.retry')}
+                    </Button>
+                  </div>
+                )}
+                {storeBlocked && (
+                  <StoreGateList denied={storeBlocked.denied} unanswered={storeBlocked.unanswered}>
+                    {/* The questions are answered on the halal page, not here. */}
+                    <p className="mt-3 text-xs text-red-800">
+                      {t('adminStoreHalal.answerOnHalalPage')}
+                    </p>
+                    <Link
+                      className="mt-2 inline-flex min-h-11 items-center rounded-full border border-red-300 bg-white px-4 text-sm font-semibold text-red-800 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      href={`/dashboard/providers/${providerId}/edit/halal${firstBlocking ? `#halal-q-${firstBlocking}` : ''}`}
+                    >
+                      {t('adminStoreHalal.openHalalCheck')}
+                    </Link>
+                  </StoreGateList>
+                )}
+                {storeNotChecked && (
+                  <StoreNotCheckedBanner
+                    email={provider.contact_email ?? null}
+                    phone={provider.contact_phone ?? null}
+                    website={provider.social_website ?? null}
+                  />
+                )}
+              </div>
+            )}
+          </div>
           <ProviderEditForm
             afterFields={
               canEditListingAddress ? (
@@ -440,7 +452,11 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
                   actionBar.busy ||
                   // Food enrichment suggestions (alcohol/pork) are food logic; stores follow the store gate.
                   (hasPendingHalal && !isStore) ||
-                  (isStore && (storeHalalError || !!storeBlocked))
+                  // A store needs its questions loaded (also while a Retry runs).
+                  (isStore && (storeHalalError || !storeQuestions || !!storeBlocked))
+                }
+                approveTitle={
+                  hasPendingHalal && !isStore ? t('providerReview.halalGateTooltip') : undefined
                 }
                 approving={actionBar.busy && reviewModal === 'approve'}
                 rejectDisabled={actionBar.busy}

@@ -22,11 +22,7 @@ import { mdiFileDocumentOutline, materialSymbolsSaveOutline } from '@/lib/icons'
 import { CERTIFICATE_TYPES, validateCertificateFile } from '@/lib/validations/certificate';
 import { buildResultsUrl } from '@/features/search/discoveryQuery';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
-import {
-  StoreCertificateUploaded,
-  StoreGateList,
-  StoreNotCheckedBanner,
-} from '@/features/admin/components/StoreHalalReview';
+import { StoreGateList, StoreNotCheckedBanner } from '@/features/admin/components/StoreHalalReview';
 import {
   storeHalalUnmet,
   type StoreHalalAnswers,
@@ -404,8 +400,6 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
     storeHalal !== null &&
     providerMeta?.reviewStatus === 'approved' &&
     !storeHalal.stored?.store_rules_checked_at;
-  const storeCertificateOnFile =
-    storeHalal?.stored?.has_certificate === true && !!storeHalal.stored.certificate_url;
   const allAttested = storeUnmet
     ? storeUnmet.denied.length + storeUnmet.unanswered.length === 0
     : data.noAlcohol && data.noPork && data.noGambling;
@@ -874,8 +868,6 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
 
           {expandedSections.certificate && (
             <div className="space-y-3">
-              {/* #1319: a store's certificate on file, said here (not at the top); never part of the gate. */}
-              {storeCertificateOnFile && <StoreCertificateUploaded providerId={id} />}
               <div className="flex items-center justify-between px-3">
                 <p className="text-xs text-[#7A7A7A]">{t('createHalal.certificateDesc')}</p>
                 <button
@@ -915,6 +907,12 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
                           ) : (
                             <span className="text-xs text-[#7A7A7A]">
                               {t('adminHalalEdit.certificateNotSubmitted')}
+                            </span>
+                          )}
+                          {/* #1319 (PO): a store's certificate is never part of the gate. */}
+                          {isStore && (
+                            <span className="text-xs text-[#7A7A7A]">
+                              {t('adminStoreHalal.certificateOptional')}
                             </span>
                           )}
                         </div>

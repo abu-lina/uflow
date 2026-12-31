@@ -1556,8 +1556,6 @@ export const ar = {
       'تم الحفظ. لم يعد المتجر يستوفي أسئلة الحلال الخاصة بفئته ويحتاج الآن إلى مراجعة.',
     answerOnHalalPage: 'أجب عن هذه الأسئلة في صفحة فحص الحلال.',
     openHalalCheck: 'افتح فحص الحلال',
-    certificateUploaded: 'تم رفع شهادة الحلال',
-    viewCertificate: 'عرض',
     certificateOptional: 'اختياري، غير مطلوب للموافقة',
   },
   adminHalalEdit: {

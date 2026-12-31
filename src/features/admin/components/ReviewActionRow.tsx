@@ -8,6 +8,8 @@ import { useLanguage } from '@/providers/LanguageProvider';
 
 interface ReviewActionRowProps {
   approveDisabled: boolean;
+  /** Why approve is disabled, as hover text (food: pending halal enrichment suggestions). */
+  approveTitle?: string;
   rejectDisabled: boolean;
   /** Busy state on approve while a review request runs. */
   approving: boolean;
@@ -22,6 +24,7 @@ interface ReviewActionRowProps {
  */
 export function ReviewActionRow({
   approveDisabled,
+  approveTitle,
   rejectDisabled,
   approving,
   onApprove,
@@ -40,6 +43,7 @@ export function ReviewActionRow({
           </div>
         }
         loading={approving}
+        title={approveTitle}
         variant="primary"
         onClick={onApprove}
       >

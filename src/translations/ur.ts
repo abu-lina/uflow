@@ -1580,8 +1580,6 @@ export const ur = {
       'محفوظ ہو گیا۔ دکان اب اپنی کیٹیگری کے حلال سوالات پر پوری نہیں اترتی اور اسے نظرِ ثانی کی ضرورت ہے۔',
     answerOnHalalPage: 'ان کے جواب حلال چیک کے صفحے پر دیں۔',
     openHalalCheck: 'حلال چیک کھولیں',
-    certificateUploaded: 'حلال سرٹیفکیٹ اپ لوڈ ہو گیا',
-    viewCertificate: 'دیکھیں',
     certificateOptional: 'اختیاری، منظوری کے لیے ضروری نہیں',
   },
   adminHalalEdit: {
