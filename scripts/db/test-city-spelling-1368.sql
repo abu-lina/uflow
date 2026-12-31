@@ -37,6 +37,7 @@ INSERT INTO public.locations (provider_id, address_city, is_primary)
 VALUES ('20000000-0000-0000-0000-000000002368', 'Cologne', false);
 CREATE TEMP TABLE before_1368 AS
   SELECT provider_id, listing_address FROM public.providers WHERE provider_id = '20000000-0000-0000-0000-000000001368';
+-- Flush deferred trigger events from the fixtures; ALTER TABLE refuses to run with events pending.
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
 DO $$
@@ -115,6 +116,8 @@ BEGIN
   PERFORM pg_temp.expect_city(pg_temp.imported('c'), 'Nürnberg', 'import with spaces');
   PERFORM pg_temp.import('d', 'HANOVER');
   PERFORM pg_temp.expect_city(pg_temp.imported('d'), 'Hannover', 'import upper case');
+  PERFORM pg_temp.import('g', 'KÖLN');
+  PERFORM pg_temp.expect_city(pg_temp.imported('g'), 'Köln', 'import upper case umlaut');
 END $$;
 
 -- When I pick München on /food, the listing imported as 'Munich' is in the list (the list's query, as anon).
@@ -176,6 +179,18 @@ BEGIN
   PERFORM pg_temp.expect_city(v_pid, 'Köln', 'owner update');
   IF (SELECT address_city FROM public.locations WHERE provider_id = v_pid) IS DISTINCT FROM 'Nürnberg' THEN
     RAISE EXCEPTION '#1368 check failed (owner location insert): city not Nürnberg';
+  END IF;
+END $$;
+SELECT set_config('request.jwt.claims',
+                  json_build_object('sub', '00000000-0000-0000-0000-000000001368', 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+UPDATE public.locations SET address_city = 'Munich' WHERE provider_id = current_setting('test1368.owner_pid')::uuid;
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT address_city FROM public.locations WHERE provider_id = current_setting('test1368.owner_pid')::uuid)
+       IS DISTINCT FROM 'München' THEN
+    RAISE EXCEPTION '#1368 check failed (owner location update): city not München';
   END IF;
 END $$;
 

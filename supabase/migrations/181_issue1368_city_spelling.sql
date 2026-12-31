@@ -6,6 +6,8 @@
 -- It sorts before providers_listing_address (BEFORE triggers fire in name order), so an approval builds its /p/
 -- address from the picker spelling. An existing listing_address is never rebuilt, so renaming a city keeps it.
 -- canonical_city runs as the writer: authenticated (owner writes) needs EXECUTE (157); not SECURITY DEFINER.
+-- anon gets no EXECUTE: the providers and locations INSERT policies need auth.uid(), so anon writes are refused anyway.
+-- Upper-case umlauts ('MÜNCHEN') fold via lower(), which needs a UTF-8 ctype; under plain C they pass unchanged.
 -- cities rows for the English names stay (unlisted).
 --
 -- Rollback:
@@ -69,7 +71,7 @@ CREATE OR REPLACE TRIGGER normalize_address_city
   BEFORE INSERT OR UPDATE OF address_city ON public.locations
   FOR EACH ROW EXECUTE FUNCTION public.normalize_address_city();
 
--- Rows still on a variant: the trigger rewrites the value.
+-- Rows still on a variant: the trigger rewrites the value (updated_at moves for those rows).
 UPDATE public.locations SET address_city = address_city
  WHERE address_city IS DISTINCT FROM public.canonical_city(address_city);
 UPDATE public.providers SET address_city = address_city
