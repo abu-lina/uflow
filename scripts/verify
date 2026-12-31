@@ -4,6 +4,12 @@
 
 set -euo pipefail
 
+# A background lane's runner exports this; tests must not see it (#73).
+unset LANE_RUNNER
+# Green-at-commit stamp for scripts/foreman merge (#139): removed now, written only when all pass.
+stamp="$(git rev-parse --path-format=absolute --git-path verify-ok 2>/dev/null)" || stamp=""
+[[ -z "$stamp" ]] || rm -f "$stamp"
+
 npm run type-check
 npm run lint
 npx vitest run
@@ -17,3 +23,7 @@ npm run build
   git -c core.quotepath=false diff --name-only "$(git merge-base origin/main HEAD)"
   git -c core.quotepath=false ls-files -o --exclude-standard
 } | bash scripts/lane-browser-evidence.sh
+
+# shortcut: untracked files don't block the stamp (.env.lane is untracked); commit new files first.
+[[ -n "$stamp" ]] || exit 0
+if git diff --quiet HEAD --; then git rev-parse HEAD > "$stamp"; else echo "verify: uncommitted changes, so no green stamp for foreman merge"; fi
