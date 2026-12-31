@@ -98,6 +98,18 @@ describe.each([
       expect(screen.queryByTitle('providerDetail.container.addressTapToNavigate')).toBeNull();
     });
 
+    // Same decision as the card and the map: either street carries the marker.
+    it('labels it when only the provider street is the marker and the location is in another city', () => {
+      renderPlace({
+        ...locoChicken,
+        locations: [
+          { location_id: 'l-1', is_primary: true, address_street: null, address_city: 'Neu-Ulm' },
+        ],
+      } as unknown as typeof locoChicken);
+      expect(screen.getByTestId('delivery-only')).toHaveTextContent('Neu-Ulm');
+      expect(screen.queryByTitle('providerDetail.container.addressTapToNavigate')).toBeNull();
+    });
+
     it('keeps the address line for a real street without coordinates', () => {
       renderPlace(fleischgut);
       expect(screen.queryByTestId('delivery-only')).toBeNull();
