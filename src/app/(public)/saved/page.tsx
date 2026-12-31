@@ -43,6 +43,7 @@ import { requestAuthEmail } from '@/lib/auth-email-client';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { signInWithEmailConfirmation, signInWithMagicLink } from '@/lib/auth';
 import { useAppStage } from '@/hooks/useAppStage';
+import { isDeliveryOnlyListing } from '@/features/providers/virtualVenue';
 import { useListingPaths } from '@/hooks/useListingPaths';
 import EmailVerificationAlert from '@/components/ui/EmailVerificationAlert';
 
@@ -572,7 +573,12 @@ export default function SavedProvidersPage() {
               const categoryBgColor = isCategoryFallback
                 ? getCategoryCardBackgroundColor(provider.category_id, provider.id)
                 : undefined;
-              const address = formatProviderAddress(provider.address_street, provider.address_city);
+              const address = formatProviderAddress(
+                isDeliveryOnlyListing(provider)
+                  ? t('providers.deliveryOnly')
+                  : provider.address_street,
+                provider.address_city,
+              );
 
               return (
                 <li key={provider.id}>
