@@ -728,7 +728,9 @@ function createMockSupabaseWithImportSource(
     return { select: () => ({ order: () => Promise.resolve({ data: [], error: null }) }) };
   });
 
-  return { from: fromMock } as unknown as Parameters<typeof runJoinHalalDryRun>[0]['supabase'];
+  return { from: fromMock, rpc: canonicalCityRpc } as unknown as Parameters<
+    typeof runJoinHalalDryRun
+  >[0]['supabase'];
 }
 
 describe('runJoinHalalDryRun — wouldUpdate classification (Plan 052)', () => {

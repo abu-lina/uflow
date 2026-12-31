@@ -32,6 +32,7 @@ import {
   writeDiscovered,
 } from '../src/lib/enrichment/delivery-platform/discovery';
 import type { DiscoveredVenue } from '../src/lib/enrichment/delivery-platform/discovery';
+import { createCanonicalCity } from '../src/lib/cities/canonical-city';
 
 // ─── Env setup ────────────────────────────────────────────────────────────────
 
@@ -167,6 +168,7 @@ async function main(): Promise<void> {
   // 2. Load existing providers for dedup
   console.log('  Loading existing providers for dedup...');
   const { dedupSet, keyToId } = await loadExistingProviders(supabase);
+  const canonicalCity = createCanonicalCity(supabase);
   console.log(`  ${dedupSet.size} existing provider keys loaded\n`);
 
   // 3. Init Wolt client
@@ -224,7 +226,7 @@ async function main(): Promise<void> {
         const venueCity = (venue.city as string) ?? cityName;
 
         // Check dedup against existing providers
-        const dedupKey = makeProviderKey(venue.name, venueCity);
+        const dedupKey = makeProviderKey(venue.name, await canonicalCity(venueCity, 'DE'));
         const existingProviderId = keyToId.get(dedupKey) ?? null;
         const isNew = !dedupSet.has(dedupKey);
 

@@ -49,6 +49,7 @@ import {
   type MuslimBusinessSourceBusinessStandortRelation,
   type MuslimBusinessSourceBusinessBrancheRelation,
 } from '../src/utils/muslimbusiness-client-dataset';
+import { createCanonicalCity } from '../src/lib/cities/canonical-city';
 
 // ─── Env setup ────────────────────────────────────────────────────────────────
 
@@ -811,6 +812,7 @@ async function main() {
   // ─ Load existing providers for duplicate detection (both modes)
   console.log('\n▶ Loading existing provider keys for deduplication...');
   const existingKeys = await loadExistingProviderKeys();
+  const canonicalCity = createCanonicalCity(supabase);
   console.log(`  ✓ Loaded ${existingKeys.size} existing providers`);
 
   // ─ Process each card
@@ -864,7 +866,10 @@ async function main() {
     }
 
     // Deduplication
-    const providerKey = makeProviderKey(record);
+    const providerKey = makeProviderKey({
+      provider_name: record.provider_name,
+      address_city: await canonicalCity(record.address_city, record.address_country),
+    });
     if (existingKeys.has(providerKey)) {
       stats.skipped++;
       continue;

@@ -35,6 +35,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { CITY_COORDS } from '../src/lib/enrichment/delivery-platform/city-coords';
 import { normalizeName } from '../src/lib/enrichment/delivery-platform/provider-matcher';
+import { createCanonicalCity } from '../src/lib/cities/canonical-city';
 
 // ─── Env setup ────────────────────────────────────────────────────────────────
 
@@ -429,6 +430,7 @@ async function runImport(inputPath: string, isDryRun: boolean) {
 
   console.log('> Loading existing providers for deduplication...');
   const { keySet: existingKeys, keyToId: existingKeyToId } = await loadExistingProviders(supabase);
+  const canonicalCity = createCanonicalCity(supabase);
   console.log(`  + Loaded ${existingKeys.size} existing providers\n`);
 
   const newProviders: DiscoveredRestaurant[] = [];
@@ -443,7 +445,7 @@ async function runImport(inputPath: string, isDryRun: boolean) {
     const cr = cityResultMap.get(city)!;
     cr.halalRestaurants++;
 
-    const key = makeProviderKey(restaurant.name, city);
+    const key = makeProviderKey(restaurant.name, await canonicalCity(city, 'DE'));
 
     if (existingKeys.has(key)) {
       const providerId = existingKeyToId.get(key);
@@ -481,6 +483,7 @@ async function runEndToEnd(isDryRun: boolean, limit: number | null) {
 
   console.log('> Loading existing providers for deduplication...');
   const { keySet: existingKeys, keyToId: existingKeyToId } = await loadExistingProviders(supabase);
+  const canonicalCity = createCanonicalCity(supabase);
   console.log(`  + Loaded ${existingKeys.size} existing providers\n`);
 
   const cityNames = Object.keys(CITY_COORDS).filter((c) => c in CITY_POSTAL_CODES);
@@ -544,7 +547,7 @@ async function runEndToEnd(isDryRun: boolean, limit: number | null) {
         if (seenSlugs.has(restaurant.slug)) continue;
         seenSlugs.add(restaurant.slug);
 
-        const key = makeProviderKey(restaurant.name, cityName);
+        const key = makeProviderKey(restaurant.name, await canonicalCity(cityName, 'DE'));
 
         if (existingKeys.has(key)) {
           const providerId = existingKeyToId.get(key);
