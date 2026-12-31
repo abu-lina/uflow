@@ -154,26 +154,22 @@ BEGIN
     RAISE EXCEPTION 'status changed for missing row';
   END IF;
 
-  -- Store listing: behaviour unchanged (still gated on its own answers, no food_providers write).
-  BEGIN
-    UPDATE public.providers SET listing_type = 'store', review_status = 'pending' WHERE provider_id = v_pid;
-    INSERT INTO public.store_providers (provider_id, no_alcohol, no_pork, no_gambling)
-      VALUES (v_pid, true, true, false);
-  EXCEPTION WHEN OTHERS THEN
-    RAISE NOTICE 'SKIP store case (cannot build a store row locally): %', SQLERRM;
-    RAISE NOTICE 'PASS: % grid cases + status, CONFLICT and missing-row cases', v_cases;
-    RETURN;
-  END;
+  -- Store listing: gated on the #1316 store questions (no category: the base four), legacy answers ignored,
+  -- no food_providers write.
+  UPDATE public.providers SET listing_type = 'store', review_status = 'pending' WHERE provider_id = v_pid;
+  INSERT INTO public.store_providers (provider_id, no_alcohol, no_pork, no_gambling,
+                                      no_riba, no_gambling_products, no_adult_products, no_alcohol_tobacco)
+    VALUES (v_pid, false, false, false, false, true, true, true);
   v_err := NULL;
   BEGIN
     PERFORM public.admin_review_provider(v_pid, 'approved', NULL, v_admin);
   EXCEPTION WHEN OTHERS THEN
     GET STACKED DIAGNOSTICS v_err = MESSAGE_TEXT;
   END;
-  IF v_err IS NULL OR v_err NOT LIKE 'HALAL_GATE: denied=[no_gambling]%' THEN
+  IF v_err IS DISTINCT FROM 'HALAL_GATE: denied=[no_riba], unanswered=[]' THEN
     RAISE EXCEPTION 'store with a false should hit the gate, got: %', v_err;
   END IF;
-  UPDATE public.store_providers SET no_gambling = true WHERE provider_id = v_pid;
+  UPDATE public.store_providers SET no_riba = true WHERE provider_id = v_pid;
   PERFORM public.admin_review_provider(v_pid, 'approved', NULL, v_admin);
   IF EXISTS (SELECT 1 FROM public.food_providers WHERE provider_id = v_pid) THEN
     RAISE EXCEPTION 'store approval wrote a food_providers row';
