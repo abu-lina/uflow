@@ -19,8 +19,9 @@ export function StoreGateList({ denied, unanswered }: UnmetAnswers) {
       <p className="text-sm font-semibold text-red-800">{t('adminStoreHalal.cantApprove')}</p>
       <ul aria-label={t('adminStoreHalal.cantApprove')} className="mt-1 flex flex-col gap-1">
         {items.map(({ q, answerKey }) => (
-          <li key={q} className="text-xs text-red-700">
-            {t(`adminStoreHalal.q.${q}`)}: <span className="font-semibold">{t(answerKey)}</span>
+          <li key={q} className="flex gap-2 text-xs text-red-700">
+            <span className="shrink-0 font-semibold">{t(answerKey)}</span>
+            <span>{t(`adminStoreHalal.q.${q}`)}</span>
           </li>
         ))}
       </ul>
