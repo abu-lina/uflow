@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useCallback, useEffect, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icon } from '@iconify/react';
@@ -25,6 +25,16 @@ import {
 import { CERTIFICATE_TYPES, validateCertificateFile } from '@/lib/validations/certificate';
 import { buildResultsUrl } from '@/features/search/discoveryQuery';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
+import {
+  CertificateOnFileMark,
+  StoreGateList,
+  StoreNotCheckedBanner,
+} from '@/features/admin/components/StoreHalalReview';
+import {
+  storeHalalUnmet,
+  type StoreHalalAnswers,
+  type StoreHalalQuestion,
+} from '@/features/admin/utils/storeHalal';
 
 const FIELD_TO_CAMEL = {
   no_alcohol: 'noAlcohol',
@@ -37,6 +47,10 @@ const FIELD_TO_LABELKEY: Record<HalalAttestationField, string> = {
   no_pork: 'halal.attestation.noPork.label',
   no_gambling: 'halal.attestation.noGambling.label',
 };
+
+// #1319: store questions use their own keys.
+const labelKeyFor = (field: string) =>
+  FIELD_TO_LABELKEY[field as HalalAttestationField] ?? `adminStoreHalal.q.${field}`;
 
 // #548 review: the decided notice interpolates the status label — it must
 // be the localized label key, never the raw enum (an English token inside
@@ -56,6 +70,8 @@ interface HalalData {
   hasCertificate: boolean;
   certificateUrl: string | null;
   certificateFile: File | null;
+  /** #1319: store answers the admin changed on this page; untouched ones are never sent. */
+  storeAnswers?: StoreHalalAnswers;
 }
 
 interface ProviderMeta {
@@ -63,6 +79,15 @@ interface ProviderMeta {
   reviewStatus: string | null;
   updatedAt: string | null;
   listingType: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  socialWebsite: string | null;
+}
+
+/** #1319: a store's applicable questions (from the database) and its stored row. */
+interface StoreHalal {
+  questions: StoreHalalQuestion[];
+  stored: HalalColumns | null;
 }
 
 /** GET /api/admin/providers/[id] payload fields this page consumes. */
@@ -71,11 +96,16 @@ interface ProviderMetaPayload {
   review_status?: string | null;
   updated_at?: string | null;
   listing_type?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
+  social_website?: string | null;
   food_providers?: HalalColumns | null;
   store_providers?: HalalColumns | null;
 }
 
 interface HalalColumns {
+  [storeColumn: string]: unknown;
+  store_rules_checked_at?: string | null;
   no_alcohol?: boolean | null;
   no_pork?: boolean | null;
   no_gambling?: boolean | null;
@@ -93,8 +123,8 @@ class MetaFetchError extends Error {
 }
 
 interface GateError {
-  denied: HalalAttestationField[];
-  unanswered: HalalAttestationField[];
+  denied: string[];
+  unanswered: string[];
 }
 
 /** #548: shared "denied vs unanswered" group list for the red verdict panels
@@ -106,8 +136,8 @@ function AttestationFailureGroups({
   unanswered,
   t,
 }: {
-  denied: HalalAttestationField[];
-  unanswered: HalalAttestationField[];
+  denied: string[];
+  unanswered: string[];
   t: (key: string) => string;
 }) {
   const groups = [
@@ -128,7 +158,7 @@ function AttestationFailureGroups({
                       className="h-3.5 w-3.5 flex-shrink-0 text-red-500"
                       icon="material-symbols:close-small"
                     />
-                    {t(FIELD_TO_LABELKEY[field])}
+                    {t(labelKeyFor(field))}
                   </li>
                 ))}
               </ul>
@@ -187,6 +217,7 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
   // #548: provider row meta drives the review footer (status-gated actions)
   // and supplies expectedUpdatedAt for optimistic concurrency.
   const [providerMeta, setProviderMeta] = useState<ProviderMeta | null>(null);
+  const [storeHalal, setStoreHalal] = useState<StoreHalal | null>(null);
   // A failed meta fetch used to leave a healthy-looking page whose footer
   // silently had no review actions (evidence rework item 2). #562 splits
   // the failure: 'auth' (401/403 — reload cannot help, re-authenticate)
@@ -217,11 +248,16 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
       // metaFailure over healthy data and hid the review actions, the
       // exact failure the silent-loss fix was written to eliminate.
       let p: ProviderMetaPayload | null | undefined;
+      let storeQuestions: StoreHalalQuestion[] | null = null;
       try {
         const res = await fetch(`/api/admin/providers/${id}`);
         if (!res.ok) throw new MetaFetchError(res.status);
-        const json = (await res.json()) as { data?: ProviderMetaPayload | null };
+        const json = (await res.json()) as {
+          data?: ProviderMetaPayload | null;
+          storeHalalQuestions?: StoreHalalQuestion[] | null;
+        };
         p = json.data;
+        storeQuestions = json.storeHalalQuestions ?? null;
         if (!p) throw new Error('provider meta empty');
       } catch (err) {
         // Logged, never surfaced verbatim: the client sees a generic
@@ -242,7 +278,13 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
         reviewStatus: p.review_status ?? null,
         updatedAt: p.updated_at ?? null,
         listingType: p.listing_type ?? null,
+        contactEmail: p.contact_email ?? null,
+        contactPhone: p.contact_phone ?? null,
+        socialWebsite: p.social_website ?? null,
       });
+      if (p.listing_type === 'store' && storeQuestions) {
+        setStoreHalal({ questions: storeQuestions, stored: p.store_providers ?? null });
+      }
 
       // Draft hydration sits outside the meta failure path: a storage
       // throw degrades to server values, not to the failure UI.
@@ -280,6 +322,11 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
 
   const setAttestation = (field: HalalAttestationField, value: boolean | null) => {
     setData((prev) => ({ ...prev, [FIELD_TO_CAMEL[field]]: value }));
+  };
+
+  const setStoreAnswer = (field: StoreHalalQuestion, value: boolean | null) => {
+    setGateError(null);
+    setData((prev) => ({ ...prev, storeAnswers: { ...prev.storeAnswers, [field]: value } }));
   };
 
   const setVerificationMethod = (method: 'online' | 'onsite') => {
@@ -327,7 +374,21 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
   };
 
   const derivedTier = getDerivedTier(data);
-  const allAttested = data.noAlcohol && data.noPork && data.noGambling;
+  // #1319: a store is judged on its applicable questions: stored answers, overlaid with edits.
+  const storeCurrent = useMemo<Record<string, unknown> | null>(
+    () => (storeHalal ? { ...storeHalal.stored, ...data.storeAnswers } : null),
+    [storeHalal, data.storeAnswers],
+  );
+  const storeUnmet = storeHalal ? storeHalalUnmet(storeHalal.questions, storeCurrent) : null;
+  const storeNotChecked =
+    storeHalal !== null &&
+    providerMeta?.reviewStatus === 'approved' &&
+    !storeHalal.stored?.store_rules_checked_at;
+  const storeCertificateOnFile =
+    storeHalal?.stored?.has_certificate === true && !!storeHalal.stored.certificate_url;
+  const allAttested = storeUnmet
+    ? storeUnmet.denied.length + storeUnmet.unanswered.length === 0
+    : data.noAlcohol && data.noPork && data.noGambling;
 
   // Upload a staged certificate file, returning the URL to persist, or undefined after a
   // refused upload (the error is shown; callers stop). Shared by Save (draft) and the review
@@ -390,9 +451,18 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
             reviewFeedback: feedback ?? undefined,
             expectedUpdatedAt: providerMeta?.updatedAt ?? undefined,
             halal: {
-              noAlcohol: data.noAlcohol,
-              noPork: data.noPork,
-              noGambling: data.noGambling,
+              // #1319: a store sends its applicable answers, never the food keys.
+              ...(storeHalal && storeCurrent
+                ? {
+                    storeAnswers: Object.fromEntries(
+                      storeHalal.questions.map((q) => [q, (storeCurrent[q] as boolean) ?? null]),
+                    ),
+                  }
+                : {
+                    noAlcohol: data.noAlcohol,
+                    noPork: data.noPork,
+                    noGambling: data.noGambling,
+                  }),
               // Same convention as Save: 'online' marks the row as reviewed
               // when the admin never picked a method.
               verificationMethod: data.verificationMethod ?? 'online',
@@ -409,10 +479,7 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
             denied?: string[];
             unanswered?: string[];
           };
-          setGateError({
-            denied: (json.denied ?? []) as HalalAttestationField[],
-            unanswered: (json.unanswered ?? []) as HalalAttestationField[],
-          });
+          setGateError({ denied: json.denied ?? [], unanswered: json.unanswered ?? [] });
           toast.error(t('adminHalalEdit.review.gateBlocked'));
           return;
         }
@@ -457,7 +524,18 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
         setRejectModalOpen(false);
       }
     },
-    [data, id, providerMeta, queryClient, router, t, uploadCertificate, STORAGE_KEY],
+    [
+      data,
+      id,
+      providerMeta,
+      queryClient,
+      router,
+      t,
+      uploadCertificate,
+      STORAGE_KEY,
+      storeHalal,
+      storeCurrent,
+    ],
   );
 
   // Footer state machine (D6): pending/needs_revision -> both actions;
@@ -497,37 +575,50 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
         </p>
       );
     }
+    // #1319: a store follows the store gate; an approved store not yet checked under the new
+    // rules can be approved again, which records the check.
+    const storeBlocked = gateError ?? storeUnmet;
+    const approveDisabled = storeHalal
+      ? (status === 'approved' && !storeNotChecked) ||
+        isUploading ||
+        !!(storeUnmet && storeUnmet.denied.length + storeUnmet.unanswered.length > 0)
+      : status === 'approved' || isUploading;
     return (
-      <div className="flex gap-2">
-        <Button
-          aria-label={t('adminHalalEdit.review.approve')}
-          className="h-12 flex-1 items-center justify-center gap-1.5"
-          disabled={status === 'approved' || isUploading}
-          icon={
-            <div className="flex items-center">
-              <Icon height={16} icon={mdiCheck} width={16} />
-            </div>
-          }
-          loading={reviewing}
-          variant="primary"
-          onClick={() => setApproveModalOpen(true)}
-        >
-          {t('adminHalalEdit.review.approve')}
-        </Button>
-        <Button
-          aria-label={t('adminHalalEdit.review.reject')}
-          className="h-12 flex-1 items-center justify-center gap-1.5"
-          disabled={reviewing || isUploading}
-          icon={
-            <div className="flex items-center">
-              <Icon height={16} icon={mdiClose} width={16} />
-            </div>
-          }
-          variant="danger"
-          onClick={() => setRejectModalOpen(true)}
-        >
-          {t('adminHalalEdit.review.reject')}
-        </Button>
+      <div className="flex flex-col gap-2">
+        <div className="flex gap-2">
+          <Button
+            aria-label={t('adminHalalEdit.review.approve')}
+            className="h-12 flex-1 items-center justify-center gap-1.5"
+            disabled={approveDisabled}
+            icon={
+              <div className="flex items-center">
+                <Icon height={16} icon={mdiCheck} width={16} />
+              </div>
+            }
+            loading={reviewing}
+            variant="primary"
+            onClick={() => setApproveModalOpen(true)}
+          >
+            {t('adminHalalEdit.review.approve')}
+          </Button>
+          <Button
+            aria-label={t('adminHalalEdit.review.reject')}
+            className="h-12 flex-1 items-center justify-center gap-1.5"
+            disabled={reviewing || isUploading}
+            icon={
+              <div className="flex items-center">
+                <Icon height={16} icon={mdiClose} width={16} />
+              </div>
+            }
+            variant="danger"
+            onClick={() => setRejectModalOpen(true)}
+          >
+            {t('adminHalalEdit.review.reject')}
+          </Button>
+        </div>
+        {storeHalal && storeBlocked && (
+          <StoreGateList denied={storeBlocked.denied} unanswered={storeBlocked.unanswered} />
+        )}
       </div>
     );
   })();
@@ -553,6 +644,14 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
     >
       <div className="flex flex-col gap-6">
         <HalalFindingsBanner providerId={id} />
+        {storeNotChecked && providerMeta && (
+          <StoreNotCheckedBanner
+            email={providerMeta.contactEmail}
+            phone={providerMeta.contactPhone}
+            website={providerMeta.socialWebsite}
+          />
+        )}
+        {storeCertificateOnFile && <CertificateOnFileMark providerId={id} />}
         {/* Section 1: Attestation Questions */}
         <div className="flex flex-col gap-4">
           <button
@@ -576,18 +675,40 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
                 {t('halal.attestation.recommendDescription')}
               </p>
 
-              <HalalAttestationFields
-                invalidFields={
-                  gateError ? [...gateError.denied, ...gateError.unanswered] : undefined
-                }
-                values={{
-                  no_alcohol: data.noAlcohol,
-                  no_pork: data.noPork,
-                  no_gambling: data.noGambling,
-                }}
-                variant="neutral"
-                onChange={setAttestation}
-              />
+              {storeHalal && storeCurrent ? (
+                <HalalAttestationFields<StoreHalalQuestion>
+                  fields={storeHalal.questions.map((q) => ({
+                    key: q,
+                    labelKey: labelKeyFor(q),
+                  }))}
+                  invalidFields={
+                    gateError
+                      ? ([...gateError.denied, ...gateError.unanswered] as StoreHalalQuestion[])
+                      : undefined
+                  }
+                  nullLabelKey="adminStoreHalal.answer.unanswered"
+                  values={Object.fromEntries(
+                    storeHalal.questions.map((q) => [q, (storeCurrent[q] as boolean) ?? null]),
+                  )}
+                  variant="neutral"
+                  onChange={setStoreAnswer}
+                />
+              ) : (
+                <HalalAttestationFields
+                  invalidFields={
+                    gateError
+                      ? ([...gateError.denied, ...gateError.unanswered] as HalalAttestationField[])
+                      : undefined
+                  }
+                  values={{
+                    no_alcohol: data.noAlcohol,
+                    no_pork: data.noPork,
+                    no_gambling: data.noGambling,
+                  }}
+                  variant="neutral"
+                  onChange={setAttestation}
+                />
+              )}
 
               {/* #548: the server gate's verdict, rendered under the answers
                   it judged. With 805 pending rows and 0 currently passing,
@@ -883,15 +1004,17 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
                     groups separately so admins triage them differently. */}
                 <AttestationFailureGroups
                   denied={
+                    storeUnmet?.denied ??
                     (['no_alcohol', 'no_pork', 'no_gambling'] as const).filter(
                       (f) => data[FIELD_TO_CAMEL[f]] === false,
-                    ) as HalalAttestationField[]
+                    )
                   }
                   t={t}
                   unanswered={
+                    storeUnmet?.unanswered ??
                     (['no_alcohol', 'no_pork', 'no_gambling'] as const).filter(
                       (f) => data[FIELD_TO_CAMEL[f]] === null,
-                    ) as HalalAttestationField[]
+                    )
                   }
                 />
               </div>

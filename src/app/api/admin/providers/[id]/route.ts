@@ -4,6 +4,7 @@ import { logAdminAction, getClientIp, getUserAgent } from '@/lib/audit/adminAudi
 import { logger, getRequestMetadata } from '@/lib/logging/structuredLogger';
 import { hasPendingHalalCandidates } from '@/services/admin/pendingHalalCandidates';
 import { getProviderForAdmin, deleteProvider } from '@/services/admin/providers';
+import { getStoreHalalQuestions } from '@/services/admin/halal-gate';
 import { rateLimiters, getClientIdentifier } from '@/lib/rate-limit';
 
 /**
@@ -52,6 +53,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       hasPendingHalalCandidates: await hasPendingHalalCandidates(providerId),
       // #1277: only admins change the readable address; the edit page shows the field from this, not client state.
       canEditListingAddress: await isAdmin(user.id),
+      // #1319: which store questions apply comes from the database, not a copy in the app.
+      storeHalalQuestions:
+        provider.listing_type === 'store'
+          ? await getStoreHalalQuestions(provider.category_id ?? null)
+          : null,
     });
   } catch (error) {
     logger.error(

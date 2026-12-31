@@ -303,8 +303,9 @@ describe('C2: halal gate distinguishes denied vs unanswered (AC6.3)', () => {
     expect(r.missing).toEqual(['no_pork']);
   });
 
+  // #1319: stores now follow the store rule in the database (store-halal-1319.test.ts); food keeps this one.
   it('reports a missing extension row as unanswered, not denied', async () => {
-    mockGateProvider('store', null);
+    mockGateProvider('food', null);
     const r = await checkHalalAttestation('p1');
     expect(r.allAttested).toBe(false);
     expect(r.denied).toEqual([]);

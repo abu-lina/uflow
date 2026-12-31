@@ -18,6 +18,12 @@ import { useLanguage } from '@/providers/LanguageProvider';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
 import type { Provider } from '@/services/providers';
 import { listingHref } from '@/lib/listing-address';
+import {
+  CertificateOnFileMark,
+  StoreGateList,
+  StoreNotCheckedBanner,
+} from '@/features/admin/components/StoreHalalReview';
+import { storeHalalUnmet, type UnmetAnswers } from '@/features/admin/utils/storeHalal';
 
 interface AdminProviderEditPageProps {
   params: Promise<{ id: string }>;
@@ -32,6 +38,9 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
   const listingLink = listingHref({ ...provider, provider_id: providerId });
   const [hasPendingHalal, setHasPendingHalal] = useState(false);
   const [canEditListingAddress, setCanEditListingAddress] = useState(false);
+  // #1319: store questions that apply (from the database), and the server's gate verdict.
+  const [storeQuestions, setStoreQuestions] = useState<string[] | null>(null);
+  const [storeGateError, setStoreGateError] = useState<UnmetAnswers | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; isLoading: boolean }>({
@@ -60,6 +69,12 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
           }),
         });
         if (res.status === 422) {
+          const json = (await res.json().catch(() => ({}))) as Partial<UnmetAnswers>;
+          if (storeQuestions) {
+            setStoreGateError({ denied: json.denied ?? [], unanswered: json.unanswered ?? [] });
+            setActionBar((prev) => ({ ...prev, busy: false }));
+            return;
+          }
           setActionBar((prev) => ({ ...prev, busy: false, error: t('providerReview.halalGate') }));
           return;
         }
@@ -69,7 +84,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         setActionBar((prev) => ({ ...prev, busy: false, error: t('providerReview.actionError') }));
       }
     },
-    [providerId, actionBar.feedback, router, t],
+    [providerId, actionBar.feedback, router, t, storeQuestions],
   );
 
   useEffect(() => {
@@ -91,6 +106,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         setProvider(data.data || data);
         setHasPendingHalal(data.hasPendingHalalCandidates === true);
         setCanEditListingAddress(data.canEditListingAddress === true);
+        setStoreQuestions(data.storeHalalQuestions ?? null);
       } catch {
         setError('Failed to load provider');
       } finally {
@@ -195,6 +211,8 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         noAlcohol: formData.noAlcohol,
         noPork: formData.noPork,
         noGambling: formData.noGambling,
+        // #1319: only the store answers changed on the halal page; absent keys keep the stored ones.
+        storeAnswers: formData.storeAnswers,
       };
 
       // Only include providerImages if normalisation returned a value
@@ -303,6 +321,17 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     );
   }
 
+  const storeRow = (provider as unknown as { store_providers?: Record<string, unknown> | null })
+    .store_providers;
+  const storeUnmet = storeQuestions ? storeHalalUnmet(storeQuestions, storeRow) : null;
+  const storeBlocked =
+    storeGateError ??
+    (storeUnmet && storeUnmet.denied.length + storeUnmet.unanswered.length > 0 ? storeUnmet : null);
+  const storeNotChecked =
+    storeQuestions !== null &&
+    provider.review_status === 'approved' &&
+    !storeRow?.store_rules_checked_at;
+
   return (
     <div className="h-screen-fix flex flex-col">
       <div className="md:hidden">
@@ -345,7 +374,12 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         ) : (
           <div className="flex gap-2">
             <Button
-              disabled={actionBar.busy || hasPendingHalal}
+              disabled={
+                actionBar.busy ||
+                hasPendingHalal ||
+                !!storeUnmet?.denied.length ||
+                !!storeUnmet?.unanswered.length
+              }
               size="sm"
               title={hasPendingHalal ? t('providerReview.halalGateTooltip') : undefined}
               variant="primary"
@@ -363,10 +397,29 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             </Button>
           </div>
         )}
+        {storeBlocked && (
+          <div className="mt-2">
+            <StoreGateList denied={storeBlocked.denied} unanswered={storeBlocked.unanswered} />
+          </div>
+        )}
       </div>
 
       <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height)+16px)]">
         <div className="w-full sm:mx-auto sm:max-w-2xl">
+          {(storeNotChecked || (!!storeRow?.has_certificate && !!storeRow.certificate_url)) && (
+            <div className="mb-4 flex flex-col gap-3">
+              {storeNotChecked && (
+                <StoreNotCheckedBanner
+                  email={provider.contact_email ?? null}
+                  phone={provider.contact_phone ?? null}
+                  website={provider.social_website ?? null}
+                />
+              )}
+              {!!storeRow?.has_certificate && !!storeRow.certificate_url && (
+                <CertificateOnFileMark providerId={providerId} />
+              )}
+            </div>
+          )}
           {/* afterFields: admins only; for anyone else nothing at all is rendered (#1277). */}
           <ProviderEditForm
             afterFields={

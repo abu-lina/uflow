@@ -15,6 +15,7 @@ import type { Provider } from '@/services/providers';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import type { StoreHalalAnswers } from '@/features/admin/utils/storeHalal';
 
 interface ProviderEditFormProps {
   provider: Provider;
@@ -95,6 +96,8 @@ export interface ProviderEditFormData {
   noAlcohol: boolean | null;
   noPork: boolean | null;
   noGambling: boolean | null;
+  /** #1319: store answers changed on the halal page; absent until then, so a save sends none. */
+  storeAnswers?: StoreHalalAnswers;
   muslimOwned: boolean;
   hasPrayerSpace: boolean;
   familyFriendly: boolean;
@@ -349,6 +352,7 @@ export function ProviderEditForm({
           noAlcohol: 'noAlcohol' in parsed ? parsed.noAlcohol : prev.noAlcohol,
           noPork: 'noPork' in parsed ? parsed.noPork : prev.noPork,
           noGambling: 'noGambling' in parsed ? parsed.noGambling : prev.noGambling,
+          storeAnswers: parsed.storeAnswers ?? prev.storeAnswers,
         }));
       } catch {
         /* ignore */

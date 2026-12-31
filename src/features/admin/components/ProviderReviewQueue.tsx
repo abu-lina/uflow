@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Icon } from '@iconify/react';
 
 import { Button } from '@/components/ui/Button';
@@ -355,85 +356,99 @@ export function ProviderReviewQueue({ onBack }: ProviderReviewQueueProps) {
                     </section>
                   )}
 
-                  {/* Halal attestation */}
-                  <section>
-                    <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-content-muted">
-                      {t('providerReview.halalAttestation')}
-                    </h3>
-                    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
-                      <ul className="space-y-3">
-                        {HALAL_FIELDS.map(({ key, labelKey }) => {
-                          const val = answers[key];
-                          return (
-                            <li key={key} className="flex items-center justify-between gap-3">
-                              {/* Fix 7: radio group semantics */}
-                              <span className="text-sm text-content">{t(labelKey)}</span>
-                              <div
-                                aria-label={t(labelKey)}
-                                className="flex shrink-0 gap-1"
-                                role="radiogroup"
-                              >
-                                <button
-                                  aria-checked={val === true}
-                                  className={`rounded-full px-3 py-0.5 text-xs font-medium transition-colors ${val === true ? 'bg-primary text-white' : 'bg-neutral-100 text-content-muted hover:bg-neutral-200'}`}
-                                  role="radio"
-                                  type="button"
-                                  onClick={() => setAnswer(item.provider_id, key, true)}
-                                >
-                                  {t('providerReview.halalAnswerYes')}
-                                </button>
-                                <button
-                                  aria-checked={val === false}
-                                  className={`rounded-full px-3 py-0.5 text-xs font-medium transition-colors ${val === false ? 'bg-danger text-white' : 'bg-neutral-100 text-content-muted hover:bg-neutral-200'}`}
-                                  role="radio"
-                                  type="button"
-                                  onClick={() => setAnswer(item.provider_id, key, false)}
-                                >
-                                  {t('providerReview.halalAnswerNo')}
-                                </button>
-                                {/* Fix 10: distinct amber tint for Not sure active state */}
-                                <button
-                                  aria-checked={val === 'unsure'}
-                                  className={`rounded-full px-3 py-0.5 text-xs font-medium transition-colors ${val === 'unsure' ? 'border border-amber-400 bg-amber-100 text-amber-800' : 'bg-neutral-100 text-content-muted hover:bg-neutral-200'}`}
-                                  role="radio"
-                                  type="button"
-                                  onClick={() => setAnswer(item.provider_id, key, 'unsure')}
-                                >
-                                  {t('providerReview.halalAnswerUnsure')}
-                                </button>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  </section>
+                  {/* #1319: a store's questions depend on its category; it is approved on the halal page. */}
+                  {item.listing_type === 'store' ? (
+                    <Link
+                      className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      href={`/dashboard/providers/${item.provider_id}/edit/halal`}
+                    >
+                      {t('adminStoreHalal.openReview')}
+                    </Link>
+                  ) : (
+                    <>
+                      {/* Halal attestation */}
+                      <section>
+                        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-content-muted">
+                          {t('providerReview.halalAttestation')}
+                        </h3>
+                        <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+                          <ul className="space-y-3">
+                            {HALAL_FIELDS.map(({ key, labelKey }) => {
+                              const val = answers[key];
+                              return (
+                                <li key={key} className="flex items-center justify-between gap-3">
+                                  {/* Fix 7: radio group semantics */}
+                                  <span className="text-sm text-content">{t(labelKey)}</span>
+                                  <div
+                                    aria-label={t(labelKey)}
+                                    className="flex shrink-0 gap-1"
+                                    role="radiogroup"
+                                  >
+                                    <button
+                                      aria-checked={val === true}
+                                      className={`rounded-full px-3 py-0.5 text-xs font-medium transition-colors ${val === true ? 'bg-primary text-white' : 'bg-neutral-100 text-content-muted hover:bg-neutral-200'}`}
+                                      role="radio"
+                                      type="button"
+                                      onClick={() => setAnswer(item.provider_id, key, true)}
+                                    >
+                                      {t('providerReview.halalAnswerYes')}
+                                    </button>
+                                    <button
+                                      aria-checked={val === false}
+                                      className={`rounded-full px-3 py-0.5 text-xs font-medium transition-colors ${val === false ? 'bg-danger text-white' : 'bg-neutral-100 text-content-muted hover:bg-neutral-200'}`}
+                                      role="radio"
+                                      type="button"
+                                      onClick={() => setAnswer(item.provider_id, key, false)}
+                                    >
+                                      {t('providerReview.halalAnswerNo')}
+                                    </button>
+                                    {/* Fix 10: distinct amber tint for Not sure active state */}
+                                    <button
+                                      aria-checked={val === 'unsure'}
+                                      className={`rounded-full px-3 py-0.5 text-xs font-medium transition-colors ${val === 'unsure' ? 'border border-amber-400 bg-amber-100 text-amber-800' : 'bg-neutral-100 text-content-muted hover:bg-neutral-200'}`}
+                                      role="radio"
+                                      type="button"
+                                      onClick={() => setAnswer(item.provider_id, key, 'unsure')}
+                                    >
+                                      {t('providerReview.halalAnswerUnsure')}
+                                    </button>
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      </section>
 
-                  {/* Halal hint directly below attestation, above actions */}
-                  {!halalComplete && (
-                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                      {t('providerReview.approveRequiresHalal')}
-                    </p>
-                  )}
+                      {/* Halal hint directly below attestation, above actions */}
+                      {!halalComplete && (
+                        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                          {t('providerReview.approveRequiresHalal')}
+                        </p>
+                      )}
 
-                  {/* Error feedback */}
-                  {err && (
-                    <p className="text-sm text-red-800" role="alert">
-                      {t(err)}
-                    </p>
+                      {/* Error feedback */}
+                      {err && (
+                        <p className="text-sm text-red-800" role="alert">
+                          {t(err)}
+                        </p>
+                      )}
+                    </>
                   )}
 
                   {/* Actions */}
                   {!rejecting ? (
                     <div className="flex flex-wrap items-center gap-3">
-                      <Button
-                        disabled={busy || !halalComplete}
-                        size="sm"
-                        variant="primary"
-                        onClick={() => approve(item)}
-                      >
-                        {isBusyRow ? '…' : t('providerReview.approve')}
-                      </Button>
+                      {item.listing_type !== 'store' && (
+                        <Button
+                          disabled={busy || !halalComplete}
+                          size="sm"
+                          variant="primary"
+                          onClick={() => approve(item)}
+                        >
+                          {isBusyRow ? '…' : t('providerReview.approve')}
+                        </Button>
+                      )}
                       <Button
                         disabled={busy}
                         size="sm"

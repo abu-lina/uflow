@@ -1551,6 +1551,27 @@ export const ps = {
     confirm: 'تایید کړئ',
     confirmError: 'خوندي نه شو. بیا هڅه وکړئ.',
   },
+  adminStoreHalal: {
+    q: {
+      no_riba: 'موږ په سود ولاړ پور یا تمویل نه وړاندې کوو.',
+      no_gambling_products: 'موږ د قمار یا لاټرۍ توکي نه پلورو.',
+      no_adult_products: 'موږ د لویانو یا جنسي توکي نه پلورو.',
+      no_alcohol_tobacco: 'موږ الکول، تنباکو یا ویپ نه پلورو.',
+      halal_meat_only: 'هغه ټوله غوښه چې موږ یې پلورو حلاله ده.',
+      no_pork_products: 'موږ د خنزیر توکي نه پلورو.',
+      no_pork_alcohol_ingredients: 'زموږ توکي د خنزیر څخه اخیستل شوي اجزا او الکول نه لري.',
+      modest_clothing: 'موږ ناوړه جامې نه پلورو (یوازې پټې جامې).',
+    },
+    answer: {
+      unanswered: 'بې ځوابه',
+    },
+    cantApprove: 'لا تر اوسه نه منظوریږي:',
+    notChecked: 'د نویو قواعدو له مخې نه دی کتل شوی',
+    notCheckedBody: 'د پلورنځیو له نویو قواعدو مخکې منظور شوی. له مالک وپوښتئ او ځوابونه ثبت کړئ.',
+    noContact: 'د اړیکې هېڅ معلومات نشته',
+    certificateOnFile: 'سند ثبت دی',
+    openReview: 'د حلال ځوابونه وګورئ',
+  },
   adminHalalEdit: {
     title: 'د حلال کتنه',
     uploading: 'پورته کېږي…',

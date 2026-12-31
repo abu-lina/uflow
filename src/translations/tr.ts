@@ -1554,6 +1554,28 @@ export const tr = {
     confirm: 'Onayla',
     confirmError: 'Kaydedilemedi. Tekrar deneyin.',
   },
+  adminStoreHalal: {
+    q: {
+      no_riba: 'Faize dayalı kredi veya finansman sunmuyoruz.',
+      no_gambling_products: 'Kumar veya piyango ürünü satmıyoruz.',
+      no_adult_products: 'Yetişkin veya cinsel ürün satmıyoruz.',
+      no_alcohol_tobacco: 'Alkol, tütün veya elektronik sigara satmıyoruz.',
+      halal_meat_only: 'Sattığımız tüm etler helaldir.',
+      no_pork_products: 'Domuz ürünü satmıyoruz.',
+      no_pork_alcohol_ingredients: 'Ürünlerimiz domuz kaynaklı içerik ve alkol içermez.',
+      modest_clothing: 'Uygunsuz kıyafet satmıyoruz (yalnızca tesettüre uygun ürünler).',
+    },
+    answer: {
+      unanswered: 'Yanıtlanmadı',
+    },
+    cantApprove: 'Henüz onaylanamaz:',
+    notChecked: 'Yeni kurallara göre kontrol edilmedi',
+    notCheckedBody:
+      'Yeni mağaza kurallarından önce onaylandı. İşletme sahibine sorun ve yanıtları kaydedin.',
+    noContact: 'Kayıtlı iletişim bilgisi yok',
+    certificateOnFile: 'Sertifika kayıtlı',
+    openReview: 'Helal yanıtlarını incele',
+  },
   adminHalalEdit: {
     title: 'Helal kontrolü',
     uploading: 'Yükleniyor…',

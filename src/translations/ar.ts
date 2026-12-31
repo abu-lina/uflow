@@ -1532,6 +1532,27 @@ export const ar = {
     confirm: 'تأكيد',
     confirmError: 'تعذّر الحفظ. حاول مرة أخرى.',
   },
+  adminStoreHalal: {
+    q: {
+      no_riba: 'لا نقدم أي قروض أو تمويل قائم على الفائدة.',
+      no_gambling_products: 'لا نبيع منتجات القمار أو اليانصيب.',
+      no_adult_products: 'لا نبيع منتجات للبالغين أو منتجات جنسية.',
+      no_alcohol_tobacco: 'لا نبيع الكحول أو التبغ أو السجائر الإلكترونية.',
+      halal_meat_only: 'كل اللحوم التي نبيعها حلال.',
+      no_pork_products: 'لا نبيع منتجات لحم الخنزير.',
+      no_pork_alcohol_ingredients: 'منتجاتنا لا تحتوي على مكونات مشتقة من الخنزير ولا على الكحول.',
+      modest_clothing: 'لا نبيع ملابس غير محتشمة (ملابس محتشمة فقط).',
+    },
+    answer: {
+      unanswered: 'بلا إجابة',
+    },
+    cantApprove: 'لا يمكن الموافقة بعد:',
+    notChecked: 'لم يُراجَع وفق القواعد الجديدة',
+    notCheckedBody: 'تمت الموافقة عليه قبل قواعد المتاجر الجديدة. اسأل المالك وسجّل الإجابات.',
+    noContact: 'لا توجد بيانات اتصال مسجلة',
+    certificateOnFile: 'الشهادة مسجلة',
+    openReview: 'مراجعة إجابات الحلال',
+  },
   adminHalalEdit: {
     title: 'فحص الحلال',
     uploading: 'جارٍ التحميل…',

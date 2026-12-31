@@ -1541,6 +1541,28 @@ export const en = {
     confirm: 'Confirm',
     confirmError: 'Could not save. Try again.',
   },
+  adminStoreHalal: {
+    q: {
+      no_riba: 'We offer no interest-based credit or financing.',
+      no_gambling_products: 'We sell no gambling or lottery products.',
+      no_adult_products: 'We sell no adult or sexual products.',
+      no_alcohol_tobacco: 'We sell no alcohol, tobacco or vapes.',
+      halal_meat_only: 'All meat we sell is halal.',
+      no_pork_products: 'We sell no pork products.',
+      no_pork_alcohol_ingredients:
+        'Our products contain no pork-derived ingredients and no alcohol.',
+      modest_clothing: 'We sell no indecent clothing (modest range only).',
+    },
+    answer: {
+      unanswered: 'Unanswered',
+    },
+    cantApprove: "Can't approve yet:",
+    notChecked: 'Not checked under new rules',
+    notCheckedBody: 'Approved before the new store rules. Ask the owner and record the answers.',
+    noContact: 'No contact details on file',
+    certificateOnFile: 'Certificate on file',
+    openReview: 'Review halal answers',
+  },
   adminHalalEdit: {
     title: 'Halal Check',
     uploading: 'Uploading...',

@@ -98,7 +98,8 @@ export async function PATCH(request: Request) {
     const halalFieldsEdited =
       editFields.noAlcohol !== undefined ||
       editFields.noPork !== undefined ||
-      editFields.noGambling !== undefined;
+      editFields.noGambling !== undefined ||
+      editFields.storeAnswers !== undefined;
 
     let attestationBefore: Awaited<ReturnType<typeof checkHalalAttestation>> | null = null;
     if (halalFieldsEdited) {

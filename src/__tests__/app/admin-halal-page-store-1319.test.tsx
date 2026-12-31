@@ -349,7 +349,11 @@ describe('#1319 admin halal page for stores', () => {
     await screen.findByRole('radiogroup', { name: 'adminStoreHalal.q.no_riba' });
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
 
-    const draft = JSON.parse(localStorage.getItem(`admin_edit_halal_${VALID_ID}`) ?? '{}');
+    // Save is async (a staged certificate uploads first): wait for the draft to land.
+    await waitFor(() =>
+      expect(localStorage.getItem(`admin_edit_halal_${VALID_ID}`)).not.toBeNull(),
+    );
+    const draft = JSON.parse(localStorage.getItem(`admin_edit_halal_${VALID_ID}`) as string);
     expect(draft.storeAnswers ?? {}).toEqual({});
   });
 
@@ -363,7 +367,11 @@ describe('#1319 admin halal page for stores', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
 
-    const draft = JSON.parse(localStorage.getItem(`admin_edit_halal_${VALID_ID}`) ?? '{}');
+    // Save is async (a staged certificate uploads first): wait for the draft to land.
+    await waitFor(() =>
+      expect(localStorage.getItem(`admin_edit_halal_${VALID_ID}`)).not.toBeNull(),
+    );
+    const draft = JSON.parse(localStorage.getItem(`admin_edit_halal_${VALID_ID}`) as string);
     expect(draft.storeAnswers).toEqual({ no_riba: false });
   });
 });
