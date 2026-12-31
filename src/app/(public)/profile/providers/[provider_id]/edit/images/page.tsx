@@ -154,10 +154,11 @@ export default function EditImagesPage({ params }: { params: Promise<{ provider_
         variant="back-and-title"
         onBack={goBack}
       />
-      <HeaderSpacer />
+      {/* Phones only: from md the clearance is padding inside the scrolling main, so no band opens when the desktop header hides (#1122). */}
+      <HeaderSpacer className="md:hidden" />
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 overflow-y-auto md:pt-page-header-clearance-md">
         <div className="px-safe-24 w-full pb-24 pt-8">
           {/* Image Upload Section */}
           <div className="flex w-full flex-col gap-4">

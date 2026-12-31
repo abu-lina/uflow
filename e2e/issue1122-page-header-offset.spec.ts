@@ -397,8 +397,10 @@ test.describe('page title row clears the desktop header (#1122)', () => {
           document.querySelectorAll('header:not([data-desktop-header])'),
         ).find((h) => h.querySelector('h1'));
         const r = title?.parentElement?.querySelector(':scope > main')?.getBoundingClientRect();
-        if (!r) throw new Error('no page main');
-        return { x: r.left + r.width / 2, y: Math.min(r.top + 40, r.bottom - 10) };
+        if (!title || !r) throw new Error('no page main');
+        // Below the title row: the fixed headers sit over the top of a full-height <main>.
+        const below = Math.max(r.top, title.getBoundingClientRect().bottom) + 40;
+        return { x: r.left + r.width / 2, y: Math.min(below, r.bottom - 10) };
       });
       await page.mouse.move(mainBox.x, mainBox.y);
       for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 200);

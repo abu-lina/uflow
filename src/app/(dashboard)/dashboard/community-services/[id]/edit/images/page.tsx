@@ -159,9 +159,10 @@ export default function CsEditImagesPage({ params }: { params: Promise<{ id: str
         variant="back-and-title"
         onBack={goBack}
       />
-      <HeaderSpacer />
+      {/* Phones only: from md the clearance is padding inside the scrolling main, so no band opens when the desktop header hides (#1122). */}
+      <HeaderSpacer className="md:hidden" />
 
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 overflow-y-auto md:pt-page-header-clearance-md">
         <div className="px-safe-24 w-full pb-24 pt-8">
           <div className="flex w-full flex-col gap-4">
             <div className="relative">

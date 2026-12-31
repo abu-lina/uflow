@@ -193,7 +193,8 @@ export function PageHeader({
       ref={headerRef}
       className={cn(
         'fixed left-0 right-0 top-0 z-50 pb-2 pt-[calc(env(safe-area-inset-top)+16px)] sm:pt-[calc(env(safe-area-inset-top)+24px)]',
-        // Pinned under the fixed desktop header; the offset follows it when it hides on scroll (#1122).
+        // Create-flow desktop layout: static, in flow. Otherwise: pinned under the fixed desktop
+        // header via --desktop-header-offset, which follows it when it hides on scroll (#1122).
         createDesktopLayout
           ? 'md:static md:z-auto md:!mx-auto md:w-full md:max-w-2xl md:pb-0 md:pt-[calc(var(--desktop-header-height)_+_16px)]'
           : 'md:top-[var(--desktop-header-offset)]',
