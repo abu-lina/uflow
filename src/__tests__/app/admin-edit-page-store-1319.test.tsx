@@ -116,7 +116,6 @@ const gateList = () => screen.findByRole('list', { name: 'adminStoreHalal.cantAp
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const k of Object.keys(submitData)) delete submitData[k];
   Object.assign(submitData, {
     providerName: 'Corner Market',
     listingType: 'store',
