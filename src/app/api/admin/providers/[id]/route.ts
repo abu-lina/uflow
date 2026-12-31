@@ -48,16 +48,31 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: 'Provider not found' }, { status: 404 });
     }
 
+    // #1319: which store questions apply comes from the database, not a copy in the app. A failed
+    // lookup (e.g. migration 180 missing) must not take the whole admin page down: the page shows an
+    // inline error with Retry and keeps approve disabled.
+    let storeHalalQuestions: string[] | null = null;
+    let storeHalalError = false;
+    if (provider.listing_type === 'store') {
+      try {
+        storeHalalQuestions = await getStoreHalalQuestions(provider.category_id ?? null);
+      } catch (lookupError) {
+        storeHalalError = true;
+        logger.error(
+          'store_halal_questions lookup failed',
+          lookupError instanceof Error ? lookupError : new Error(String(lookupError)),
+          { providerId },
+        );
+      }
+    }
+
     return NextResponse.json({
       data: provider,
       hasPendingHalalCandidates: await hasPendingHalalCandidates(providerId),
       // #1277: only admins change the readable address; the edit page shows the field from this, not client state.
       canEditListingAddress: await isAdmin(user.id),
-      // #1319: which store questions apply comes from the database, not a copy in the app.
-      storeHalalQuestions:
-        provider.listing_type === 'store'
-          ? await getStoreHalalQuestions(provider.category_id ?? null)
-          : null,
+      storeHalalQuestions,
+      ...(storeHalalError ? { storeHalalError } : {}),
     });
   } catch (error) {
     logger.error(

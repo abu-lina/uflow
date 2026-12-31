@@ -41,6 +41,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
   // #1319: store questions that apply (from the database), and the server's gate verdict.
   const [storeQuestions, setStoreQuestions] = useState<string[] | null>(null);
   const [storeGateError, setStoreGateError] = useState<UnmetAnswers | null>(null);
+  const [storeHalalError, setStoreHalalError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; isLoading: boolean }>({
@@ -71,8 +72,11 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         });
         if (res.status === 422) {
           const json = (await res.json().catch(() => ({}))) as Partial<UnmetAnswers>;
-          if (storeQuestions) {
-            setStoreGateError({ denied: json.denied ?? [], unanswered: json.unanswered ?? [] });
+          const denied = json.denied ?? [];
+          const unanswered = json.unanswered ?? [];
+          // #1319: a store gets the named questions; an unreadable verdict falls through to the text.
+          if (storeQuestions && denied.length + unanswered.length > 0) {
+            setStoreGateError({ denied, unanswered });
             setActionBar((prev) => ({ ...prev, busy: false }));
             return;
           }
@@ -108,6 +112,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         setHasPendingHalal(data.hasPendingHalalCandidates === true);
         setCanEditListingAddress(data.canEditListingAddress === true);
         setStoreQuestions(data.storeHalalQuestions ?? null);
+        setStoreHalalError(data.storeHalalError === true);
       } catch {
         setError('Failed to load provider');
       } finally {
@@ -209,9 +214,14 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         makesDonations: formData.makesDonations,
         hasParking: formData.hasParking,
         economicSolidarity: formData.economicSolidarity,
-        noAlcohol: formData.noAlcohol,
-        noPork: formData.noPork,
-        noGambling: formData.noGambling,
+        // #1319: a store has no food answers; it sends only the store answers changed on the halal page.
+        ...(formData.listingType === 'store'
+          ? {}
+          : {
+              noAlcohol: formData.noAlcohol,
+              noPork: formData.noPork,
+              noGambling: formData.noGambling,
+            }),
         // #1319: only the store answers changed on the halal page; absent keys keep the stored ones.
         storeAnswers: formData.storeAnswers,
       };
@@ -240,11 +250,13 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
       const responseData = (await response.json()) as {
         data?: {
           updated_at?: string;
+          review_status?: string;
         };
       };
 
       return {
         updatedAt: responseData.data?.updated_at,
+        reviewStatus: responseData.data?.review_status,
       };
     },
     [providerId, t],
@@ -328,6 +340,8 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
   const storeBlocked =
     storeGateError ??
     (storeUnmet && storeUnmet.denied.length + storeUnmet.unanswered.length > 0 ? storeUnmet : null);
+  const isStore = provider.listing_type === 'store';
+  const storeCertificateOnFile = !!storeRow?.has_certificate && !!storeRow.certificate_url;
   const storeNotChecked =
     storeQuestions !== null &&
     provider.review_status === 'approved' &&
@@ -377,12 +391,12 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             <Button
               disabled={
                 actionBar.busy ||
-                hasPendingHalal ||
-                !!storeUnmet?.denied.length ||
-                !!storeUnmet?.unanswered.length
+                // Food enrichment suggestions (alcohol/pork) are food logic; stores follow the store gate.
+                (hasPendingHalal && !isStore) ||
+                (isStore && (storeHalalError || !!storeBlocked))
               }
               size="sm"
-              title={hasPendingHalal ? t('providerReview.halalGateTooltip') : undefined}
+              title={hasPendingHalal && !isStore ? t('providerReview.halalGateTooltip') : undefined}
               variant="primary"
               onClick={() => handleReview('approved')}
             >
@@ -398,30 +412,35 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             </Button>
           </div>
         )}
-        {storeBlocked && (
-          <div className="mt-2">
-            <StoreGateList denied={storeBlocked.denied} unanswered={storeBlocked.unanswered} />
-          </div>
-        )}
       </div>
 
       <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height)+16px)]">
         <div className="w-full sm:mx-auto sm:max-w-2xl">
-          {(storeNotChecked || (!!storeRow?.has_certificate && !!storeRow.certificate_url)) && (
-            <div className="mb-4 flex flex-col gap-3">
-              {storeNotChecked && (
-                <StoreNotCheckedBanner
-                  email={provider.contact_email ?? null}
-                  phone={provider.contact_phone ?? null}
-                  website={provider.social_website ?? null}
-                />
-              )}
-              {!!storeRow?.has_certificate && !!storeRow.certificate_url && (
-                <CertificateOnFileMark providerId={providerId} />
-              )}
-            </div>
-          )}
-          {/* afterFields: admins only; for anyone else nothing at all is rendered (#1277). */}
+          {/* #1319: store review state in the content, under the sticky approve bar (never pinned). */}
+          {isStore &&
+            (storeHalalError || storeBlocked || storeNotChecked || storeCertificateOnFile) && (
+              <div className="mb-4 flex flex-col gap-3">
+                {storeHalalError && (
+                  <p className="text-sm text-red-800" role="alert">
+                    {t('adminStoreHalal.loadError')}
+                  </p>
+                )}
+                {storeBlocked && (
+                  <StoreGateList
+                    denied={storeBlocked.denied}
+                    unanswered={storeBlocked.unanswered}
+                  />
+                )}
+                {storeNotChecked && (
+                  <StoreNotCheckedBanner
+                    email={provider.contact_email ?? null}
+                    phone={provider.contact_phone ?? null}
+                    website={provider.social_website ?? null}
+                  />
+                )}
+                {storeCertificateOnFile && <CertificateOnFileMark providerId={providerId} />}
+              </div>
+            )}
           <ProviderEditForm
             afterFields={
               canEditListingAddress ? (
@@ -444,7 +463,15 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             provider={provider}
             subPageBaseUrl={`/dashboard/providers/${providerId}/edit`}
             onSubmitForm={async (formData) => {
-              await saveProviderEdits(formData);
+              const saved = await saveProviderEdits(formData);
+              // #1319: the route re-reads the committed status; migration 180 re-checks a store's
+              // category or type change at commit and can set needs_revision. Say so.
+              if (
+                saved.reviewStatus === 'needs_revision' &&
+                provider.review_status !== 'needs_revision'
+              ) {
+                toast.warning(t('adminStoreHalal.needsRevisionAfterSave'));
+              }
               await queryClient.invalidateQueries({ queryKey: ['provider', providerId] });
               router.replace(listingLink);
             }}

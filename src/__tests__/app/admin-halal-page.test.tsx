@@ -76,7 +76,11 @@ interface ProviderOverrides {
   review_status?: string;
   listing_type?: string;
   food_providers?: Record<string, unknown> | null;
+  store_providers?: Record<string, unknown> | null;
 }
+
+// #1319: a store's questions come with the provider payload (store_halal_questions).
+const STORE_BASE = ['no_riba', 'no_gambling_products', 'no_adult_products', 'no_alcohol_tobacco'];
 
 function providerRow(overrides: ProviderOverrides = {}) {
   return {
@@ -112,7 +116,13 @@ function mockRequests(providerOverrides: ProviderOverrides = {}, patchResponse?:
       );
     }
     return Promise.resolve(
-      new Response(JSON.stringify({ data: providerRow(providerOverrides) }), { status: 200 }),
+      new Response(
+        JSON.stringify({
+          data: providerRow(providerOverrides),
+          storeHalalQuestions: providerOverrides.listing_type === 'store' ? STORE_BASE : null,
+        }),
+        { status: 200 },
+      ),
     );
   });
 }
@@ -359,7 +369,11 @@ describe('EditHalalPage — admin review footer (#548)', () => {
   });
 
   it('redirects store listings to the stores pending list', async () => {
-    mockRequests({ listing_type: 'store', food_providers: null });
+    mockRequests({
+      listing_type: 'store',
+      food_providers: null,
+      store_providers: Object.fromEntries(STORE_BASE.map((q) => [q, true])),
+    });
     renderPage();
 
     await waitFor(() => {

@@ -1562,6 +1562,9 @@ export const en = {
     noContact: 'No contact details on file',
     certificateOnFile: 'Certificate on file',
     openReview: 'Review halal answers',
+    loadError: "Couldn't load this store's halal questions.",
+    needsRevisionAfterSave:
+      'Saved. The store no longer meets the halal questions for its category and now needs revision.',
   },
   adminHalalEdit: {
     title: 'Halal Check',

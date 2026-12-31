@@ -1591,6 +1591,9 @@ export const de = {
     noContact: 'Keine Kontaktdaten hinterlegt',
     certificateOnFile: 'Zertifikat hinterlegt',
     openReview: 'Halal-Antworten prüfen',
+    loadError: 'Die Halal-Fragen für dieses Geschäft konnten nicht geladen werden.',
+    needsRevisionAfterSave:
+      'Gespeichert. Das Geschäft erfüllt die Halal-Fragen seiner Kategorie nicht mehr und muss überarbeitet werden.',
   },
   adminHalalEdit: {
     title: 'Halal Check',

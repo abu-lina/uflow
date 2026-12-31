@@ -1575,6 +1575,9 @@ export const tr = {
     noContact: 'Kayıtlı iletişim bilgisi yok',
     certificateOnFile: 'Sertifika kayıtlı',
     openReview: 'Helal yanıtlarını incele',
+    loadError: 'Bu mağazanın helal soruları yüklenemedi.',
+    needsRevisionAfterSave:
+      'Kaydedildi. Mağaza artık kategorisinin helal sorularını karşılamıyor ve düzeltilmesi gerekiyor.',
   },
   adminHalalEdit: {
     title: 'Helal kontrolü',

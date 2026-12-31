@@ -1576,6 +1576,9 @@ export const ur = {
     noContact: 'رابطے کی کوئی تفصیل درج نہیں',
     certificateOnFile: 'سرٹیفکیٹ موجود ہے',
     openReview: 'حلال جوابات دیکھیں',
+    loadError: 'اس دکان کے حلال سوالات لوڈ نہیں ہو سکے۔',
+    needsRevisionAfterSave:
+      'محفوظ ہو گیا۔ دکان اب اپنی کیٹیگری کے حلال سوالات پر پوری نہیں اترتی اور اسے نظرِ ثانی کی ضرورت ہے۔',
   },
   adminHalalEdit: {
     title: 'حلال جانچ',

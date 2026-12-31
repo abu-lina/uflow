@@ -409,9 +409,9 @@ describe('#1319 halal page states and one blocking list for stores', () => {
 
   it('while loading, shows skeleton rows, no food questions, and Save is disabled', async () => {
     mockFetch.mockImplementation(() => new Promise(() => {}));
-    renderPage();
+    const { container } = renderPage();
 
-    expect(await screen.findAllByLabelText('Loading...')).not.toHaveLength(0);
+    await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).not.toBeNull());
     expect(screen.queryByText('halal.attestation.noAlcohol.label')).toBeNull();
     expect(screen.getByRole('button', { name: 'common.save' })).toBeDisabled();
   });

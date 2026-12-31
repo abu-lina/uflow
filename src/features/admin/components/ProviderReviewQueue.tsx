@@ -426,14 +426,14 @@ export function ProviderReviewQueue({ onBack }: ProviderReviewQueueProps) {
                           {t('providerReview.approveRequiresHalal')}
                         </p>
                       )}
-
-                      {/* Error feedback */}
-                      {err && (
-                        <p className="text-sm text-red-800" role="alert">
-                          {t(err)}
-                        </p>
-                      )}
                     </>
+                  )}
+
+                  {/* Error feedback: food and store rows (#1319) */}
+                  {err && (
+                    <p className="text-sm text-red-800" role="alert">
+                      {t(err)}
+                    </p>
                   )}
 
                   {/* Actions */}

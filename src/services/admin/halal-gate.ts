@@ -22,15 +22,6 @@ export const HALAL_FIELD_LABELS: Record<string, string> = {
   no_alcohol: 'Kein Alkohol',
   no_pork: 'Kein verbotenes Fleisch',
   no_gambling: 'Kein Glücksspiel',
-  // #1319: store questions, same German text as store_halal_unmet_feedback (migration 180).
-  no_riba: 'Keine Zinsfinanzierung',
-  no_gambling_products: 'Keine Glücksspielprodukte',
-  no_adult_products: 'Keine Erwachsenenprodukte',
-  no_alcohol_tobacco: 'Kein Alkohol, Tabak oder Vapes',
-  halal_meat_only: 'Nur Halal-Fleisch',
-  no_pork_products: 'Keine Schweinefleischprodukte',
-  no_pork_alcohol_ingredients: 'Keine Schwein- oder Alkoholbestandteile',
-  modest_clothing: 'Nur dezente Kleidung',
 };
 
 export type HalalAttestationField = (typeof HALAL_ATTESTATION_FIELDS)[number];
@@ -173,15 +164,15 @@ export async function checkHalalAttestation(
     const denied = row.denied ?? [];
     const unanswered = row.unanswered ?? [];
     const missing = [...denied, ...unanswered];
-    const label = (f: string) => HALAL_FIELD_LABELS[f] ?? f;
+    // Labels are the column names: the database owns the wording (store_halal_unmet_feedback).
     return {
       allAttested: missing.length === 0,
       missing,
-      missingLabels: missing.map(label),
+      missingLabels: missing,
       denied,
-      deniedLabels: denied.map(label),
+      deniedLabels: denied,
       unanswered,
-      unansweredLabels: unanswered.map(label),
+      unansweredLabels: unanswered,
       sourceTable,
     };
   }

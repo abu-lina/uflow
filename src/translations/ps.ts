@@ -1571,6 +1571,9 @@ export const ps = {
     noContact: 'د اړیکې هېڅ معلومات نشته',
     certificateOnFile: 'سند ثبت دی',
     openReview: 'د حلال ځوابونه وګورئ',
+    loadError: 'د دې پلورنځي د حلال پوښتنې پورته نه شوې.',
+    needsRevisionAfterSave:
+      'خوندي شو. پلورنځی نور د خپلې کټګورۍ د حلال پوښتنو سره سم نه دی او بیاکتنې ته اړتیا لري.',
   },
   adminHalalEdit: {
     title: 'د حلال کتنه',

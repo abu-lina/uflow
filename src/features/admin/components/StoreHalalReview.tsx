@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { Icon } from '@iconify/react';
 
 import { useLanguage } from '@/providers/LanguageProvider';
@@ -9,15 +10,18 @@ import type { UnmetAnswers } from '@/features/admin/utils/storeHalal';
 /** #1319: "Can't approve yet:" and each blocking store question with "No" or "Unanswered". */
 export function StoreGateList({ denied, unanswered }: UnmetAnswers) {
   const { t } = useLanguage();
+  const headingId = useId();
   const items = [
     ...denied.map((q) => ({ q, answerKey: 'halal.attestation.answer.no' })),
     ...unanswered.map((q) => ({ q, answerKey: 'adminStoreHalal.answer.unanswered' })),
   ];
   if (items.length === 0) return null;
   return (
-    <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3" role="status">
-      <p className="text-sm font-semibold text-red-800">{t('adminStoreHalal.cantApprove')}</p>
-      <ul aria-label={t('adminStoreHalal.cantApprove')} className="mt-1 flex flex-col gap-1">
+    <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
+      <p className="text-sm font-semibold text-red-800" id={headingId}>
+        {t('adminStoreHalal.cantApprove')}
+      </p>
+      <ul aria-labelledby={headingId} className="mt-1 flex flex-col gap-1">
         {items.map(({ q, answerKey }) => (
           <li key={q} className="flex gap-2 text-xs text-red-700">
             <span className="shrink-0 font-semibold">{t(answerKey)}</span>
@@ -40,8 +44,17 @@ export function StoreNotCheckedBanner({ email, phone, website }: StoreContacts) 
   const { t } = useLanguage();
   const websiteHref = normalizeWebsiteUrl(website);
   const links = [
-    email && { href: `mailto:${email}`, label: email, icon: 'material-symbols:mail-outline' },
-    phone && { href: `tel:${phone}`, label: phone, icon: 'material-symbols:call-outline' },
+    // Encoded: an owner-written value can't add ?cc=/&body= to the moderator's mail draft.
+    email && {
+      href: `mailto:${encodeURIComponent(email)}`,
+      label: email,
+      icon: 'material-symbols:mail-outline',
+    },
+    phone && {
+      href: `tel:${encodeURIComponent(phone)}`,
+      label: phone,
+      icon: 'material-symbols:call-outline',
+    },
     websiteHref && {
       href: websiteHref,
       label: website as string,
@@ -73,7 +86,7 @@ export function StoreNotCheckedBanner({ email, phone, website }: StoreContacts) 
               {links.map((link) => (
                 <li key={link.href}>
                   <a
-                    className="inline-flex min-h-11 items-center gap-2 break-all text-sm text-primary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="inline-flex min-h-11 items-center gap-2 break-words text-sm text-primary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                     dir="ltr"
                     href={link.href}
                     {...(link.external ? { rel: 'noopener noreferrer', target: '_blank' } : {})}

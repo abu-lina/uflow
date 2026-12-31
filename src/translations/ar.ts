@@ -1552,6 +1552,9 @@ export const ar = {
     noContact: 'لا توجد بيانات اتصال مسجلة',
     certificateOnFile: 'الشهادة مسجلة',
     openReview: 'مراجعة إجابات الحلال',
+    loadError: 'تعذّر تحميل أسئلة الحلال لهذا المتجر.',
+    needsRevisionAfterSave:
+      'تم الحفظ. لم يعد المتجر يستوفي أسئلة الحلال الخاصة بفئته ويحتاج الآن إلى مراجعة.',
   },
   adminHalalEdit: {
     title: 'فحص الحلال',
