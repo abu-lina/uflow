@@ -200,6 +200,45 @@ test.describe('issue 1319: real database (migration 180)', () => {
     await expect(gateList(page)).toContainText('We offer no interest-based credit or financing.');
   });
 
+  test('/edit at 1280 px: Approve and Reject stay visible below the site header after scrolling', async ({
+    page,
+  }) => {
+    const id = await seedStore('groceries', { answers: allYes(GROCERY) });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(page);
+    await page.goto(`/dashboard/providers/${id}/edit`);
+    const approve = page.getByRole('button', { name: 'Approve', exact: true });
+    await expect(approve).toBeEnabled();
+
+    // The page scrolls inside <main>: scroll it, then check the bar is still on screen and on top.
+    const scrolled = await page
+      .locator('main')
+      .first()
+      .evaluate((m) => {
+        m.scrollTop = 400;
+        return m.scrollTop;
+      });
+    expect(scrolled).toBeGreaterThan(0);
+    for (const button of [approve, page.getByRole('button', { name: 'Reject', exact: true })]) {
+      await expect
+        .poll(async () =>
+          button.evaluate((el) => {
+            const header = document.querySelector('[data-desktop-header]');
+            const box = el.getBoundingClientRect();
+            const headerBottom = header ? header.getBoundingClientRect().bottom : 0;
+            const hit = document.elementFromPoint(
+              box.left + box.width / 2,
+              box.top + box.height / 2,
+            );
+            if (box.top < headerBottom - 1)
+              return `top ${box.top} above header bottom ${headerBottom}`;
+            return hit && el.contains(hit) ? 'visible' : `covered by ${hit?.tagName}`;
+          }),
+        )
+        .toBe('visible');
+    }
+  });
+
   test('the server still refuses with HALAL_GATE: the moderator sees the named question, the store stays pending', async ({
     page,
   }) => {
@@ -231,7 +270,7 @@ test.describe('issue 1319: real database (migration 180)', () => {
 
     await expect(page.getByRole('link', { name: 'shop@example.com' })).toHaveAttribute(
       'href',
-      `mailto:${encodeURIComponent('shop@example.com')}`,
+      'mailto:shop@example.com',
     );
     await expect(halalApprove(page)).toBeEnabled();
     await halalApprove(page).click();

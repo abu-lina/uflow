@@ -297,11 +297,11 @@ describe('#1319 admin halal page for stores', () => {
     expect(await screen.findByText('adminStoreHalal.notCheckedBody')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'shop@example.com' })).toHaveAttribute(
       'href',
-      `mailto:${encodeURIComponent('shop@example.com')}`,
+      'mailto:shop@example.com',
     );
     expect(screen.getByRole('link', { name: '+49 30 1234567' })).toHaveAttribute(
       'href',
-      `tel:${encodeURIComponent('+49 30 1234567')}`,
+      'tel:+49301234567',
     );
     const site = screen.getByRole('link', { name: 'https://shop.example.com' });
     expect(site).toHaveAttribute('href', 'https://shop.example.com');
@@ -544,6 +544,106 @@ describe('#1319 halal page states and one blocking list for stores', () => {
     expect(draft).not.toHaveProperty('noAlcohol');
     expect(draft).not.toHaveProperty('noPork');
     expect(draft).not.toHaveProperty('noGambling');
+  });
+});
+
+describe('#1319 review round 2: the reason for a disabled approve is next to the questions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it('the blocking list comes right after the store questions, before the verification method', async () => {
+    mockRequests(storeRow({ store_providers: { ...allYes(GROCERY), no_riba: false } }), GROCERY);
+    renderPage();
+
+    const list = await screen.findByRole('list', { name: 'adminStoreHalal.cantApprove' });
+    const lastQuestion = questionGroup('no_pork_products');
+    const verification = screen.getByText('createHalal.verificationTitle');
+    expect(
+      lastQuestion.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      list.compareDocumentPosition(verification) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('blocking question cards are marked as soon as the page loads, not only after a refusal', async () => {
+    mockRequests(
+      storeRow({ store_providers: { ...allYes(GROCERY), no_riba: false, halal_meat_only: null } }),
+      GROCERY,
+    );
+    renderPage();
+
+    await screen.findByRole('radiogroup', { name: 'adminStoreHalal.q.no_riba' });
+    expect(questionGroup('no_riba')).toHaveAttribute('aria-invalid', 'true');
+    expect(questionGroup('halal_meat_only')).toHaveAttribute('aria-invalid', 'true');
+    expect(questionGroup('no_gambling_products')).not.toHaveAttribute('aria-invalid');
+    // Visible too, not only for screen readers.
+    expect(questionGroup('no_riba').parentElement).toHaveClass('border-red-300');
+    expect(questionGroup('no_gambling_products').parentElement).not.toHaveClass('border-red-300');
+  });
+
+  it('after a HALAL_GATE refusal, approve stays off until an answer changes, and the refusal is in a live region', async () => {
+    mockRequests(
+      storeRow(),
+      GROCERY,
+      () =>
+        new Response(JSON.stringify({ denied: ['no_pork_products'], unanswered: [] }), {
+          status: 422,
+        }),
+    );
+    renderPage();
+    const approve = await approveButton();
+    await waitFor(() => expect(approve).toBeEnabled());
+    fireEvent.click(approve);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'adminHalalEdit.review.approveConfirm.confirm' }),
+    );
+
+    const list = await screen.findByRole('list', { name: 'adminStoreHalal.cantApprove' });
+    expect(list.closest('[aria-live="polite"]')).not.toBeNull();
+    await waitFor(async () => expect(await approveButton()).toBeDisabled());
+    fireEvent.click(
+      within(questionGroup('no_pork_products')).getByRole('radio', {
+        name: 'halal.attestation.answer.yes',
+      }),
+    );
+    await waitFor(async () => expect(await approveButton()).toBeEnabled());
+  });
+
+  it('reject on a store whose question lookup failed sends no food answers', async () => {
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        return Promise.resolve(new Response(JSON.stringify({ data: {} }), { status: 200 }));
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify(
+            url === `/api/admin/providers/${VALID_ID}`
+              ? { data: storeRow(), storeHalalQuestions: null, storeHalalError: true }
+              : { data: [] },
+          ),
+          { status: 200 },
+        ),
+      );
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'adminHalalEdit.review.reject' }));
+    fireEvent.change(
+      await screen.findByPlaceholderText('adminHalalEdit.review.rejectConfirm.reasonPlaceholder'),
+      { target: { value: 'duplicate listing' } },
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'adminHalalEdit.review.rejectConfirm.confirm' }),
+    );
+
+    await waitFor(() => expect(patchBodies()).toHaveLength(1));
+    const { halal } = patchBodies()[0];
+    expect(halal).not.toHaveProperty('noAlcohol');
+    expect(halal).not.toHaveProperty('noPork');
+    expect(halal).not.toHaveProperty('noGambling');
   });
 });
 

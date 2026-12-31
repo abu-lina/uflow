@@ -195,17 +195,17 @@ describe('#1319 admin edit page for stores', () => {
     expect(await approve()).toBeDisabled();
   });
 
-  it('an approved store not checked under the new rules shows the banner with encoded contact links', async () => {
+  it('an approved store not checked under the new rules shows the banner with contact links', async () => {
     setup({ row: { review_status: 'approved' } });
 
     expect(await screen.findByText('adminStoreHalal.notCheckedBody')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'shop@example.com' })).toHaveAttribute(
       'href',
-      `mailto:${encodeURIComponent('shop@example.com')}`,
+      'mailto:shop@example.com',
     );
     expect(screen.getByRole('link', { name: '+49 30 1234567' })).toHaveAttribute(
       'href',
-      `tel:${encodeURIComponent('+49 30 1234567')}`,
+      'tel:+49301234567',
     );
   });
 
@@ -257,6 +257,46 @@ describe('#1319 admin edit page for stores', () => {
   });
 });
 
+describe('#1319 review round 2 on /edit', () => {
+  it('a failed store-question lookup offers Retry, and Retry loads the store', async () => {
+    let calls = 0;
+    mockFetch.mockImplementation(() => {
+      calls += 1;
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            data: {
+              provider_id: VALID_ID,
+              provider_name: 'Corner Market',
+              listing_type: 'store',
+              review_status: 'pending',
+              store_providers: allYes(GROCERY),
+            },
+            storeHalalQuestions: calls === 1 ? null : GROCERY,
+            ...(calls === 1 ? { storeHalalError: true } : {}),
+          }),
+          { status: 200 },
+        ),
+      );
+    });
+    render(
+      <AdminProviderEditPage params={{ id: VALID_ID } as unknown as Promise<{ id: string }>} />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'common.retry' }));
+    await waitFor(() => expect(screen.queryByText('adminStoreHalal.loadError')).toBeNull());
+    await waitFor(async () => expect(await approve()).toBeEnabled());
+  });
+
+  it('the approve bar sits below the desktop header on the shared header-offset signal', async () => {
+    const { container } = setup({});
+    await approve();
+    expect(container.querySelector('.sticky')?.className).toContain(
+      'md:top-[var(--desktop-header-offset)]',
+    );
+  });
+});
+
 describe('#1319 admin edit page for food', () => {
   it('pending halal enrichment suggestions still disable approve for a food provider', async () => {
     setup({
@@ -266,6 +306,22 @@ describe('#1319 admin edit page for food', () => {
     });
     expect(await approve()).toBeDisabled();
     expect(screen.queryByRole('list', { name: 'adminStoreHalal.cantApprove' })).toBeNull();
+  });
+
+  it('a food save that comes back needs_revision shows no store notice', async () => {
+    setup({
+      row: { listing_type: 'food', review_status: 'approved', store_providers: null },
+      questions: null,
+      edit: () =>
+        new Response(JSON.stringify({ data: { review_status: 'needs_revision' } }), {
+          status: 200,
+        }),
+    });
+    submitData.listingType = 'food';
+    fireEvent.click(await screen.findByRole('button', { name: 'submit-form' }));
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    expect(mockToast.warning).not.toHaveBeenCalled();
   });
 
   it('a food save still sends the food answers', async () => {
