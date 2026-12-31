@@ -475,7 +475,7 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
             halal: {
               // #1319: a store sends only the answers changed here (the RPC gates on the stored
               // row plus these), never the food keys.
-              ...(storeHalal
+              ...(providerMeta?.listingType === 'store'
                 ? { storeAnswers: data.storeAnswers ?? {} }
                 : {
                     noAlcohol: data.noAlcohol,
@@ -589,6 +589,7 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
       : storeHalal
         ? (status === 'approved' && !storeNotChecked) ||
           isUploading ||
+          !!gateError ||
           !!(storeUnmet && storeUnmet.denied.length + storeUnmet.unanswered.length > 0)
         : status === 'approved' || isUploading;
     return (
@@ -712,14 +713,19 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
                   )}
                 </div>
               ) : storeHalal && storeCurrent ? (
+                // Blocking cards are marked as soon as the answers are known, not only after a 422.
                 <HalalAttestationFields<StoreHalalQuestion>
+                  markInvalid
                   fields={storeHalal.questions.map((q) => ({
                     key: q,
                     labelKey: labelKeyFor(q),
                   }))}
                   invalidFields={
-                    gateError
-                      ? ([...gateError.denied, ...gateError.unanswered] as StoreHalalQuestion[])
+                    storeBlocked
+                      ? ([
+                          ...storeBlocked.denied,
+                          ...storeBlocked.unanswered,
+                        ] as StoreHalalQuestion[])
                       : undefined
                   }
                   nullLabelKey="adminStoreHalal.answer.unanswered"
@@ -744,6 +750,22 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
                   variant="neutral"
                   onChange={setAttestation}
                 />
+              )}
+
+              {/* #1319: one blocking list for a store, right after its questions so a phone shows
+                  why Approve is off. The region stays mounted so a server refusal is announced. */}
+              {isStore && (
+                <div aria-live="polite" role="status">
+                  {storeHalal && storeBlocked && (
+                    <StoreGateList
+                      denied={storeBlocked.denied}
+                      unanswered={storeBlocked.unanswered}
+                    />
+                  )}
+                  {gateUnreadable && (
+                    <p className="text-sm text-red-800">{t('adminHalalEdit.review.gateBlocked')}</p>
+                  )}
+                </div>
               )}
 
               {/* #548: the server gate's verdict, rendered under the answers
@@ -984,99 +1006,87 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
           )}
         </div>
 
-        {/* #1319: one blocking list for a store, in the content right above the approve footer
-            (not pinned in it). The food tier and verdict panels are food logic. */}
-        {isStore ? (
-          <>
-            {storeHalal && storeBlocked && (
-              <StoreGateList denied={storeBlocked.denied} unanswered={storeBlocked.unanswered} />
-            )}
-            {gateUnreadable && (
-              <p className="text-sm text-red-800" role="alert">
-                {t('adminHalalEdit.review.gateBlocked')}
-              </p>
-            )}
-          </>
-        ) : (
-          providerMeta && (
-            <>
-              {/* Derived halal level + auto-review status */}
-              <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3">
-                <div className="flex items-start gap-3">
-                  <Icon
-                    className="mt-0.5 h-5 w-5 flex-shrink-0 text-blue-600"
-                    icon="material-symbols:info-outline"
-                  />
-                  <div className="flex flex-col gap-1">
-                    <p className="text-xs leading-relaxed text-blue-700">
-                      {t('adminHalalEdit.derivedTierInfo')}
-                    </p>
-                    {derivedTier && (
-                      <span
-                        className={`mt-1 inline-flex self-start rounded-full border px-2.5 py-0.5 text-xs font-semibold ${derivedTier.color}`}
-                      >
-                        {t('adminHalalEdit.derivedTierLabel')}: {t(derivedTier.labelKey)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {allAttested ? (
-                <div className="rounded-2xl border border-green-200 bg-green-50 px-4 py-3">
+        {/* The food tier and verdict panels are food logic (#1319). */}
+        {isStore
+          ? null
+          : providerMeta && (
+              <>
+                {/* Derived halal level + auto-review status */}
+                <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3">
                   <div className="flex items-start gap-3">
                     <Icon
-                      className="mt-0.5 h-5 w-5 flex-shrink-0 text-green-600"
-                      icon="material-symbols:check-circle-outline"
+                      className="mt-0.5 h-5 w-5 flex-shrink-0 text-blue-600"
+                      icon="material-symbols:info-outline"
                     />
                     <div className="flex flex-col gap-1">
-                      <p className="text-sm font-semibold text-green-800">
-                        {t('adminHalalEdit.autoApprovedTitle')}
+                      <p className="text-xs leading-relaxed text-blue-700">
+                        {t('adminHalalEdit.derivedTierInfo')}
                       </p>
-                      <p className="text-xs leading-relaxed text-green-700">
-                        {t('adminHalalEdit.autoApprovedDesc')}
-                      </p>
+                      {derivedTier && (
+                        <span
+                          className={`mt-1 inline-flex self-start rounded-full border px-2.5 py-0.5 text-xs font-semibold ${derivedTier.color}`}
+                        >
+                          {t('adminHalalEdit.derivedTierLabel')}: {t(derivedTier.labelKey)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
-              ) : (
-                <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
-                  <div className="flex items-start gap-3">
-                    <Icon
-                      className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-600"
-                      icon="material-symbols:cancel-outline"
-                    />
-                    <div className="flex flex-col gap-2">
-                      <p className="text-sm font-semibold text-red-800">
-                        {t('adminHalalEdit.autoRejectedTitle')}
-                      </p>
-                      <p className="text-xs leading-relaxed text-red-700">
-                        {t('adminHalalEdit.autoRejectedDesc')}
-                      </p>
-                      {/* B2 (#415): a "not sure" (null) is not a denial — list the two
-                    groups separately so admins triage them differently. */}
-                      <AttestationFailureGroups
-                        denied={
-                          storeUnmet?.denied ??
-                          (['no_alcohol', 'no_pork', 'no_gambling'] as const).filter(
-                            (f) => data[FIELD_TO_CAMEL[f]] === false,
-                          )
-                        }
-                        t={t}
-                        unanswered={
-                          storeUnmet?.unanswered ??
-                          (['no_alcohol', 'no_pork', 'no_gambling'] as const).filter(
-                            (f) => data[FIELD_TO_CAMEL[f]] === null,
-                          )
-                        }
+
+                {allAttested ? (
+                  <div className="rounded-2xl border border-green-200 bg-green-50 px-4 py-3">
+                    <div className="flex items-start gap-3">
+                      <Icon
+                        className="mt-0.5 h-5 w-5 flex-shrink-0 text-green-600"
+                        icon="material-symbols:check-circle-outline"
                       />
+                      <div className="flex flex-col gap-1">
+                        <p className="text-sm font-semibold text-green-800">
+                          {t('adminHalalEdit.autoApprovedTitle')}
+                        </p>
+                        <p className="text-xs leading-relaxed text-green-700">
+                          {t('adminHalalEdit.autoApprovedDesc')}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
-            </>
-          )
-        )}
+                ) : (
+                  <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
+                    <div className="flex items-start gap-3">
+                      <Icon
+                        className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-600"
+                        icon="material-symbols:cancel-outline"
+                      />
+                      <div className="flex flex-col gap-2">
+                        <p className="text-sm font-semibold text-red-800">
+                          {t('adminHalalEdit.autoRejectedTitle')}
+                        </p>
+                        <p className="text-xs leading-relaxed text-red-700">
+                          {t('adminHalalEdit.autoRejectedDesc')}
+                        </p>
+                        {/* B2 (#415): a "not sure" (null) is not a denial — list the two
+                    groups separately so admins triage them differently. */}
+                        <AttestationFailureGroups
+                          denied={
+                            storeUnmet?.denied ??
+                            (['no_alcohol', 'no_pork', 'no_gambling'] as const).filter(
+                              (f) => data[FIELD_TO_CAMEL[f]] === false,
+                            )
+                          }
+                          t={t}
+                          unanswered={
+                            storeUnmet?.unanswered ??
+                            (['no_alcohol', 'no_pork', 'no_gambling'] as const).filter(
+                              (f) => data[FIELD_TO_CAMEL[f]] === null,
+                            )
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
       </div>
 
       {/* Rejection requires a reason (Plan 059/062) */}

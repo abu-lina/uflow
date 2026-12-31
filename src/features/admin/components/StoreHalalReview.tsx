@@ -33,6 +33,14 @@ export function StoreGateList({ denied, unanswered }: UnmetAnswers) {
   );
 }
 
+/** Owner-written: encode what could add ?cc=/&body= or another recipient, keep @ readable for mail apps. */
+export const mailtoAddress = (email: string) =>
+  email.trim().replace(/[%?&#,;\s]/g, (c) => encodeURIComponent(c));
+
+/** Digits only, with a leading + kept, so a dialer gets a clean number. */
+export const telNumber = (phone: string) =>
+  (phone.trim().startsWith('+') ? '+' : '') + phone.replace(/\D/g, '');
+
 interface StoreContacts {
   email: string | null;
   phone: string | null;
@@ -44,14 +52,13 @@ export function StoreNotCheckedBanner({ email, phone, website }: StoreContacts) 
   const { t } = useLanguage();
   const websiteHref = normalizeWebsiteUrl(website);
   const links = [
-    // Encoded: an owner-written value can't add ?cc=/&body= to the moderator's mail draft.
     email && {
-      href: `mailto:${encodeURIComponent(email)}`,
+      href: `mailto:${mailtoAddress(email)}`,
       label: email,
       icon: 'material-symbols:mail-outline',
     },
     phone && {
-      href: `tel:${encodeURIComponent(phone)}`,
+      href: `tel:${telNumber(phone)}`,
       label: phone,
       icon: 'material-symbols:call-outline',
     },

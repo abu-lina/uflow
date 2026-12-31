@@ -31,6 +31,8 @@ interface HalalAttestationFieldsProps<K extends string = HalalAttestationField> 
   fields?: HalalAttestationFieldDef<K>[];
   /** #1319: label of the null option; defaults to "not sure". */
   nullLabelKey?: string;
+  /** #1319: also show invalidFields visibly (red card border). Off by default, so food is unchanged. */
+  markInvalid?: boolean;
   /**
    * 'oath' — owner flow: the submitter swears on their own business, so only
    *   yes/no are honest answers; "not sure" is not offered (owners never
@@ -82,6 +84,7 @@ export function HalalAttestationFields<K extends string = HalalAttestationField>
   onChange,
   fields = FIELDS as unknown as HalalAttestationFieldDef<K>[],
   nullLabelKey,
+  markInvalid = false,
   variant = 'neutral',
   invalidFields = [],
 }: HalalAttestationFieldsProps<K>) {
@@ -95,7 +98,10 @@ export function HalalAttestationFields<K extends string = HalalAttestationField>
       {fields.map((item) => (
         <div
           key={item.key}
-          className="flex flex-col gap-3 rounded-2xl border-2 border-neutral bg-white px-4 py-4"
+          className={cn(
+            'flex flex-col gap-3 rounded-2xl border-2 bg-white px-4 py-4',
+            markInvalid && invalidFields.includes(item.key) ? 'border-red-300' : 'border-neutral',
+          )}
         >
           <div className="flex flex-col gap-0.5">
             <span className="text-sm font-semibold text-content-heading">{t(item.labelKey)}</span>

@@ -42,6 +42,8 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
   const [storeQuestions, setStoreQuestions] = useState<string[] | null>(null);
   const [storeGateError, setStoreGateError] = useState<UnmetAnswers | null>(null);
   const [storeHalalError, setStoreHalalError] = useState(false);
+  // #1319: Retry re-runs the provider load (same pattern as the halal page).
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; isLoading: boolean }>({
@@ -121,7 +123,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     }
 
     loadProvider();
-  }, [providerId]);
+  }, [providerId, loadAttempt]);
 
   const saveProviderEdits = useCallback(
     async (formData: ProviderEditFormData) => {
@@ -355,7 +357,9 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
       </div>
 
       {/* Persistent approve/reject action bar */}
-      <div className="sticky top-0 z-30 border-b border-neutral-200 bg-white px-4 py-2 shadow-sm">
+      {/* From md the bar sits below the fixed desktop header, on the same signal PageHeader uses
+          (--desktop-header-offset, #1357), so it follows the header when it hides (#1319). */}
+      <div className="sticky top-0 z-30 border-b border-neutral-200 bg-white px-4 py-2 shadow-sm md:top-[var(--desktop-header-offset)]">
         {actionBar.error && <p className="mb-1 text-xs text-red-600">{actionBar.error}</p>}
         {actionBar.rejecting ? (
           <div className="flex flex-col gap-2">
@@ -421,9 +425,22 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             (storeHalalError || storeBlocked || storeNotChecked || storeCertificateOnFile) && (
               <div className="mb-4 flex flex-col gap-3">
                 {storeHalalError && (
-                  <p className="text-sm text-red-800" role="alert">
-                    {t('adminStoreHalal.loadError')}
-                  </p>
+                  <div
+                    className="flex flex-col items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3"
+                    role="alert"
+                  >
+                    <p className="text-sm text-red-800">{t('adminStoreHalal.loadError')}</p>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setStoreHalalError(false);
+                        setLoadAttempt((n) => n + 1);
+                      }}
+                    >
+                      {t('common.retry')}
+                    </Button>
+                  </div>
                 )}
                 {storeBlocked && (
                   <StoreGateList
@@ -467,6 +484,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
               // #1319: the route re-reads the committed status; migration 180 re-checks a store's
               // category or type change at commit and can set needs_revision. Say so.
               if (
+                isStore &&
                 saved.reviewStatus === 'needs_revision' &&
                 provider.review_status !== 'needs_revision'
               ) {
