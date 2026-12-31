@@ -1573,11 +1573,15 @@ export const tr = {
     notCheckedBody:
       'Yeni mağaza kurallarından önce onaylandı. İşletme sahibine sorun ve yanıtları kaydedin.',
     noContact: 'Kayıtlı iletişim bilgisi yok',
-    certificateOnFile: 'Sertifika kayıtlı',
     openReview: 'Helal yanıtlarını incele',
     loadError: 'Bu mağazanın helal soruları yüklenemedi.',
     needsRevisionAfterSave:
       'Kaydedildi. Mağaza artık kategorisinin helal sorularını karşılamıyor ve düzeltilmesi gerekiyor.',
+    answerOnHalalPage: 'Bunları Helal kontrol sayfasında yanıtlayın.',
+    openHalalCheck: 'Helal kontrolü aç',
+    certificateUploaded: 'Helal sertifikası yüklendi',
+    viewCertificate: 'Görüntüle',
+    certificateOptional: 'İsteğe bağlı, onay için gerekli değil',
   },
   adminHalalEdit: {
     title: 'Helal kontrolü',

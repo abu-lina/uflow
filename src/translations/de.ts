@@ -1589,11 +1589,15 @@ export const de = {
     notCheckedBody:
       'Vor den neuen Regeln für Geschäfte freigegeben. Frag den Inhaber und trag die Antworten ein.',
     noContact: 'Keine Kontaktdaten hinterlegt',
-    certificateOnFile: 'Zertifikat hinterlegt',
     openReview: 'Halal-Antworten prüfen',
     loadError: 'Die Halal-Fragen für dieses Geschäft konnten nicht geladen werden.',
     needsRevisionAfterSave:
       'Gespeichert. Das Geschäft erfüllt die Halal-Fragen seiner Kategorie nicht mehr und muss überarbeitet werden.',
+    answerOnHalalPage: 'Beantworte diese Fragen auf der Seite Halal-Check.',
+    openHalalCheck: 'Halal-Check öffnen',
+    certificateUploaded: 'Halal-Zertifikat hochgeladen',
+    viewCertificate: 'Ansehen',
+    certificateOptional: 'Optional, für die Freigabe nicht nötig',
   },
   adminHalalEdit: {
     title: 'Halal Check',

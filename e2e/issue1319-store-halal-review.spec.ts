@@ -396,13 +396,18 @@ test.describe('issue 1319: captures (CAPTURE_1319=1)', () => {
         answers: { ...allYes(COSMETICS), no_pork_alcohol_ingredients: null },
         certificate: true,
       });
-      const mark = page.getByRole('link', { name: 'Certificate on file' });
+      // In the halal page's Halal certificate section; /edit no longer shows a certificate badge.
+      const uploaded = page.getByText('Halal certificate uploaded');
       await open(certified);
-      await expect(mark).toBeVisible();
-      await shot('ac6-certificate-halal', mark);
+      await expect(uploaded).toBeVisible();
+      await shot('ac6-certificate-halal', uploaded);
       await open(certified, true);
-      await expect(mark).toBeVisible();
-      await shot('ac6-certificate-edit', mark);
+      await expect(page.getByRole('link', { name: 'Open Halal check' })).toBeVisible();
+      await expect(uploaded).toHaveCount(0);
+      await shot(
+        'ac2-cosmetics-blocked-edit',
+        page.getByRole('link', { name: 'Open Halal check' }),
+      );
     });
   }
 

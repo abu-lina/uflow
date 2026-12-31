@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Icon } from '@iconify/react';
 
 import { useLanguage } from '@/providers/LanguageProvider';
@@ -8,7 +8,11 @@ import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
 import type { UnmetAnswers } from '@/features/admin/utils/storeHalal';
 
 /** #1319: "Can't approve yet:" and each blocking store question with "No" or "Unanswered". */
-export function StoreGateList({ denied, unanswered }: UnmetAnswers) {
+export function StoreGateList({
+  denied,
+  unanswered,
+  children,
+}: UnmetAnswers & { children?: ReactNode }) {
   const { t } = useLanguage();
   const headingId = useId();
   const items = [
@@ -29,6 +33,7 @@ export function StoreGateList({ denied, unanswered }: UnmetAnswers) {
           </li>
         ))}
       </ul>
+      {children}
     </div>
   );
 }
@@ -111,18 +116,29 @@ export function StoreNotCheckedBanner({ email, phone, website }: StoreContacts) 
   );
 }
 
-/** #1319: neutral mark when the store has a certificate on file; never part of the gate. */
-export function CertificateOnFileMark({ providerId }: { providerId: string }) {
+/** #1319: in the Halal certificate section: "uploaded · View" plus a note that it isn't needed. */
+export function StoreCertificateUploaded({ providerId }: { providerId: string }) {
   const { t } = useLanguage();
   return (
-    <a
-      className="inline-flex items-center gap-1.5 self-start rounded-full border border-neutral-300 bg-white px-3 py-1 text-xs font-semibold text-content-heading hover:bg-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-      href={`/api/providers/${providerId}/certificate`}
-      rel="noopener noreferrer"
-      target="_blank"
-    >
-      <Icon aria-hidden="true" className="h-4 w-4" icon="material-symbols:verified-outline" />
-      {t('adminStoreHalal.certificateOnFile')}
-    </a>
+    <div className="flex flex-col gap-1 px-3">
+      <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-content-heading">
+        <Icon
+          aria-hidden="true"
+          className="h-4 w-4 text-primary"
+          icon="material-symbols:verified-outline"
+        />
+        <span>{t('adminStoreHalal.certificateUploaded')}</span>
+        <span aria-hidden="true">·</span>
+        <a
+          className="text-primary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          href={`/api/providers/${providerId}/certificate`}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          {t('adminStoreHalal.viewCertificate')}
+        </a>
+      </p>
+      <p className="text-xs text-content-muted">{t('adminStoreHalal.certificateOptional')}</p>
+    </div>
   );
 }

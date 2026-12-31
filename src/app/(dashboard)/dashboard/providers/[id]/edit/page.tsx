@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -22,11 +23,7 @@ import { useLanguage } from '@/providers/LanguageProvider';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
 import type { Provider } from '@/services/providers';
 import { listingHref } from '@/lib/listing-address';
-import {
-  CertificateOnFileMark,
-  StoreGateList,
-  StoreNotCheckedBanner,
-} from '@/features/admin/components/StoreHalalReview';
+import { StoreGateList, StoreNotCheckedBanner } from '@/features/admin/components/StoreHalalReview';
 import { storeHalalUnmet, type UnmetAnswers } from '@/features/admin/utils/storeHalal';
 
 interface AdminProviderEditPageProps {
@@ -350,7 +347,10 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     storeGateError ??
     (storeUnmet && storeUnmet.denied.length + storeUnmet.unanswered.length > 0 ? storeUnmet : null);
   const isStore = provider.listing_type === 'store';
-  const storeCertificateOnFile = !!storeRow?.has_certificate && !!storeRow.certificate_url;
+  // #1319: "Open Halal check" lands on the first blocking question, in question order.
+  const firstBlocking = storeQuestions?.find(
+    (q) => storeBlocked?.denied.includes(q) || storeBlocked?.unanswered.includes(q),
+  );
   const storeNotChecked =
     storeQuestions !== null &&
     provider.review_status === 'approved' &&
@@ -371,43 +371,49 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
               {actionBar.error}
             </p>
           )}
-          {isStore &&
-            (storeHalalError || storeBlocked || storeNotChecked || storeCertificateOnFile) && (
-              <div className="mb-4 flex flex-col gap-3">
-                {storeHalalError && (
-                  <div
-                    className="flex flex-col items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3"
-                    role="alert"
+          {isStore && (storeHalalError || storeBlocked || storeNotChecked) && (
+            <div className="mb-4 flex flex-col gap-3">
+              {storeHalalError && (
+                <div
+                  className="flex flex-col items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3"
+                  role="alert"
+                >
+                  <p className="text-sm text-red-800">{t('adminStoreHalal.loadError')}</p>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setStoreHalalError(false);
+                      setLoadAttempt((n) => n + 1);
+                    }}
                   >
-                    <p className="text-sm text-red-800">{t('adminStoreHalal.loadError')}</p>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        setStoreHalalError(false);
-                        setLoadAttempt((n) => n + 1);
-                      }}
-                    >
-                      {t('common.retry')}
-                    </Button>
-                  </div>
-                )}
-                {storeBlocked && (
-                  <StoreGateList
-                    denied={storeBlocked.denied}
-                    unanswered={storeBlocked.unanswered}
-                  />
-                )}
-                {storeNotChecked && (
-                  <StoreNotCheckedBanner
-                    email={provider.contact_email ?? null}
-                    phone={provider.contact_phone ?? null}
-                    website={provider.social_website ?? null}
-                  />
-                )}
-                {storeCertificateOnFile && <CertificateOnFileMark providerId={providerId} />}
-              </div>
-            )}
+                    {t('common.retry')}
+                  </Button>
+                </div>
+              )}
+              {storeBlocked && (
+                <StoreGateList denied={storeBlocked.denied} unanswered={storeBlocked.unanswered}>
+                  {/* The questions are answered on the halal page, not here. */}
+                  <p className="mt-3 text-xs text-red-800">
+                    {t('adminStoreHalal.answerOnHalalPage')}
+                  </p>
+                  <Link
+                    className="mt-2 inline-flex min-h-11 items-center rounded-full border border-red-300 bg-white px-4 text-sm font-semibold text-red-800 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    href={`/dashboard/providers/${providerId}/edit/halal${firstBlocking ? `#halal-q-${firstBlocking}` : ''}`}
+                  >
+                    {t('adminStoreHalal.openHalalCheck')}
+                  </Link>
+                </StoreGateList>
+              )}
+              {storeNotChecked && (
+                <StoreNotCheckedBanner
+                  email={provider.contact_email ?? null}
+                  phone={provider.contact_phone ?? null}
+                  website={provider.social_website ?? null}
+                />
+              )}
+            </div>
+          )}
           <ProviderEditForm
             afterFields={
               canEditListingAddress ? (

@@ -1569,11 +1569,15 @@ export const ps = {
     notChecked: 'د نویو قواعدو له مخې نه دی کتل شوی',
     notCheckedBody: 'د پلورنځیو له نویو قواعدو مخکې منظور شوی. له مالک وپوښتئ او ځوابونه ثبت کړئ.',
     noContact: 'د اړیکې هېڅ معلومات نشته',
-    certificateOnFile: 'سند ثبت دی',
     openReview: 'د حلال ځوابونه وګورئ',
     loadError: 'د دې پلورنځي د حلال پوښتنې پورته نه شوې.',
     needsRevisionAfterSave:
       'خوندي شو. پلورنځی نور د خپلې کټګورۍ د حلال پوښتنو سره سم نه دی او بیاکتنې ته اړتیا لري.',
+    answerOnHalalPage: 'دې ته د حلال کتنې په پاڼه ځواب ورکړئ.',
+    openHalalCheck: 'د حلال کتنه پرانیزئ',
+    certificateUploaded: 'د حلال سند پورته شو',
+    viewCertificate: 'کتل',
+    certificateOptional: 'اختیاري، د منظورۍ لپاره اړین نه دی',
   },
   adminHalalEdit: {
     title: 'د حلال کتنه',

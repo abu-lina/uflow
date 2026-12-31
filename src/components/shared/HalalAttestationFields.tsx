@@ -95,6 +95,7 @@ export function HalalAttestationFields<K extends string = HalalAttestationField>
 
   return (
     <div className="flex flex-col gap-3">
+      {/* #1319: id = anchor for links to one question (e.g. /edit's "Open Halal check"). */}
       {fields.map((item) => (
         <div
           key={item.key}
@@ -102,6 +103,7 @@ export function HalalAttestationFields<K extends string = HalalAttestationField>
             'flex flex-col gap-3 rounded-2xl border-2 bg-white px-4 py-4',
             markInvalid && invalidFields.includes(item.key) ? 'border-red-300' : 'border-neutral',
           )}
+          id={`halal-q-${item.key}`}
         >
           <div className="flex flex-col gap-0.5">
             <span className="text-sm font-semibold text-content-heading">{t(item.labelKey)}</span>

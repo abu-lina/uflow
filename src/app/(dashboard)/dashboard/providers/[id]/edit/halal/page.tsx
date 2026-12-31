@@ -23,7 +23,7 @@ import { CERTIFICATE_TYPES, validateCertificateFile } from '@/lib/validations/ce
 import { buildResultsUrl } from '@/features/search/discoveryQuery';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
 import {
-  CertificateOnFileMark,
+  StoreCertificateUploaded,
   StoreGateList,
   StoreNotCheckedBanner,
 } from '@/features/admin/components/StoreHalalReview';
@@ -325,6 +325,15 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
   const setAttestation = (field: HalalAttestationField, value: boolean | null) => {
     setData((prev) => ({ ...prev, [FIELD_TO_CAMEL[field]]: value }));
   };
+
+  // #1319: /edit's "Open Halal check" links to #halal-q-<first blocking question>; the questions
+  // render after the load, so scroll once they are there.
+  useEffect(() => {
+    if (!storeHalal) return;
+    const hash = window.location.hash;
+    if (!hash.startsWith('#halal-q-')) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' });
+  }, [storeHalal]);
 
   const retryLoad = () => {
     setMetaFailure(null);
@@ -634,7 +643,6 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
             website={providerMeta.socialWebsite}
           />
         )}
-        {storeCertificateOnFile && <CertificateOnFileMark providerId={id} />}
         {/* Section 1: Attestation Questions */}
         <div className="flex flex-col gap-4">
           <button
@@ -866,6 +874,8 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
 
           {expandedSections.certificate && (
             <div className="space-y-3">
+              {/* #1319: a store's certificate on file, said here (not at the top); never part of the gate. */}
+              {storeCertificateOnFile && <StoreCertificateUploaded providerId={id} />}
               <div className="flex items-center justify-between px-3">
                 <p className="text-xs text-[#7A7A7A]">{t('createHalal.certificateDesc')}</p>
                 <button

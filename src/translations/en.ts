@@ -1560,11 +1560,15 @@ export const en = {
     notChecked: 'Not checked under new rules',
     notCheckedBody: 'Approved before the new store rules. Ask the owner and record the answers.',
     noContact: 'No contact details on file',
-    certificateOnFile: 'Certificate on file',
     openReview: 'Review halal answers',
     loadError: "Couldn't load this store's halal questions.",
     needsRevisionAfterSave:
       'Saved. The store no longer meets the halal questions for its category and now needs revision.',
+    answerOnHalalPage: 'Answer these on the Halal check page.',
+    openHalalCheck: 'Open Halal check',
+    certificateUploaded: 'Halal certificate uploaded',
+    viewCertificate: 'View',
+    certificateOptional: 'Optional, not needed for approval',
   },
   adminHalalEdit: {
     title: 'Halal Check',
