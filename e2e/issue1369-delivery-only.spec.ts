@@ -32,7 +32,7 @@ function card(page: Page, name: string) {
 // only, so no icon rendered and the evidence hid the chip's real width. Serve iconify from Node without it.
 async function loadIcons(page: Page): Promise<void> {
   await page.route(
-    /https:\/\/api\.(iconify\.design|simplesvg\.com|unisvg\.com)\//,
+    /^https:\/\/api\.(iconify\.design|simplesvg\.com|unisvg\.com)\//,
     async (route) => {
       const res = await fetch(route.request().url());
       await route.fulfill({

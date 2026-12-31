@@ -20,7 +20,7 @@ import { PLACEHOLDER_IMAGE } from '@/utils/imageUtils';
 import { openNavigation, isAddressNavigable } from '@/utils/navigationUtils';
 import { computeHalalStars } from '@/utils/sectionBadges';
 import { getOpenStatus } from '@/utils/openStatus';
-import { isVirtualVenueStreet } from '@/features/providers/virtualVenue';
+import { isDeliveryOnlyListing } from '@/features/providers/virtualVenue';
 import { DeliveryOnlyLabel } from '@/features/providers/components/DeliveryOnlyLabel';
 import { formatAddress } from '@/features/providers/formatAddress';
 import { formatDistance } from '@/utils/distance';
@@ -158,7 +158,7 @@ export const ProviderCard = React.memo(
           ? locations.find((l: Location) => l.is_primary) || locations[0]
           : null;
 
-      const isVirtualVenue = isVirtualVenueStreet(address_street, primaryLocation?.address_street);
+      const isVirtualVenue = isDeliveryOnlyListing({ address_street, locations });
       const virtualVenueCity = primaryLocation?.address_city ?? address_city;
 
       // The location's address counts when it has a city; otherwise the provider's (formatAddress).

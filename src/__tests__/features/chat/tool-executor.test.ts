@@ -194,6 +194,27 @@ describe('Tool Executor', () => {
         });
       });
 
+      it('#1369: keeps the street of a real-street listing, delivery_only false', async () => {
+        vi.mocked(getProviderById).mockResolvedValue({
+          provider_id: 'fleischgut-ulm',
+          provider_name: 'Fleischgut Celik',
+          address_street: 'Karlstraße 10',
+          address_city: 'Ulm',
+        } as never);
+        const result = await executeToolCall({
+          id: 'call_1369_real',
+          type: 'function',
+          function: {
+            name: 'get_provider_details',
+            arguments: JSON.stringify({ provider_id: 'fleischgut-ulm' }),
+          },
+        });
+        expect(JSON.parse(result)).toMatchObject({
+          address_street: 'Karlstraße 10',
+          delivery_only: false,
+        });
+      });
+
       it('throws if provider_id is missing', async () => {
         const toolCall: ToolCall = {
           id: 'call_3',
