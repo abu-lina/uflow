@@ -58,6 +58,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     async (status: 'approved' | 'rejected') => {
       if (status === 'rejected' && !actionBar.feedback.trim()) return;
       setActionBar((prev) => ({ ...prev, busy: true, error: null }));
+      setStoreGateError(null);
       try {
         const res = await fetch('/api/admin/review-provider', {
           method: 'PATCH',

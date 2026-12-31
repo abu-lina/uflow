@@ -451,13 +451,10 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
             reviewFeedback: feedback ?? undefined,
             expectedUpdatedAt: providerMeta?.updatedAt ?? undefined,
             halal: {
-              // #1319: a store sends its applicable answers, never the food keys.
-              ...(storeHalal && storeCurrent
-                ? {
-                    storeAnswers: Object.fromEntries(
-                      storeHalal.questions.map((q) => [q, (storeCurrent[q] as boolean) ?? null]),
-                    ),
-                  }
+              // #1319: a store sends only the answers changed here (the RPC gates on the stored
+              // row plus these), never the food keys.
+              ...(storeHalal
+                ? { storeAnswers: data.storeAnswers ?? {} }
                 : {
                     noAlcohol: data.noAlcohol,
                     noPork: data.noPork,
@@ -524,18 +521,7 @@ export default function EditHalalPage({ params }: { params: Promise<{ id: string
         setRejectModalOpen(false);
       }
     },
-    [
-      data,
-      id,
-      providerMeta,
-      queryClient,
-      router,
-      t,
-      uploadCertificate,
-      STORAGE_KEY,
-      storeHalal,
-      storeCurrent,
-    ],
+    [data, id, providerMeta, queryClient, router, t, uploadCertificate, STORAGE_KEY, storeHalal],
   );
 
   // Footer state machine (D6): pending/needs_revision -> both actions;

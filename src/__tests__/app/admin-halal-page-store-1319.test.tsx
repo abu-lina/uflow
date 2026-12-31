@@ -208,7 +208,8 @@ describe('#1319 admin halal page for stores', () => {
     );
     const body = patchBodies()[0];
     expect(body.reviewStatus).toBe('approved');
-    expect(body.halal.storeAnswers).toEqual(allYes(GROCERY));
+    // Nothing was changed on the page, so no answer is rewritten.
+    expect(body.halal.storeAnswers).toEqual({});
     // The food keys are not sent for a store.
     expect(body.halal).not.toHaveProperty('noAlcohol');
   });
@@ -227,6 +228,30 @@ describe('#1319 admin halal page for stores', () => {
       }),
     );
     await waitFor(async () => expect(await approveButton()).toBeEnabled());
+  });
+
+  it('approving after answering one question sends only that answer', async () => {
+    mockRequests(
+      storeRow({ store_providers: { ...allYes(CLOTHING), modest_clothing: null } }),
+      CLOTHING,
+    );
+    renderPage();
+
+    await screen.findByRole('radiogroup', { name: 'adminStoreHalal.q.modest_clothing' });
+    fireEvent.click(
+      within(questionGroup('modest_clothing')).getByRole('radio', {
+        name: 'halal.attestation.answer.yes',
+      }),
+    );
+    const approve = await approveButton();
+    await waitFor(() => expect(approve).toBeEnabled());
+    fireEvent.click(approve);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'adminHalalEdit.review.approveConfirm.confirm' }),
+    );
+
+    await waitFor(() => expect(patchBodies()).toHaveLength(1));
+    expect(patchBodies()[0].halal.storeAnswers).toEqual({ modest_clothing: true });
   });
 
   it('when the server still refuses with HALAL_GATE, the moderator sees the named questions, not a generic error', async () => {
