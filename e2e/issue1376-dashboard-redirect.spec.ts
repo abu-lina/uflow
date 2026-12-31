@@ -9,11 +9,19 @@ import { expect, test } from '@playwright/test';
 const productionBuild = !!process.env.CI;
 
 test.describe('issue 1376: /dashboard', () => {
+  test('when I open /dashboard directly, the server answers one 307 to the review queue', async ({
+    request,
+  }) => {
+    // One real hop, no rendered /dashboard shell: a streamed in-page redirect loaded two documents and
+    // doubled the link prefetches, which pushed the #1283 session over the page rate limit.
+    const res = await request.get('/dashboard', { maxRedirects: 0 });
+    expect(res.status()).toBe(307);
+    expect(res.headers().location).toMatch(/^(https?:\/\/[^/]+)?\/dashboard\/providers\/review$/);
+  });
+
   test('when I open /dashboard signed out, I land on the login page, not a 404', async ({
     page,
   }) => {
-    // The root loading.tsx streams the response, so the redirect arrives in the page (200), not
-    // as a 307; check where the browser ends up.
     const res = await page.goto('/dashboard');
     expect(res?.status()).not.toBe(404);
     await expect(page).toHaveURL(/\/login(\?|$)/);
