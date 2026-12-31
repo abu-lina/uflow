@@ -9,13 +9,14 @@ import { expect, test } from '@playwright/test';
 const productionBuild = !!process.env.CI;
 
 test.describe('issue 1376: /dashboard', () => {
-  test('when I open /dashboard directly, the server redirects instead of answering 404', async ({
-    request,
+  test('when I open /dashboard signed out, I land on the login page, not a 404', async ({
+    page,
   }) => {
-    const res = await request.get('/dashboard', { maxRedirects: 0 });
-    expect(res.status()).toBe(307);
-    // Anonymous: either the page redirect or the layout's login redirect answers first.
-    expect(res.headers().location).toMatch(/\/(dashboard\/providers\/review|login)$/);
+    // The root loading.tsx streams the response, so the redirect arrives in the page (200), not
+    // as a 307; check where the browser ends up.
+    const res = await page.goto('/dashboard');
+    expect(res?.status()).not.toBe(404);
+    await expect(page).toHaveURL(/\/login(\?|$)/);
   });
 
   test('when I open /dashboard as an admin, I land on the review queue', async ({ page }) => {
