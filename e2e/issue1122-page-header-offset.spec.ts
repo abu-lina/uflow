@@ -354,6 +354,64 @@ test.describe('page title row clears the desktop header (#1122)', () => {
       })
       .toBeGreaterThanOrEqual(0);
     await expect.poll(titleUnderHeader).toEqual([]);
+
+    // The image edit pages scroll inside their own <main>. When the desktop header slides away, no
+    // blank band may open between the title row and the scrolling content: the band between the
+    // row's bottom and the top edge of that <main> (where visible content starts) stays at its
+    // resting size, +1px. With HeaderSpacer outside the scroller it grew to ~328px at 1024.
+    for (const path of [
+      `/profile/providers/${serviceId}/edit/images`,
+      `/dashboard/community-services/${serviceId}/edit/images`,
+    ]) {
+      await open(page, path, 1024, 'de');
+      const gap = () =>
+        page.evaluate(() => {
+          const title = Array.from(
+            document.querySelectorAll('header:not([data-desktop-header])'),
+          ).find((h) => h.querySelector('h1'));
+          // The page's own scroller: the <main> next to the title row, not the app layout's <main>.
+          const main = title?.parentElement?.querySelector(':scope > main');
+          if (!title || !main) throw new Error('no title row or page main');
+          // Blank band between the row and the scroller's visible top; 0 when content meets the row.
+          return Math.max(
+            0,
+            main.getBoundingClientRect().top - title.getBoundingClientRect().bottom,
+          );
+        });
+      const resting = await gap();
+      await page.evaluate(() => {
+        const title = Array.from(
+          document.querySelectorAll('header:not([data-desktop-header])'),
+        ).find((h) => h.querySelector('h1'));
+        const main = title?.parentElement?.querySelector(':scope > main');
+        if (!main) throw new Error('no page main');
+        const spacer = document.createElement('div');
+        spacer.style.height = '3000px';
+        spacer.style.flex = 'none'; // a flex child would shrink to fit and nothing would scroll
+        spacer.setAttribute('aria-hidden', 'true');
+        main.appendChild(spacer);
+      });
+      // Wheel over the page's own <main>, below the title row and clear of the footer.
+      const mainBox = await page.evaluate(() => {
+        const title = Array.from(
+          document.querySelectorAll('header:not([data-desktop-header])'),
+        ).find((h) => h.querySelector('h1'));
+        const r = title?.parentElement?.querySelector(':scope > main')?.getBoundingClientRect();
+        if (!r) throw new Error('no page main');
+        return { x: r.left + r.width / 2, y: Math.min(r.top + 40, r.bottom - 10) };
+      });
+      await page.mouse.move(mainBox.x, mainBox.y);
+      for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 200);
+      await expect
+        .poll(() => desk.evaluate((h) => h.getBoundingClientRect().bottom), {
+          message: `${path}: desktop header slid away`,
+        })
+        .toBeLessThanOrEqual(1);
+      await expect.poll(titleUnderHeader, { message: path }).toEqual([]);
+      await expect
+        .poll(gap, { message: `${path}: gap after scroll (resting ${resting}px)` })
+        .toBeLessThanOrEqual(resting + 1);
+    }
   });
 
   // Measured on main before the fix, in de and ar; phones must not move. All font-independent:
