@@ -373,6 +373,14 @@ const nextConfig = {
         destination: '/food',
         permanent: true,
       },
+      // No dashboard home; admins start at the review queue (#1376). A config redirect answers 307 before
+      // any render; a page redirect() streams under the root loading.tsx and loads two documents.
+      // The (dashboard) layout still decides who may see the destination.
+      {
+        source: '/dashboard',
+        destination: '/dashboard/providers/review',
+        permanent: false,
+      },
       // /providers/:id is redirected by the middleware (#1277): straight to the readable address, one hop.
     ];
   },
