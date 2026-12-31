@@ -10,6 +10,12 @@ vi.mock('@/lib/supabase/admin', () => ({
   getSupabaseAdmin: () => ({ auth: { admin: { createUser }, signInWithPassword }, from }),
 }));
 
+// The gate's own hashes are tested in local-demo-key.test.ts; here a stand-in key plays the local demo key.
+const FAKE_LOCAL_KEY = 'stand-in-for-the-local-demo-key';
+vi.mock('@/lib/auth/local-demo-key', () => ({
+  isLocalDemoServiceKey: (key: string | undefined) => key === 'stand-in-for-the-local-demo-key',
+}));
+
 import { GET } from './route';
 
 const LOCAL_SUPABASE = 'http://127.0.0.1:54321';
@@ -29,7 +35,9 @@ function request(
   host = 'localhost:3374',
   extra: Record<string, string> = { 'x-forwarded-for': '127.0.0.1' },
 ) {
-  return new NextRequest(`http://${host}/dev-login${query}`, { headers: { host, ...extra } });
+  // The URL must parse even when the Host header is hostile; the route reads the header.
+  const base = URL.canParse(`http://${host}`) ? host : 'localhost:3374';
+  return new NextRequest(`http://${base}/dev-login${query}`, { headers: { host, ...extra } });
 }
 
 // The landing page hands the session to the browser client, then replaces to the target.
@@ -59,6 +67,7 @@ function expectNotFound(res: Response) {
 beforeEach(() => {
   vi.stubEnv('NODE_ENV', 'development');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', LOCAL_SUPABASE);
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', FAKE_LOCAL_KEY);
   createUser.mockResolvedValue({ data: { user: { id: USER_ID } }, error: null });
   signInWithPassword.mockResolvedValue({
     data: {
@@ -152,6 +161,26 @@ describe('GET /dev-login (#1374)', () => {
     },
   );
 
+  it.each([
+    ['a remote project JWT', 'eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzdXBhYmFzZSJ9.sig'],
+    ['a remote secret key', 'sb_secret_someRemoteProjectKey0000000000'],
+    ['a malformed key', 'not-a-key'],
+    ['no key', ''],
+  ])(
+    'when the service key is not the local demo key (%s, e.g. a tunnelled remote DB), it answers 404',
+    async (_label, key) => {
+      vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', key);
+      expectNotFound(await GET(request()));
+    },
+  );
+
+  it('a trailing slash on the local Supabase URL still logs in', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', `${LOCAL_SUPABASE}/`);
+    const res = await GET(request());
+    expect(res.status).toBe(200);
+    expect((await landing(res)).storageKey).toBe('sb-127-auth-token');
+  });
+
   it.each(['production', 'test'])('when NODE_ENV is %s, it answers 404', async (env) => {
     vi.stubEnv('NODE_ENV', env);
     expectNotFound(await GET(request()));
@@ -163,6 +192,7 @@ describe('GET /dev-login (#1374)', () => {
     'evil.com',
     '127.0.0.1.nip.io:3374',
     '10.0.0.5:3374',
+    'localhost:99999',
   ])('when the Host header is not localhost/127.0.0.1 (%s), it answers 404', async (host) => {
     expectNotFound(await GET(request('?go=/dashboard', host)));
   });
@@ -203,6 +233,7 @@ describe('GET /dev-login (#1374)', () => {
     '?go=//evil.com',
     '?go=https://evil.com',
     '?go=/\\evil.com',
+    '?go=/%5Cevil.com',
     '?go=%2F%2Fevil.com',
     '?go=/%09/evil.com',
     '?go=evil.com',
