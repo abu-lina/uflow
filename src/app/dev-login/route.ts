@@ -15,7 +15,8 @@ const DEV_ADMIN_EMAIL = 'dev-admin@uflow.test';
 const DEV_ADMIN_PASSWORD = 'local-dev-admin-only';
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost'];
 const LOCAL_HOST_HEADER = /^(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/;
-const DEFAULT_GO = '/dashboard';
+// /dashboard itself has no page; the provider review queue is the admin landing.
+const DEFAULT_GO = '/dashboard/providers/review';
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 // JSON as a JS literal inside <script>: no "<" means no "</script>" breakout.
@@ -44,22 +45,34 @@ function safeGoPath(go: string | null): string {
   return go;
 }
 
+// One server log line per refusal, so a lane can see which check stopped a real browser. Header values
+// only, never tokens or keys. The NODE_ENV refusal logs nothing: that is every production request.
+function refuse(req: NextRequest, check: string) {
+  console.warn(
+    `[dev-login] 404: ${check} failed (host=${req.headers.get('host')} x-forwarded-for=${req.headers.get('x-forwarded-for')} forwarded=${req.headers.get('forwarded')} sec-fetch-site=${req.headers.get('sec-fetch-site')})`,
+  );
+  return notFound();
+}
+
 const notFound = () => new NextResponse(null, { status: 404 });
 
 export async function GET(req: NextRequest) {
   if (process.env.NODE_ENV !== 'development') return notFound();
-  if (!isLocalSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL)) return notFound();
+  if (!isLocalSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL))
+    return refuse(req, 'local Supabase URL');
   // A remote DB tunnelled to localhost passes the URL check; its service key never passes this one.
-  if (!isLocalDemoServiceKey(process.env.SUPABASE_SERVICE_ROLE_KEY)) return notFound();
+  if (!isLocalDemoServiceKey(process.env.SUPABASE_SERVICE_ROLE_KEY))
+    return refuse(req, 'local demo service key');
   const host = req.headers.get('host') ?? '';
   // canParse rejects an out-of-range port like localhost:99999, which the regex lets through.
-  if (!LOCAL_HOST_HEADER.test(host) || !URL.canParse(`http://${host}`)) return notFound();
+  if (!LOCAL_HOST_HEADER.test(host) || !URL.canParse(`http://${host}`))
+    return refuse(req, 'local Host');
   // Next fills x-forwarded-for with the socket address when the client sent none, so a tunnel
   // (ngrok adds its own) or a LAN caller shows up here.
   // shortcut: a LAN client can forge both headers; the prize is a local test admin on local data,
   // whose Supabase is LAN-reachable with public demo keys anyway. Upgrade if dev ever binds publicly.
   if (!LOOPBACK.has(req.headers.get('x-forwarded-for') ?? '') || req.headers.has('forwarded')) {
-    return notFound();
+    return refuse(req, 'loopback caller');
   }
   // Sec-Fetch-Site is not checked on purpose: the PO clicks these links on GitHub (cross-site).
   // Accepted: any site can send the browser here and swap its local session to the test admin.
