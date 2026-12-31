@@ -19,10 +19,19 @@ test.describe('issue 1374: /dev-login', () => {
     expect(res.headers()['set-cookie']).toBeUndefined();
   });
 
-  test('on the local stack, the link lands on /dashboard logged in as admin', async ({ page }) => {
+  test('on the local stack, the bare link lands on a real admin page logged in as admin', async ({
+    page,
+  }) => {
     test.skip(productionBuild, 'dev server only; a production build answers 404');
-    await page.goto('/dev-login?go=/dashboard');
-    await expect(page).toHaveURL(/\/dashboard$/);
+    // The landing page itself, not only its URL: /dashboard has no page and answered 404 (#1374).
+    const landed = page.waitForResponse(
+      (r) =>
+        r.request().resourceType() === 'document' &&
+        r.url().endsWith('/dashboard/providers/review'),
+    );
+    await page.goto('/dev-login');
+    expect((await landed).status()).toBe(200);
+    await expect(page).toHaveURL(/\/dashboard\/providers\/review$/);
 
     // The server reads the real cookie and the role from public.users.
     const role = await page.request.get('/api/admin/check-role');
@@ -34,9 +43,11 @@ test.describe('issue 1374: /dev-login', () => {
     await expect(page.getByTestId('profile-menu-trigger')).toBeVisible();
   });
 
-  test('an off-site go lands on /dashboard', async ({ page }) => {
+  test('an off-site go lands on the provider review queue', async ({ page }) => {
     test.skip(productionBuild, 'dev server only; a production build answers 404');
     await page.goto('/dev-login?go=//example.com');
-    await expect(page).toHaveURL(/^http:\/\/(127\.0\.0\.1|localhost):\d+\/dashboard$/);
+    await expect(page).toHaveURL(
+      /^http:\/\/(127\.0\.0\.1|localhost):\d+\/dashboard\/providers\/review$/,
+    );
   });
 });

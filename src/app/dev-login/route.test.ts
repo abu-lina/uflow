@@ -239,9 +239,12 @@ describe('GET /dev-login (#1374)', () => {
     '?go=evil.com',
     '?go=',
     '',
-  ])('when go is unsafe or missing (%s), I land on /dashboard, never off-site', async (query) => {
-    expect((await landing(await GET(request(query)))).target).toBe(
-      'http://localhost:3374/dashboard',
-    );
-  });
+  ])(
+    'when go is unsafe or missing (%s), I land on the provider review queue (a real admin page), never off-site',
+    async (query) => {
+      expect((await landing(await GET(request(query)))).target).toBe(
+        'http://localhost:3374/dashboard/providers/review',
+      );
+    },
+  );
 });
