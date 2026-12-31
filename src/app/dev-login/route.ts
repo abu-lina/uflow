@@ -52,8 +52,7 @@ export async function GET(req: NextRequest) {
   if (!LOOPBACK.has(req.headers.get('x-forwarded-for') ?? '') || req.headers.has('forwarded')) {
     return notFound();
   }
-  // No login forced on the developer by another site's link or redirect.
-  if (req.headers.get('sec-fetch-site') === 'cross-site') return notFound();
+  // Sec-Fetch-Site is not checked on purpose: the PO clicks these links on GitHub (cross-site).
 
   const admin = getSupabaseAdmin();
   const { error: createError } = await admin.auth.admin.createUser({

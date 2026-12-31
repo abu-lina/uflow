@@ -189,14 +189,14 @@ describe('GET /dev-login (#1374)', () => {
     expect(res.status).toBe(200);
   });
 
-  it('when another site sends the browser here, it answers 404 (no forced login)', async () => {
+  it('a link clicked on another site (GitHub, web chat) still logs in', async () => {
     const res = await GET(
       request('?go=/dashboard', 'localhost:3374', {
         'x-forwarded-for': '127.0.0.1',
         'sec-fetch-site': 'cross-site',
       }),
     );
-    expectNotFound(res);
+    expect(res.status).toBe(200);
   });
 
   it.each([
