@@ -49,8 +49,12 @@ BEGIN
 END $$;
 
 -- Load migration 181 twice without its BEGIN/COMMIT lines (it is hand-applied on UAT and prod; a rerun must work).
--- Red phase: the file may not exist yet, then the checks below fail on behaviour.
-\set m181 `f=supabase/migrations/181_issue1368_city_spelling.sql; [ -f "$f" ] || f=../../$f; [ -f "$f" ] && sed -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$f" || echo 'SELECT 1;'`
+\set m181 `f=supabase/migrations/181_issue1368_city_spelling.sql; [ -f "$f" ] || f=../../$f; grep -c '^BEGIN;$' "$f" | grep -qx 1 && grep -c '^COMMIT;$' "$f" | grep -qx 1 && sed -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$f"`
+SELECT length(:'m181') > 500 AS m181_loaded \gset
+\if :m181_loaded
+\else
+  DO $$ BEGIN RAISE EXCEPTION '#1368 test: could not load migration 181 (needs exactly one BEGIN; and one COMMIT; line)'; END $$;
+\endif
 :m181
 :m181
 
@@ -69,7 +73,9 @@ END $f$;
 CREATE FUNCTION pg_temp.import(p_id text, p_city text) RETURNS void LANGUAGE sql AS $f$
   SELECT FROM public.upsert_joinhalal_providers(jsonb_build_array(jsonb_build_object(
     'provider_name', 'Import ' || p_id, 'address_city', p_city, 'review_status', 'approved',
-    'import_source', 'joinhalal-1368', 'import_source_id', p_id)))
+    'import_source', 'joinhalal-1368', 'import_source_id', p_id,
+    -- all three answers TRUE, else the halal gate (162) moves the row to needs_revision
+    'no_alcohol', true, 'no_pork', true, 'no_gambling', true)))
 $f$;
 
 CREATE FUNCTION pg_temp.imported(p_id text) RETURNS uuid LANGUAGE sql AS $f$
@@ -82,6 +88,9 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pg_temp TO anon, authenticated, service
 DO $$
 BEGIN
   PERFORM pg_temp.expect_city('20000000-0000-0000-0000-000000001368', 'München', 'migration rename');
+  IF (SELECT listing_address FROM before_1368) IS DISTINCT FROM 'chicken-1368-munich' THEN
+    RAISE EXCEPTION '#1368 fixture: approved listing did not get its address before the rename';
+  END IF;
   IF (SELECT listing_address FROM public.providers WHERE provider_id = '20000000-0000-0000-0000-000000001368')
        IS DISTINCT FROM (SELECT listing_address FROM before_1368) THEN
     RAISE EXCEPTION '#1368 check failed: listing_address changed when the city was normalised';
