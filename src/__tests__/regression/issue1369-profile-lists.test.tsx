@@ -35,14 +35,6 @@ vi.mock('next/dynamic', () => ({
       children ? <>{children}</> : null,
 }));
 
-// -- next/image --------------------------------------------------------------
-vi.mock('next/image', () => ({
-  default: (props: Record<string, unknown>) => {
-    const { src, alt, ...rest } = props;
-    return <img alt={alt as string} src={src as string} {...rest} />;
-  },
-}));
-
 // -- next/link ---------------------------------------------------------------
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
