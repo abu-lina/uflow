@@ -3,7 +3,7 @@
 -- and food_providers. Never run it by hand against UAT or prod.
 -- Covers: approving a food provider below the bar is rejected for every writer (postgres, service_role, admin,
 -- moderator) with HALAL_GATE and nothing changes; at the bar and non-food pass; admin_update_provider rejects
--- an approval below the bar, ends flagged when the payload has a false answer, and passes when it reaches the bar; admin_review_provider unchanged; listing_type -> food
+-- an approval below the bar, ends flagged when the payload has a false answer, and passes when it reaches the bar; admin_review_provider unchanged; stores use the #1316 gate; listing_type -> food
 -- on an approved provider flags it (no row, below the bar), at the bar or non-approved unchanged, owner type changes are
 -- rejected by the column guard (#1052); INSERT and the JoinHalal import are not rejected; unrelated writes on a below-bar row do
 -- nothing; multi-row UPDATE with one bad row rolls back whole; no EXECUTE for API roles.
@@ -123,11 +123,12 @@ BEGIN
     IF pg_temp.status_of(v_pid) <> 'approved' THEN RAISE EXCEPTION '2: % (%) at the bar not approved', v_role, v_uid; END IF;
   END LOOP;
 
-  -- 3. Non-food listings are not gated (stores: #998).
-  FOREACH v_t IN ARRAY ARRAY['store', 'ummah']::public.listing_type_enum[] LOOP
-    PERFORM pg_temp.put(v_pid, v_t, false, NULL, NULL, NULL, 'pending');
-    IF pg_temp.gated(v_approve) THEN RAISE EXCEPTION '3: % rejected', v_t; END IF;
-  END LOOP;
+  -- 3. Ummah listings are not gated. Stores have their own gate since #1316 (test-store-approve-gate-1316.sql):
+  --    a store with no answers is rejected, never by the food answers.
+  PERFORM pg_temp.put(v_pid, 'ummah', false, NULL, NULL, NULL, 'pending');
+  IF pg_temp.gated(v_approve) THEN RAISE EXCEPTION '3: ummah rejected'; END IF;
+  PERFORM pg_temp.put(v_pid, 'store', true, true, true, true, 'pending');
+  IF NOT pg_temp.gated(v_approve) THEN RAISE EXCEPTION '3: store without store answers approved'; END IF;
 
   -- 4. admin_update_provider: approve below the bar rejected (answers and status unchanged);
   --    approve with answers brought to the bar in the same payload passes.
