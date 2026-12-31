@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 describe('store halal rule from the database', () => {
-  it('a store is judged by store_halal_unmet_answers, with German labels for the feedback', async () => {
+  it('a store is judged by store_halal_unmet_answers; no copied question labels', async () => {
     mockProvider.mockResolvedValue({ data: { listing_type: 'store' }, error: null });
     mockRpc.mockResolvedValue({
       data: { denied: ['halal_meat_only'], unanswered: ['no_riba'] },
@@ -39,7 +39,8 @@ describe('store halal rule from the database', () => {
       denied: ['halal_meat_only'],
       unanswered: ['no_riba'],
       missing: ['halal_meat_only', 'no_riba'],
-      missingLabels: ['Nur Halal-Fleisch', 'Keine Zinsfinanzierung'],
+      // The database owns the wording (store_halal_unmet_feedback); the app keeps no copy.
+      missingLabels: ['halal_meat_only', 'no_riba'],
       sourceTable: 'store_providers',
     });
   });

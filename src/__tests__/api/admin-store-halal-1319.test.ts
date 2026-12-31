@@ -17,6 +17,10 @@ vi.mock('@/services/admin/halal-gate', async (importOriginal) => ({
   getHalalAttestationValues: vi.fn(),
   getStoreHalalQuestions: vi.fn(),
 }));
+vi.mock('@/services/admin/providerEdit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/admin/providerEdit')>()),
+  updateProviderFields: vi.fn(),
+}));
 vi.mock('@/services/admin/pendingHalalCandidates', () => ({
   hasPendingHalalCandidates: vi.fn(async () => false),
 }));
@@ -48,7 +52,8 @@ import {
   getHalalAttestationValues,
   getStoreHalalQuestions,
 } from '@/services/admin/halal-gate';
-import { buildExtensionFieldsPayload } from '@/services/admin/providerEdit';
+import { buildExtensionFieldsPayload, updateProviderFields } from '@/services/admin/providerEdit';
+import { PATCH as EDIT } from '@/app/api/admin/edit-provider/route';
 
 const mockReview = updateProviderReview as ReturnType<typeof vi.fn>;
 const mockStored = getHalalAttestationValues as ReturnType<typeof vi.fn>;
@@ -201,5 +206,67 @@ describe('admin edit of a store (#1319)', () => {
   it('never writes store answers into food_providers', () => {
     const payload = buildExtensionFieldsPayload({ storeAnswers: { no_riba: true } }, 'food');
     expect(payload).toEqual({});
+  });
+});
+
+describe('GET /api/admin/providers/[id] when the store-question lookup fails (#1319)', () => {
+  it('still returns the provider, with no questions and an error flag', async () => {
+    mockGetProvider.mockResolvedValue({ provider_id: ID, listing_type: 'store', category_id: 'c' });
+    mockQuestions.mockRejectedValue(new Error('function store_halal_questions does not exist'));
+
+    const res = await GET(new Request(`http://localhost/api/admin/providers/${ID}`), {
+      params: Promise.resolve({ id: ID }),
+    });
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.data.provider_id).toBe(ID);
+    expect(json.storeHalalQuestions).toBeNull();
+    expect(json.storeHalalError).toBe(true);
+  });
+});
+
+describe('PATCH /api/admin/edit-provider for stores (#1319)', () => {
+  it('a store answer change keeps the review_feedback the database wrote: no second status write', async () => {
+    const mockUpdate = updateProviderFields as ReturnType<typeof vi.fn>;
+    mockUpdate.mockResolvedValue({
+      provider_id: ID,
+      provider_name: 'Shop',
+      review_status: 'needs_revision',
+      updated_at: '2026-12-31T10:00:00Z',
+    });
+    const attested = {
+      allAttested: true,
+      missing: [],
+      missingLabels: [],
+      denied: [],
+      deniedLabels: [],
+      unanswered: [],
+      unansweredLabels: [],
+      sourceTable: 'store_providers',
+    };
+    mockCheck.mockResolvedValueOnce(attested).mockResolvedValueOnce({
+      ...attested,
+      allAttested: false,
+      denied: ['no_riba'],
+      missing: ['no_riba'],
+      missingLabels: ['no_riba'],
+    });
+
+    const res = await EDIT(
+      new Request('http://localhost/api/admin/edit-provider', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          providerId: ID,
+          listingType: 'store',
+          storeAnswers: { no_riba: false },
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockReview).not.toHaveBeenCalled();
+    expect((await res.json()).data.review_status).toBe('needs_revision');
   });
 });

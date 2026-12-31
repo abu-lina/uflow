@@ -297,11 +297,11 @@ describe('#1319 admin halal page for stores', () => {
     expect(await screen.findByText('adminStoreHalal.notCheckedBody')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'shop@example.com' })).toHaveAttribute(
       'href',
-      'mailto:shop@example.com',
+      `mailto:${encodeURIComponent('shop@example.com')}`,
     );
     expect(screen.getByRole('link', { name: '+49 30 1234567' })).toHaveAttribute(
       'href',
-      'tel:+49 30 1234567',
+      `tel:${encodeURIComponent('+49 30 1234567')}`,
     );
     const site = screen.getByRole('link', { name: 'https://shop.example.com' });
     expect(site).toHaveAttribute('href', 'https://shop.example.com');
@@ -398,6 +398,152 @@ describe('#1319 admin halal page for stores', () => {
     );
     const draft = JSON.parse(localStorage.getItem(`admin_edit_halal_${VALID_ID}`) as string);
     expect(draft.storeAnswers).toEqual({ no_riba: false });
+  });
+});
+
+describe('#1319 halal page states and one blocking list for stores', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it('while loading, shows skeleton rows, no food questions, and Save is disabled', async () => {
+    mockFetch.mockImplementation(() => new Promise(() => {}));
+    renderPage();
+
+    expect(await screen.findAllByLabelText('Loading...')).not.toHaveLength(0);
+    expect(screen.queryByText('halal.attestation.noAlcohol.label')).toBeNull();
+    expect(screen.getByRole('button', { name: 'common.save' })).toBeDisabled();
+  });
+
+  it('after a failed load, shows an inline error with Retry, no food questions; Retry loads the store', async () => {
+    let fail = true;
+    mockFetch.mockImplementation((url: string) => {
+      if (url === `/api/admin/providers/${VALID_ID}` && fail) {
+        return Promise.resolve(new Response('{}', { status: 500 }));
+      }
+      if (url === `/api/admin/providers/${VALID_ID}`) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ data: storeRow(), storeHalalQuestions: GROCERY }), {
+            status: 200,
+          }),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({ data: [] }), { status: 200 }));
+    });
+    renderPage();
+
+    const retry = await screen.findByRole('button', { name: 'common.retry' });
+    expect(screen.queryByText('halal.attestation.noAlcohol.label')).toBeNull();
+    expect(screen.getByRole('button', { name: 'common.save' })).toBeDisabled();
+    fail = false;
+    fireEvent.click(retry);
+
+    expect(
+      await screen.findByRole('radiogroup', { name: 'adminStoreHalal.q.no_riba' }),
+    ).toBeInTheDocument();
+  });
+
+  it('a failed store-question lookup shows an inline error with Retry, never the food questions', async () => {
+    mockFetch.mockImplementation((url: string) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            url === `/api/admin/providers/${VALID_ID}`
+              ? { data: storeRow(), storeHalalQuestions: null, storeHalalError: true }
+              : { data: [] },
+          ),
+          { status: 200 },
+        ),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText('adminStoreHalal.loadError')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'common.retry' })).toBeInTheDocument();
+    expect(screen.queryByText('halal.attestation.noAlcohol.label')).toBeNull();
+    expect(await approveButton()).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'common.save' })).toBeDisabled();
+  });
+
+  it('a blocked store shows the blocking questions once, without the food-only copy', async () => {
+    mockRequests(
+      storeRow({ store_providers: { ...allYes(GROCERY), no_riba: false, halal_meat_only: null } }),
+      GROCERY,
+    );
+    renderPage();
+
+    await screen.findByRole('list', { name: 'adminStoreHalal.cantApprove' });
+    expect(screen.getAllByRole('list', { name: 'adminStoreHalal.cantApprove' })).toHaveLength(1);
+    expect(screen.queryByText('adminHalalEdit.attestationWarning')).toBeNull();
+    expect(screen.queryByText('adminHalalEdit.autoRejectedTitle')).toBeNull();
+    expect(screen.queryByText('adminHalalEdit.derivedTierInfo')).toBeNull();
+    expect(screen.queryByText(/halal\.admin\.unanswered/)).toBeNull();
+  });
+
+  it('the blocking list is in the page content, not in the fixed footer', async () => {
+    mockRequests(storeRow({ store_providers: null }), BASE);
+    renderPage();
+
+    const list = await screen.findByRole('list', { name: 'adminStoreHalal.cantApprove' });
+    const approve = await approveButton();
+    // The footer holds the approve button; the list must not share that pinned container.
+    expect(approve.closest('footer, [class*="fixed"]')?.contains(list) ?? false).toBe(false);
+  });
+
+  it('a HALAL_GATE refusal shows the list once and no generic toast', async () => {
+    mockRequests(
+      storeRow(),
+      GROCERY,
+      () =>
+        new Response(JSON.stringify({ denied: ['halal_meat_only'], unanswered: [] }), {
+          status: 422,
+        }),
+    );
+    renderPage();
+    const approve = await approveButton();
+    await waitFor(() => expect(approve).toBeEnabled());
+    fireEvent.click(approve);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'adminHalalEdit.review.approveConfirm.confirm' }),
+    );
+
+    await screen.findByRole('list', { name: 'adminStoreHalal.cantApprove' });
+    expect(screen.getAllByRole('list', { name: 'adminStoreHalal.cantApprove' })).toHaveLength(1);
+    expect(mockToast.error).not.toHaveBeenCalled();
+  });
+
+  it('a 422 whose questions cannot be read shows a clear error', async () => {
+    mockRequests(
+      storeRow(),
+      GROCERY,
+      () =>
+        new Response(JSON.stringify({ error: 'x', denied: [], unanswered: [] }), { status: 422 }),
+    );
+    renderPage();
+    const approve = await approveButton();
+    await waitFor(() => expect(approve).toBeEnabled());
+    fireEvent.click(approve);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'adminHalalEdit.review.approveConfirm.confirm' }),
+    );
+
+    expect(await screen.findByText('adminHalalEdit.review.gateBlocked')).toBeInTheDocument();
+  });
+
+  it('saving a store draft stores no food answers', async () => {
+    mockRequests(storeRow(), GROCERY);
+    renderPage();
+
+    await screen.findByRole('radiogroup', { name: 'adminStoreHalal.q.no_riba' });
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+    await waitFor(() =>
+      expect(localStorage.getItem(`admin_edit_halal_${VALID_ID}`)).not.toBeNull(),
+    );
+    const draft = JSON.parse(localStorage.getItem(`admin_edit_halal_${VALID_ID}`) as string);
+    expect(draft).not.toHaveProperty('noAlcohol');
+    expect(draft).not.toHaveProperty('noPork');
+    expect(draft).not.toHaveProperty('noGambling');
   });
 });
 
