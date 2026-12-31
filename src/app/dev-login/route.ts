@@ -5,7 +5,7 @@ import { setSessionCookies } from '@/lib/auth/session-cookies';
 /**
  * GET /dev-login?go=<path> (#1374): one-click login as a local test admin, for checking a lane on
  * localhost. Answers 404 unless the dev server runs against the local Supabase and the request
- * itself is addressed to localhost. In a production build NODE_ENV is inlined, so this is dead code.
+ * comes from this machine to localhost. In a production build NODE_ENV is inlined: dead code.
  *
  * The user lives only in the local stack's GoTrue; it is created here on first call, never by a
  * migration. These credentials are local-only and worthless anywhere else.
@@ -15,6 +15,10 @@ const DEV_ADMIN_PASSWORD = 'local-dev-admin-only';
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost'];
 const LOCAL_HOST_HEADER = /^(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/;
 const DEFAULT_GO = '/dashboard';
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+// JSON as a JS literal inside <script>: no "<" means no "</script>" breakout.
+const js = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 
 // Exact origin match on the raw string, so userinfo, path, query or fragment tricks fail (#1007).
 function isLocalSupabaseUrl(raw: string | undefined): boolean {
@@ -41,6 +45,15 @@ export async function GET(req: NextRequest) {
   if (!isLocalSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL)) return notFound();
   const host = req.headers.get('host') ?? '';
   if (!LOCAL_HOST_HEADER.test(host)) return notFound();
+  // Next fills x-forwarded-for with the socket address when the client sent none, so a tunnel
+  // (ngrok adds its own) or a LAN caller shows up here.
+  // shortcut: a LAN client can forge both headers; the prize is a local test admin on local data,
+  // whose Supabase is LAN-reachable with public demo keys anyway. Upgrade if dev ever binds publicly.
+  if (!LOOPBACK.has(req.headers.get('x-forwarded-for') ?? '') || req.headers.has('forwarded')) {
+    return notFound();
+  }
+  // No login forced on the developer by another site's link or redirect.
+  if (req.headers.get('sec-fetch-site') === 'cross-site') return notFound();
 
   const admin = getSupabaseAdmin();
   const { error: createError } = await admin.auth.admin.createUser({
@@ -48,10 +61,7 @@ export async function GET(req: NextRequest) {
     password: DEV_ADMIN_PASSWORD,
     email_confirm: true,
   });
-  if (
-    createError &&
-    !/already (been )?registered|already exists|duplicate/i.test(createError.message)
-  ) {
+  if (createError && createError.code !== 'email_exists') {
     return NextResponse.json(
       { error: `create local admin: ${createError.message}` },
       { status: 500 },
@@ -83,12 +93,16 @@ export async function GET(req: NextRequest) {
   // The checked Host, not req.url: NextURL rewrites 127.0.0.1 to localhost, another cookie jar.
   const origin = `http://${host}`;
   const target = new URL(safeGoPath(req.nextUrl.searchParams.get('go')), origin);
-  const res = NextResponse.redirect(
-    target.origin === origin ? target : new URL(DEFAULT_GO, origin),
-  );
+  const href = target.origin === origin ? target.href : new URL(DEFAULT_GO, origin).href;
+
+  // The browser client keeps its session in localStorage, not in the httpOnly cookie. Without it the
+  // header shows signed-out and client saves run as anon; a stale one would be re-posted over the
+  // cookie by AuthSyncer. Key mirrors supabase-js's default (sb-<first host label>-auth-token).
+  const storageKey = `sb-${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL as string).hostname.split('.')[0]}-auth-token`;
+  const html = `<!doctype html><meta charset="utf-8"><title>Signing in</title><script>localStorage.setItem(${js(storageKey)}, ${js(JSON.stringify(data.session))});location.replace(${js(href)})</script>`;
+  const res = new NextResponse(html, {
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
   setSessionCookies(res, data.session.access_token, data.session.refresh_token);
-  // Drops a stale localStorage session, which AuthSyncer would otherwise post over this cookie.
-  res.headers.set('Clear-Site-Data', '"storage"');
-  res.headers.set('Cache-Control', 'no-store');
   return res;
 }

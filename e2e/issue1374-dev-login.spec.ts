@@ -1,4 +1,6 @@
-import { expect, test } from './fixtures';
+// Plain Playwright, not ./fixtures: the fixtures forge x-forwarded-for per test, and /dev-login must see
+// what Next itself puts there for a real local browser (the socket address).
+import { expect, test } from '@playwright/test';
 
 /**
  * Issue 1374: one-click local admin login for checking lanes on localhost.
