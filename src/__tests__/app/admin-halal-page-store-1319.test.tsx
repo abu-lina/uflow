@@ -341,7 +341,7 @@ describe('#1319 admin halal page for stores', () => {
     expect(screen.queryByText('adminStoreHalal.notCheckedBody')).toBeNull();
   });
 
-  it('a store with a certificate on file says so in the Halal certificate section, with View, not at the top; not needed for approval', async () => {
+  it('a store with a certificate on file: one certificate card in its section, with the note once; not needed for approval', async () => {
     mockRequests(
       storeRow({
         store_providers: {
@@ -354,32 +354,49 @@ describe('#1319 admin halal page for stores', () => {
     );
     renderPage();
 
-    const uploaded = await screen.findByText('adminStoreHalal.certificateUploaded');
-    const sectionTitle = screen.getByText('createHalal.certificateTitle');
-    const lastQuestion = questionGroup('no_pork_products');
-    // In the certificate section: after its heading and after the store questions, not at the top.
+    const card = await screen.findByText('adminHalalEdit.existingCertificate');
+    const notes = screen.getAllByText('adminStoreHalal.certificateOptional');
+    expect(notes).toHaveLength(1);
+    expect(card.compareDocumentPosition(notes[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // No second "uploaded · View" line, so one link to the certificate.
+    expect(screen.queryByText('adminStoreHalal.certificateUploaded')).toBeNull();
     expect(
-      sectionTitle.compareDocumentPosition(uploaded) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      lastQuestion.compareDocumentPosition(uploaded) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'adminStoreHalal.viewCertificate' })).toHaveAttribute(
-      'href',
-      `/api/providers/${VALID_ID}/certificate`,
-    );
-    expect(screen.getByText('adminStoreHalal.certificateOptional')).toBeInTheDocument();
-    expect(screen.queryByText('adminStoreHalal.certificateOnFile')).toBeNull();
+      screen
+        .getAllByRole('link')
+        .filter((a) => a.getAttribute('href') === `/api/providers/${VALID_ID}/certificate`),
+    ).toHaveLength(1);
     await waitFor(async () => expect(await approveButton()).toBeEnabled());
   });
 
-  it('a store without a certificate shows no certificate line and can still be approved', async () => {
+  it('removing the certificate card also removes its note', async () => {
+    mockRequests(
+      storeRow({
+        store_providers: {
+          ...allYes(GROCERY),
+          has_certificate: true,
+          certificate_url: 'https://cdn.test/cert.pdf',
+        },
+      }),
+      GROCERY,
+    );
+    renderPage();
+
+    const card = await screen.findByText('adminHalalEdit.existingCertificate');
+    const remove = card.closest('div.rounded-2xl')?.querySelector('button');
+    expect(remove).toBeTruthy();
+    fireEvent.click(remove as HTMLButtonElement);
+    await waitFor(() =>
+      expect(screen.queryByText('adminStoreHalal.certificateOptional')).toBeNull(),
+    );
+  });
+
+  it('a store without a certificate shows no certificate note and can still be approved', async () => {
     mockRequests(storeRow(), GROCERY);
     renderPage();
 
     const approve = await approveButton();
     await waitFor(() => expect(approve).toBeEnabled());
-    expect(screen.queryByText('adminStoreHalal.certificateUploaded')).toBeNull();
+    expect(screen.queryByText('adminStoreHalal.certificateOptional')).toBeNull();
   });
 
   it('each store question card has an anchor, and a #halal-q-<question> link scrolls to that card', async () => {

@@ -337,14 +337,89 @@ describe('#1319 review round 2 on /edit', () => {
   });
 });
 
+describe('#1319 final round on /edit', () => {
+  it('after a refused approve, the named list is scrolled into view and focused', async () => {
+    const scrolled: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      setup({
+        review: () =>
+          new Response(JSON.stringify({ denied: ['no_pork_products'], unanswered: [] }), {
+            status: 422,
+          }),
+      });
+      await approveAndConfirm();
+
+      const list = await gateList();
+      await waitFor(() => expect(document.activeElement?.contains(list)).toBe(true));
+      expect(scrolled.some((el) => el.contains(list))).toBe(true);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('after a failed approve, the error is scrolled into view and focused', async () => {
+    const scrolled: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      setup({ review: () => new Response('{}', { status: 500 }) });
+      await approveAndConfirm();
+
+      const error = await screen.findByText('providerReview.actionError');
+      await waitFor(() => expect(document.activeElement?.contains(error)).toBe(true));
+      expect(scrolled.some((el) => el.contains(error))).toBe(true);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('while a Retry of the store-question lookup runs, approve stays disabled', async () => {
+    let calls = 0;
+    mockFetch.mockImplementation(() => {
+      calls += 1;
+      if (calls > 1) return new Promise(() => {}); // the retry never answers
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            data: {
+              provider_id: VALID_ID,
+              provider_name: 'Corner Market',
+              listing_type: 'store',
+              review_status: 'pending',
+              store_providers: allYes(GROCERY),
+            },
+            storeHalalQuestions: null,
+            storeHalalError: true,
+          }),
+          { status: 200 },
+        ),
+      );
+    });
+    render(
+      <AdminProviderEditPage params={{ id: VALID_ID } as unknown as Promise<{ id: string }>} />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'common.retry' }));
+    await waitFor(() => expect(screen.queryByText('adminStoreHalal.loadError')).toBeNull());
+    expect(await approve()).toBeDisabled();
+  });
+});
+
 describe('#1319 admin edit page for food', () => {
-  it('pending halal enrichment suggestions still disable approve for a food provider', async () => {
+  it('pending halal enrichment suggestions still disable approve for a food provider, and say why', async () => {
     setup({
       row: { listing_type: 'food', store_providers: null },
       questions: null,
       pendingHalal: true,
     });
     expect(await approve()).toBeDisabled();
+    expect(await approve()).toHaveAttribute('title', 'providerReview.halalGateTooltip');
     expect(screen.queryByRole('list', { name: 'adminStoreHalal.cantApprove' })).toBeNull();
   });
 

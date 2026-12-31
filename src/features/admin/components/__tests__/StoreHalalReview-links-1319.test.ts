@@ -19,4 +19,9 @@ describe('contact link values (#1319)', () => {
     expect(telNumber('030 123 4567')).toBe('0301234567');
     expect(telNumber('+49 30?x=1')).toBe('+49301');
   });
+
+  it('drops the (0) written after a country code', () => {
+    expect(telNumber('+49 (0)30 1234567')).toBe('+49301234567');
+    expect(telNumber('+49(0)30-123')).toBe('+4930123');
+  });
 });
