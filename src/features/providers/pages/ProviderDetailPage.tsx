@@ -42,6 +42,8 @@ import {
   type CommunityService,
 } from '@/services/communityServices';
 import { OpenStatusLine } from '@/features/providers/components/OpenStatusLine';
+import { DeliveryOnlyLabel } from '@/features/providers/components/DeliveryOnlyLabel';
+import { isVirtualVenueStreet } from '@/features/providers/virtualVenue';
 import { ProviderDetailSections } from '@/features/providers/components/ProviderDetailSections';
 import { HalalTrustPopup } from '@/features/providers/components/HalalTrustPopup';
 import type { Location } from '@/types/location';
@@ -93,6 +95,8 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
 
   const headerAddress = formatHeaderAddress(selectedLocation, provider);
   const navAddress = formatNavigationAddress(selectedLocation, provider);
+  // The shown address decides, so a real street on the selected location is never hidden (#1369).
+  const isDeliveryOnly = isVirtualVenueStreet(headerAddress);
 
   // Helper function to get category name based on language
   const getCategoryName = (category: { name_de?: string; name_en?: string } | undefined) => {
@@ -395,7 +399,14 @@ export const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                 {provider.provider_name}
               </h2>
               <OpenStatusLine locationId={selectedLocationId ?? undefined} provider={provider} />
-              {headerAddress ? (
+              {isDeliveryOnly ? (
+                <div className="mt-1">
+                  <DeliveryOnlyLabel
+                    city={selectedLocation?.address_city || provider.address_city}
+                    cityClassName="text-gray-600"
+                  />
+                </div>
+              ) : headerAddress ? (
                 <div className="mt-1">
                   <button
                     className="max-w-full break-words text-left text-gray-600 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-gray-600 disabled:hover:no-underline"
