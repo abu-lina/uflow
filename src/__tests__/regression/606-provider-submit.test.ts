@@ -138,6 +138,18 @@ function makeAdminClient(opts: AdminMockOptions = {}) {
       : opts.category;
 
   const client = {
+    // Stand-in for the database's canonical_city() (migration 181; real values pinned in
+    // scripts/db/test-city-spelling-1368.sql).
+    rpc: vi.fn(async (_fn: string, args: { p_city: string }) => {
+      const city = args.p_city.trim();
+      const map: Record<string, string> = {
+        Muenchen: 'München',
+        Koeln: 'Köln',
+        'Frankfurt a.M.': 'Frankfurt',
+        'Frankfurt am Main': 'Frankfurt',
+      };
+      return { data: map[city] ?? city, error: null };
+    }),
     from: vi.fn((table: string) => {
       if (table === 'providers') {
         return {

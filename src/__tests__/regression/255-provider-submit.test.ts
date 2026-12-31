@@ -41,6 +41,7 @@ const mockBadgeInsert = vi.fn();
 
 vi.mock('@/lib/supabase/admin', () => ({
   getSupabaseAdmin: () => ({
+    rpc: async (_fn: string, a: { p_city: string }) => ({ data: a.p_city, error: null }), // canonical_city stand-in (#1368)
     from: vi.fn((table: string) => {
       if (table === 'providers') {
         return {

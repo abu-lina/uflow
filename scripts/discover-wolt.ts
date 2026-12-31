@@ -200,66 +200,71 @@ async function main(): Promise<void> {
       `  [${i + 1}/${citiesToProcess.length}] ${cityName} (${coords.lat}, ${coords.lon})`,
     );
 
+    let searchResult: Awaited<ReturnType<typeof woltClient.searchVenuesByLocation>>;
     try {
-      const searchResult = await woltClient.searchVenuesByLocation(coords.lat, coords.lon);
-      cityResult.totalVenues = searchResult.venues.length;
-
-      // Filter for halal venues
-      const halalVenues = searchResult.venues.filter(isHalalVenue);
-      cityResult.halalVenues = halalVenues.length;
-
-      for (const venue of halalVenues) {
-        // Deduplicate across cities (same slug seen from neighboring city scans)
-        if (seenSlugs.has(venue.slug)) continue;
-        seenSlugs.add(venue.slug);
-
-        // Extract coordinates
-        let venueLat: number | null = null;
-        let venueLon: number | null = null;
-        if (venue.location?.coordinates && venue.location.coordinates.length >= 2) {
-          // Wolt returns [lon, lat] (GeoJSON order)
-          venueLon = venue.location.coordinates[0];
-          venueLat = venue.location.coordinates[1];
-        }
-
-        // Use venue city if available, fall back to iteration city
-        const venueCity = (venue.city as string) ?? cityName;
-
-        // Check dedup against existing providers
-        const dedupKey = makeProviderKey(venue.name, await canonicalCity(venueCity, 'DE'));
-        const existingProviderId = keyToId.get(dedupKey) ?? null;
-        const isNew = !dedupSet.has(dedupKey);
-
-        if (isNew) {
-          cityResult.newVenues++;
-        } else {
-          cityResult.existingVenues++;
-        }
-
-        allDiscovered.push({
-          name: venue.name,
-          slug: venue.slug,
-          address: venue.address ?? null,
-          city: venueCity,
-          lat: venueLat,
-          lon: venueLon,
-          shortDescription: venue.short_description ?? null,
-          online: venue.online ?? true,
-          woltUrl: buildWoltUrl(venue.slug),
-          isNew,
-          existingProviderId,
-        });
-      }
-
-      if (halalVenues.length > 0) {
-        console.log(`    ${searchResult.venues.length} total, ${halalVenues.length} halal`);
-      } else {
-        console.log(`    ${searchResult.venues.length} total, 0 halal`);
-      }
+      searchResult = await woltClient.searchVenuesByLocation(coords.lat, coords.lon);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       cityResult.errors.push(message);
       console.log(`    Error: ${message}`);
+      cityResults.push(cityResult);
+      continue;
+    }
+    // Only the Wolt fetch counts as a city error. A canonical_city failure (#1368) escapes to main().catch
+    // and exits 1, so the scheduled run goes red instead of silently dropping the city's venues.
+    cityResult.totalVenues = searchResult.venues.length;
+
+    // Filter for halal venues
+    const halalVenues = searchResult.venues.filter(isHalalVenue);
+    cityResult.halalVenues = halalVenues.length;
+
+    for (const venue of halalVenues) {
+      // Deduplicate across cities (same slug seen from neighboring city scans)
+      if (seenSlugs.has(venue.slug)) continue;
+      seenSlugs.add(venue.slug);
+
+      // Extract coordinates
+      let venueLat: number | null = null;
+      let venueLon: number | null = null;
+      if (venue.location?.coordinates && venue.location.coordinates.length >= 2) {
+        // Wolt returns [lon, lat] (GeoJSON order)
+        venueLon = venue.location.coordinates[0];
+        venueLat = venue.location.coordinates[1];
+      }
+
+      // Use venue city if available, fall back to iteration city
+      const venueCity = (venue.city as string) ?? cityName;
+
+      // Check dedup against existing providers
+      const dedupKey = makeProviderKey(venue.name, await canonicalCity(venueCity, 'DE'));
+      const existingProviderId = keyToId.get(dedupKey) ?? null;
+      const isNew = !dedupSet.has(dedupKey);
+
+      if (isNew) {
+        cityResult.newVenues++;
+      } else {
+        cityResult.existingVenues++;
+      }
+
+      allDiscovered.push({
+        name: venue.name,
+        slug: venue.slug,
+        address: venue.address ?? null,
+        city: venueCity,
+        lat: venueLat,
+        lon: venueLon,
+        shortDescription: venue.short_description ?? null,
+        online: venue.online ?? true,
+        woltUrl: buildWoltUrl(venue.slug),
+        isNew,
+        existingProviderId,
+      });
+    }
+
+    if (halalVenues.length > 0) {
+      console.log(`    ${searchResult.venues.length} total, ${halalVenues.length} halal`);
+    } else {
+      console.log(`    ${searchResult.venues.length} total, 0 halal`);
     }
 
     cityResults.push(cityResult);

@@ -1,5 +1,5 @@
 /**
- * #1368: the database function canonical_city() (migration 181) is the only city-spelling map, and a trigger
+ * #1368: the database function canonical_city() (migration 181) decides the stored city spelling; a trigger
  * stores its result on every write. Name + city duplicate checks must compare the source city in that same
  * spelling, or "Frankfurt am Main" from a source never matches the stored "Frankfurt" and the listing is inserted
  * a second time. One RPC per distinct (city, country); throws on error, because a wrong key in write mode inserts

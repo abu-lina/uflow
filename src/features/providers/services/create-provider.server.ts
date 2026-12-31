@@ -5,6 +5,7 @@ import type { ProviderFormData } from '@/providers/form-provider';
 import { TrustLevel } from '@/types/badges';
 import { makeProviderKey } from '@/lib/import/joinhalal';
 import { CITY_ALIASES } from '@/lib/enrichment/delivery-platform/city-coords';
+import { createCanonicalCity } from '@/lib/cities/canonical-city';
 import { lookupCanonicalCity } from './city-geocode.server';
 import type { CreateProviderResult } from './mutations';
 import { listingTypeForCategory, type ListingType } from '@/features/providers/utils/listingType';
@@ -221,7 +222,10 @@ async function assertNoDuplicateProvider(
   const submittedCity = (formData.city ?? '').trim();
   if (!submittedCity || !formData.title?.trim()) return;
 
-  const submittedKey = duplicateKey(formData.title, submittedCity);
+  // #1368: stored cities went through canonical_city() (trigger, migration 181); compare the typed one in the
+  // same spelling, or 'Muenchen' misses a stored 'München'. Throws if the lookup fails: no silent duplicate.
+  const canonicalSubmitted = (await createCanonicalCity(admin)(submittedCity)) ?? submittedCity;
+  const submittedKey = duplicateKey(formData.title, canonicalSubmitted);
   let pendingMatch = false;
   let lastProviderId = '00000000-0000-0000-0000-000000000000';
 

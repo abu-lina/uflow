@@ -57,7 +57,16 @@ SELECT length(:'m181') > 500 AS m181_loaded \gset
 \else
   DO $$ BEGIN RAISE EXCEPTION '#1368 test: could not load migration 181 (needs exactly one BEGIN; and one COMMIT; line)'; END $$;
 \endif
+-- An early one-argument copy of canonical_city (review round 1) with a grant: 181 must drop it.
+CREATE FUNCTION public.canonical_city(p_city text) RETURNS text LANGUAGE sql IMMUTABLE AS 'SELECT p_city';
+GRANT EXECUTE ON FUNCTION public.canonical_city(text) TO anon;
 :m181
+DO $$
+BEGIN
+  IF to_regprocedure('public.canonical_city(text)') IS NOT NULL THEN
+    RAISE EXCEPTION '#1368 check failed: one-argument canonical_city survived 181';
+  END IF;
+END $$;
 -- When 181 runs a second time, it renames 0 rows: nothing left on a variant, no updated_at moves.
 SELECT (SELECT count(*) FROM public.providers
          WHERE address_city IS DISTINCT FROM public.canonical_city(address_city, address_country))
@@ -300,7 +309,8 @@ VALUES ('20000000-0000-0000-0000-000000008368', 'US 1368', 'Hanover', 'US', 'umm
        ('20000000-0000-0000-0000-000000009368', 'US Two 1368', E'\tMunich ', 'US', 'ummah'),
        ('20000000-0000-0000-0000-000000010368', 'DE Word 1368', 'Munich', 'Deutschland', 'ummah'),
        ('20000000-0000-0000-0000-000000011368', 'DE Space 1368', E'\u00A0Cologne\n', 'DE', 'ummah'),
-       ('20000000-0000-0000-0000-000000012368', 'Germany 1368', E'Nuremberg\r\n', ' Germany ', 'ummah');
+       ('20000000-0000-0000-0000-000000012368', 'Germany 1368', E'Nuremberg\r\n', ' Germany ', 'ummah'),
+       ('20000000-0000-0000-0000-000000013368', 'BOM 1368', E'\uFEFFMunich\u200B', 'DE', 'ummah');
 INSERT INTO public.locations (provider_id, address_city, address_country, is_primary)
 VALUES ('20000000-0000-0000-0000-000000008368', 'Cologne', 'US', false);
 -- A US listing moving to Germany gets the German spelling.
@@ -313,6 +323,7 @@ BEGIN
   PERFORM pg_temp.expect_city('20000000-0000-0000-0000-000000011368', 'Köln', 'non-breaking space + newline');
   PERFORM pg_temp.expect_city('20000000-0000-0000-0000-000000012368', 'Nürnberg', 'country Germany with spaces');
   PERFORM pg_temp.expect_city('20000000-0000-0000-0000-000000008368', 'Hannover', 'country changed US -> DE');
+  PERFORM pg_temp.expect_city('20000000-0000-0000-0000-000000013368', 'München', 'BOM + zero-width space');
   IF (SELECT address_city FROM public.locations WHERE provider_id = '20000000-0000-0000-0000-000000008368')
        IS DISTINCT FROM 'Cologne' THEN
     RAISE EXCEPTION '#1368 check failed: US location city renamed';
