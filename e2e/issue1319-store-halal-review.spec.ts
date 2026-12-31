@@ -160,9 +160,7 @@ test.describe('issue 1319: real database (migration 180)', () => {
     await expect(approveButton(page)).toBeDisabled();
     await expect(
       page
-        .getByRole('list')
-        .filter({ has: page.getByRole('listitem') })
-        .last()
+        .getByRole('list', { name: /^(Can't approve yet:|Noch nicht freigebbar:)$/ })
         .getByRole('listitem'),
     ).toHaveCount(1);
   });
