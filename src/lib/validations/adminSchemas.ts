@@ -4,6 +4,17 @@
 
 import { z } from 'zod';
 import { sanitizeTextInput } from '@/utils/sanitizeInput';
+import { STORE_HALAL_QUESTIONS } from '@/features/admin/utils/storeHalal';
+
+// #1319: the eight store answers, tri-state; strict so no other column can ride along.
+const storeAnswersSchema = z
+  .object(
+    Object.fromEntries(
+      STORE_HALAL_QUESTIONS.map((q) => [q, z.boolean().nullable().optional()]),
+    ) as Record<(typeof STORE_HALAL_QUESTIONS)[number], z.ZodOptional<z.ZodNullable<z.ZodBoolean>>>,
+  )
+  .strict()
+  .optional();
 
 /**
  * Provider review update schema
@@ -30,6 +41,7 @@ export const providerReviewUpdateSchema = z
         verificationMethod: z.enum(['online', 'onsite']).nullable().optional(),
         hasCertificate: z.boolean().optional(),
         certificateUrl: z.string().url().max(2000).nullable().optional(),
+        storeAnswers: storeAnswersSchema,
       })
       .optional(),
   })
@@ -130,6 +142,7 @@ export const providerEditUpdateSchema = z.object({
   noAlcohol: z.boolean().nullable().optional(),
   noPork: z.boolean().nullable().optional(),
   noGambling: z.boolean().nullable().optional(),
+  storeAnswers: storeAnswersSchema,
   muslimOwned: z.boolean().optional(),
   hasPrayerSpace: z.boolean().optional(),
   familyFriendly: z.boolean().optional(),

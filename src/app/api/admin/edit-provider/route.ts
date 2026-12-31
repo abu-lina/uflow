@@ -111,8 +111,14 @@ export async function PATCH(request: Request) {
     if (halalFieldsEdited) {
       const attestationAfter = await checkHalalAttestation(providerId);
 
-      // Only act when the attestation state actually changed
-      if (attestationBefore && attestationBefore.allAttested !== attestationAfter.allAttested) {
+      // Only act when the attestation state actually changed. #1319: stores are flagged by the
+      // database (migration 180 change-to-no trigger and commit-time re-check), with its own
+      // review_feedback; a second write here would overwrite that text.
+      if (
+        attestationAfter.sourceTable !== 'store_providers' &&
+        attestationBefore &&
+        attestationBefore.allAttested !== attestationAfter.allAttested
+      ) {
         if (!attestationAfter.allAttested) {
           // Attestation broke: needs_revision, same status as the DB guard trigger and the confirm path.
           // For an approved food provider the guard trigger (migration 162) already flipped it inside
@@ -162,6 +168,8 @@ export async function PATCH(request: Request) {
       {
         editedFields: Object.keys(editFields),
         providerName: updatedProvider.provider_name,
+        // #1319: the committed status, so a database flag (store re-check) shows in the audit.
+        reviewStatus: updatedProvider.review_status,
       },
       {
         ipAddress: getClientIp(request),

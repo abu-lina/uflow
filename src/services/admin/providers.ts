@@ -9,6 +9,7 @@ import { sanitizeTextInput } from '@/utils/sanitizeInput';
 import { logger } from '@/lib/logging/structuredLogger';
 import type { AdminProviderWithExtensions } from '@/types/adminProvider';
 import type { Provider as CanonicalProvider } from '@/services/providers';
+import type { StoreHalalAnswers } from '@/features/admin/utils/storeHalal';
 
 // Admin-specific projection of the canonical Provider type.
 // Uses Pick to stay in sync instead of a separate interface.
@@ -117,6 +118,8 @@ export interface ReadyForReviewProvider extends Omit<PendingProvider, 'contact_e
   }>;
   enrichment_links: Array<{ platform: string; url: string }>;
   last_enriched_at: string | null;
+  /** #1319: stores are approved on the halal page, which asks the store questions. */
+  listing_type: string | null;
 }
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -158,7 +161,7 @@ export async function getReadyForReviewProviders(
   const { data: providerRows, error } = await supabase
     .from('providers')
     .select(
-      'provider_id, provider_name, provider_images, category_id, address_city, review_status, review_feedback, created_at, updated_at, user_created_id, last_enriched_at',
+      'provider_id, provider_name, provider_images, category_id, address_city, review_status, review_feedback, created_at, updated_at, user_created_id, last_enriched_at, listing_type',
     )
     .eq('review_status', 'pending')
     .not('last_enriched_at', 'is', null)
@@ -265,6 +268,7 @@ export async function getReadyForReviewProviders(
       updated_at: row.updated_at as string,
       user_created_id: row.user_created_id as string | null,
       last_enriched_at: row.last_enriched_at as string | null,
+      listing_type: (row.listing_type as string | null) ?? null,
       screening_status: screeningStatus,
       screening_flags: flags,
       enrichment_links: appliedLinks,
@@ -301,6 +305,8 @@ export interface HalalReviewAnswers {
   verificationMethod?: 'online' | 'onsite' | null;
   hasCertificate?: boolean;
   certificateUrl?: string | null;
+  /** #1319: store answers by column name; absent keys keep the stored value. */
+  storeAnswers?: StoreHalalAnswers;
 }
 
 /**
@@ -359,6 +365,7 @@ export async function updateProviderReview(
     }
     if ('hasCertificate' in halal) halalPayload.has_certificate = halal.hasCertificate;
     if ('certificateUrl' in halal) halalPayload.certificate_url = halal.certificateUrl;
+    Object.assign(halalPayload, halal.storeAnswers);
   }
 
   const { data, error } = await supabase.rpc('admin_review_provider', {
