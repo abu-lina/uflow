@@ -1,6 +1,7 @@
 'use client';
 
-import { use, useCallback, useEffect, useState } from 'react';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,13 +12,19 @@ import {
 } from '@/features/providers/pages/ProviderEditForm';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { HeaderSpacer } from '@/components/layout/HeaderSpacer';
+import { BottomSpacer } from '@/components/layout/BottomSpacer';
 import { Button } from '@/components/ui/Button';
 import { DeleteProviderModal } from '@/features/admin/components/DeleteProviderModal';
+import { ApproveModal } from '@/features/admin/components/ApproveModal';
+import { RejectModal } from '@/features/admin/components/RejectModal';
+import { ReviewActionRow } from '@/features/admin/components/ReviewActionRow';
 import { ListingAddressField } from '@/features/admin/components/ListingAddressField';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
 import type { Provider } from '@/services/providers';
 import { listingHref } from '@/lib/listing-address';
+import { StoreGateList, StoreNotCheckedBanner } from '@/features/admin/components/StoreHalalReview';
+import { storeHalalUnmet, type UnmetAnswers } from '@/features/admin/utils/storeHalal';
 
 interface AdminProviderEditPageProps {
   params: Promise<{ id: string }>;
@@ -32,23 +39,34 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
   const listingLink = listingHref({ ...provider, provider_id: providerId });
   const [hasPendingHalal, setHasPendingHalal] = useState(false);
   const [canEditListingAddress, setCanEditListingAddress] = useState(false);
+  // #1319: store questions that apply (from the database), and the server's gate verdict.
+  const [storeQuestions, setStoreQuestions] = useState<string[] | null>(null);
+  const [storeGateError, setStoreGateError] = useState<UnmetAnswers | null>(null);
+  const [storeHalalError, setStoreHalalError] = useState(false);
+  // #1319: Retry re-runs the provider load (same pattern as the halal page).
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; isLoading: boolean }>({
     isOpen: false,
     isLoading: false,
   });
-  const [actionBar, setActionBar] = useState<{
-    busy: boolean;
-    rejecting: boolean;
-    feedback: string;
-    error: string | null;
-  }>({ busy: false, rejecting: false, feedback: '', error: null });
+  // #1319: approve/reject live in the bottom bar above Save (shared ReviewActionRow), each behind
+  // its confirm modal, as on the halal page; the result shows in the page content.
+  const [actionBar, setActionBar] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
+  const [reviewModal, setReviewModal] = useState<'approve' | 'reject' | null>(null);
+  // #1319: the buttons are at the bottom, the result at the top of the content; after a failed or
+  // refused review, bring the result into view and focus it so a scrolled-down moderator sees why.
+  const reviewFeedbackRef = useRef<HTMLDivElement>(null);
 
   const handleReview = useCallback(
-    async (status: 'approved' | 'rejected') => {
-      if (status === 'rejected' && !actionBar.feedback.trim()) return;
-      setActionBar((prev) => ({ ...prev, busy: true, error: null }));
+    async (status: 'approved' | 'rejected', feedback?: string) => {
+      if (status === 'rejected' && !feedback?.trim()) return;
+      setActionBar({ busy: true, error: null });
+      setStoreGateError(null);
       try {
         const res = await fetch('/api/admin/review-provider', {
           method: 'PATCH',
@@ -56,10 +74,19 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
           body: JSON.stringify({
             providerId,
             reviewStatus: status,
-            ...(status === 'rejected' ? { reviewFeedback: actionBar.feedback.trim() } : {}),
+            ...(status === 'rejected' ? { reviewFeedback: feedback?.trim() } : {}),
           }),
         });
         if (res.status === 422) {
+          const json = (await res.json().catch(() => ({}))) as Partial<UnmetAnswers>;
+          const denied = json.denied ?? [];
+          const unanswered = json.unanswered ?? [];
+          // #1319: a store gets the named questions; an unreadable verdict falls through to the text.
+          if (storeQuestions && denied.length + unanswered.length > 0) {
+            setStoreGateError({ denied, unanswered });
+            setActionBar((prev) => ({ ...prev, busy: false }));
+            return;
+          }
           setActionBar((prev) => ({ ...prev, busy: false, error: t('providerReview.halalGate') }));
           return;
         }
@@ -67,10 +94,19 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         router.push('/dashboard/providers/review');
       } catch {
         setActionBar((prev) => ({ ...prev, busy: false, error: t('providerReview.actionError') }));
+      } finally {
+        setReviewModal(null);
       }
     },
-    [providerId, actionBar.feedback, router, t],
+    [providerId, router, t, storeQuestions],
   );
+
+  useEffect(() => {
+    if (!actionBar.error && !storeGateError) return;
+    const el = reviewFeedbackRef.current;
+    el?.scrollIntoView({ block: 'center' });
+    el?.focus();
+  }, [actionBar.error, storeGateError]);
 
   useEffect(() => {
     async function loadProvider() {
@@ -91,6 +127,8 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         setProvider(data.data || data);
         setHasPendingHalal(data.hasPendingHalalCandidates === true);
         setCanEditListingAddress(data.canEditListingAddress === true);
+        setStoreQuestions(data.storeHalalQuestions ?? null);
+        setStoreHalalError(data.storeHalalError === true);
       } catch {
         setError('Failed to load provider');
       } finally {
@@ -99,7 +137,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     }
 
     loadProvider();
-  }, [providerId]);
+  }, [providerId, loadAttempt]);
 
   const saveProviderEdits = useCallback(
     async (formData: ProviderEditFormData) => {
@@ -192,9 +230,16 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         makesDonations: formData.makesDonations,
         hasParking: formData.hasParking,
         economicSolidarity: formData.economicSolidarity,
-        noAlcohol: formData.noAlcohol,
-        noPork: formData.noPork,
-        noGambling: formData.noGambling,
+        // #1319: a store has no food answers; it sends only the store answers changed on the halal page.
+        ...(formData.listingType === 'store'
+          ? {}
+          : {
+              noAlcohol: formData.noAlcohol,
+              noPork: formData.noPork,
+              noGambling: formData.noGambling,
+            }),
+        // #1319: only the store answers changed on the halal page; absent keys keep the stored ones.
+        storeAnswers: formData.storeAnswers,
       };
 
       // Only include providerImages if normalisation returned a value
@@ -221,11 +266,13 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
       const responseData = (await response.json()) as {
         data?: {
           updated_at?: string;
+          review_status?: string;
         };
       };
 
       return {
         updatedAt: responseData.data?.updated_at,
+        reviewStatus: responseData.data?.review_status,
       };
     },
     [providerId, t],
@@ -303,6 +350,22 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     );
   }
 
+  const storeRow = (provider as unknown as { store_providers?: Record<string, unknown> | null })
+    .store_providers;
+  const storeUnmet = storeQuestions ? storeHalalUnmet(storeQuestions, storeRow) : null;
+  const storeBlocked =
+    storeGateError ??
+    (storeUnmet && storeUnmet.denied.length + storeUnmet.unanswered.length > 0 ? storeUnmet : null);
+  const isStore = provider.listing_type === 'store';
+  // #1319: "Open Halal check" lands on the first blocking question, in question order.
+  const firstBlocking = storeQuestions?.find(
+    (q) => storeBlocked?.denied.includes(q) || storeBlocked?.unanswered.includes(q),
+  );
+  const storeNotChecked =
+    storeQuestions !== null &&
+    provider.review_status === 'approved' &&
+    !storeRow?.store_rules_checked_at;
+
   return (
     <div className="h-screen-fix flex flex-col">
       <div className="md:hidden">
@@ -310,64 +373,59 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         <HeaderSpacer />
       </div>
 
-      {/* Persistent approve/reject action bar */}
-      <div className="sticky top-0 z-30 border-b border-neutral-200 bg-white px-4 py-2 shadow-sm">
-        {actionBar.error && <p className="mb-1 text-xs text-red-600">{actionBar.error}</p>}
-        {actionBar.rejecting ? (
-          <div className="flex flex-col gap-2">
-            <textarea
-              className="w-full rounded border border-gray-300 p-2 text-sm"
-              placeholder={t('providerReview.rejectPlaceholder')}
-              rows={2}
-              value={actionBar.feedback}
-              onChange={(e) => setActionBar((prev) => ({ ...prev, feedback: e.target.value }))}
-            />
-            <div className="flex gap-2">
-              <Button
-                disabled={actionBar.busy || !actionBar.feedback.trim()}
-                size="sm"
-                variant="danger"
-                onClick={() => handleReview('rejected')}
-              >
-                {t('providerReview.submitReject')}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  setActionBar((prev) => ({ ...prev, rejecting: false, feedback: '', error: null }))
-                }
-              >
-                {t('common.cancel')}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex gap-2">
-            <Button
-              disabled={actionBar.busy || hasPendingHalal}
-              size="sm"
-              title={hasPendingHalal ? t('providerReview.halalGateTooltip') : undefined}
-              variant="primary"
-              onClick={() => handleReview('approved')}
-            >
-              {t('providerReview.approve')}
-            </Button>
-            <Button
-              disabled={actionBar.busy}
-              size="sm"
-              variant="danger"
-              onClick={() => setActionBar((prev) => ({ ...prev, rejecting: true, error: null }))}
-            >
-              {t('providerReview.reject')}
-            </Button>
-          </div>
-        )}
-      </div>
-
       <main className="flex flex-1 flex-col overflow-y-auto px-6 pb-4 md:pt-[calc(var(--desktop-header-height)+16px)]">
         <div className="w-full sm:mx-auto sm:max-w-2xl">
-          {/* afterFields: admins only; for anyone else nothing at all is rendered (#1277). */}
+          {/* #1319: review result and store review state in the page content, never pinned in a bar. */}
+          <div ref={reviewFeedbackRef} className="outline-none" tabIndex={-1}>
+            {actionBar.error && (
+              <p className="mb-4 text-sm text-red-800" role="alert">
+                {actionBar.error}
+              </p>
+            )}
+            {isStore && (storeHalalError || storeBlocked || storeNotChecked) && (
+              <div className="mb-4 flex flex-col gap-3">
+                {storeHalalError && (
+                  <div
+                    className="flex flex-col items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3"
+                    role="alert"
+                  >
+                    <p className="text-sm text-red-800">{t('adminStoreHalal.loadError')}</p>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setStoreHalalError(false);
+                        setLoadAttempt((n) => n + 1);
+                      }}
+                    >
+                      {t('common.retry')}
+                    </Button>
+                  </div>
+                )}
+                {storeBlocked && (
+                  <StoreGateList denied={storeBlocked.denied} unanswered={storeBlocked.unanswered}>
+                    {/* The questions are answered on the halal page, not here. */}
+                    <p className="mt-3 text-xs text-red-800">
+                      {t('adminStoreHalal.answerOnHalalPage')}
+                    </p>
+                    <Link
+                      className="mt-2 inline-flex min-h-11 items-center rounded-full border border-red-300 bg-white px-4 text-sm font-semibold text-red-800 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      href={`/dashboard/providers/${providerId}/edit/halal${firstBlocking ? `#halal-q-${firstBlocking}` : ''}`}
+                    >
+                      {t('adminStoreHalal.openHalalCheck')}
+                    </Link>
+                  </StoreGateList>
+                )}
+                {storeNotChecked && (
+                  <StoreNotCheckedBanner
+                    email={provider.contact_email ?? null}
+                    phone={provider.contact_phone ?? null}
+                    website={provider.social_website ?? null}
+                  />
+                )}
+              </div>
+            )}
+          </div>
           <ProviderEditForm
             afterFields={
               canEditListingAddress ? (
@@ -388,16 +446,43 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             hasPendingHalalCandidates={hasPendingHalal}
             localStoragePrefix="admin_"
             provider={provider}
+            reviewFooter={
+              <ReviewActionRow
+                approveDisabled={
+                  actionBar.busy ||
+                  // Food enrichment suggestions (alcohol/pork) are food logic; stores follow the store gate.
+                  (hasPendingHalal && !isStore) ||
+                  // A store needs its questions loaded (also while a Retry runs).
+                  (isStore && (storeHalalError || !storeQuestions || !!storeBlocked))
+                }
+                approveTitle={
+                  hasPendingHalal && !isStore ? t('providerReview.halalGateTooltip') : undefined
+                }
+                approving={actionBar.busy && reviewModal === 'approve'}
+                rejectDisabled={actionBar.busy}
+                onApprove={() => setReviewModal('approve')}
+                onReject={() => setReviewModal('reject')}
+              />
+            }
             subPageBaseUrl={`/dashboard/providers/${providerId}/edit`}
             onSubmitForm={async (formData) => {
-              await saveProviderEdits(formData);
+              const saved = await saveProviderEdits(formData);
+              // #1319: the route re-reads the committed status; migration 180 re-checks a store's
+              // category or type change at commit and can set needs_revision. Say so.
+              if (
+                isStore &&
+                saved.reviewStatus === 'needs_revision' &&
+                provider.review_status !== 'needs_revision'
+              ) {
+                toast.warning(t('adminStoreHalal.needsRevisionAfterSave'));
+              }
               await queryClient.invalidateQueries({ queryKey: ['provider', providerId] });
               router.replace(listingLink);
             }}
           />
 
           {/* Delete Provider Section */}
-          <div className="mb-[calc(5rem+env(safe-area-inset-bottom))] mt-8 border-t border-neutral-200 pt-6">
+          <div className="mt-8 border-t border-neutral-200 pt-6">
             <button
               aria-label="Delete provider permanently"
               className="w-full rounded-lg bg-danger px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-danger-dark"
@@ -412,6 +497,24 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
             </p>
           </div>
         </div>
+
+        {/* The bottom bar holds approve/reject above Save, so reserve its measured height. */}
+        <BottomSpacer height="subpage-review" />
+
+        <ApproveModal
+          isLoading={actionBar.busy}
+          isOpen={reviewModal === 'approve'}
+          providerName={provider.provider_name}
+          onClose={() => setReviewModal(null)}
+          onConfirm={() => handleReview('approved')}
+        />
+        <RejectModal
+          isLoading={actionBar.busy}
+          isOpen={reviewModal === 'reject'}
+          providerName={provider.provider_name}
+          onClose={() => setReviewModal(null)}
+          onConfirm={(feedback) => handleReview('rejected', feedback)}
+        />
 
         <DeleteProviderModal
           isLoading={deleteModal.isLoading}

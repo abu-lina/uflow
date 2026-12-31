@@ -1569,6 +1569,34 @@ export const de = {
     confirm: 'Bestätigen',
     confirmError: 'Speichern fehlgeschlagen. Bitte erneut versuchen.',
   },
+  adminStoreHalal: {
+    q: {
+      no_riba: 'Wir bieten keine zinsbasierten Kredite oder Finanzierungen an.',
+      no_gambling_products: 'Wir verkaufen keine Glücksspiel- oder Lotterieprodukte.',
+      no_adult_products: 'Wir verkaufen keine Erotik- oder Sexprodukte.',
+      no_alcohol_tobacco: 'Wir verkaufen keinen Alkohol, keinen Tabak und keine Vapes.',
+      halal_meat_only: 'Alles Fleisch, das wir verkaufen, ist halal.',
+      no_pork_products: 'Wir verkaufen keine Schweinefleischprodukte.',
+      no_pork_alcohol_ingredients:
+        'Unsere Produkte enthalten keine Bestandteile vom Schwein und keinen Alkohol.',
+      modest_clothing: 'Wir verkaufen keine freizügige Kleidung (nur dezentes Sortiment).',
+    },
+    answer: {
+      unanswered: 'Unbeantwortet',
+    },
+    cantApprove: 'Noch nicht freigebbar:',
+    notChecked: 'Nicht nach den neuen Regeln geprüft',
+    notCheckedBody:
+      'Vor den neuen Regeln für Geschäfte freigegeben. Frag den Inhaber und trag die Antworten ein.',
+    noContact: 'Keine Kontaktdaten hinterlegt',
+    openReview: 'Halal-Antworten prüfen',
+    loadError: 'Die Halal-Fragen für dieses Geschäft konnten nicht geladen werden.',
+    needsRevisionAfterSave:
+      'Gespeichert. Das Geschäft erfüllt die Halal-Fragen seiner Kategorie nicht mehr und muss überarbeitet werden.',
+    answerOnHalalPage: 'Beantworte diese Fragen auf der Seite Halal-Check.',
+    openHalalCheck: 'Halal-Check öffnen',
+    certificateOptional: 'Optional, für die Freigabe nicht nötig',
+  },
   adminHalalEdit: {
     title: 'Halal Check',
     uploading: 'Wird hochgeladen...',

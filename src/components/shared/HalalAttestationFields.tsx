@@ -18,9 +18,21 @@ export type HalalAttestationValues = Record<
   HalalAttestationAnswer | undefined
 >;
 
-interface HalalAttestationFieldsProps {
-  values: HalalAttestationValues;
-  onChange: (field: HalalAttestationField, value: HalalAttestationAnswer) => void;
+export interface HalalAttestationFieldDef<K extends string> {
+  key: K;
+  labelKey: string;
+  descKey?: string;
+}
+
+interface HalalAttestationFieldsProps<K extends string = HalalAttestationField> {
+  values: Partial<Record<K, HalalAttestationAnswer | undefined>>;
+  onChange: (field: K, value: HalalAttestationAnswer) => void;
+  /** #1319: another question list (store questions); defaults to the three food questions. */
+  fields?: HalalAttestationFieldDef<K>[];
+  /** #1319: label of the null option; defaults to "not sure". */
+  nullLabelKey?: string;
+  /** #1319: also show invalidFields visibly (red card border). Off by default, so food is unchanged. */
+  markInvalid?: boolean;
   /**
    * 'oath' — owner flow: the submitter swears on their own business, so only
    *   yes/no are honest answers; "not sure" is not offered (owners never
@@ -34,10 +46,10 @@ interface HalalAttestationFieldsProps {
    * Issue 548: fields the server-side halal gate flagged (denied or unanswered).
    * Their radiogroups get aria-invalid so the admin sees the fix target.
    */
-  invalidFields?: HalalAttestationField[];
+  invalidFields?: K[];
 }
 
-const FIELDS: Array<{ key: HalalAttestationField; labelKey: string; descKey: string }> = [
+const FIELDS: HalalAttestationFieldDef<HalalAttestationField>[] = [
   {
     key: 'no_alcohol',
     labelKey: 'halal.attestation.noAlcohol.label',
@@ -67,28 +79,41 @@ const OPTIONS: Array<{ value: HalalAttestationAnswer; labelKey: string }> = [
  * recommend/import/admin flows (variant="neutral") so both flows ask and
  * store the same answers (yes/no/not sure -> true/false/NULL).
  */
-export function HalalAttestationFields({
+export function HalalAttestationFields<K extends string = HalalAttestationField>({
   values,
   onChange,
+  fields = FIELDS as unknown as HalalAttestationFieldDef<K>[],
+  nullLabelKey,
+  markInvalid = false,
   variant = 'neutral',
   invalidFields = [],
-}: HalalAttestationFieldsProps) {
+}: HalalAttestationFieldsProps<K>) {
   const { t } = useLanguage();
-  const options = variant === 'oath' ? OPTIONS.filter((o) => o.value !== null) : OPTIONS;
+  const options = (variant === 'oath' ? OPTIONS.filter((o) => o.value !== null) : OPTIONS).map(
+    (o) => (o.value === null && nullLabelKey ? { ...o, labelKey: nullLabelKey } : o),
+  );
 
   return (
     <div className="flex flex-col gap-3">
-      {FIELDS.map((item) => (
+      {/* #1319: id = anchor for links to one question (e.g. /edit's "Open Halal check"). */}
+      {fields.map((item) => (
         <div
           key={item.key}
-          className="flex flex-col gap-3 rounded-2xl border-2 border-neutral bg-white px-4 py-4"
+          className={cn(
+            'flex flex-col gap-3 rounded-2xl border-2 bg-white px-4 py-4',
+            markInvalid && invalidFields.includes(item.key) ? 'border-red-300' : 'border-neutral',
+          )}
+          id={`halal-q-${item.key}`}
         >
           <div className="flex flex-col gap-0.5">
             <span className="text-sm font-semibold text-content-heading">{t(item.labelKey)}</span>
-            <span className="text-xs leading-relaxed text-content-muted">{t(item.descKey)}</span>
+            {item.descKey && (
+              <span className="text-xs leading-relaxed text-content-muted">{t(item.descKey)}</span>
+            )}
           </div>
           <div
             aria-invalid={invalidFields.includes(item.key) || undefined}
+            aria-label={t(item.labelKey)}
             className="flex gap-2"
             role="radiogroup"
           >

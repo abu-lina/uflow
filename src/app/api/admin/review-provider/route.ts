@@ -14,6 +14,7 @@ import {
 import { ensureProviderCoordinates } from '@/features/providers/services/geocode-on-approval.server';
 import { rateLimiters, getClientIdentifier } from '@/lib/rate-limit';
 import { adminOnlyChanges } from '@/services/admin/trust-fields';
+import { parseHalalGate } from '@/features/admin/utils/storeHalal';
 
 /**
  * PATCH /api/admin/review-provider
@@ -124,7 +125,10 @@ export async function PATCH(request: Request) {
         // overlaid on the stored row key by key — an explicit null ("not
         // sure") wins over the stored value.
         const stored = await getHalalAttestationValues(validatedData.providerId);
-        if (!stored.sourceTable) {
+        // #1319: a store's questions depend on its main category; admin_review_provider writes the
+        // submitted answers and checks the store rule in one transaction, and its HALAL_GATE
+        // refusal is mapped to the same 422 below.
+        if (!stored.sourceTable || stored.sourceTable === 'store_providers') {
           attestation = {
             allAttested: true,
             missing: [],
@@ -275,6 +279,8 @@ export async function PATCH(request: Request) {
           error: `Cannot approve: halal attestation incomplete. ${error.message
             .slice('HALAL_GATE:'.length)
             .trim()}`,
+          // #1319: the question names, so the screen lists them instead of a generic error.
+          ...(parseHalalGate(error.message) ?? { denied: [], unanswered: [] }),
         },
         { status: 422 },
       );

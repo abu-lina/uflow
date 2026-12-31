@@ -15,6 +15,7 @@ import type { Provider } from '@/services/providers';
 import { FooterAction } from '@/components/ui/FooterAction';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
+import type { StoreHalalAnswers } from '@/features/admin/utils/storeHalal';
 
 interface ProviderEditFormProps {
   provider: Provider;
@@ -40,6 +41,8 @@ interface ProviderEditFormProps {
   hasPendingHalalCandidates?: boolean;
   /** Rendered as the last section of the fields column, so it follows the form's own spacing (#1277). */
   afterFields?: React.ReactNode;
+  /** #1319: admin approve/reject row, rendered above Save in the same bottom bar (FooterAction topRow). */
+  reviewFooter?: React.ReactNode;
 }
 
 /** Exported form data shape so external save handlers can type their inputs. */
@@ -95,6 +98,8 @@ export interface ProviderEditFormData {
   noAlcohol: boolean | null;
   noPork: boolean | null;
   noGambling: boolean | null;
+  /** #1319: store answers changed on the halal page; absent until then, so a save sends none. */
+  storeAnswers?: StoreHalalAnswers;
   muslimOwned: boolean;
   hasPrayerSpace: boolean;
   familyFriendly: boolean;
@@ -133,6 +138,7 @@ export function ProviderEditForm({
   hideSocialInitiatives = false,
   hasPendingHalalCandidates = false,
   afterFields,
+  reviewFooter,
 }: ProviderEditFormProps) {
   const streetNoteId = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -349,6 +355,7 @@ export function ProviderEditForm({
           noAlcohol: 'noAlcohol' in parsed ? parsed.noAlcohol : prev.noAlcohol,
           noPork: 'noPork' in parsed ? parsed.noPork : prev.noPork,
           noGambling: 'noGambling' in parsed ? parsed.noGambling : prev.noGambling,
+          storeAnswers: parsed.storeAnswers ?? prev.storeAnswers,
         }));
       } catch {
         /* ignore */
@@ -1346,6 +1353,7 @@ export function ProviderEditForm({
             onClick: goBack,
             'aria-label': 'Cancel editing and go back',
           }}
+          topRow={reviewFooter}
         />
       ) : (
         <FooterAction
@@ -1371,6 +1379,7 @@ export function ProviderEditForm({
             },
             'aria-label': t('editProvider.discardChanges'),
           }}
+          topRow={reviewFooter}
         />
       )}
     </form>

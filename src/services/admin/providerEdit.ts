@@ -12,6 +12,7 @@
 
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { providerCertificatePath } from '@/utils/storageUrl';
+import type { StoreHalalAnswers } from '@/features/admin/utils/storeHalal';
 
 export interface LocationEditData {
   location_id?: string;
@@ -51,6 +52,8 @@ export interface AdminProviderEditData {
   noAlcohol?: boolean | null;
   noPork?: boolean | null;
   noGambling?: boolean | null;
+  /** #1319: store answers by column name; only the keys present are written. */
+  storeAnswers?: StoreHalalAnswers;
   muslimOwned?: boolean;
   hasPrayerSpace?: boolean;
   familyFriendly?: boolean;
@@ -111,7 +114,8 @@ export function buildExtensionFieldsPayload(
     data.certificateUrl !== undefined ||
     data.noAlcohol !== undefined ||
     data.noPork !== undefined ||
-    data.noGambling !== undefined;
+    data.noGambling !== undefined ||
+    (listingType === 'store' && Object.keys(data.storeAnswers ?? {}).length > 0);
 
   if (!hasExtensionFields) return {};
 
@@ -129,7 +133,7 @@ export function buildExtensionFieldsPayload(
   }
   if (listingType === 'store') {
     // Plan 192: no_alcohol and no_pork are now supported for stores too
-    return { store_providers: ext };
+    return { store_providers: { ...ext, ...data.storeAnswers } };
   }
 
   return {};
@@ -329,7 +333,8 @@ export async function updateProviderFields(
 
   // A type change to food can be flagged needs_revision by a deferred DB check (#1041) that runs at commit,
   // after the RPC built its return row. Re-read so the admin UI shows the committed state.
-  if (editData.listingType === 'food') {
+  // #1319: same for stores, whose category or type change is re-checked at commit (migration 180).
+  if (editData.listingType === 'food' || editData.listingType === 'store') {
     const { data: current } = await supabase
       .from('providers')
       .select('review_status, review_feedback')

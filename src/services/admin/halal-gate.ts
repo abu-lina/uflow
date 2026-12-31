@@ -149,6 +149,34 @@ export async function checkHalalAttestation(
 ): Promise<HalalAttestationCheckResult> {
   const { sourceTable, values } = await getHalalAttestationValues(providerId);
 
+  // #1319: stores follow the store rule in the database (applicable questions by main category).
+  if (sourceTable === 'store_providers') {
+    const { data, error } = await getSupabaseAdmin().rpc('store_halal_unmet_answers', {
+      p_provider_id: providerId,
+    });
+    if (error || !data) {
+      throw new Error(`Failed to check store halal answers: ${error?.message ?? 'no result'}`);
+    }
+    const row = (Array.isArray(data) ? data[0] : data) as {
+      denied: string[];
+      unanswered: string[];
+    };
+    const denied = row.denied ?? [];
+    const unanswered = row.unanswered ?? [];
+    const missing = [...denied, ...unanswered];
+    // Labels are the column names: the database owns the wording (store_halal_unmet_feedback).
+    return {
+      allAttested: missing.length === 0,
+      missing,
+      missingLabels: missing,
+      denied,
+      deniedLabels: denied,
+      unanswered,
+      unansweredLabels: unanswered,
+      sourceTable,
+    };
+  }
+
   // Only food and store providers have attestation data
   if (!sourceTable) {
     return {
@@ -165,4 +193,13 @@ export async function checkHalalAttestation(
 
   // A missing extension row classifies as all-unanswered.
   return { ...classifyAttestation(values ?? {}), sourceTable };
+}
+
+/** #1319: the store questions that apply to a main category, from store_halal_questions. */
+export async function getStoreHalalQuestions(categoryId: string | null): Promise<string[]> {
+  const { data, error } = await getSupabaseAdmin().rpc('store_halal_questions', {
+    p_category_id: categoryId,
+  });
+  if (error) throw new Error(`Failed to load store halal questions: ${error.message}`);
+  return (data as string[] | null) ?? [];
 }
