@@ -15,7 +15,8 @@ export function DeliveryOnlyLabel({
   const { t } = useLanguage();
   return (
     <div className="flex w-full min-w-0 items-center gap-2" data-testid="delivery-only">
-      <span className="inline-flex h-6 max-w-[60%] shrink-0 items-center gap-1 rounded-[7.2px] border border-border bg-background/70 px-2 font-inter-tight text-xs font-medium text-content sm:text-sm">
+      {/* Never squeezed (even a sub-pixel shows "…"); capped at the row so only a label wider than the card truncates. */}
+      <span className="inline-flex h-6 max-w-full shrink-0 items-center gap-1 rounded-[7.2px] border border-border bg-background/70 px-2 font-inter-tight text-xs font-medium text-content sm:text-sm">
         <Icon aria-hidden="true" className="h-4 w-4 shrink-0" icon="mdi:moped-outline" />
         <span className="min-w-0 truncate" title={t('providers.deliveryOnly')}>
           {t('providers.deliveryOnly')}

@@ -484,7 +484,7 @@ export const ProviderCard = React.memo(
                     <DeliveryOnlyLabel city={virtualVenueCity} />
                   ) : (
                     <button
-                      className="w-full min-w-0 truncate text-start font-inter text-xs font-normal text-uFlowText2 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-uFlowText2 disabled:hover:no-underline sm:text-sm"
+                      className="min-h-6 w-full min-w-0 truncate text-start font-inter text-xs font-normal text-uFlowText2 hover:text-blue-600 hover:underline disabled:cursor-default disabled:hover:text-uFlowText2 disabled:hover:no-underline sm:text-sm"
                       disabled={
                         !isAddressNavigable(
                           primaryLocation?.address_street ?? address_street ?? undefined,
