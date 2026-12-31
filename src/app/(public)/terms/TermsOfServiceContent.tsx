@@ -433,9 +433,7 @@ export function TermsOfServiceContent() {
     <ScrollablePageLayout>
       {/* Phone only: on desktop it is in the footer (DesktopFooter, #1147). */}
       <PageHeader
-        className={cn(
-          'md:top-[var(--desktop-header-offset)] md:z-[100] md:transition-[top] md:duration-300 [&>div]:md:max-w-full [&>div]:md:px-0',
-        )}
+        className={cn('md:z-[100] [&>div]:md:max-w-full [&>div]:md:px-0')}
         customContent={
           langContent.shortTitle ? (
             // Same h1 as PageHeader's default title; only the phone text is shortened.

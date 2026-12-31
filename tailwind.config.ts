@@ -169,6 +169,9 @@ const config: Config = {
         'header-spacing': 'calc(env(safe-area-inset-top) + 16px + 40px + 24px)',
         'header-spacing-sm': 'calc(env(safe-area-inset-top) + 24px + 48px + 24px)',
         'header-spacing-md': 'calc(env(safe-area-inset-top) + 24px + 56px + 24px)',
+        // From md: the fixed desktop header plus the page title row below it (#1122)
+        'page-header-clearance-md':
+          'calc(var(--desktop-header-height) + env(safe-area-inset-top) + 24px + 56px + 24px)',
 
         // Bottom action bar spacing
         'bottom-spacing-12': 'calc(48px + 1rem + max(12px, env(safe-area-inset-bottom)))',
