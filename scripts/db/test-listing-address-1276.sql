@@ -1,6 +1,7 @@
 -- #1276: readable listing addresses (part 1 of #921). LOCAL DB ONLY, always rolls back.
 -- Re-applies migration 175 and runs the backfill inside the transaction.
---   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-listing-address-1276.sql
+-- Run only through `npm run db:test` (scripts/db/run-all.sh): it anchors DB_URL to a local host, rejects any query
+-- string and unsets PGHOSTADDR/PGHOST/PGSERVICE. The SQL guard below cannot see a hostaddr= override on its own.
 -- Concurrent approvals need two sessions: scripts/db/race-listing-address-1276.sh.
 \set ON_ERROR_STOP on
 

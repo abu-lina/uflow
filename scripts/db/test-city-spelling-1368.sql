@@ -1,6 +1,7 @@
 -- #1368: one city spelling (the city picker's) on every write of providers/locations.address_city.
 -- LOCAL DB ONLY, always rolls back. Re-applies migration 181 inside the transaction.
---   psql -X "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/db/test-city-spelling-1368.sql
+-- Run only through `npm run db:test` (scripts/db/run-all.sh): it anchors DB_URL to a local host, rejects any query
+-- string and unsets PGHOSTADDR/PGHOST/PGSERVICE. The SQL guard below cannot see a hostaddr= override on its own.
 \set ON_ERROR_STOP on
 
 -- Refuse anything but the local stack (same check as the 1276 test).
