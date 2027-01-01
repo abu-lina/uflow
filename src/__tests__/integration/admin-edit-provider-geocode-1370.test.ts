@@ -28,6 +28,8 @@ function localStack(): { url: string; anon: string; service: string } | null {
 }
 
 const STACK = localStack();
+// Only read inside the gated suite, where STACK is set.
+const S = STACK ?? { url: '', anon: '', service: '' };
 
 // The route reads the caller from cookies; the value is a real access token from the local stack.
 const jar = vi.hoisted(() => new Map<string, string>());
@@ -78,9 +80,9 @@ async function signInAs(role: 'admin' | 'moderator'): Promise<void> {
     .from('users')
     .upsert({ user_id: data.user.id, email, role }, { onConflict: 'user_id' });
   if (roleError) throw roleError;
-  const res = await realFetch(`${STACK!.url}/auth/v1/token?grant_type=password`, {
+  const res = await realFetch(`${S.url}/auth/v1/token?grant_type=password`, {
     method: 'POST',
-    headers: { apikey: STACK!.anon, 'Content-Type': 'application/json' },
+    headers: { apikey: S.anon, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password: PASSWORD }),
   });
   const { access_token } = (await res.json()) as { access_token: string };
@@ -171,10 +173,10 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     ]) {
       saved[key] = process.env[key];
     }
-    process.env.NEXT_PUBLIC_SUPABASE_URL = STACK!.url;
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = STACK!.anon;
-    process.env.SUPABASE_SERVICE_ROLE_KEY = STACK!.service;
-    db = createClient(STACK!.url, STACK!.service, {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = S.url;
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = S.anon;
+    process.env.SUPABASE_SERVICE_ROLE_KEY = S.service;
+    db = createClient(S.url, S.service, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
     stubNominatim();
