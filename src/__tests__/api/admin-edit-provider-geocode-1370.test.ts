@@ -186,6 +186,45 @@ describe('#1370 geocode on address save', () => {
     expect(db.locations[0]).toMatchObject({ location_latitude: 1.5, location_longitude: 2.5 });
   });
 
+  it('clearing the address (online business) looks nothing up and shows no warning', async () => {
+    db.locations = [];
+    const { status, json } = await save({
+      addressStreet: null,
+      addressZip: null,
+      addressCity: null,
+      addressCountry: null,
+    });
+    expect(status).toBe(200);
+    expect(nominatim).not.toHaveBeenCalled();
+    expect(json.data.mapPosition).toBeUndefined();
+  });
+
+  it('a location that mirrored the old listing address moves to the new address with its position', async () => {
+    nominatim.mockResolvedValue(hit);
+    await save({ addressStreet: 'Hauptstr. 5', addressZip: '89073' });
+    expect(db.locations[0]).toMatchObject({
+      address_street: 'Hauptstr. 5',
+      address_zip: '89073',
+      location_latitude: 48.3984,
+    });
+  });
+
+  it('a location with its own address keeps its pin when only the listing address changes', async () => {
+    Object.assign(db.locations[0], {
+      address_street: 'Bahnhofstr. 9',
+      location_latitude: 1.5,
+      location_longitude: 2.5,
+    });
+    const { json } = await save({ addressStreet: 'Hauptstr. 5' });
+    expect(nominatim).not.toHaveBeenCalled();
+    expect(db.locations[0]).toMatchObject({
+      address_street: 'Bahnhofstr. 9',
+      location_latitude: 1.5,
+      location_longitude: 2.5,
+    });
+    expect(json.data.mapPosition).toBeUndefined();
+  });
+
   it('a geocoder error does not fail the save', async () => {
     nominatim.mockResolvedValue({ ok: false, status: 503, json: async () => ({}) });
     const { status, json } = await save({ addressStreet: 'Hauptstr. 5' });

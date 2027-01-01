@@ -84,12 +84,18 @@ async function storeCoordinates(
   target: LocationRow | undefined,
   address: AddressFields,
   coords: { lat: number; lon: number },
+  // #1370: the location mirrored the listing address, so it takes the new address with its position.
+  moveLocationAddress = false,
 ): Promise<void> {
   const admin = getSupabaseAdmin();
   if (target) {
     const { error } = await admin
       .from('locations')
-      .update({ location_latitude: coords.lat, location_longitude: coords.lon })
+      .update({
+        ...(moveLocationAddress ? pickAddress(address) : {}),
+        location_latitude: coords.lat,
+        location_longitude: coords.lon,
+      })
       .eq('location_id', target.location_id);
     if (error) throw error;
     return;
@@ -145,16 +151,28 @@ export async function readAddressSnapshot(providerId: string): Promise<AddressSn
   }
 }
 
-const sameAddress = (a: AddressFields | null | undefined, b: AddressFields | null | undefined) =>
-  (['address_street', 'address_zip', 'address_city', 'address_country'] as const).every(
-    (key) => (a?.[key] ?? null) === (b?.[key] ?? null),
-  );
+const ADDRESS_KEYS = ['address_street', 'address_zip', 'address_city', 'address_country'] as const;
+
+const pickAddress = (a: AddressFields): AddressFields => ({
+  address_street: a.address_street,
+  address_zip: a.address_zip,
+  address_city: a.address_city,
+  address_country: a.address_country,
+});
+
+const sameAddress = (
+  a: AddressFields | null | undefined,
+  b: AddressFields | null | undefined,
+  keys: readonly (typeof ADDRESS_KEYS)[number][] = ADDRESS_KEYS,
+) => keys.every((key) => (a?.[key] ?? null) === (b?.[key] ?? null));
 
 /**
  * After an admin save (#1370): when the street, postcode, city or country changed, look the map
- * position up at once and store it on the primary location (or a new one). The address changed in
- * this save wins: the location's own, else the provider's. Null when nothing changed. Never throws;
- * a miss or an error keeps the stored coordinates.
+ * position up at once and store it on the primary location (or a new one). A changed location
+ * address is looked up on that location. A changed listing address is looked up only when the
+ * primary location mirrored the old one (it then moves to the new address) or there is no location;
+ * a location with its own address keeps its pin. Null when there is nothing to look up. Never
+ * throws; a miss or an error keeps the stored coordinates.
  * shortcut: only the primary (or first) location is looked up; geocode others when a listing needs several pins.
  */
 export async function geocodeChangedAddress(
@@ -170,7 +188,16 @@ export async function geocodeChangedAddress(
   const locationChanged = !!target && !sameAddress(target, targetBefore);
   if (!locationChanged && sameAddress(after.provider, before.provider)) return null;
 
+  // Country is left out: a new location row defaults it to 'DE' while the listing may hold null.
+  const mirrored =
+    !!target &&
+    !locationChanged &&
+    sameAddress(targetBefore, before.provider, ['address_street', 'address_zip', 'address_city']);
+  if (target && !locationChanged && !mirrored) return null;
+
   const address = locationChanged ? target : after.provider;
+  // A cleared address (switched to online business) has nothing to look up and nothing to warn about.
+  if (!address?.address_street && !address?.address_zip && !address?.address_city) return null;
   try {
     const coords =
       address && hasEnoughAddress(address)
@@ -180,7 +207,7 @@ export async function geocodeChangedAddress(
       logger.warn('geocode_on_save_no_match', { providerId });
       return 'not_found';
     }
-    await storeCoordinates(providerId, target, address, coords);
+    await storeCoordinates(providerId, target, address, coords, mirrored);
     return 'geocoded';
   } catch (error) {
     logger.warn('geocode_on_save_failed', {
