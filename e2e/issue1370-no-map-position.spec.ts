@@ -185,11 +185,37 @@ test.describe('issue 1370: no map position list', () => {
     const badge = page.getByTestId('no-map-position-badge');
     await expect(badge).toContainText('No map position');
     await expect(badge).toContainText('Street not found on the map');
+    // One sentence for screen readers: 'No map position: Street not found on the map'.
+    await expect(badge).toHaveText(/No map position:\s*Street not found on the map/);
 
     await page.goto(`/dashboard/providers/${providerIds.OnMap}/edit`);
     // Rendered only after the provider loaded, so the badge check below is not vacuous.
     await expect(page.getByRole('button', { name: /delete provider/i })).toBeVisible();
     await expect(page.getByTestId('no-map-position-badge')).toHaveCount(0);
+  });
+
+  test('while saving, Save says Saving... and Approve and Reject are disabled until the save finishes', async ({
+    page,
+  }) => {
+    await signIn(page, ADMIN_EMAIL);
+    await page.goto(`/dashboard/providers/${providerIds.NoStreet}/edit`);
+    await expect(page.getByTestId('no-map-position-badge')).toBeVisible();
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    await page.route('**/api/admin/edit-provider', async (route) => {
+      await held;
+      await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+    });
+    const save = page.getByRole('button', { name: /save changes/i });
+    await save.click();
+    await expect(save).toBeDisabled();
+    await expect(save).toContainText('Saving...');
+    await expect(page.getByRole('button', { name: /approve/i })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /reject/i })).toBeDisabled();
+    release();
+    await expect(save).toBeEnabled();
+    await expect(page.getByRole('button', { name: /approve/i })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /reject/i })).toBeEnabled();
   });
 
   test('when the list fails to load, Retry re-fetches without a reload', async ({ page }) => {

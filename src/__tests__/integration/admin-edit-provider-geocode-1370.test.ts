@@ -42,6 +42,19 @@ vi.mock('next/headers', () => ({
 }));
 // Pacing only (1 request/s policy); the request itself is the stubbed edge below.
 vi.mock('@/lib/geocoding/nominatim.server', () => ({ acquireNominatimSlot: async () => {} }));
+// The route's pre-save read can be made to fail; the service's own reads stay real.
+const preSaveRead = vi.hoisted(() => ({ fail: false }));
+vi.mock('@/features/providers/services/geocode-on-approval.server', async (importOriginal) => {
+  const real =
+    await importOriginal<
+      typeof import('@/features/providers/services/geocode-on-approval.server')
+    >();
+  return {
+    ...real,
+    readAddressSnapshot: async (id: string) =>
+      preSaveRead.fail ? null : real.readAddressSnapshot(id),
+  };
+});
 
 const HIT = { lat: 48.3984, lon: 9.9916 };
 type Answer = 'hit' | 'miss' | 'down';
@@ -195,6 +208,7 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
   const reset = () => {
     nominatimAnswers.length = 0;
     nominatimStreets.length = 0;
+    preSaveRead.fail = false;
   };
 
   it('(a) an unknown street says "not found"; the corrected street is then looked up, pinned and leaves the list', async () => {
@@ -419,6 +433,56 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     expect(res.status).toBe(200);
     expect(res.data.mapPosition).toBeUndefined();
     expect(nominatimStreets).toEqual([]);
+  });
+
+  it('re-sent unchanged locations with a failed pre-save read save fine and show no warning', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
+      { is_primary: true, address_street: 'Hauptstr. 5' },
+    ]);
+    const [loc] = await locationsOf(id);
+    preSaveRead.fail = true;
+    const res = await save(id, {
+      providerName: 'E2E 1370 renamed',
+      locations: [
+        { location_id: loc.location_id, is_primary: true, address_street: 'Hauptstr. 5' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(res.data.mapPosition).toBeUndefined();
+    expect(nominatimStreets).toEqual([]);
+  });
+
+  it('a changed listing address with a failed pre-save read says "could not be saved"', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' });
+    preSaveRead.fail = true;
+    const res = await save(id, { addressStreet: 'Münsterplatz 1', addressCity: 'Ulm' });
+    expect(res.status).toBe(200);
+    expect(res.data.mapPosition).toBe('failed');
+  });
+
+  it('the only location follows the listing: its own street and pin are replaced when a new address is found', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
+      {
+        is_primary: true,
+        address_street: 'Bahnhofstr. 9',
+        location_latitude: 1.5,
+        location_longitude: 2.5,
+      },
+    ]);
+    nominatimAnswers.push('hit');
+    const res = await save(id, { addressStreet: 'Münsterplatz 1', addressCity: 'Ulm' });
+    expect(res.data.mapPosition).toBe('geocoded');
+    expect((await locationsOf(id))[0]).toMatchObject({
+      address_street: 'Münsterplatz 1',
+      location_latitude: HIT.lat,
+      location_longitude: HIT.lon,
+    });
   });
 
   it('a moderator cannot set coordinates through the save', async () => {
