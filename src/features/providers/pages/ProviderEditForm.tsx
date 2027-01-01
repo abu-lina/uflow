@@ -1346,6 +1346,7 @@ export function ProviderEditForm({
             },
             disabled: isSubmitting,
             loading: isSubmitting,
+            loadingText: t('actions.saving'),
             'aria-label': 'Save changes',
           }}
           secondaryButton={{
@@ -1369,6 +1370,7 @@ export function ProviderEditForm({
             variant: 'primary',
             disabled: isSubmitting,
             loading: isSubmitting,
+            loadingText: t('actions.saving'),
             'aria-label': t('editProvider.saveChanges'),
           }}
           secondaryButton={{

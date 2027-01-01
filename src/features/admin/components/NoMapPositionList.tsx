@@ -100,7 +100,7 @@ export function NoMapPositionList({ onBack, onCount }: NoMapPositionListProps) {
       <div className="hidden md:flex md:items-center md:gap-2 md:pb-4">
         <button
           aria-label={t('common.back')}
-          className="text-content-secondary rounded-md p-1 hover:bg-neutral-100 hover:text-content-heading focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          className="text-content-secondary inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-neutral-100 hover:text-content-heading focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
           type="button"
           onClick={onBack}
         >

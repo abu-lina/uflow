@@ -171,6 +171,24 @@ const sameAddress = (
   keys: readonly (typeof ADDRESS_KEYS)[number][] = ADDRESS_KEYS,
 ) => keys.every((key) => (a?.[key] ?? null) === (b?.[key] ?? null));
 
+type SentLocation = Partial<AddressFields> & { location_id: string };
+
+/**
+ * Whether the locations an admin save sends change any stored address (#1370). Mirrors
+ * admin_update_provider: an empty or missing address field keeps the stored value, and a location id
+ * not stored yet is a new location.
+ */
+export function sentLocationsChangeAddress(
+  before: AddressSnapshot,
+  sent: readonly SentLocation[] | undefined,
+): boolean {
+  return (sent ?? []).some((loc) => {
+    const stored = before.locations.find((l) => l.location_id === loc.location_id);
+    if (!stored) return ADDRESS_KEYS.some((key) => !!loc[key]);
+    return ADDRESS_KEYS.some((key) => !!loc[key] && loc[key] !== stored[key]);
+  });
+}
+
 /**
  * After an admin save (#1370): when the street, postcode, city or country changed, look the map
  * position up at once.
@@ -180,7 +198,8 @@ const sameAddress = (
  *   listing address. With no location, a primary one is created. A location with coordinates and
  *   its own address among several keeps its pin.
  * - A following location without coordinates takes the saved address even when the lookup misses,
- *   so the next corrected save is looked up too. A miss never touches coordinates.
+ *   so the next corrected save is looked up too. A miss never touches coordinates. (A geocoder
+ *   outage writes nothing; the location still has no coordinates, so it follows on the next save.)
  * Null when there is nothing to look up; 'failed' when a read, the geocoder or a write failed.
  * Never throws.
  * shortcut: only the target location is looked up; geocode others when a listing needs several pins.
@@ -202,6 +221,7 @@ export async function geocodeChangedAddress(
     !locationChanged &&
     (!target ||
       !hasCoordinates(target) ||
+      // The only location is the listing's place, so it follows even with its own street and pin.
       after.locations.length === 1 ||
       sameAddress(targetBefore, before.provider, STREET_ZIP_CITY));
   if (!locationChanged && !follows) return null;
@@ -212,17 +232,19 @@ export async function geocodeChangedAddress(
     return null;
   }
   try {
-    if (follows && target && !hasCoordinates(target)) {
-      const { error } = await getSupabaseAdmin()
-        .from('locations')
-        .update(pickAddress(address))
-        .eq('location_id', target.location_id);
-      if (error) throw error;
-    }
     const coords = hasEnoughAddress(address)
       ? await geocodeAddress(address, { beforeRequest: acquireNominatimSlot })
       : null;
     if (!coords) {
+      // A following location without coordinates still takes the saved address, so the next
+      // corrected save is looked up too (a found address is written with its position below).
+      if (follows && target && !hasCoordinates(target)) {
+        const { error } = await getSupabaseAdmin()
+          .from('locations')
+          .update(pickAddress(address))
+          .eq('location_id', target.location_id);
+        if (error) throw error;
+      }
       logger.warn('geocode_on_save_no_match', { providerId });
       return 'not_found';
     }

@@ -11,6 +11,7 @@ import { adminOnlyChanges } from '@/services/admin/trust-fields';
 import {
   geocodeChangedAddress,
   readAddressSnapshot,
+  sentLocationsChangeAddress,
 } from '@/features/providers/services/geocode-on-approval.server';
 
 /**
@@ -109,17 +110,24 @@ export async function PATCH(request: Request) {
       attestationBefore = await checkHalalAttestation(providerId);
     }
 
-    // #1370: a save that may change an address is compared before/after to re-find the map position.
-    const addressEdited =
+    // #1370: decide "did an address change?" first; only then is the map position looked up. The
+    // client sends the listing address only when it changed. Locations are re-sent on every save, so
+    // they count only when a sent address differs from the stored one (which needs the pre-save read).
+    const listingAddressSent =
       editFields.addressStreet !== undefined ||
       editFields.addressZip !== undefined ||
       editFields.addressCity !== undefined ||
-      editFields.addressCountry !== undefined ||
-      editFields.locations !== undefined;
-    const addressBefore = addressEdited ? await readAddressSnapshot(providerId) : null;
+      editFields.addressCountry !== undefined;
+    const addressBefore =
+      listingAddressSent || editFields.locations !== undefined
+        ? await readAddressSnapshot(providerId)
+        : null;
+    const addressChanged =
+      listingAddressSent ||
+      (addressBefore !== null && sentLocationsChangeAddress(addressBefore, editFields.locations));
 
     const updatedProvider = await updateProviderFields(providerId, editFields, user.id);
-    const mapPosition = addressEdited
+    const mapPosition = addressChanged
       ? await geocodeChangedAddress(providerId, addressBefore)
       : null;
 

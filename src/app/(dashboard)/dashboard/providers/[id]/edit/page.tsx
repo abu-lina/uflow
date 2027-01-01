@@ -65,6 +65,8 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     error: null,
   });
   const [reviewModal, setReviewModal] = useState<'approve' | 'reject' | null>(null);
+  // #1370: a save can wait on the map position lookup; approve/reject wait for it to finish.
+  const [saving, setSaving] = useState(false);
   // #1319: the buttons are at the bottom, the result at the top of the content; after a failed or
   // refused review, bring the result into view and focus it so a scrolled-down moderator sees why.
   const reviewFeedbackRef = useRef<HTMLDivElement>(null);
@@ -451,6 +453,8 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
                   icon="material-symbols:location-off-outline"
                 />
                 {t('noMapPosition.badge')}
+                {/* Read as one sentence: "No map position: No street". */}
+                <span className="sr-only">:</span>
               </span>
               <span>{t(`noMapPosition.reason.${mapReason}`)}</span>
             </div>
@@ -479,6 +483,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
               <ReviewActionRow
                 approveDisabled={
                   actionBar.busy ||
+                  saving ||
                   // Food enrichment suggestions (alcohol/pork) are food logic; stores follow the store gate.
                   (hasPendingHalal && !isStore) ||
                   // A store needs its questions loaded (also while a Retry runs).
@@ -488,14 +493,20 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
                   hasPendingHalal && !isStore ? t('providerReview.halalGateTooltip') : undefined
                 }
                 approving={actionBar.busy && reviewModal === 'approve'}
-                rejectDisabled={actionBar.busy}
+                rejectDisabled={actionBar.busy || saving}
                 onApprove={() => setReviewModal('approve')}
                 onReject={() => setReviewModal('reject')}
               />
             }
             subPageBaseUrl={`/dashboard/providers/${providerId}/edit`}
             onSubmitForm={async (formData) => {
-              const saved = await saveProviderEdits(formData);
+              setSaving(true);
+              let saved: Awaited<ReturnType<typeof saveProviderEdits>>;
+              try {
+                saved = await saveProviderEdits(formData);
+              } finally {
+                setSaving(false);
+              }
               // #1319: the route re-reads the committed status; migration 180 re-checks a store's
               // category or type change at commit and can set needs_revision. Say so.
               if (

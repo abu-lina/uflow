@@ -46,6 +46,7 @@ import {
   ensureProviderCoordinates,
   geocodeChangedAddress,
   readAddressSnapshot,
+  sentLocationsChangeAddress,
 } from './geocode-on-approval.server';
 import { logger } from '@/lib/logging/structuredLogger';
 
@@ -229,5 +230,37 @@ describe('geocodeChangedAddress never skips silently (#1370)', () => {
   it('readAddressSnapshot returns null on a read error', async () => {
     state.locError = { message: 'db down' };
     expect(await readAddressSnapshot('p1')).toBeNull();
+  });
+});
+
+describe('sentLocationsChangeAddress (#1370)', () => {
+  const before = {
+    provider: address,
+    locations: [
+      {
+        location_id: 'l1',
+        is_primary: true,
+        ...address,
+        location_latitude: null,
+        location_longitude: null,
+      },
+    ],
+  };
+
+  it('re-sent stored values and empty fields (the RPC keeps the stored value) are no change', () => {
+    expect(sentLocationsChangeAddress(before, [{ location_id: 'l1', ...address }])).toBe(false);
+    expect(sentLocationsChangeAddress(before, [{ location_id: 'l1', address_street: '' }])).toBe(
+      false,
+    );
+    expect(sentLocationsChangeAddress(before, undefined)).toBe(false);
+  });
+
+  it('a different street, or a new location with an address, is a change', () => {
+    expect(
+      sentLocationsChangeAddress(before, [{ location_id: 'l1', address_street: 'Neu 1' }]),
+    ).toBe(true);
+    expect(sentLocationsChangeAddress(before, [{ location_id: 'new', address_city: 'Ulm' }])).toBe(
+      true,
+    );
   });
 });
