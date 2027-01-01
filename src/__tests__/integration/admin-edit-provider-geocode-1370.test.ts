@@ -932,6 +932,26 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     expect(after.find((l) => l.is_primary)).toMatchObject({ location_latitude: 1.5 });
   });
 
+  it('at most 5 lookups run per save; the remaining pinless locations are looked up on the next save', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed(
+      { address_street: 'Hauptstr. 5', address_city: 'Ulm' },
+      Array.from({ length: 7 }, (_, i) => ({
+        is_primary: i === 0,
+        address_street: `Str. ${i + 1}`,
+      })),
+    );
+    nominatimAnswers.push(...Array.from({ length: 7 }, () => 'hit' as const));
+    await save(id, { providerName: 'E2E 1370 cap 1' });
+    expect(nominatimStreets).toHaveLength(5);
+    expect((await locationsOf(id)).filter((l) => l.location_latitude === null)).toHaveLength(2);
+
+    await save(id, { providerName: 'E2E 1370 cap 2' });
+    expect(nominatimStreets).toHaveLength(7);
+    expect((await locationsOf(id)).filter((l) => l.location_latitude === null)).toHaveLength(0);
+  });
+
   it('a moderator cannot set coordinates through the save', async () => {
     reset();
     await signInAs('moderator');

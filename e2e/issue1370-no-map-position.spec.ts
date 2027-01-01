@@ -311,6 +311,70 @@ test.describe('issue 1370: no map position list', () => {
     });
   });
 
+  test('Locations editor: edit one address and add a third location, then save: all three exist and untouched pins stay', async ({
+    page,
+  }) => {
+    await seed('TwoLocs', { address_street: 'Hauptstr. 5', address_city: 'Ulm' });
+    const id = providerIds.TwoLocs;
+    const { error: locError } = await admin.from('locations').insert([
+      {
+        provider_id: id,
+        is_primary: true,
+        address_street: 'Hauptstr. 5',
+        address_city: 'Ulm',
+        location_latitude: 48.1,
+        location_longitude: 9.1,
+      },
+      {
+        provider_id: id,
+        is_primary: false,
+        address_street: 'Olgastr. 3',
+        address_city: 'Ulm',
+        location_latitude: 48.2,
+        location_longitude: 9.2,
+      },
+    ]);
+    if (locError) throw locError;
+
+    await signIn(page, ADMIN_EMAIL);
+    await page.goto(`/dashboard/providers/${id}/edit`);
+    await expect(page.getByRole('button', { name: /delete provider/i })).toBeVisible();
+    await page.goto(`/dashboard/providers/${id}/edit/locations`);
+    const streets = page.getByPlaceholder('Street');
+    await expect(streets).toHaveCount(2);
+    await streets.nth(1).fill('Olgastr. 9');
+    await page.getByRole('button', { name: 'Add location' }).click();
+    await expect(streets).toHaveCount(3);
+    await streets.nth(2).fill('Münsterplatz 1');
+    await page.getByPlaceholder('City').nth(2).fill('Ulm');
+    await page
+      .getByRole('button', { name: /^save$/i })
+      .last()
+      .click();
+
+    await page.goto(`/dashboard/providers/${id}/edit`);
+    await expect(page.getByRole('button', { name: /delete provider/i })).toBeVisible();
+    const saved = page.waitForResponse((r) => r.url().includes('/api/admin/edit-provider'));
+    await page.getByRole('button', { name: /save changes/i }).click();
+    expect((await saved).status()).toBe(200);
+
+    const { data } = await admin
+      .from('locations')
+      .select('address_street, location_latitude, is_primary')
+      .eq('provider_id', id)
+      .order('created_at');
+    const rows = data ?? [];
+    console.log('locations after save:', JSON.stringify(rows));
+    expect(rows.map((r) => r.address_street).sort()).toEqual([
+      'Hauptstr. 5',
+      'Münsterplatz 1',
+      'Olgastr. 9',
+    ]);
+    expect(rows.find((r) => r.address_street === 'Hauptstr. 5')).toMatchObject({
+      location_latitude: 48.1,
+    });
+  });
+
   test('when the list fails to load, Retry re-fetches without a reload', async ({ page }) => {
     await signIn(page, ADMIN_EMAIL);
     let fail = true;
