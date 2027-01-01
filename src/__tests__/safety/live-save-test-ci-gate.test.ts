@@ -51,7 +51,7 @@ describe('live save test in CI (#1384)', () => {
     try {
       writeFileSync(path.join(bin, 'supabase'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
       const run = (flag: boolean) => {
-        const env: Record<string, string | undefined> = {
+        const env: typeof process.env = {
           ...process.env,
           PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         };
