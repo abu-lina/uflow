@@ -129,6 +129,14 @@ jobs:
       - name: Run DB tests
         run: DB_URL=$(supabase status -o json | jq -r .DB_URL) npm run db:test
 
+      # #1384: the #1370 map-position save rules through the real edit-provider route and
+      # admin_update_provider RPC (only Nominatim stubbed). Run Tests has no Supabase, so it skips
+      # there. Runs on every PR: this job has no paths filter by design (see the top of the file).
+      - name: Run live edit-provider save test
+        env:
+          REQUIRE_LIVE_STACK: '1'
+        run: npx vitest run src/__tests__/integration/admin-edit-provider-geocode-1370.test.ts
+
       - name: Export local Supabase credentials
         run: |
           STATUS=$(supabase status -o json)
