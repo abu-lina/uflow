@@ -23,11 +23,14 @@ SELECT 'anon: no table privileges',
             OR has_table_privilege('anon', 'public.listing_reports', 'REFERENCES')
             OR has_table_privilege('anon', 'public.listing_reports', 'TRIGGER'))
 UNION ALL
-SELECT 'authenticated: SELECT and UPDATE(status) only',
-       has_table_privilege('authenticated', 'public.listing_reports', 'SELECT')
+SELECT 'authenticated: SELECT columns except closed_by, UPDATE(status) only',
+       NOT has_table_privilege('authenticated', 'public.listing_reports', 'SELECT')
+       AND has_column_privilege('authenticated', 'public.listing_reports', 'status', 'SELECT')
+       AND NOT has_column_privilege('authenticated', 'public.listing_reports', 'closed_by', 'SELECT')
        AND has_column_privilege('authenticated', 'public.listing_reports', 'status', 'UPDATE')
        AND NOT has_column_privilege('authenticated', 'public.listing_reports', 'reason', 'UPDATE')
-       AND NOT (has_table_privilege('authenticated', 'public.listing_reports', 'INSERT')
+       AND NOT (has_table_privilege('authenticated', 'public.listing_reports', 'UPDATE')
+                OR has_table_privilege('authenticated', 'public.listing_reports', 'INSERT')
                 OR has_table_privilege('authenticated', 'public.listing_reports', 'DELETE')
                 OR has_table_privilege('authenticated', 'public.listing_reports', 'TRUNCATE')
                 OR has_table_privilege('authenticated', 'public.listing_reports', 'REFERENCES')
@@ -40,6 +43,12 @@ UNION ALL
 SELECT 'report_listing: EXECUTE for authenticated, not anon',
        has_function_privilege('authenticated', 'public.report_listing(text,uuid,text,text)', 'EXECUTE')
        AND NOT has_function_privilege('anon', 'public.report_listing(text,uuid,text,text)', 'EXECUTE')
+UNION ALL
+SELECT 'staff_listing_reports: SECURITY DEFINER, search_path pinned, authenticated not anon',
+       coalesce((SELECT prosecdef AND array_to_string(proconfig, ',') LIKE '%search_path=%' FROM pg_proc
+                  WHERE oid = to_regprocedure('public.staff_listing_reports()')), false)
+       AND has_function_privilege('authenticated', 'public.staff_listing_reports()', 'EXECUTE')
+       AND NOT has_function_privilege('anon', 'public.staff_listing_reports()', 'EXECUTE')
 UNION ALL
 SELECT 'guard trigger enabled',
        EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = to_regclass('public.listing_reports')

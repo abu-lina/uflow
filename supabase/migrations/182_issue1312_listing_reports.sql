@@ -13,7 +13,8 @@
 --      Reporter is auth.uid(). Refuses anon, unknown / unpublished / wrong-type listings, bad reason, long or
 --      missing note. Same user + listing + reason within 24 h: no row, 'ok'. 6th report in a rolling 24 h: 'limit'.
 --      A per-reporter advisory lock makes parallel submits queue, so both limits hold under concurrency.
---   4. Reads: a signed-in user reads their own reports; admin and moderator (public.users.role) read all.
+--   4. Reads: a signed-in user reads their own reports, without closed_by (column grants; select=* is refused);
+--      admin and moderator (public.users.role) read all rows, and closed_by through staff_listing_reports().
 --      Writes: authenticated may UPDATE only the status column, and RLS lets only admin/moderator do it.
 --      A BEFORE UPDATE trigger (every writer, service_role included) allows only open -> dismissed | handled, only
 --      when auth.uid() is an admin or moderator (so closed_by is never empty: #869 must close with the staff
@@ -95,7 +96,10 @@ CREATE POLICY listing_reports_staff_close ON public.listing_reports FOR UPDATE T
 REVOKE ALL ON public.listing_reports FROM PUBLIC, anon, authenticated;
 REVOKE ALL (id, provider_id, reporter_user_id, reason, note, status, closed_by, closed_at, created_at)
   ON public.listing_reports FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON public.listing_reports TO authenticated;
+-- Column grants, no closed_by: who closed a report is for staff only (PR #1386); staff read it via
+-- staff_listing_reports(). Clients must name columns: select=* would include closed_by and is refused.
+GRANT SELECT (id, provider_id, reporter_user_id, reason, note, status, closed_at, created_at)
+  ON public.listing_reports TO authenticated;
 GRANT UPDATE (status) ON public.listing_reports TO authenticated;
 
 -- Every UPDATE, any role: status only open -> dismissed | handled, stamped by the server; nothing else changes.
@@ -200,6 +204,21 @@ $$;
 REVOKE ALL ON FUNCTION public.report_listing(text, uuid, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.report_listing(text, uuid, text, text) TO authenticated;
 
+-- Staff read with closed_by (#869). Every row for admin / moderator (public.users.role), no rows for anyone else.
+CREATE OR REPLACE FUNCTION public.staff_listing_reports()
+RETURNS SETOF public.listing_reports
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT r.* FROM public.listing_reports r
+   WHERE EXISTS (SELECT 1 FROM public.users u
+                  WHERE u.user_id = (SELECT auth.uid()) AND u.role IN ('admin', 'moderator'));
+$$;
+REVOKE ALL ON FUNCTION public.staff_listing_reports() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.staff_listing_reports() TO authenticated;
+
 -- Daily retention. cron.schedule with an existing job name replaces that job, so a re-run keeps one job.
 DO $$
 BEGIN
@@ -211,7 +230,7 @@ END $$;
 DO $$
 DECLARE
   v_bad text;
-  v_fn constant regprocedure := 'public.report_listing(text,uuid,text,text)';
+  v_fn regprocedure;
 BEGIN
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.listing_reports'::regclass) THEN
     RAISE EXCEPTION '#1312: row level security is off on public.listing_reports';
@@ -228,32 +247,40 @@ BEGIN
   SELECT string_agg(format('%s %s', r, p), ', ') INTO v_bad
     FROM unnest(ARRAY['anon', 'authenticated']) r
    CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
-   WHERE has_table_privilege(r, 'public.listing_reports', p) AND NOT (r = 'authenticated' AND p = 'SELECT');
+   WHERE has_table_privilege(r, 'public.listing_reports', p);
   IF v_bad IS NOT NULL THEN
-    RAISE EXCEPTION '#1312: listing_reports table privileges beyond authenticated SELECT: %', v_bad;
+    RAISE EXCEPTION '#1312: listing_reports table-level privileges for API roles: %', v_bad;
   END IF;
+  -- Exactly: authenticated SELECT on every column but closed_by, UPDATE on status. Missing or extra both fail.
   SELECT string_agg(format('%s %s.%s', r, a.attname, p), ', ') INTO v_bad
     FROM unnest(ARRAY['anon', 'authenticated']) r
-   CROSS JOIN unnest(ARRAY['INSERT', 'UPDATE', 'REFERENCES']) p
+   CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) p
    CROSS JOIN pg_attribute a
    WHERE a.attrelid = 'public.listing_reports'::regclass AND a.attnum > 0 AND NOT a.attisdropped
      AND has_column_privilege(r, 'public.listing_reports', a.attname, p)
-     AND NOT (r = 'authenticated' AND p = 'UPDATE' AND a.attname = 'status');
+        <> (r = 'authenticated' AND ((p = 'SELECT' AND a.attname <> 'closed_by')
+                                     OR (p = 'UPDATE' AND a.attname = 'status')));
   IF v_bad IS NOT NULL THEN
-    RAISE EXCEPTION '#1312: listing_reports column privileges beyond authenticated UPDATE(status): %', v_bad;
+    RAISE EXCEPTION '#1312: listing_reports column privileges differ from SELECT(all but closed_by) + UPDATE(status): %',
+      v_bad;
   END IF;
 
-  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_fn)
-     OR NOT EXISTS (SELECT 1 FROM pg_proc, unnest(proconfig) c WHERE oid = v_fn AND c LIKE 'search_path=%')
-     OR NOT EXISTS (SELECT 1 FROM pg_proc, unnest(proconfig) c
-                     WHERE oid = 'public.listing_reports_guard_update()'::regprocedure AND c LIKE 'search_path=%') THEN
-    RAISE EXCEPTION '#1312: report_listing must be SECURITY DEFINER and both functions must pin search_path';
-  END IF;
-  IF has_function_privilege('anon', v_fn, 'EXECUTE')
-     OR EXISTS (SELECT 1 FROM pg_proc, aclexplode(coalesce(proacl, acldefault('f', proowner))) a
-                 WHERE oid = v_fn AND a.grantee = 0 AND a.privilege_type = 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', v_fn, 'EXECUTE') THEN
-    RAISE EXCEPTION '#1312: report_listing EXECUTE must be granted to authenticated only';
+  FOREACH v_fn IN ARRAY ARRAY['public.report_listing(text,uuid,text,text)'::regprocedure,
+                              'public.staff_listing_reports()'::regprocedure] LOOP
+    IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_fn)
+       OR NOT EXISTS (SELECT 1 FROM pg_proc, unnest(proconfig) c WHERE oid = v_fn AND c LIKE 'search_path=%') THEN
+      RAISE EXCEPTION '#1312: % must be SECURITY DEFINER with a pinned search_path', v_fn;
+    END IF;
+    IF has_function_privilege('anon', v_fn, 'EXECUTE')
+       OR EXISTS (SELECT 1 FROM pg_proc, aclexplode(coalesce(proacl, acldefault('f', proowner))) a
+                   WHERE oid = v_fn AND a.grantee = 0 AND a.privilege_type = 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', v_fn, 'EXECUTE') THEN
+      RAISE EXCEPTION '#1312: % EXECUTE must be granted to authenticated only', v_fn;
+    END IF;
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc, unnest(proconfig) c
+                  WHERE oid = 'public.listing_reports_guard_update()'::regprocedure AND c LIKE 'search_path=%') THEN
+    RAISE EXCEPTION '#1312: listing_reports_guard_update must pin search_path';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.listing_reports'::regclass
                   AND tgname = 'listing_reports_guard_update' AND tgenabled = 'O') THEN
