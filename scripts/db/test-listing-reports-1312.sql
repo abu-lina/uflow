@@ -147,9 +147,12 @@ BEGIN
   PERFORM pg_temp.expect_error(format(
     'INSERT INTO public.listing_reports (provider_id, reason, note) VALUES (%L, %L, %L)', v_food, 'other', '   '),
     '23514', '%', 'CHECK refuses other with a blank note');
+  -- The INSERT guard trigger refuses this first; switch it off to prove the CHECK holds on its own.
+  ALTER TABLE public.listing_reports DISABLE TRIGGER USER;
   PERFORM pg_temp.expect_error(format(
     'INSERT INTO public.listing_reports (provider_id, reason, status) VALUES (%L, %L, %L)', v_food, 'wrong_info',
     'handled'), '23514', '%', 'CHECK refuses a closed status without closed_at');
+  ALTER TABLE public.listing_reports ENABLE TRIGGER USER;
   PERFORM pg_temp.expect_error(format(
     'INSERT INTO public.listing_reports (provider_id, reason) VALUES (%L, %L)', gen_random_uuid(), 'wrong_info'),
     '23503', '%', 'FK refuses an unknown provider');
@@ -435,6 +438,26 @@ BEGIN
   PERFORM pg_temp.as_postgres();
   PERFORM pg_temp.expect_error(format('UPDATE public.listing_reports SET status = %L WHERE id = %L', 'handled', v_rb2),
     '42501', '%admin or moderator%', 'SQL editor (postgres, no user) cannot close');
+
+  -- INSERT path, every writer: a new report starts open with no closer, so a closed row cannot be planted.
+  PERFORM set_config('role', 'service_role', true);
+  PERFORM pg_temp.expect_error(format(
+    'INSERT INTO public.listing_reports (provider_id, reason, status, closed_at, closed_by) VALUES (%L, %L, %L, now(), %L)',
+    '10000000-0000-0000-0000-000000001312', 'wrong_info', 'dismissed', v_admin), '42501', '%must start open%',
+    'service_role cannot insert a closed report');
+  PERFORM pg_temp.expect_error(format(
+    'INSERT INTO public.listing_reports (provider_id, reason, closed_by) VALUES (%L, %L, %L)',
+    '10000000-0000-0000-0000-000000001312', 'wrong_info', v_admin), '42501', '%must start open%',
+    'service_role cannot insert an open report with a closer');
+  PERFORM pg_temp.as_postgres();
+  PERFORM pg_temp.expect_error(format(
+    'INSERT INTO public.listing_reports (provider_id, reason, status, closed_at) VALUES (%L, %L, %L, now())',
+    '10000000-0000-0000-0000-000000001312', 'wrong_info', 'handled'), '42501', '%must start open%',
+    'SQL editor cannot insert a closed report');
+  PERFORM pg_temp.expect_rows(format('INSERT INTO public.listing_reports (id, provider_id, reason) VALUES (%L, %L, %L)',
+    '20000000-0000-0000-0000-000000009312', '10000000-0000-0000-0000-000000001312', 'wrong_info'), 1,
+    'an open report with no closer still inserts');
+  DELETE FROM public.listing_reports WHERE id = '20000000-0000-0000-0000-000000009312';
   RAISE NOTICE '#1312 AC5 read and close checks: all passed';
 END $$;
 
@@ -502,7 +525,7 @@ BEGIN
   END IF;
 
   DELETE FROM public.listing_reports;
-  ALTER TABLE public.listing_reports DISABLE TRIGGER listing_reports_guard_update;
+  ALTER TABLE public.listing_reports DISABLE TRIGGER USER;
   INSERT INTO public.listing_reports (id, provider_id, reason, status, closed_at, created_at) VALUES
     ('40000000-0000-0000-0000-000000001312', '10000000-0000-0000-0000-000000001312', 'wrong_info', 'handled',
      now() - interval '6 months 1 day', now() - interval '7 months'),
@@ -512,7 +535,7 @@ BEGIN
      NULL, now() - interval '1 year'),
     ('40000000-0000-0000-0000-000000004312', '10000000-0000-0000-0000-000000001312', 'fake_or_scam', 'dismissed',
      now() - interval '6 months 1 day', now() - interval '1 year');
-  ALTER TABLE public.listing_reports ENABLE TRIGGER listing_reports_guard_update;
+  ALTER TABLE public.listing_reports ENABLE TRIGGER USER;
 
   EXECUTE v_cmd;
   IF (SELECT string_agg(id::text, ',' ORDER BY id) FROM public.listing_reports)
@@ -542,14 +565,90 @@ BEGIN
   RAISE EXCEPTION '#1312 check failed: 182 applied without raising after: %', p_setup;
 END $f$;
 
-DO $$
+-- The self-check on its own (the migration repairs grants, functions and triggers before it, so a broken setup
+-- only reaches the self-check branches when the self-check runs alone). Text from the marker to the end of the file.
+SELECT set_config('uf1312.selfcheck',
+  substr(:'m182', nullif(strpos(:'m182', '-- Self-check: the final state'), 0)), true) IS NOT NULL AS selfcheck_found \gset
+\if :selfcheck_found
+\else
+  DO $$ BEGIN RAISE EXCEPTION '#1312 check failed: self-check marker not found in 182'; END $$;
+\endif
+
+CREATE FUNCTION pg_temp.expect_selfcheck(p_setup text, p_msg text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
+  BEGIN
+    EXECUTE p_setup;
+    EXECUTE current_setting('uf1312.selfcheck');
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE p_msg THEN
+      RAISE EXCEPTION '#1312 check failed: self-check raised the wrong error for %: %', p_setup, SQLERRM;
+    END IF;
+    RETURN;
+  END;
+  RAISE EXCEPTION '#1312 check failed: self-check passed after: %', p_setup;
+END $f$;
+
+DO $$
+DECLARE
+  v_job bigint := (SELECT jobid FROM cron.job WHERE jobname = 'listing-reports-retention');
+BEGIN
+  -- Whole migration: an unknown policy survives the re-run and stops it.
   PERFORM pg_temp.expect_guard(
     'CREATE POLICY "extra 1312" ON public.listing_reports FOR SELECT TO anon USING (true)',
-    '#1312: unexpected listing_reports policies%');
+    '#1312: unexpected listing_reports policies: extra 1312 (SELECT)%');
   PERFORM pg_temp.expect_guard(
     'CREATE POLICY "extra 1312 insert" ON public.listing_reports FOR INSERT TO authenticated WITH CHECK (true)',
     '#1312: unexpected listing_reports policies: extra 1312 insert (INSERT)%');
+
+  -- The untouched final state passes the self-check.
+  EXECUTE current_setting('uf1312.selfcheck');
+
+  -- Each self-check branch, one broken thing at a time.
+  PERFORM pg_temp.expect_selfcheck('ALTER TABLE public.listing_reports DISABLE ROW LEVEL SECURITY',
+    '#1312: row level security is off%');
+  PERFORM pg_temp.expect_selfcheck(
+    'CREATE POLICY "extra 1312" ON public.listing_reports FOR SELECT TO anon USING (true)',
+    '#1312: unexpected listing_reports policies: extra 1312 (SELECT)%');
+  PERFORM pg_temp.expect_selfcheck('ALTER POLICY listing_reports_select_own_or_staff ON public.listing_reports TO anon, authenticated',
+    '#1312: unexpected listing_reports policies: listing_reports_select_own_or_staff (SELECT)%');
+  PERFORM pg_temp.expect_selfcheck('DROP POLICY listing_reports_staff_close ON public.listing_reports',
+    '#1312: unexpected listing_reports policies: policy missing%');
+  PERFORM pg_temp.expect_selfcheck('GRANT INSERT ON public.listing_reports TO authenticated',
+    '#1312: listing_reports table-level privileges for API roles: authenticated INSERT%');
+  PERFORM pg_temp.expect_selfcheck('GRANT SELECT ON public.listing_reports TO anon',
+    '#1312: listing_reports table-level privileges for API roles: anon SELECT%');
+  PERFORM pg_temp.expect_selfcheck('GRANT SELECT (closed_by) ON public.listing_reports TO authenticated',
+    '#1312: listing_reports column privileges differ%authenticated closed_by.SELECT%');
+  PERFORM pg_temp.expect_selfcheck('REVOKE UPDATE (status) ON public.listing_reports FROM authenticated',
+    '#1312: listing_reports column privileges differ%authenticated status.UPDATE%');
+  PERFORM pg_temp.expect_selfcheck('ALTER FUNCTION public.report_listing(text, uuid, text, text) RESET search_path',
+    '#1312: report_listing(text,uuid,text,text) must be SECURITY DEFINER with a pinned search_path%');
+  PERFORM pg_temp.expect_selfcheck('ALTER FUNCTION public.staff_listing_reports() SECURITY INVOKER',
+    '#1312: staff_listing_reports() must be SECURITY DEFINER with a pinned search_path%');
+  PERFORM pg_temp.expect_selfcheck('GRANT EXECUTE ON FUNCTION public.report_listing(text, uuid, text, text) TO anon',
+    '#1312: report_listing(text,uuid,text,text) EXECUTE must be granted to authenticated only%');
+  PERFORM pg_temp.expect_selfcheck('GRANT EXECUTE ON FUNCTION public.staff_listing_reports() TO PUBLIC',
+    '#1312: staff_listing_reports() EXECUTE must be granted to authenticated only%');
+  PERFORM pg_temp.expect_selfcheck('REVOKE EXECUTE ON FUNCTION public.staff_listing_reports() FROM authenticated',
+    '#1312: staff_listing_reports() EXECUTE must be granted to authenticated only%');
+  PERFORM pg_temp.expect_selfcheck('ALTER FUNCTION public.listing_reports_guard_update() RESET search_path',
+    '#1312: listing_reports_guard_update() must pin search_path%');
+  PERFORM pg_temp.expect_selfcheck('ALTER FUNCTION public.listing_reports_guard_insert() RESET search_path',
+    '#1312: listing_reports_guard_insert() must pin search_path%');
+  PERFORM pg_temp.expect_selfcheck('DROP TRIGGER listing_reports_guard_update ON public.listing_reports',
+    '#1312: trigger listing_reports_guard_update missing or disabled%');
+  PERFORM pg_temp.expect_selfcheck('DROP TRIGGER listing_reports_guard_insert ON public.listing_reports',
+    '#1312: trigger listing_reports_guard_insert missing or disabled%');
+  PERFORM pg_temp.expect_selfcheck('ALTER TABLE public.listing_reports DISABLE TRIGGER listing_reports_guard_insert',
+    '#1312: trigger listing_reports_guard_insert missing or disabled%');
+  PERFORM pg_temp.expect_selfcheck(format('SELECT cron.unschedule(%s)', v_job),
+    '#1312: pg_cron or the listing-reports-retention job is missing%');
+  PERFORM pg_temp.expect_selfcheck(format('SELECT cron.alter_job(%s, command := %L)', v_job,
+    'DELETE FROM public.listing_reports'), '#1312: pg_cron or the listing-reports-retention job is missing%');
+  PERFORM pg_temp.expect_selfcheck(format('SELECT cron.alter_job(%s, schedule := %L)', v_job, '17 3 * * 1'),
+    '#1312: pg_cron or the listing-reports-retention job is missing%');
+  PERFORM pg_temp.expect_selfcheck(format('SELECT cron.alter_job(%s, active := false)', v_job),
+    '#1312: pg_cron or the listing-reports-retention job is missing%');
   RAISE NOTICE '#1312 AC8 migration self-check guards: all passed';
 END $$;
 
