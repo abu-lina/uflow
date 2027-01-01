@@ -109,8 +109,8 @@ export async function PATCH(request: Request) {
       attestationBefore = await checkHalalAttestation(providerId);
     }
 
-    // #1370: after every save the map position is brought to the desired state (syncMapPosition).
-    // The pre-save read is only needed to see what this save changed: the listing address (sent only
+    // #1370: after a save, syncMapPosition looks up a pinless location, or re-pins after a listing
+    // address change. The pre-save read shows what this save changed: the listing address (sent only
     // when changed) or the locations (sent only when one changed).
     const addressSent =
       editFields.addressStreet !== undefined ||
@@ -122,10 +122,11 @@ export async function PATCH(request: Request) {
       addressSent || locationsSent ? await readAddressSnapshot(providerId) : null;
 
     const updatedProvider = await updateProviderFields(providerId, editFields, user.id);
-    const mapPosition = await syncMapPosition(providerId, addressBefore, {
-      addressSent,
-      locationsSent,
-    });
+    // The images page saves only providerImages and shows no map result, so it waits for no lookup.
+    const imagesOnly = Object.keys(editFields).every((key) => key === 'providerImages');
+    const mapPosition = imagesOnly
+      ? null
+      : await syncMapPosition(providerId, addressBefore, { addressSent, locationsSent });
 
     // Halal attestation gate: flag for revision when attestation becomes incomplete
     if (halalFieldsEdited) {
