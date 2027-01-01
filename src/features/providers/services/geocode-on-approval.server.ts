@@ -150,6 +150,9 @@ export async function readAddressSnapshot(providerId: string): Promise<AddressSn
   }
 }
 
+/** Geocoder calls one admin save may make (#1370); Nominatim allows one per second. */
+const MAX_LOOKUPS_PER_SAVE = 5;
+
 const ADDRESS_KEYS = ['address_street', 'address_zip', 'address_city', 'address_country'] as const;
 // Country is left out when comparing a location with the listing: a new location row defaults it to
 // 'DE' while the listing may hold null.
@@ -188,6 +191,7 @@ const isBlank = (a: AddressFields | null | undefined) =>
  * `before` is the pre-save read: null when the request sent no address or locations, or when the
  * read failed. After a failed read nothing is looked up (we can't tell what changed); the save warns
  * when it sent locations, or a listing address the target does not show.
+ * At most MAX_LOOKUPS_PER_SAVE lookups run per save; the rest stay pinless until a later save.
  * Null when nothing needed a lookup; 'failed' when a read, the geocoder or a write failed;
  * 'not_found' when any lookup missed. Never throws.
  */
@@ -223,9 +227,18 @@ export async function syncMapPosition(
   const copyable = !!listing?.address_street?.trim() && !!listing.address_city?.trim();
 
   const results: SaveGeocodeResult[] = [];
-  const attempt = async (run: () => Promise<SaveGeocodeResult>) => {
+  // At most MAX_LOOKUPS_PER_SAVE geocoder calls per save; a location over the budget is left
+  // pinless (its pin is still cleared when its address changed) and is looked up on a later save.
+  let lookups = 0;
+  const lookUpWithinBudget = (location: LocationRow | undefined, address: AddressFields) => {
+    if (lookups >= MAX_LOOKUPS_PER_SAVE) return Promise.resolve(null);
+    lookups += 1;
+    return lookUp(providerId, location, address);
+  };
+  const attempt = async (run: () => Promise<SaveGeocodeResult | null>) => {
     try {
-      results.push(await run());
+      const result = await run();
+      if (result) results.push(result);
     } catch (error) {
       logger.warn('geocode_on_save_failed', {
         providerId,
@@ -238,7 +251,7 @@ export async function syncMapPosition(
   for (const location of edited) {
     await attempt(async () => {
       await clearPin(location.location_id);
-      return lookUp(providerId, location, location);
+      return lookUpWithinBudget(location, location);
     });
   }
 
@@ -247,10 +260,10 @@ export async function syncMapPosition(
     if (target) handled.add(target.location_id);
     await attempt(async () => {
       if (target) await clearPin(target.location_id, listing);
-      return lookUp(providerId, target, listing);
+      return lookUpWithinBudget(target, listing);
     });
   } else if (!target && !isBlank(listing) && listing) {
-    await attempt(() => lookUp(providerId, undefined, listing));
+    await attempt(() => lookUpWithinBudget(undefined, listing));
   }
 
   // Every other location without a pin and with a street and a city is retried, so "try again"
@@ -258,7 +271,8 @@ export async function syncMapPosition(
   for (const location of after.locations) {
     if (handled.has(location.location_id) || hasCoordinates(location)) continue;
     if (!location.address_street?.trim() || !location.address_city?.trim()) continue;
-    await attempt(() => lookUp(providerId, location, location));
+    if (lookups >= MAX_LOOKUPS_PER_SAVE) break;
+    await attempt(() => lookUpWithinBudget(location, location));
   }
 
   if (results.includes('failed')) return 'failed';

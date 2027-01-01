@@ -43,7 +43,6 @@ export function restoreLocationsDraft<S extends DraftLocation>(
   if (!draft || !isDraftList(draft.baseline) || !isDraftList(draft.locations)) return null;
 
   const baseById = new Map(draft.baseline.map((l) => [l.location_id, l]));
-  const draftIds = new Set(draft.locations.map((l) => l.location_id));
 
   const merged: DraftLocation[] = [];
   for (const row of server) {
@@ -64,5 +63,5 @@ export function restoreLocationsDraft<S extends DraftLocation>(
   for (const edit of draft.locations) {
     if (!serverIds.has(edit.location_id) && !baseById.has(edit.location_id)) merged.push(edit);
   }
-  return merged.filter((l) => draftIds.has(l.location_id) || !baseById.has(l.location_id));
+  return merged;
 }

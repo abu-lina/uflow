@@ -76,7 +76,6 @@ type StoredAddress = {
  * null are the same value (imports store ''), and strings compare trimmed.
  */
 export const normAddressValue = (v: unknown) => (typeof v === 'string' ? v.trim() : v) || null;
-const norm = normAddressValue;
 
 export function addressFieldsToSend(form: AddressForm, stored: StoredAddress) {
   const value = (v: string | undefined) => (form.isOnlineBusiness ? null : v?.trim() || null);
@@ -87,10 +86,10 @@ export function addressFieldsToSend(form: AddressForm, stored: StoredAddress) {
     addressCountry: value(form.country),
   };
   const changed =
-    next.addressStreet !== norm(stored.address_street) ||
-    next.addressZip !== norm(stored.address_zip) ||
-    next.addressCity !== norm(stored.address_city) ||
-    next.addressCountry !== norm(stored.address_country);
+    next.addressStreet !== normAddressValue(stored.address_street) ||
+    next.addressZip !== normAddressValue(stored.address_zip) ||
+    next.addressCity !== normAddressValue(stored.address_city) ||
+    next.addressCountry !== normAddressValue(stored.address_country);
   return changed ? next : {};
 }
 
@@ -108,7 +107,7 @@ const LOCATION_FIELDS = [
 type SendableLocation = Partial<Record<(typeof LOCATION_FIELDS)[number], unknown>>;
 
 const sameLocation = (a: SendableLocation, b: SendableLocation) =>
-  LOCATION_FIELDS.every((key) => norm(a[key]) === norm(b[key]));
+  LOCATION_FIELDS.every((key) => normAddressValue(a[key]) === normAddressValue(b[key]));
 
 /**
  * The locations an admin save sends: only when one changed (#1370), so the route can tell a real

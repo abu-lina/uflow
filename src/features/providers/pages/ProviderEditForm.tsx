@@ -327,10 +327,9 @@ export function ProviderEditForm({
     if (storedLocations) {
       // #1370: merged against the server rows the editor loaded, so an untouched or stale draft
       // can't send an old address back; old-format drafts are ignored.
-      setFormData((prev) => {
-        const merged = restoreLocationsDraft(prev.locations ?? [], storedLocations);
-        return merged ? { ...prev, locations: merged as typeof prev.locations } : prev;
-      });
+      // The form starts with no locations; the server rows come from the provider prop.
+      const merged = restoreLocationsDraft(provider.locations ?? [], storedLocations);
+      if (merged) setFormData((prev) => ({ ...prev, locations: merged as typeof prev.locations }));
     }
 
     const storedHours = localStorage.getItem(`${pfx}edit_hours_${pid}`);
@@ -433,6 +432,7 @@ export function ProviderEditForm({
     provider.category_id,
     provider.address_city,
     provider.address_zip,
+    provider.locations,
   ]);
 
   const saveInlineDataToLocalStorage = useCallback(() => {

@@ -1570,7 +1570,7 @@ export const de = {
     },
     saveFailed: 'Kartenposition konnte nicht gespeichert werden; bitte erneut versuchen',
     notFoundOnSave:
-      'Diese Adresse wurde auf der Karte nicht gefunden und hat noch keine Kartenposition.',
+      'Eine Adresse dieses Eintrags wurde auf der Karte nicht gefunden und hat daher noch keine Kartenposition.',
   },
   halalReview: {
     title: 'Halal-Prüfung',

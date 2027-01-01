@@ -1554,7 +1554,8 @@ export const tr = {
       not_found: 'Sokak haritada bulunamadı',
     },
     saveFailed: 'Harita konumu kaydedilemedi; tekrar deneyin',
-    notFoundOnSave: 'Bu adres haritada bulunamadı ve henüz harita konumu yok.',
+    notFoundOnSave:
+      'Bu kayıttaki bir adres haritada bulunamadı, bu yüzden henüz harita konumu yok.',
   },
   halalReview: {
     title: 'Helal İnceleme',
