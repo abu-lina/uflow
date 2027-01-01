@@ -306,7 +306,7 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     });
   });
 
-  it('a single location with coordinates that mirrored the listing moves with a found new address', async () => {
+  it('a listing address change on a pinned listing that fails the lookup clears the pin: the listing is on the list and a plain re-save retries', async () => {
     reset();
     await signInAs('admin');
     const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
@@ -321,20 +321,17 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     expect(
       (await save(id, { addressStreet: 'Nowhere 1', addressCity: 'Ulm' })).data.mapPosition,
     ).toBe('not_found');
-    // A miss keeps coordinates as they are (and the address that matches them).
     expect((await locationsOf(id))[0]).toMatchObject({
-      location_latitude: 1.5,
-      address_street: 'Hauptstr. 5',
+      address_street: 'Nowhere 1',
+      location_latitude: null,
+      location_longitude: null,
     });
+    expect(await onNoPositionList(id)).toBe(true);
 
     nominatimAnswers.push('hit');
-    expect(
-      (await save(id, { addressStreet: 'Münsterplatz 1', addressCity: 'Ulm' })).data.mapPosition,
-    ).toBe('geocoded');
-    expect((await locationsOf(id))[0]).toMatchObject({
-      address_street: 'Münsterplatz 1',
-      location_latitude: HIT.lat,
-    });
+    expect((await save(id, { providerName: 'E2E 1370 retry' })).data.mapPosition).toBe('geocoded');
+    expect(nominatimStreets).toEqual(['Nowhere 1', 'Nowhere 1']);
+    expect(await onNoPositionList(id)).toBe(false);
   });
 
   it('with no primary location, the oldest location (created_at) gets the position', async () => {
@@ -407,7 +404,7 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     expect(nominatimStreets).toEqual([]);
   });
 
-  it('a geocoder outage is reported as "could not be saved", not "not found", and keeps coordinates', async () => {
+  it('a geocoder outage on a listing address change says "could not be saved"; the pin is cleared and the location has the new street', async () => {
     reset();
     await signInAs('admin');
     const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
@@ -422,7 +419,10 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     const res = await save(id, { addressStreet: 'Münsterplatz 1', addressCity: 'Ulm' });
     expect(res.status).toBe(200);
     expect(res.data.mapPosition).toBe('failed');
-    expect((await locationsOf(id))[0]).toMatchObject({ location_latitude: 1.5 });
+    expect((await locationsOf(id))[0]).toMatchObject({
+      address_street: 'Münsterplatz 1',
+      location_latitude: null,
+    });
   });
 
   it('clearing the address (online business) looks nothing up and reports nothing', async () => {
@@ -530,23 +530,111 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     expect(again.data.mapPosition).toBeUndefined();
   });
 
-  it('(B) a single location lagging behind the listing address is repaired by a plain re-save', async () => {
+  it('a single location with a pin and a textually different street is not touched by an unrelated save', async () => {
     reset();
     await signInAs('admin');
-    const id = await seed({ address_street: 'Münsterplatz 1', address_city: 'Ulm' }, [
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
       {
         is_primary: true,
-        address_street: 'Alte Str. 1',
+        address_street: 'Hauptstraße 5',
         location_latitude: 1.5,
         location_longitude: 2.5,
       },
     ]);
     nominatimAnswers.push('hit');
-    const res = await save(id, { providerName: 'E2E 1370 repaired' });
-    expect(res.data.mapPosition).toBe('geocoded');
+    const res = await save(id, { providerName: 'E2E 1370 unrelated' });
+    expect(res.data.mapPosition).toBeUndefined();
+    expect(nominatimStreets).toEqual([]);
     expect((await locationsOf(id))[0]).toMatchObject({
-      address_street: 'Münsterplatz 1',
-      location_latitude: HIT.lat,
+      address_street: 'Hauptstraße 5',
+      location_latitude: 1.5,
+      location_longitude: 2.5,
+    });
+  });
+
+  it('a locations-editor edit on a single pinned location survives an unrelated edit-page save', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
+      {
+        is_primary: true,
+        address_street: 'Hauptstr. 5',
+        location_latitude: 1.5,
+        location_longitude: 2.5,
+      },
+    ]);
+    const [loc] = await locationsOf(id);
+    nominatimAnswers.push('hit', 'hit');
+    await save(id, {
+      locations: [{ location_id: loc.location_id, is_primary: true, address_street: 'Olgastr. 3' }],
+    });
+    await save(id, { providerName: 'E2E 1370 unrelated' });
+    expect((await locationsOf(id))[0]).toMatchObject({
+      address_street: 'Olgastr. 3',
+      location_latitude: 1.5,
+    });
+    expect(nominatimStreets).toEqual([]);
+  });
+
+  it('(G) a listing with only a city never blanks the street of a pinless location on an unrelated save', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: null, address_city: 'Ulm' }, [
+      { is_primary: true, address_street: 'Alte Str. 1' },
+    ]);
+    await save(id, { providerName: 'E2E 1370 unrelated' });
+    expect((await locationsOf(id))[0]).toMatchObject({ address_street: 'Alte Str. 1' });
+  });
+
+  it('(G) changing the listing to a city-only address neither copies it nor clears the pin', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
+      {
+        is_primary: true,
+        address_street: 'Hauptstr. 5',
+        location_latitude: 1.5,
+        location_longitude: 2.5,
+      },
+    ]);
+    await save(id, { addressStreet: null, addressCity: 'Ulm' });
+    expect((await locationsOf(id))[0]).toMatchObject({
+      address_street: 'Hauptstr. 5',
+      location_latitude: 1.5,
+    });
+    expect(nominatimStreets).toEqual([]);
+  });
+
+  it('(H) an images-only save (images page) runs no lookup', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Münsterplatz 1', address_city: 'Ulm' }, [
+      { is_primary: true, address_street: 'Münsterplatz 1' },
+    ]);
+    nominatimAnswers.push('hit');
+    const res = await save(id, { providerImages: JSON.stringify({ urls: [] }) });
+    expect(res.status).toBe(200);
+    expect(res.data.mapPosition).toBeUndefined();
+    expect(nominatimStreets).toEqual([]);
+  });
+
+  it('a changed listing address with a failed pre-save read says "could not be saved" and leaves the pin alone', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
+      {
+        is_primary: true,
+        address_street: 'Hauptstr. 5',
+        location_latitude: 1.5,
+        location_longitude: 2.5,
+      },
+    ]);
+    preSaveRead.fail = true;
+    const res = await save(id, { addressStreet: 'Münsterplatz 1', addressCity: 'Ulm' });
+    expect(res.data.mapPosition).toBe('failed');
+    expect((await locationsOf(id))[0]).toMatchObject({
+      address_street: 'Hauptstr. 5',
+      location_latitude: 1.5,
     });
   });
 
