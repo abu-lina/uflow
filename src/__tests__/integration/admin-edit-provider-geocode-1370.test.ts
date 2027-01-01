@@ -491,7 +491,7 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     expect(res.data.mapPosition).toBe('failed');
   });
 
-  it('a changed listing address with a failed pre-save read is still looked up (desired state)', async () => {
+  it('a listing with no location is still looked up when the pre-save read fails', async () => {
     reset();
     await signInAs('admin');
     const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' });
