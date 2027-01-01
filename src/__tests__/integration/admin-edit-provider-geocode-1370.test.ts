@@ -873,6 +873,64 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     });
   });
 
+  it('more than 50 locations in one save are refused with 400', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' });
+    const locations = Array.from({ length: 51 }, (_, i) => ({
+      location_id: randomUUID(),
+      is_primary: i === 0,
+      address_street: `Str. ${i}`,
+    }));
+    const res = await save(id, { locations });
+    expect(res.status).toBe(400);
+    expect(await locationsOf(id)).toEqual([]);
+  });
+
+  it('a second location left pinless by a missed lookup is retried by a plain re-save', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
+      {
+        is_primary: true,
+        address_street: 'Hauptstr. 5',
+        location_latitude: 1.5,
+        location_longitude: 2.5,
+      },
+      {
+        is_primary: false,
+        address_street: 'Olgastr. 3',
+        location_latitude: 3.5,
+        location_longitude: 4.5,
+      },
+    ]);
+    const locs = await locationsOf(id);
+    const second = locs.find((l) => !l.is_primary);
+    const primary = locs.find((l) => l.is_primary);
+    if (!second || !primary) throw new Error('seed: two locations expected');
+    nominatimAnswers.push('miss');
+    const edit = await save(id, {
+      locations: [
+        { location_id: primary.location_id, is_primary: true },
+        { location_id: second.location_id, is_primary: false, address_street: 'Olgastr. 9' },
+      ],
+    });
+    expect(edit.data.mapPosition).toBe('not_found');
+    expect((await locationsOf(id)).find((l) => !l.is_primary)).toMatchObject({
+      location_latitude: null,
+    });
+
+    nominatimAnswers.push('hit');
+    const retry = await save(id, { providerName: 'E2E 1370 retry second' });
+    expect(retry.data.mapPosition).toBe('geocoded');
+    const after = await locationsOf(id);
+    expect(after.find((l) => !l.is_primary)).toMatchObject({
+      address_street: 'Olgastr. 9',
+      location_latitude: HIT.lat,
+    });
+    expect(after.find((l) => l.is_primary)).toMatchObject({ location_latitude: 1.5 });
+  });
+
   it('a moderator cannot set coordinates through the save', async () => {
     reset();
     await signInAs('moderator');

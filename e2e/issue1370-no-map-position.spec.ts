@@ -267,6 +267,50 @@ test.describe('issue 1370: no map position list', () => {
     });
   });
 
+  test('(4) a merely opened Locations editor cannot send an old address back or clear the pin', async ({
+    page,
+  }) => {
+    await seed(
+      'LocDraft',
+      { address_street: 'Alte Str. 1', address_city: 'Ulm' },
+      {
+        address_street: 'Alte Str. 1',
+        address_city: 'Ulm',
+        location_latitude: 48.1,
+        location_longitude: 9.1,
+      },
+    );
+    const id = providerIds.LocDraft;
+    await signIn(page, ADMIN_EMAIL);
+    // Open the Locations editor and leave without changing anything.
+    await page.goto(`/dashboard/providers/${id}/edit/locations`);
+    await expect(page.locator('input[value="Alte Str. 1"]').first()).toBeVisible();
+
+    // Meanwhile the address changes elsewhere (another admin), pin included.
+    await admin.from('providers').update({ address_street: 'Neue Str. 2' }).eq('provider_id', id);
+    await admin
+      .from('locations')
+      .update({ address_street: 'Neue Str. 2', location_latitude: 48.4, location_longitude: 9.9 })
+      .eq('provider_id', id);
+
+    // An unrelated edit-page save.
+    await page.goto(`/dashboard/providers/${id}/edit`);
+    await expect(page.getByRole('button', { name: /delete provider/i })).toBeVisible();
+    const saved = page.waitForResponse((r) => r.url().includes('/api/admin/edit-provider'));
+    await page.getByRole('button', { name: /save changes/i }).click();
+    expect((await saved).status()).toBe(200);
+
+    const { data: locations } = await admin
+      .from('locations')
+      .select('address_street, location_latitude, location_longitude')
+      .eq('provider_id', id);
+    expect(locations?.[0]).toMatchObject({
+      address_street: 'Neue Str. 2',
+      location_latitude: 48.4,
+      location_longitude: 9.9,
+    });
+  });
+
   test('when the list fails to load, Retry re-fetches without a reload', async ({ page }) => {
     await signIn(page, ADMIN_EMAIL);
     let fail = true;
