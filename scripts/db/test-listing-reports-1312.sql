@@ -401,7 +401,15 @@ BEGIN
     WHERE id = %L', v_ra), '42501', '%cannot change%', 'service_role cannot backdate closed_at');
   PERFORM pg_temp.expect_error(format('UPDATE public.listing_reports SET reporter_user_id = %L WHERE id = %L',
     v_a, v_rb2), '42501', '%cannot change%', 'service_role cannot change reporter');
+  -- Who closed it is always recorded: a close with no signed-in admin/moderator behind it is refused.
+  PERFORM pg_temp.expect_error(format('UPDATE public.listing_reports SET status = %L WHERE id = %L', 'handled', v_rb2),
+    '42501', '%admin or moderator%', 'service_role without a user cannot close');
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  PERFORM pg_temp.expect_error(format('UPDATE public.listing_reports SET status = %L WHERE id = %L', 'handled', v_rb2),
+    '42501', '%admin or moderator%', 'service_role acting for a non-staff user cannot close');
   PERFORM pg_temp.as_postgres();
+  PERFORM pg_temp.expect_error(format('UPDATE public.listing_reports SET status = %L WHERE id = %L', 'handled', v_rb2),
+    '42501', '%admin or moderator%', 'SQL editor (postgres, no user) cannot close');
   RAISE NOTICE '#1312 AC5 read and close checks: all passed';
 END $$;
 

@@ -15,15 +15,18 @@
 --      A per-reporter advisory lock makes parallel submits queue, so both limits hold under concurrency.
 --   4. Reads: a signed-in user reads their own reports; admin and moderator (public.users.role) read all.
 --      Writes: authenticated may UPDATE only the status column, and RLS lets only admin/moderator do it.
---      A BEFORE UPDATE trigger (every writer, service_role included) allows only open -> dismissed | handled, stamps
+--      A BEFORE UPDATE trigger (every writer, service_role included) allows only open -> dismissed | handled, only
+--      when auth.uid() is an admin or moderator (so closed_by is never empty: #869 must close with the staff
+--      user's session, not a bare service_role call), stamps
 --      closed_by = auth.uid() and closed_at = now(), and refuses any change to the other columns, except the
 --      FK's own SET NULL of reporter_user_id / closed_by when an account is deleted. No INSERT / DELETE for API roles.
 --   5. Daily pg_cron job listing-reports-retention (03:17 UTC) deletes reports closed more than 6 months ago.
 --   6. Self-check of policies, grants, function settings, extension and job.
 --
 -- Lock order: report_listing takes the reporter's advisory lock, then inserts (FOR KEY SHARE on the providers row
--- through the FK). Closing and the retention job take row locks on listing_reports only; a listing delete locks
--- the providers row, then its reports. No writer takes these in the opposite order, so no cycle.
+-- through the FK). Closing takes one report row. A listing delete locks the providers row, then its reports; the
+-- retention job locks old closed reports in its own order. Those two can rarely deadlock (40P01): Postgres aborts
+-- one, nothing half-done commits, the job runs again the next day and the owner's delete can be retried.
 --
 -- Rollback: scripts/db/rollback-1312-listing-reports.sql (unschedules the job, drops the table and functions,
 -- keeps pg_cron). Verification: scripts/db/verify-1312-listing-reports.sql.
@@ -36,6 +39,7 @@ CREATE TABLE IF NOT EXISTS public.listing_reports (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   provider_id uuid NOT NULL REFERENCES public.providers (provider_id) ON DELETE CASCADE,
   reporter_user_id uuid REFERENCES auth.users (id) ON DELETE SET NULL,
+  -- Same list as report_listing's reason check below; change both together.
   reason text NOT NULL CONSTRAINT listing_reports_reason_check CHECK (reason IN (
     'halal_alcohol', 'halal_pork', 'halal_gambling', 'fake_or_scam', 'haram_or_offensive', 'wrong_info', 'other')),
   note text CONSTRAINT listing_reports_note_length_check CHECK (char_length(note) <= 500),
@@ -114,6 +118,11 @@ BEGIN
     IF OLD.status <> 'open' OR NEW.status NOT IN ('dismissed', 'handled') THEN
       RAISE EXCEPTION 'listing report: status can only change from open to dismissed or handled (% -> %)',
         OLD.status, NEW.status USING ERRCODE = '22023';
+    END IF;
+    -- Also for service_role and the SQL editor: a close must name its closer, so close with the staff user's session.
+    IF NOT EXISTS (SELECT 1 FROM public.users u
+                    WHERE u.user_id = (SELECT auth.uid()) AND u.role IN ('admin', 'moderator')) THEN
+      RAISE EXCEPTION 'listing report: only a signed-in admin or moderator can close a report' USING ERRCODE = '42501';
     END IF;
     NEW.closed_by := (SELECT auth.uid());
     NEW.closed_at := now();
