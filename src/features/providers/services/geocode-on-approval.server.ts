@@ -271,7 +271,6 @@ export async function syncMapPosition(
   for (const location of after.locations) {
     if (handled.has(location.location_id) || hasCoordinates(location)) continue;
     if (!location.address_street?.trim() || !location.address_city?.trim()) continue;
-    if (lookups >= MAX_LOOKUPS_PER_SAVE) break;
     await attempt(() => lookUpWithinBudget(location, location));
   }
 
