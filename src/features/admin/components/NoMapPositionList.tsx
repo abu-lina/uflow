@@ -12,7 +12,48 @@ import type { NoMapPositionItem } from '@/services/admin/noMapPositionQueue';
 const editHref = (id: string) => `/dashboard/providers/${id}/edit`;
 
 const REASON_CHIP =
-  'rounded-full border border-amber-300 bg-amber-50 px-3 py-0.5 text-xs font-medium text-amber-900';
+  'inline-block rounded-full border border-amber-300 bg-amber-50 px-3 py-0.5 text-xs font-medium text-amber-900';
+
+const SKELETON_ROWS = [0, 1, 2, 3];
+
+/** Desktop table frame and header, shared by the loaded list and its skeleton. */
+function DesktopTable({ children }: { children: React.ReactNode }) {
+  const { t } = useLanguage();
+  return (
+    <div className="hidden overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm md:block">
+      {/* Fixed columns: the skeleton and the loaded rows line up exactly */}
+      <table className="w-full table-fixed text-sm">
+        <colgroup>
+          <col className="w-[28%]" />
+          <col className="w-[12%]" />
+          <col className="w-[14%]" />
+          <col className="w-[31%]" />
+          <col className="w-[15%]" />
+        </colgroup>
+        <thead className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold uppercase tracking-wide text-content-muted">
+          <tr>
+            <th className="px-4 py-3 text-start" scope="col">
+              {t('noMapPosition.name')}
+            </th>
+            <th className="px-4 py-3 text-start" scope="col">
+              {t('noMapPosition.section')}
+            </th>
+            <th className="px-4 py-3 text-start" scope="col">
+              {t('noMapPosition.city')}
+            </th>
+            <th className="px-4 py-3 text-start" scope="col">
+              {t('noMapPosition.reasonHeading')}
+            </th>
+            <th className="px-4 py-3" scope="col">
+              <span className="sr-only">{t('noMapPosition.edit')}</span>
+            </th>
+          </tr>
+        </thead>
+        {children}
+      </table>
+    </div>
+  );
+}
 
 interface NoMapPositionListProps {
   onBack: () => void;
@@ -80,19 +121,46 @@ export function NoMapPositionList({ onBack, onCount }: NoMapPositionListProps) {
           </Button>
         </div>
       ) : items === null ? (
-        <div aria-label={t('noMapPosition.loading')} className="space-y-3" role="status">
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="animate-pulse rounded-xl border border-neutral-200 bg-white px-4 py-4"
-            >
-              <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
-                <div className="h-4 w-40 rounded bg-neutral-200" />
-                <div className="h-3 w-24 rounded bg-neutral-100" />
-                <div className="h-5 w-32 rounded-full bg-neutral-100 md:ms-auto" />
+        <div aria-label={t('noMapPosition.loading')} role="status">
+          {/* Desktop: the real table header and rows of the loaded height, so nothing jumps */}
+          <DesktopTable>
+            <tbody className="divide-y divide-neutral-100">
+              {SKELETON_ROWS.map((i) => (
+                <tr key={i} className="animate-pulse">
+                  <td className="px-4 py-3">
+                    <div className="h-4 w-40 rounded bg-neutral-200" />
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="h-3 w-12 rounded bg-neutral-100" />
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="h-3 w-16 rounded bg-neutral-100" />
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="h-5 w-24 rounded-full bg-neutral-100" />
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="ms-auto h-9 w-16 rounded-full bg-neutral-100" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DesktopTable>
+          {/* Mobile: stacked card placeholders */}
+          <div className="space-y-3 md:hidden">
+            {SKELETON_ROWS.map((i) => (
+              <div
+                key={i}
+                className="animate-pulse rounded-xl border border-neutral-200 bg-white px-4 py-3"
+              >
+                <div className="flex flex-col gap-2">
+                  <div className="h-5 w-40 rounded bg-neutral-200" />
+                  <div className="h-4 w-24 rounded bg-neutral-100" />
+                  <div className="h-5 w-32 rounded-full bg-neutral-100" />
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-16 text-center">
@@ -104,53 +172,30 @@ export function NoMapPositionList({ onBack, onCount }: NoMapPositionListProps) {
       ) : (
         <>
           {/* Desktop: table */}
-          <div className="hidden overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm md:block">
-            <table className="w-full text-sm">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold uppercase tracking-wide text-content-muted">
-                <tr>
-                  <th className="px-4 py-3 text-start" scope="col">
-                    {t('noMapPosition.name')}
-                  </th>
-                  <th className="px-4 py-3 text-start" scope="col">
-                    {t('noMapPosition.section')}
-                  </th>
-                  <th className="px-4 py-3 text-start" scope="col">
-                    {t('noMapPosition.city')}
-                  </th>
-                  <th className="px-4 py-3 text-start" scope="col">
-                    {t('noMapPosition.reasonHeading')}
-                  </th>
-                  <th className="px-4 py-3" scope="col">
-                    <span className="sr-only">{t('noMapPosition.edit')}</span>
-                  </th>
+          <DesktopTable>
+            <tbody className="divide-y divide-neutral-100">
+              {items.map((item) => (
+                <tr key={item.providerId} className="hover:bg-neutral-50">
+                  <td className="break-words px-4 py-3 font-semibold text-content-heading">
+                    {item.providerName}
+                  </td>
+                  <td className="px-4 py-3 text-content-muted">{section(item.listingType)}</td>
+                  <td className="px-4 py-3 text-content-muted">{item.city ?? '–'}</td>
+                  <td className="px-4 py-3">
+                    <span className={REASON_CHIP}>{t(`noMapPosition.reason.${item.reason}`)}</span>
+                  </td>
+                  <td className="px-4 py-3 text-end">
+                    <Link
+                      className="inline-flex min-h-9 items-center rounded-full border border-neutral-300 px-3 text-sm font-medium text-content-heading hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      href={editHref(item.providerId)}
+                    >
+                      {t('noMapPosition.edit')}
+                    </Link>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {items.map((item) => (
-                  <tr key={item.providerId} className="hover:bg-neutral-50">
-                    <td className="px-4 py-3 font-semibold text-content-heading">
-                      {item.providerName}
-                    </td>
-                    <td className="px-4 py-3 text-content-muted">{section(item.listingType)}</td>
-                    <td className="px-4 py-3 text-content-muted">{item.city ?? '–'}</td>
-                    <td className="px-4 py-3">
-                      <span className={REASON_CHIP}>
-                        {t(`noMapPosition.reason.${item.reason}`)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-end">
-                      <Link
-                        className="inline-flex min-h-9 items-center rounded-full border border-neutral-300 px-4 text-sm font-medium text-content-heading hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                        href={editHref(item.providerId)}
-                      >
-                        {t('noMapPosition.edit')}
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </DesktopTable>
 
           {/* Mobile: one stacked row per listing, the whole row links to Edit */}
           <ul className="space-y-3 md:hidden">

@@ -1540,6 +1540,7 @@ export const en = {
       no_street: 'No street',
       not_found: 'Street not found on the map',
     },
+    saveFailed: 'Map position could not be saved; try again',
     notFoundOnSave: 'Address not found on the map; map position unchanged',
   },
   halalReview: {

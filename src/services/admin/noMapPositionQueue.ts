@@ -2,6 +2,7 @@ import 'server-only';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import {
   noMapPositionReason,
+  pickTargetLocation,
   type MapPositionListing,
   type NoMapPositionReason,
 } from '@/features/admin/utils/noMapPosition';
@@ -20,6 +21,8 @@ type Row = Omit<MapPositionListing, 'locations'> & {
   listing_type: string;
   address_city: string | null;
   locations: (NonNullable<MapPositionListing['locations']>[number] & {
+    location_id: string;
+    created_at: string | null;
     address_city?: string | null;
   })[];
 };
@@ -35,7 +38,7 @@ export async function getNoMapPositionQueue(): Promise<NoMapPositionItem[]> {
     const { data, error } = await supabase
       .from('providers')
       .select(
-        'provider_id, provider_name, listing_type, review_status, address_street, address_city, locations(is_primary, address_street, address_city, location_latitude, location_longitude)',
+        'provider_id, provider_name, listing_type, review_status, address_street, address_city, locations(location_id, is_primary, created_at, address_street, address_city, location_latitude, location_longitude)',
       )
       .eq('review_status', 'approved')
       .order('provider_id')
@@ -50,7 +53,7 @@ export async function getNoMapPositionQueue(): Promise<NoMapPositionItem[]> {
     .flatMap((row) => {
       const reason = noMapPositionReason(row);
       if (!reason) return [];
-      const primary = row.locations?.find((l) => l.is_primary) ?? row.locations?.[0];
+      const primary = pickTargetLocation(row.locations ?? []);
       return [
         {
           providerId: row.provider_id,

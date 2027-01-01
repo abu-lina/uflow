@@ -30,6 +30,7 @@ import {
   addressFieldsToSend,
   noMapPositionReason,
   type MapPositionListing,
+  type SaveGeocodeResult,
 } from '@/features/admin/utils/noMapPosition';
 
 interface AdminProviderEditPageProps {
@@ -271,12 +272,14 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         data?: {
           updated_at?: string;
           review_status?: string;
-          mapPosition?: 'geocoded' | 'not_found';
+          mapPosition?: SaveGeocodeResult;
         };
       };
 
       if (responseData.data?.mapPosition === 'not_found') {
         toast.warning(t('noMapPosition.notFoundOnSave'));
+      } else if (responseData.data?.mapPosition === 'failed') {
+        toast.warning(t('noMapPosition.saveFailed'));
       }
 
       return {

@@ -1553,6 +1553,7 @@ export const tr = {
       no_street: 'Sokak yok',
       not_found: 'Sokak haritada bulunamadı',
     },
+    saveFailed: 'Harita konumu kaydedilemedi; tekrar deneyin',
     notFoundOnSave: 'Adres haritada bulunamadı; harita konumu değişmedi',
   },
   halalReview: {

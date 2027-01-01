@@ -34,7 +34,7 @@ const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
+    getAll: () => Array.from(jar).map(([name, value]) => ({ name, value })),
     set: () => {},
   }),
 }));

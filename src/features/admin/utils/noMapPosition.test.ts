@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addressFieldsToSend, noMapPositionReason } from './noMapPosition';
+import { addressFieldsToSend, noMapPositionReason, pickTargetLocation } from './noMapPosition';
 
 const loc = (over: Record<string, unknown> = {}) => ({
   is_primary: true,
@@ -132,5 +132,33 @@ describe('#1370 admin save sends address fields only when the address changed', 
       addressCity: null,
       addressCountry: null,
     });
+  });
+});
+
+describe('#1370 the target location is picked in a fixed order', () => {
+  const l = (location_id: string, is_primary: boolean, created_at: string | null) => ({
+    location_id,
+    is_primary,
+    created_at,
+  });
+
+  it('the primary location wins', () => {
+    expect(
+      pickTargetLocation([l('a', false, '2026-01-01'), l('b', true, '2026-03-01')])?.location_id,
+    ).toBe('b');
+  });
+
+  it('with no primary, the oldest by created_at, then location_id', () => {
+    expect(
+      pickTargetLocation([
+        l('c', false, '2026-02-01'),
+        l('b', false, '2026-01-01'),
+        l('a', false, '2026-01-01'),
+      ])?.location_id,
+    ).toBe('a');
+  });
+
+  it('no locations gives none', () => {
+    expect(pickTargetLocation([])).toBeUndefined();
   });
 });

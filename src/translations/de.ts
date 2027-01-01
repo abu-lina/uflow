@@ -1568,6 +1568,7 @@ export const de = {
       no_street: 'Keine Straße',
       not_found: 'Straße nicht auf der Karte gefunden',
     },
+    saveFailed: 'Kartenposition konnte nicht gespeichert werden; bitte erneut versuchen',
     notFoundOnSave: 'Adresse nicht auf der Karte gefunden; Kartenposition unverändert',
   },
   halalReview: {

@@ -2,6 +2,30 @@ import { isDeliveryOnlyListing } from '@/features/providers/virtualVenue';
 
 export type NoMapPositionReason = 'no_street' | 'not_found';
 
+/** What an admin save did about the map position (#1370); absent when nothing needed a lookup. */
+export type SaveGeocodeResult = 'geocoded' | 'not_found' | 'failed';
+
+type OrderedLocation = {
+  location_id: string;
+  is_primary?: boolean | null;
+  created_at?: string | null;
+};
+
+/**
+ * The one location that gets a looked-up position and stands for the listing (#1370): the primary,
+ * else the oldest by created_at, then location_id, so it never depends on the database's row order.
+ */
+export function pickTargetLocation<T extends OrderedLocation>(
+  locations: readonly T[],
+): T | undefined {
+  return [...locations].sort(
+    (a, b) =>
+      Number(!!b.is_primary) - Number(!!a.is_primary) ||
+      (a.created_at ?? '').localeCompare(b.created_at ?? '') ||
+      a.location_id.localeCompare(b.location_id),
+  )[0];
+}
+
 type MapLocation = {
   is_primary?: boolean | null;
   address_street?: string | null;

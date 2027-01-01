@@ -1550,6 +1550,7 @@ export const ps = {
       no_street: 'کوڅه نشته',
       not_found: 'کوڅه په نقشه کې ونه موندل شوه',
     },
+    saveFailed: 'په نقشه کې ځای خوندي نه شو؛ بیا هڅه وکړئ',
     notFoundOnSave: 'پته په نقشه کې ونه موندل شوه؛ په نقشه کې ځای بدل نه شو',
   },
   halalReview: {

@@ -8,6 +8,7 @@ import {
 } from '@/lib/geocoding/nominatim';
 import { acquireNominatimSlot } from '@/lib/geocoding/nominatim.server';
 import { logger } from '@/lib/logging/structuredLogger';
+import { pickTargetLocation, type SaveGeocodeResult } from '@/features/admin/utils/noMapPosition';
 
 /**
  * Give a freshly approved provider map coordinates (#756). The map reads only
@@ -23,9 +24,14 @@ interface LocationRow extends AddressFields {
   is_primary: boolean | null;
   location_latitude: number | null;
   location_longitude: number | null;
+  created_at?: string | null;
 }
 
 const ADDRESS_COLUMNS = 'address_street, address_zip, address_city, address_country';
+const LOCATION_COLUMNS = `location_id, is_primary, ${ADDRESS_COLUMNS}, location_latitude, location_longitude, created_at`;
+
+const hasCoordinates = (l: LocationRow) =>
+  l.location_latitude != null && l.location_longitude != null;
 
 export async function ensureProviderCoordinates(
   providerId: string,
@@ -35,16 +41,16 @@ export async function ensureProviderCoordinates(
 
     const { data: locData, error: locError } = await admin
       .from('locations')
-      .select(`location_id, is_primary, ${ADDRESS_COLUMNS}, location_latitude, location_longitude`)
+      .select(LOCATION_COLUMNS)
       .eq('provider_id', providerId);
     if (locError) throw locError;
     const locations = (locData ?? []) as LocationRow[];
 
-    if (locations.some((l) => l.location_latitude != null && l.location_longitude != null)) {
+    if (locations.some(hasCoordinates)) {
       return 'has_coordinates';
     }
 
-    const target = locations.find((l) => l.is_primary) ?? locations[0];
+    const target = pickTargetLocation(locations);
 
     let address: AddressFields | null = target && hasEnoughAddress(target) ? target : null;
     if (!address) {
@@ -84,7 +90,7 @@ async function storeCoordinates(
   target: LocationRow | undefined,
   address: AddressFields,
   coords: { lat: number; lon: number },
-  // #1370: the location mirrored the listing address, so it takes the new address with its position.
+  // #1370: the location follows the listing, so it takes the new address with its position.
   moveLocationAddress = false,
 ): Promise<void> {
   const admin = getSupabaseAdmin();
@@ -128,12 +134,7 @@ export async function readAddressSnapshot(providerId: string): Promise<AddressSn
   try {
     const admin = getSupabaseAdmin();
     const [loc, prov] = await Promise.all([
-      admin
-        .from('locations')
-        .select(
-          `location_id, is_primary, ${ADDRESS_COLUMNS}, location_latitude, location_longitude`,
-        )
-        .eq('provider_id', providerId),
+      admin.from('locations').select(LOCATION_COLUMNS).eq('provider_id', providerId),
       admin.from('providers').select(ADDRESS_COLUMNS).eq('provider_id', providerId).maybeSingle(),
     ]);
     if (loc.error) throw loc.error;
@@ -152,12 +153,16 @@ export async function readAddressSnapshot(providerId: string): Promise<AddressSn
 }
 
 const ADDRESS_KEYS = ['address_street', 'address_zip', 'address_city', 'address_country'] as const;
+// Country is left out when comparing a location with the listing: a new location row defaults it to
+// 'DE' while the listing may hold null.
+const STREET_ZIP_CITY = ['address_street', 'address_zip', 'address_city'] as const;
 
-const pickAddress = (a: AddressFields): AddressFields => ({
+// A null listing country leaves the location's country as it is.
+const pickAddress = (a: AddressFields): Partial<AddressFields> => ({
   address_street: a.address_street,
   address_zip: a.address_zip,
   address_city: a.address_city,
-  address_country: a.address_country,
+  ...(a.address_country ? { address_country: a.address_country } : {}),
 });
 
 const sameAddress = (
@@ -168,52 +173,66 @@ const sameAddress = (
 
 /**
  * After an admin save (#1370): when the street, postcode, city or country changed, look the map
- * position up at once and store it on the primary location (or a new one). A changed location
- * address is looked up on that location. A changed listing address is looked up only when the
- * primary location mirrored the old one (it then moves to the new address) or there is no location;
- * a location with its own address keeps its pin. Null when there is nothing to look up. Never
- * throws; a miss or an error keeps the stored coordinates.
- * shortcut: only the primary (or first) location is looked up; geocode others when a listing needs several pins.
+ * position up at once.
+ * - A changed location address is looked up on that location.
+ * - A changed listing address is looked up on the target location (pickTargetLocation) when it
+ *   follows the listing: it has no coordinates, it is the only location, or it mirrored the old
+ *   listing address. With no location, a primary one is created. A location with coordinates and
+ *   its own address among several keeps its pin.
+ * - A following location without coordinates takes the saved address even when the lookup misses,
+ *   so the next corrected save is looked up too. A miss never touches coordinates.
+ * Null when there is nothing to look up; 'failed' when a read, the geocoder or a write failed.
+ * Never throws.
+ * shortcut: only the target location is looked up; geocode others when a listing needs several pins.
  */
 export async function geocodeChangedAddress(
   providerId: string,
   before: AddressSnapshot | null,
-): Promise<'geocoded' | 'not_found' | null> {
-  if (!before) return null;
+): Promise<SaveGeocodeResult | null> {
+  if (!before) return 'failed';
   const after = await readAddressSnapshot(providerId);
-  if (!after) return null;
+  if (!after) return 'failed';
 
-  const target = after.locations.find((l) => l.is_primary) ?? after.locations[0];
+  const target = pickTargetLocation(after.locations);
   const targetBefore = before.locations.find((l) => l.location_id === target?.location_id);
   const locationChanged = !!target && !sameAddress(target, targetBefore);
   if (!locationChanged && sameAddress(after.provider, before.provider)) return null;
 
-  // Country is left out: a new location row defaults it to 'DE' while the listing may hold null.
-  const mirrored =
-    !!target &&
+  const follows =
     !locationChanged &&
-    sameAddress(targetBefore, before.provider, ['address_street', 'address_zip', 'address_city']);
-  if (target && !locationChanged && !mirrored) return null;
+    (!target ||
+      !hasCoordinates(target) ||
+      after.locations.length === 1 ||
+      sameAddress(targetBefore, before.provider, STREET_ZIP_CITY));
+  if (!locationChanged && !follows) return null;
 
   const address = locationChanged ? target : after.provider;
   // A cleared address (switched to online business) has nothing to look up and nothing to warn about.
-  if (!address?.address_street && !address?.address_zip && !address?.address_city) return null;
+  if (!address || (!address.address_street && !address.address_zip && !address.address_city)) {
+    return null;
+  }
   try {
-    const coords =
-      address && hasEnoughAddress(address)
-        ? await geocodeAddress(address, { beforeRequest: acquireNominatimSlot })
-        : null;
-    if (!coords || !address) {
+    if (follows && target && !hasCoordinates(target)) {
+      const { error } = await getSupabaseAdmin()
+        .from('locations')
+        .update(pickAddress(address))
+        .eq('location_id', target.location_id);
+      if (error) throw error;
+    }
+    const coords = hasEnoughAddress(address)
+      ? await geocodeAddress(address, { beforeRequest: acquireNominatimSlot })
+      : null;
+    if (!coords) {
       logger.warn('geocode_on_save_no_match', { providerId });
       return 'not_found';
     }
-    await storeCoordinates(providerId, target, address, coords, mirrored);
+    await storeCoordinates(providerId, target, address, coords, follows);
     return 'geocoded';
   } catch (error) {
     logger.warn('geocode_on_save_failed', {
       providerId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return 'not_found';
+    return 'failed';
   }
 }
