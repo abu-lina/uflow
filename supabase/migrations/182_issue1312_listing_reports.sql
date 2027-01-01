@@ -19,10 +19,13 @@
 --      A BEFORE UPDATE trigger (every writer, service_role included) allows only open -> dismissed | handled, only
 --      when auth.uid() is an admin or moderator (so closed_by is never empty: #869 must close with the staff
 --      user's session, not a bare service_role call), stamps
---      closed_by = auth.uid() and closed_at = now(), and refuses any change to the other columns, except the
---      FK's own SET NULL of reporter_user_id / closed_by when an account is deleted. No INSERT / DELETE for API roles.
+--      closed_by = auth.uid() and closed_at = now(), and refuses any change to the other columns. Setting
+--      reporter_user_id / closed_by to NULL stays possible for postgres and service_role (the FK's ON DELETE SET NULL
+--      needs it); API roles have no UPDATE on those columns. A BEFORE INSERT trigger (every writer) makes a new row
+--      start open with no closed_by / closed_at. No INSERT / DELETE grants for API roles.
 --   5. Daily pg_cron job listing-reports-retention (03:17 UTC) deletes reports closed more than 6 months ago.
---   6. Self-check of policies, grants, function settings, extension and job.
+--   6. Self-check of RLS, policies, grants, function settings, both guard triggers, extension and job. It is the
+--      last block and must stay last: scripts/db/test-listing-reports-1312.sql runs it alone from its marker line.
 --
 -- Lock order: report_listing takes the reporter's advisory lock, then inserts (FOR KEY SHARE on the providers row
 -- through the FK). Closing takes one report row. A listing delete locks the providers row, then its reports; the
@@ -64,19 +67,8 @@ CREATE INDEX IF NOT EXISTS listing_reports_closed_at_idx
 
 ALTER TABLE public.listing_reports ENABLE ROW LEVEL SECURITY;
 
--- Stop on an unknown policy before replacing ours: permissive policies are OR'd.
-DO $$
-DECLARE
-  extra text;
-BEGIN
-  SELECT string_agg(format('%s (%s)', policyname, cmd), ', ') INTO extra FROM pg_policies
-   WHERE schemaname = 'public' AND tablename = 'listing_reports'
-     AND policyname NOT IN ('listing_reports_select_own_or_staff', 'listing_reports_staff_close');
-  IF extra IS NOT NULL THEN
-    RAISE EXCEPTION '#1312: unexpected listing_reports policies: %; review and drop them first', extra;
-  END IF;
-END $$;
-
+-- Only our two policies are replaced here. Any other policy (permissive ones are OR'd) survives and makes the
+-- self-check at the end raise, so the whole file rolls back.
 DROP POLICY IF EXISTS listing_reports_select_own_or_staff ON public.listing_reports;
 CREATE POLICY listing_reports_select_own_or_staff ON public.listing_reports FOR SELECT TO authenticated
   USING (
@@ -112,7 +104,8 @@ BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id OR NEW.provider_id IS DISTINCT FROM OLD.provider_id
      OR NEW.reason IS DISTINCT FROM OLD.reason OR NEW.note IS DISTINCT FROM OLD.note
      OR NEW.created_at IS DISTINCT FROM OLD.created_at
-     -- The FK's ON DELETE SET NULL is the only allowed reporter / closer change.
+     -- Clearing the reporter stays possible for writers with UPDATE on the column (postgres, service_role): the FK's
+     -- ON DELETE SET NULL needs it. API roles have no UPDATE on reporter_user_id, so they cannot.
      OR (NEW.reporter_user_id IS DISTINCT FROM OLD.reporter_user_id AND NEW.reporter_user_id IS NOT NULL) THEN
     RAISE EXCEPTION 'listing report: cannot change reporter, listing, reason, note or created_at'
       USING ERRCODE = '42501';
@@ -130,6 +123,7 @@ BEGIN
     END IF;
     NEW.closed_by := (SELECT auth.uid());
     NEW.closed_at := now();
+  -- Same for the closer: clearing closed_by (FK SET NULL) stays possible for postgres / service_role, not API roles.
   ELSIF NEW.closed_at IS DISTINCT FROM OLD.closed_at
         OR (NEW.closed_by IS DISTINCT FROM OLD.closed_by AND NEW.closed_by IS NOT NULL) THEN
     RAISE EXCEPTION 'listing report: cannot change closed_by or closed_at' USING ERRCODE = '42501';
@@ -142,6 +136,27 @@ REVOKE ALL ON FUNCTION public.listing_reports_guard_update() FROM PUBLIC, anon, 
 DROP TRIGGER IF EXISTS listing_reports_guard_update ON public.listing_reports;
 CREATE TRIGGER listing_reports_guard_update BEFORE UPDATE ON public.listing_reports
   FOR EACH ROW EXECUTE FUNCTION public.listing_reports_guard_update();
+
+-- Every INSERT, any role (service_role and the SQL editor too): a report starts open with no closer, so a closed
+-- report can only come from the UPDATE path above.
+CREATE OR REPLACE FUNCTION public.listing_reports_guard_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF NEW.status IS DISTINCT FROM 'open' OR NEW.closed_by IS NOT NULL OR NEW.closed_at IS NOT NULL THEN
+    RAISE EXCEPTION 'listing report: a new report must start open, with no closed_by or closed_at'
+      USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.listing_reports_guard_insert() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS listing_reports_guard_insert ON public.listing_reports;
+CREATE TRIGGER listing_reports_guard_insert BEFORE INSERT ON public.listing_reports
+  FOR EACH ROW EXECUTE FUNCTION public.listing_reports_guard_insert();
 
 CREATE OR REPLACE FUNCTION public.report_listing(
   p_listing_type text,
@@ -231,6 +246,7 @@ DO $$
 DECLARE
   v_bad text;
   v_fn regprocedure;
+  v_name text;
 BEGIN
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.listing_reports'::regclass) THEN
     RAISE EXCEPTION '#1312: row level security is off on public.listing_reports';
@@ -278,18 +294,23 @@ BEGIN
       RAISE EXCEPTION '#1312: % EXECUTE must be granted to authenticated only', v_fn;
     END IF;
   END LOOP;
-  IF NOT EXISTS (SELECT 1 FROM pg_proc, unnest(proconfig) c
-                  WHERE oid = 'public.listing_reports_guard_update()'::regprocedure AND c LIKE 'search_path=%') THEN
-    RAISE EXCEPTION '#1312: listing_reports_guard_update must pin search_path';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.listing_reports'::regclass
-                  AND tgname = 'listing_reports_guard_update' AND tgenabled = 'O') THEN
-    RAISE EXCEPTION '#1312: listing_reports_guard_update trigger missing or disabled';
-  END IF;
+  FOREACH v_fn IN ARRAY ARRAY['public.listing_reports_guard_update()'::regprocedure,
+                              'public.listing_reports_guard_insert()'::regprocedure] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_proc, unnest(proconfig) c WHERE oid = v_fn AND c LIKE 'search_path=%') THEN
+      RAISE EXCEPTION '#1312: % must pin search_path', v_fn;
+    END IF;
+  END LOOP;
+  FOREACH v_name IN ARRAY ARRAY['listing_reports_guard_update', 'listing_reports_guard_insert'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.listing_reports'::regclass
+                    AND tgname = v_name AND tgenabled = 'O') THEN
+      RAISE EXCEPTION '#1312: trigger % missing or disabled', v_name;
+    END IF;
+  END LOOP;
 
   IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron')
      OR (SELECT count(*) FROM cron.job WHERE jobname = 'listing-reports-retention' AND active
-           AND schedule = '17 3 * * *' AND command LIKE 'DELETE FROM public.listing_reports WHERE status <> ''open''%')
+           AND schedule = '17 3 * * *'
+           AND command = $job$DELETE FROM public.listing_reports WHERE status <> 'open' AND closed_at < now() - interval '6 months'$job$)
         <> 1 THEN
     RAISE EXCEPTION '#1312: pg_cron or the listing-reports-retention job is missing';
   END IF;
