@@ -1525,6 +1525,25 @@ export const en = {
     halalAnswerUnsure: 'Not sure',
     approveRequiresHalal: 'Answer all halal questions to approve',
   },
+  noMapPosition: {
+    title: 'No map position',
+    loading: 'Loading listings…',
+    loadError: 'Could not load the listings without a map position.',
+    empty: 'Every approved listing has a map position.',
+    name: 'Name',
+    section: 'Section',
+    city: 'City',
+    reasonHeading: 'Reason',
+    edit: 'Edit',
+    badge: 'No map position',
+    reason: {
+      no_street: 'No street',
+      not_found: 'Street not found on the map',
+    },
+    saveFailed: 'Map position could not be saved; try again',
+    notFoundOnSave:
+      'An address on this listing was not found on the map, so it has no map position yet.',
+  },
   halalReview: {
     title: 'Halal Review',
     loading: 'Loading...',

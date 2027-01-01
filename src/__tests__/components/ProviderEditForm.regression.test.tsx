@@ -1324,3 +1324,80 @@ describe('ProviderEditForm halal header pending review (#840)', () => {
     expect(screen.queryByText('providers.halal.tier.gold')).toBeNull();
   });
 });
+
+describe('#1370 Locations draft restore in the real form', () => {
+  const pid = baseProvider.provider_id;
+  const row = (id: string, street: string, primary: boolean) => ({
+    location_id: id,
+    provider_id: pid,
+    location_name: null,
+    address_street: street,
+    address_zip: null,
+    address_city: 'Ulm',
+    address_country: 'DE',
+    contact_phone: null,
+    is_primary: primary,
+    location_latitude: 48.1,
+    location_longitude: 9.1,
+  });
+  const formRow = (id: string, street: string, primary: boolean) => ({
+    location_id: id,
+    location_name: '',
+    address_street: street,
+    address_zip: '',
+    address_city: 'Ulm',
+    address_country: 'DE',
+    contact_phone: '',
+    is_primary: primary,
+  });
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    mockCategoriesOrder.mockResolvedValue({ data: [], error: null });
+    mockCategoriesSelect.mockReturnValue({ order: mockCategoriesOrder });
+  });
+
+  it('what the form submits after an edit plus an added location keeps every server location', async () => {
+    // What the Locations editor saved: it loaded both server rows, edited the second, added a third.
+    const baseline = [formRow('l1', 'Hauptstr. 5', true), formRow('l2', 'Olgastr. 3', false)];
+    localStorage.setItem(
+      `admin_edit_locations_${pid}`,
+      JSON.stringify({
+        baseline,
+        locations: [
+          baseline[0],
+          { ...baseline[1], address_street: 'Olgastr. 9' },
+          formRow('new', 'Münsterplatz 1', false),
+        ],
+      }),
+    );
+    const onSubmitForm = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ProviderEditForm
+        enableLocalStorage
+        localStoragePrefix="admin_"
+        provider={
+          {
+            ...baseProvider,
+            locations: [row('l1', 'Hauptstr. 5', true), row('l2', 'Olgastr. 3', false)],
+          } as Provider
+        }
+        subPageBaseUrl={`/dashboard/providers/${pid}/edit`}
+        onSubmitForm={onSubmitForm}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSubmitForm).toHaveBeenCalled());
+
+    const sent = onSubmitForm.mock.calls[0][0].locations as Array<{
+      location_id: string;
+      address_street: string;
+    }>;
+    expect(sent.map((l) => [l.location_id, l.address_street])).toEqual([
+      ['l1', 'Hauptstr. 5'],
+      ['l2', 'Olgastr. 9'],
+      ['new', 'Münsterplatz 1'],
+    ]);
+  });
+});

@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,6 +26,13 @@ import type { Provider } from '@/services/providers';
 import { listingHref } from '@/lib/listing-address';
 import { StoreGateList, StoreNotCheckedBanner } from '@/features/admin/components/StoreHalalReview';
 import { storeHalalUnmet, type UnmetAnswers } from '@/features/admin/utils/storeHalal';
+import {
+  addressFieldsToSend,
+  locationsToSend,
+  noMapPositionReason,
+  type MapPositionListing,
+  type SaveGeocodeResult,
+} from '@/features/admin/utils/noMapPosition';
 
 interface AdminProviderEditPageProps {
   params: Promise<{ id: string }>;
@@ -58,6 +66,8 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     error: null,
   });
   const [reviewModal, setReviewModal] = useState<'approve' | 'reject' | null>(null);
+  // #1370: a save can wait on the map position lookup; approve/reject wait for it to finish.
+  const [saving, setSaving] = useState(false);
   // #1319: the buttons are at the bottom, the result at the top of the content; after a failed or
   // refused review, bring the result into view and focus it so a scrolled-down moderator sees why.
   const reviewFeedbackRef = useRef<HTMLDivElement>(null);
@@ -191,10 +201,8 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         providerDescription: formData.providerDescription || null,
         categoryId: formData.categoryId || undefined,
         listingType: formData.listingType,
-        addressStreet: formData.isOnlineBusiness ? null : formData.street || null,
-        addressZip: formData.isOnlineBusiness ? null : formData.zipCode || null,
-        addressCity: formData.isOnlineBusiness ? null : formData.city || null,
-        addressCountry: formData.isOnlineBusiness ? null : formData.country || null,
+        // #1370: only a changed address is sent; the route then looks up the map position.
+        ...(provider ? addressFieldsToSend(formData, provider) : {}),
         contactEmail: formData.email || null,
         contactPhone: formData.phone || null,
         socialWebsite: formData.website || null,
@@ -214,8 +222,10 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
           formData.deliveryLinks && formData.deliveryLinks.length > 0
             ? formData.deliveryLinks
             : undefined,
-        locations:
-          formData.locations && formData.locations.length > 0 ? formData.locations : undefined,
+        // #1370: only when a location changed, like the address fields above.
+        locations: provider
+          ? locationsToSend(formData.locations, provider.locations ?? [])
+          : undefined,
         openingHours: formData.openingHours || null,
         verificationMethod: formData.verificationMethod,
         hasCertificate: formData.hasCertificate,
@@ -267,15 +277,22 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         data?: {
           updated_at?: string;
           review_status?: string;
+          mapPosition?: SaveGeocodeResult;
         };
       };
+
+      if (responseData.data?.mapPosition === 'not_found') {
+        toast.warning(t('noMapPosition.notFoundOnSave'));
+      } else if (responseData.data?.mapPosition === 'failed') {
+        toast.warning(t('noMapPosition.saveFailed'));
+      }
 
       return {
         updatedAt: responseData.data?.updated_at,
         reviewStatus: responseData.data?.review_status,
       };
     },
-    [providerId, t],
+    [providerId, provider, t],
   );
 
   const handleDeleteClick = useCallback(() => {
@@ -357,6 +374,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     storeGateError ??
     (storeUnmet && storeUnmet.denied.length + storeUnmet.unanswered.length > 0 ? storeUnmet : null);
   const isStore = provider.listing_type === 'store';
+  const mapReason = noMapPositionReason(provider as MapPositionListing);
   // #1319: "Open Halal check" lands on the first blocking question, in question order.
   const firstBlocking = storeQuestions?.find(
     (q) => storeBlocked?.denied.includes(q) || storeBlocked?.unanswered.includes(q),
@@ -426,6 +444,24 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
               </div>
             )}
           </div>
+          {mapReason && (
+            <div
+              className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+              data-testid="no-map-position-badge"
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Icon
+                  aria-hidden="true"
+                  className="h-4 w-4"
+                  icon="material-symbols:location-off-outline"
+                />
+                {t('noMapPosition.badge')}
+                {/* Read as one sentence: "No map position: No street". */}
+                <span className="sr-only">:</span>
+              </span>
+              <span>{t(`noMapPosition.reason.${mapReason}`)}</span>
+            </div>
+          )}
           <ProviderEditForm
             afterFields={
               canEditListingAddress ? (
@@ -450,6 +486,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
               <ReviewActionRow
                 approveDisabled={
                   actionBar.busy ||
+                  saving ||
                   // Food enrichment suggestions (alcohol/pork) are food logic; stores follow the store gate.
                   (hasPendingHalal && !isStore) ||
                   // A store needs its questions loaded (also while a Retry runs).
@@ -459,14 +496,20 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
                   hasPendingHalal && !isStore ? t('providerReview.halalGateTooltip') : undefined
                 }
                 approving={actionBar.busy && reviewModal === 'approve'}
-                rejectDisabled={actionBar.busy}
+                rejectDisabled={actionBar.busy || saving}
                 onApprove={() => setReviewModal('approve')}
                 onReject={() => setReviewModal('reject')}
               />
             }
             subPageBaseUrl={`/dashboard/providers/${providerId}/edit`}
             onSubmitForm={async (formData) => {
-              const saved = await saveProviderEdits(formData);
+              setSaving(true);
+              let saved: Awaited<ReturnType<typeof saveProviderEdits>>;
+              try {
+                saved = await saveProviderEdits(formData);
+              } finally {
+                setSaving(false);
+              }
               // #1319: the route re-reads the committed status; migration 180 re-checks a store's
               // category or type change at commit and can set needs_revision. Say so.
               if (

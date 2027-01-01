@@ -8,6 +8,10 @@ import { checkHalalAttestation } from '@/services/admin/halal-gate';
 import { updateProviderReview, REVIEW_RPC_UNAVAILABLE_MESSAGE } from '@/services/admin/providers';
 import { rateLimiters, getClientIdentifier } from '@/lib/rate-limit';
 import { adminOnlyChanges } from '@/services/admin/trust-fields';
+import {
+  readAddressSnapshot,
+  syncMapPosition,
+} from '@/features/providers/services/geocode-on-approval.server';
 
 /**
  * PATCH /api/admin/edit-provider
@@ -105,7 +109,24 @@ export async function PATCH(request: Request) {
       attestationBefore = await checkHalalAttestation(providerId);
     }
 
+    // #1370: after a save, syncMapPosition looks up a pinless location, or re-pins after a listing
+    // address change. The pre-save read shows what this save changed: the listing address (sent only
+    // when changed) or the locations (sent only when one changed).
+    const addressSent =
+      editFields.addressStreet !== undefined ||
+      editFields.addressZip !== undefined ||
+      editFields.addressCity !== undefined ||
+      editFields.addressCountry !== undefined;
+    const locationsSent = editFields.locations !== undefined;
+    const addressBefore =
+      addressSent || locationsSent ? await readAddressSnapshot(providerId) : null;
+
     const updatedProvider = await updateProviderFields(providerId, editFields, user.id);
+    // The images page saves only providerImages and shows no map result, so it waits for no lookup.
+    const imagesOnly = Object.keys(editFields).every((key) => key === 'providerImages');
+    const mapPosition = imagesOnly
+      ? null
+      : await syncMapPosition(providerId, addressBefore, { addressSent, locationsSent });
 
     // Halal attestation gate: flag for revision when attestation becomes incomplete
     if (halalFieldsEdited) {
@@ -183,6 +204,7 @@ export async function PATCH(request: Request) {
         provider_name: updatedProvider.provider_name,
         review_status: updatedProvider.review_status,
         updated_at: updatedProvider.updated_at,
+        ...(mapPosition ? { mapPosition } : {}),
       },
     });
   } catch (error) {

@@ -178,3 +178,18 @@ describe('providerEditUpdateSchema — secondaryCategoryIds (#254)', () => {
     }
   });
 });
+
+describe('providerEditUpdateSchema locations cap (#1370)', () => {
+  const loc = (i: number) => ({ location_id: `loc-${i}`, is_primary: i === 0 });
+  const id = '123e4567-e89b-12d3-a456-426614174000';
+
+  it('accepts 50 locations', () => {
+    const locations = Array.from({ length: 50 }, (_, i) => loc(i));
+    expect(providerEditUpdateSchema.safeParse({ providerId: id, locations }).success).toBe(true);
+  });
+
+  it('refuses more than 50 locations', () => {
+    const locations = Array.from({ length: 51 }, (_, i) => loc(i));
+    expect(providerEditUpdateSchema.safeParse({ providerId: id, locations }).success).toBe(false);
+  });
+});

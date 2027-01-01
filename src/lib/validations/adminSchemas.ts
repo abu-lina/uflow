@@ -153,7 +153,8 @@ export const providerEditUpdateSchema = z.object({
   economicSolidarity: z.boolean().optional(),
   menuItems: z.array(menuItemSchema).optional(),
   deliveryLinks: z.array(deliveryLinkSchema).optional(),
-  locations: z.array(locationSchema).optional(),
+  // #1370: each sent location can trigger a geocoder lookup; cap the list.
+  locations: z.array(locationSchema).max(50).optional(),
 });
 
 /**
