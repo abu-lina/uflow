@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+
+import { addressFieldsToSend, noMapPositionReason } from './noMapPosition';
+
+const loc = (over: Record<string, unknown> = {}) => ({
+  is_primary: true,
+  address_street: 'Hauptstr. 1',
+  location_latitude: null,
+  location_longitude: null,
+  ...over,
+});
+
+describe('#1370 no map position rule', () => {
+  it('an approved listing with no location row and no street has reason "no street"', () => {
+    expect(
+      noMapPositionReason({ review_status: 'approved', address_street: null, locations: [] }),
+    ).toBe('no_street');
+  });
+
+  it('an approved listing with a street but no coordinates has reason "street not found on the map"', () => {
+    expect(
+      noMapPositionReason({
+        review_status: 'approved',
+        address_street: 'Heidesraße 149',
+        locations: [loc({ address_street: 'Heidesraße 149' })],
+      }),
+    ).toBe('not_found');
+  });
+
+  it('a street only on the location still counts as a street', () => {
+    expect(
+      noMapPositionReason({ review_status: 'approved', address_street: '  ', locations: [loc()] }),
+    ).toBe('not_found');
+  });
+
+  it('a listing leaves the list once any location has both coordinates', () => {
+    expect(
+      noMapPositionReason({
+        review_status: 'approved',
+        address_street: null,
+        locations: [
+          loc({ is_primary: false }),
+          loc({ location_latitude: 48.4, location_longitude: 9.99 }),
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  it('half a coordinate is no map position', () => {
+    expect(
+      noMapPositionReason({
+        review_status: 'approved',
+        address_street: 'Hauptstr. 1',
+        locations: [loc({ location_latitude: 48.4 })],
+      }),
+    ).toBe('not_found');
+  });
+
+  it('delivery-only listings are excluded', () => {
+    expect(
+      noMapPositionReason({
+        review_status: 'approved',
+        address_street: 'Virtual Venue',
+        locations: [],
+      }),
+    ).toBeNull();
+    expect(
+      noMapPositionReason({
+        review_status: 'approved',
+        address_street: null,
+        locations: [loc({ address_street: 'virtual venue, Berlin' })],
+      }),
+    ).toBeNull();
+  });
+
+  it('only approved listings are on the list', () => {
+    expect(
+      noMapPositionReason({ review_status: 'pending', address_street: null, locations: [] }),
+    ).toBeNull();
+  });
+});
+
+describe('#1370 admin save sends address fields only when the address changed', () => {
+  const stored = {
+    address_street: 'Hauptstr. 5',
+    address_zip: '89073',
+    address_city: 'Ulm',
+    address_country: 'DE',
+  };
+  const form = {
+    street: 'Hauptstr. 5',
+    zipCode: '89073',
+    city: 'Ulm',
+    country: 'DE',
+    isOnlineBusiness: false,
+  };
+
+  it('an unchanged address sends no address fields', () => {
+    expect(addressFieldsToSend(form, stored)).toEqual({});
+  });
+
+  it('empty form values match a stored null', () => {
+    expect(addressFieldsToSend({ ...form, zipCode: '' }, { ...stored, address_zip: null })).toEqual(
+      {},
+    );
+  });
+
+  it('a changed street sends the whole address', () => {
+    expect(addressFieldsToSend({ ...form, street: 'Hauptstr. 6' }, stored)).toEqual({
+      addressStreet: 'Hauptstr. 6',
+      addressZip: '89073',
+      addressCity: 'Ulm',
+      addressCountry: 'DE',
+    });
+  });
+
+  it('a changed postcode or city counts as a change', () => {
+    expect(addressFieldsToSend({ ...form, zipCode: '89075' }, stored)).toHaveProperty(
+      'addressZip',
+      '89075',
+    );
+    expect(addressFieldsToSend({ ...form, city: 'Neu-Ulm' }, stored)).toHaveProperty(
+      'addressCity',
+      'Neu-Ulm',
+    );
+  });
+
+  it('switching to online business clears the address', () => {
+    expect(addressFieldsToSend({ ...form, isOnlineBusiness: true }, stored)).toEqual({
+      addressStreet: null,
+      addressZip: null,
+      addressCity: null,
+      addressCountry: null,
+    });
+  });
+});
