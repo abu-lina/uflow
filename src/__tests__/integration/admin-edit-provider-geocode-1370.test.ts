@@ -297,7 +297,8 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     nominatimAnswers.push('hit');
     const res = await save(id, { addressStreet: 'Neue Str. 1', addressCity: 'Ulm' });
     expect(res.status).toBe(200);
-    expect(nominatimStreets).toEqual([]);
+    // The pinless second location is retried with its own street; the listing's is never used.
+    expect(nominatimStreets).toEqual(['Olgastr. 3']);
     const [primary] = (await locationsOf(id)).filter((l) => l.is_primary);
     expect(primary).toMatchObject({
       address_street: 'Bahnhofstr. 9',

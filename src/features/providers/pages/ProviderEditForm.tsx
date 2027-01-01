@@ -16,6 +16,7 @@ import { FooterAction } from '@/components/ui/FooterAction';
 import { normalizeWebsiteUrl } from '@/utils/navigationUtils';
 import { useBackOrFallback } from '@/hooks/useBackOrFallback';
 import type { StoreHalalAnswers } from '@/features/admin/utils/storeHalal';
+import { restoreLocationsDraft } from '@/features/providers/utils/locationsDraft';
 
 interface ProviderEditFormProps {
   provider: Provider;
@@ -324,12 +325,12 @@ export function ProviderEditForm({
 
     const storedLocations = localStorage.getItem(`${pfx}edit_locations_${pid}`);
     if (storedLocations) {
-      try {
-        const parsed = JSON.parse(storedLocations);
-        if (Array.isArray(parsed)) setFormData((prev) => ({ ...prev, locations: parsed }));
-      } catch {
-        /* ignore */
-      }
+      // #1370: merged against the server rows the editor loaded, so an untouched or stale draft
+      // can't send an old address back; old-format drafts are ignored.
+      setFormData((prev) => {
+        const merged = restoreLocationsDraft(prev.locations ?? [], storedLocations);
+        return merged ? { ...prev, locations: merged as typeof prev.locations } : prev;
+      });
     }
 
     const storedHours = localStorage.getItem(`${pfx}edit_hours_${pid}`);

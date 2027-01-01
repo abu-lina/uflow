@@ -71,8 +71,12 @@ type StoredAddress = {
 };
 
 /** The admin save sends the address only when it changed, so an unchanged save never geocodes (#1370). */
-// '', whitespace-only and null are the same address value (imports store ''); compared trimmed.
-const norm = (v: unknown) => (typeof v === 'string' ? v.trim() : v) || null;
+/**
+ * One normaliser for address values on the client and the server (#1370): '', whitespace-only and
+ * null are the same value (imports store ''), and strings compare trimmed.
+ */
+export const normAddressValue = (v: unknown) => (typeof v === 'string' ? v.trim() : v) || null;
+const norm = normAddressValue;
 
 export function addressFieldsToSend(form: AddressForm, stored: StoredAddress) {
   const value = (v: string | undefined) => (form.isOnlineBusiness ? null : v?.trim() || null);

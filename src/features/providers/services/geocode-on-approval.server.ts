@@ -8,7 +8,11 @@ import {
 } from '@/lib/geocoding/nominatim';
 import { acquireNominatimSlot } from '@/lib/geocoding/nominatim.server';
 import { logger } from '@/lib/logging/structuredLogger';
-import { pickTargetLocation, type SaveGeocodeResult } from '@/features/admin/utils/noMapPosition';
+import {
+  normAddressValue,
+  pickTargetLocation,
+  type SaveGeocodeResult,
+} from '@/features/admin/utils/noMapPosition';
 
 /**
  * Give a freshly approved provider map coordinates (#756). The map reads only
@@ -146,9 +150,6 @@ export async function readAddressSnapshot(providerId: string): Promise<AddressSn
   }
 }
 
-// '' , whitespace-only and null are the same address value; compared trimmed.
-const norm = (v: string | null | undefined) => v?.trim() || null;
-
 const ADDRESS_KEYS = ['address_street', 'address_zip', 'address_city', 'address_country'] as const;
 // Country is left out when comparing a location with the listing: a new location row defaults it to
 // 'DE' while the listing may hold null.
@@ -166,7 +167,7 @@ const sameAddress = (
   a: AddressFields | null | undefined,
   b: AddressFields | null | undefined,
   keys: readonly (typeof ADDRESS_KEYS)[number][] = ADDRESS_KEYS,
-) => keys.every((key) => norm(a?.[key]) === norm(b?.[key]));
+) => keys.every((key) => normAddressValue(a?.[key]) === normAddressValue(b?.[key]));
 
 const isBlank = (a: AddressFields | null | undefined) =>
   !a || (!a.address_street && !a.address_zip && !a.address_city);
@@ -179,9 +180,9 @@ const isBlank = (a: AddressFields | null | undefined) =>
  *   (the only location, or the target that matched the old listing address), unless its own address
  *   was edited in this save, takes the new address, its coordinates are cleared, then the lookup
  *   runs. With no location, a found address creates a primary one.
- * - Otherwise a target location without coordinates is looked up with its own address (a listing
- *   with no location: with the listing address), so "try again" works. A pin is never looked up,
- *   moved or overwritten by a save that changed no address.
+ * - Every other location without coordinates and with a street and a city is looked up with its
+ *   own address (a listing with no location: with the listing address), so "try again" works. A
+ *   pin is never looked up, moved or overwritten by a save that changed no address.
  * A miss or an outage leaves a location pinless: the listing is on the No map position list, a
  * plain re-save retries and approval geocodes the new street.
  * `before` is the pre-save read: null when the request sent no address or locations, or when the
@@ -241,16 +242,23 @@ export async function syncMapPosition(
     });
   }
 
+  const handled = new Set(edited.map((l) => l.location_id));
   if (listingChanged && mirrorTarget && !targetEdited && copyable && listing) {
+    if (target) handled.add(target.location_id);
     await attempt(async () => {
       if (target) await clearPin(target.location_id, listing);
       return lookUp(providerId, target, listing);
     });
-  } else if (!targetEdited) {
-    const address = target ?? listing;
-    if ((!target || !hasCoordinates(target)) && !isBlank(address) && address) {
-      await attempt(() => lookUp(providerId, target, address));
-    }
+  } else if (!target && !isBlank(listing) && listing) {
+    await attempt(() => lookUp(providerId, undefined, listing));
+  }
+
+  // Every other location without a pin and with a street and a city is retried, so "try again"
+  // works for any location, not only the target.
+  for (const location of after.locations) {
+    if (handled.has(location.location_id) || hasCoordinates(location)) continue;
+    if (!location.address_street?.trim() || !location.address_city?.trim()) continue;
+    await attempt(() => lookUp(providerId, location, location));
   }
 
   if (results.includes('failed')) return 'failed';

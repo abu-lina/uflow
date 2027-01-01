@@ -7,6 +7,7 @@ import { Icon } from '@iconify/react';
 import { EditSubPageLayout } from '@/components/layout/EditSubPageLayout';
 import { useBackOrParent } from '@/hooks/useBackOrFallback';
 import type { Location } from '@/types/location';
+import { type LocationsDraft } from '@/features/providers/utils/locationsDraft';
 
 interface LocationFormData {
   location_id: string;
@@ -39,14 +40,18 @@ export default function EditLocationsPage({ params }: { params: Promise<{ id: st
   const STORAGE_KEY = `admin_edit_locations_${id}`;
 
   const [locations, setLocations] = useState<LocationFormData[]>([]);
+  // #1370: the server rows this editor started from, saved with the draft so the edit form applies
+  // only the fields changed here.
+  const [baseline, setBaseline] = useState<LocationFormData[]>([]);
 
   useEffect(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
       try {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          setLocations(parsed);
+        const parsed = JSON.parse(stored) as Partial<LocationsDraft<LocationFormData>>;
+        if (Array.isArray(parsed.locations) && Array.isArray(parsed.baseline)) {
+          setLocations(parsed.locations);
+          setBaseline(parsed.baseline);
           return;
         }
       } catch {
@@ -71,7 +76,8 @@ export default function EditLocationsPage({ params }: { params: Promise<{ id: st
             is_primary: loc.is_primary,
           }));
           setLocations(mapped);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(mapped));
+          // Opening the editor writes no draft; only Save does (#1370).
+          setBaseline(mapped);
         }
       } catch {
         /* ignore */
@@ -81,9 +87,10 @@ export default function EditLocationsPage({ params }: { params: Promise<{ id: st
   }, [id, STORAGE_KEY]);
 
   const handleSave = useCallback(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(locations));
+    const draft: LocationsDraft<LocationFormData> = { baseline, locations };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
     goBack();
-  }, [locations, STORAGE_KEY, goBack]);
+  }, [baseline, locations, STORAGE_KEY, goBack]);
 
   const updateLocation = (index: number, field: string, value: unknown) => {
     setLocations((prev) => {

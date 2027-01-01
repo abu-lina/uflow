@@ -1541,8 +1541,7 @@ export const en = {
       not_found: 'Street not found on the map',
     },
     saveFailed: 'Map position could not be saved; try again',
-    notFoundOnSave:
-      'Address not found on the map. The listing has no map position until the address is fixed.',
+    notFoundOnSave: 'That address was not found on the map and has no map position yet.',
   },
   halalReview: {
     title: 'Halal Review',
