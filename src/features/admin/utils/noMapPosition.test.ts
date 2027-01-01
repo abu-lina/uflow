@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { addressFieldsToSend, noMapPositionReason, pickTargetLocation } from './noMapPosition';
+import {
+  addressFieldsToSend,
+  locationsToSend,
+  noMapPositionReason,
+  pickTargetLocation,
+} from './noMapPosition';
 
 const loc = (over: Record<string, unknown> = {}) => ({
   is_primary: true,
@@ -160,5 +165,60 @@ describe('#1370 the target location is picked in a fixed order', () => {
 
   it('no locations gives none', () => {
     expect(pickTargetLocation([])).toBeUndefined();
+  });
+});
+
+describe('#1370 admin save sends locations only when a location changed', () => {
+  const stored = [
+    {
+      location_id: 'l1',
+      location_name: null,
+      address_street: 'Hauptstr. 5',
+      address_zip: '89073',
+      address_city: 'Ulm',
+      address_country: 'DE',
+      contact_phone: null,
+      is_primary: true,
+      location_latitude: 48.4,
+      opening_hours: { mon: '9-17' },
+    },
+  ];
+  const form = [
+    {
+      location_id: 'l1',
+      location_name: '',
+      address_street: 'Hauptstr. 5',
+      address_zip: '89073',
+      address_city: 'Ulm',
+      address_country: 'DE',
+      contact_phone: '',
+      is_primary: true,
+    },
+  ];
+
+  it('unchanged locations (empty string = null) are not sent', () => {
+    expect(locationsToSend(form, stored)).toBeUndefined();
+  });
+
+  it('a changed street, phone, name or primary flag sends the locations', () => {
+    expect(locationsToSend([{ ...form[0], address_street: 'Hauptstr. 6' }], stored)).toHaveLength(
+      1,
+    );
+    expect(locationsToSend([{ ...form[0], contact_phone: '0731 1' }], stored)).toHaveLength(1);
+    expect(locationsToSend([{ ...form[0], location_name: 'Filiale' }], stored)).toHaveLength(1);
+    expect(locationsToSend([{ ...form[0], is_primary: false }], stored)).toHaveLength(1);
+  });
+
+  it('an added location sends the locations', () => {
+    expect(locationsToSend([...form, { ...form[0], location_id: 'new' }], stored)).toHaveLength(2);
+  });
+
+  it('an empty list is never sent (the RPC never wipes locations), as before', () => {
+    expect(locationsToSend([], stored)).toBeUndefined();
+  });
+
+  it('no locations in the form and none stored sends nothing', () => {
+    expect(locationsToSend(undefined, [])).toBeUndefined();
+    expect(locationsToSend([], [])).toBeUndefined();
   });
 });

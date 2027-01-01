@@ -384,11 +384,16 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     expect(nominatimStreets).toEqual(['Münsterplatz 1']);
   });
 
-  it('a save without an address change, or with the stored locations re-sent, never geocodes', async () => {
+  it('(C) an in-sync listing with coordinates: an unchanged save or re-sent locations never geocode', async () => {
     reset();
     await signInAs('admin');
     const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
-      { is_primary: true, address_street: 'Hauptstr. 5' },
+      {
+        is_primary: true,
+        address_street: 'Hauptstr. 5',
+        location_latitude: 1.5,
+        location_longitude: 2.5,
+      },
     ]);
     const [loc] = await locationsOf(id);
     const a = await save(id, { providerName: 'E2E 1370 renamed' });
@@ -435,33 +440,170 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
     expect(nominatimStreets).toEqual([]);
   });
 
-  it('re-sent unchanged locations with a failed pre-save read save fine and show no warning', async () => {
+  it('(C) an in-sync listing with coordinates and a failed pre-save read: no lookup, no warning', async () => {
     reset();
     await signInAs('admin');
     const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
-      { is_primary: true, address_street: 'Hauptstr. 5' },
+      {
+        is_primary: true,
+        address_street: 'Hauptstr. 5',
+        location_latitude: 1.5,
+        location_longitude: 2.5,
+      },
     ]);
-    const [loc] = await locationsOf(id);
     preSaveRead.fail = true;
-    const res = await save(id, {
-      providerName: 'E2E 1370 renamed',
-      locations: [
-        { location_id: loc.location_id, is_primary: true, address_street: 'Hauptstr. 5' },
-      ],
-    });
+    const res = await save(id, { providerName: 'E2E 1370 renamed', addressStreet: 'Hauptstr. 5' });
     expect(res.status).toBe(200);
     expect(res.data.mapPosition).toBeUndefined();
     expect(nominatimStreets).toEqual([]);
   });
 
-  it('a changed listing address with a failed pre-save read says "could not be saved"', async () => {
+  it('(F) changed locations sent with a failed pre-save read say "could not be saved"', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
+      {
+        is_primary: true,
+        address_street: 'Hauptstr. 5',
+        location_latitude: 1.5,
+        location_longitude: 2.5,
+      },
+      {
+        is_primary: false,
+        address_street: 'Olgastr. 3',
+        location_latitude: 3.5,
+        location_longitude: 4.5,
+      },
+    ]);
+    const locs = await locationsOf(id);
+    const second = locs.find((l) => !l.is_primary)!;
+    preSaveRead.fail = true;
+    const res = await save(id, {
+      locations: [
+        ...locs
+          .filter((l) => l.is_primary)
+          .map((l) => ({ location_id: l.location_id, is_primary: true })),
+        { location_id: second.location_id, is_primary: false, address_street: 'Olgastr. 4' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(res.data.mapPosition).toBe('failed');
+  });
+
+  it('a changed listing address with a failed pre-save read is still looked up (desired state)', async () => {
     reset();
     await signInAs('admin');
     const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' });
     preSaveRead.fail = true;
+    nominatimAnswers.push('hit');
     const res = await save(id, { addressStreet: 'Münsterplatz 1', addressCity: 'Ulm' });
     expect(res.status).toBe(200);
+    expect(res.data.mapPosition).toBe('geocoded');
+    expect(nominatimStreets).toEqual(['Münsterplatz 1']);
+  });
+
+  it('(A) after "could not be saved", a plain re-save with no edits looks up again and pins the listing', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
+      {
+        is_primary: true,
+        address_street: 'Hauptstr. 5',
+        location_latitude: 1.5,
+        location_longitude: 2.5,
+      },
+    ]);
+    nominatimAnswers.push('down');
+    const first = await save(id, { addressStreet: 'Münsterplatz 1', addressCity: 'Ulm' });
+    expect(first.data.mapPosition).toBe('failed');
+
+    nominatimAnswers.push('hit');
+    const retry = await save(id, { providerName: 'E2E 1370 retry' });
+    expect(retry.data.mapPosition).toBe('geocoded');
+    expect((await locationsOf(id))[0]).toMatchObject({
+      address_street: 'Münsterplatz 1',
+      location_latitude: HIT.lat,
+      location_longitude: HIT.lon,
+    });
+    const again = await save(id, { providerName: 'E2E 1370 retry 2' });
+    expect(again.data.mapPosition).toBeUndefined();
+  });
+
+  it('(B) a single location lagging behind the listing address is repaired by a plain re-save', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Münsterplatz 1', address_city: 'Ulm' }, [
+      {
+        is_primary: true,
+        address_street: 'Alte Str. 1',
+        location_latitude: 1.5,
+        location_longitude: 2.5,
+      },
+    ]);
+    nominatimAnswers.push('hit');
+    const res = await save(id, { providerName: 'E2E 1370 repaired' });
+    expect(res.data.mapPosition).toBe('geocoded');
+    expect((await locationsOf(id))[0]).toMatchObject({
+      address_street: 'Münsterplatz 1',
+      location_latitude: HIT.lat,
+    });
+  });
+
+  it('(D) a plain re-save never touches a location with its own address and coordinates among several', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Hauptstr. 5', address_city: 'Ulm' }, [
+      {
+        is_primary: true,
+        address_street: 'Bahnhofstr. 9',
+        location_latitude: 1.5,
+        location_longitude: 2.5,
+      },
+      {
+        is_primary: false,
+        address_street: 'Olgastr. 3',
+        location_latitude: 3.5,
+        location_longitude: 4.5,
+      },
+    ]);
+    const res = await save(id, { providerName: 'E2E 1370 multi' });
+    expect(res.data.mapPosition).toBeUndefined();
+    expect(nominatimStreets).toEqual([]);
+    expect((await locationsOf(id)).find((l) => l.is_primary)).toMatchObject({
+      address_street: 'Bahnhofstr. 9',
+      location_latitude: 1.5,
+    });
+  });
+
+  it('a listing with an address and no location is looked up on a plain re-save', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Münsterplatz 1', address_city: 'Ulm' });
+    nominatimAnswers.push('hit');
+    const res = await save(id, { providerName: 'E2E 1370 no location' });
+    expect(res.data.mapPosition).toBe('geocoded');
+    expect(await onNoPositionList(id)).toBe(false);
+  });
+
+  it('(E) geocoder down: the location takes the new address without coordinates, and approval then geocodes the new address', async () => {
+    reset();
+    await signInAs('admin');
+    const id = await seed({ address_street: 'Alte Str. 1', address_city: 'Ulm' }, [
+      { is_primary: true, address_street: 'Alte Str. 1' },
+    ]);
+    nominatimAnswers.push('down');
+    const res = await save(id, { addressStreet: 'Münsterplatz 1', addressCity: 'Ulm' });
     expect(res.data.mapPosition).toBe('failed');
+    expect((await locationsOf(id))[0]).toMatchObject({
+      address_street: 'Münsterplatz 1',
+      location_latitude: null,
+    });
+
+    const { ensureProviderCoordinates } =
+      await import('@/features/providers/services/geocode-on-approval.server');
+    nominatimAnswers.push('hit');
+    expect(await ensureProviderCoordinates(id)).toBe('geocoded');
+    expect(nominatimStreets.at(-1)).toBe('Münsterplatz 1');
   });
 
   it('the only location follows the listing: its own street and pin are replaced when a new address is found', async () => {
