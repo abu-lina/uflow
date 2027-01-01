@@ -218,6 +218,55 @@ test.describe('issue 1370: no map position list', () => {
     await expect(page.getByRole('button', { name: /reject/i })).toBeEnabled();
   });
 
+  test('(I2) a stale address draft the admin did not touch cannot change the address or clear the pin', async ({
+    page,
+  }) => {
+    await seed(
+      'Drafted',
+      { address_street: 'Neue Str. 2', address_city: 'Ulm' },
+      {
+        address_street: 'Neue Str. 2',
+        address_city: 'Ulm',
+        location_latitude: 48.4,
+        location_longitude: 9.99,
+      },
+    );
+    const id = providerIds.Drafted;
+    await signIn(page, ADMIN_EMAIL);
+    // A draft from an earlier, abandoned session: the old address, untouched (same as its baseline).
+    await page.addInitScript(([key, draft]) => localStorage.setItem(key, draft), [
+      `admin_edit_inline_${id}`,
+      JSON.stringify({
+        providerName: name('Drafted'),
+        street: 'Alte Str. 1',
+        zipCode: '',
+        city: 'Ulm',
+        country: 'DE',
+        baseline: { street: 'Alte Str. 1', zipCode: '', city: 'Ulm', country: 'DE' },
+      }),
+    ] as const);
+    await page.goto(`/dashboard/providers/${id}/edit`);
+    await expect(page.getByRole('button', { name: /delete provider/i })).toBeVisible();
+    const saved = page.waitForResponse((r) => r.url().includes('/api/admin/edit-provider'));
+    await page.getByRole('button', { name: /save changes/i }).click();
+    expect((await saved).status()).toBe(200);
+
+    const { data: provider } = await admin
+      .from('providers')
+      .select('address_street')
+      .eq('provider_id', id)
+      .single();
+    expect(provider?.address_street).toBe('Neue Str. 2');
+    const { data: locations } = await admin
+      .from('locations')
+      .select('address_street, location_latitude')
+      .eq('provider_id', id);
+    expect(locations?.[0]).toMatchObject({
+      address_street: 'Neue Str. 2',
+      location_latitude: 48.4,
+    });
+  });
+
   test('when the list fails to load, Retry re-fetches without a reload', async ({ page }) => {
     await signIn(page, ADMIN_EMAIL);
     let fail = true;

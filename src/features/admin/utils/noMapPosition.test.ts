@@ -130,6 +130,16 @@ describe('#1370 admin save sends address fields only when the address changed', 
     );
   });
 
+  it('empty strings, whitespace and null are the same; values are compared trimmed', () => {
+    expect(addressFieldsToSend({ ...form, zipCode: '' }, { ...stored, address_zip: '' })).toEqual(
+      {},
+    );
+    expect(
+      addressFieldsToSend({ ...form, zipCode: '   ' }, { ...stored, address_zip: null }),
+    ).toEqual({});
+    expect(addressFieldsToSend({ ...form, street: ' Hauptstr. 5 ' }, stored)).toEqual({});
+  });
+
   it('switching to online business clears the address', () => {
     expect(addressFieldsToSend({ ...form, isOnlineBusiness: true }, stored)).toEqual({
       addressStreet: null,
@@ -198,6 +208,15 @@ describe('#1370 admin save sends locations only when a location changed', () => 
 
   it('unchanged locations (empty string = null) are not sent', () => {
     expect(locationsToSend(form, stored)).toBeUndefined();
+  });
+
+  it('whitespace-only edits and empty strings vs null are no change', () => {
+    expect(
+      locationsToSend([{ ...form[0], address_street: ' Hauptstr. 5 ' }], stored),
+    ).toBeUndefined();
+    expect(
+      locationsToSend([{ ...form[0], address_zip: '' }], [{ ...stored[0], address_zip: '' }]),
+    ).toBeUndefined();
   });
 
   it('a changed street, phone, name or primary flag sends the locations', () => {
