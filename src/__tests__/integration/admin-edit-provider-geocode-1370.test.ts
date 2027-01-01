@@ -173,6 +173,11 @@ async function onNoPositionList(id: string): Promise<boolean> {
 
 it.runIf(!STACK)('#1370 live geocode-on-save tests skipped: no local Supabase stack', () => {
   expect(STACK).toBeNull();
+  // #1384: the CI step sets this, so a stack the gate cannot find fails instead of passing as a skip.
+  expect(
+    process.env.REQUIRE_LIVE_STACK,
+    'REQUIRE_LIVE_STACK set but no local stack',
+  ).toBeUndefined();
 });
 
 describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', () => {
