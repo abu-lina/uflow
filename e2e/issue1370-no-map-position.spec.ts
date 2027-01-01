@@ -357,6 +357,27 @@ test.describe('issue 1370: no map position list', () => {
 
     await page.goto(`/dashboard/providers/${id}/edit`);
     await expect(page.getByRole('button', { name: /delete provider/i })).toBeVisible();
+    const saved = page.waitForResponse((r) => r.url().includes('/api/admin/edit-provider'));
+    await page.getByRole('button', { name: /save changes/i }).click();
+    expect((await saved).status()).toBe(200);
+
+    const { data } = await admin
+      .from('locations')
+      .select('address_street, location_latitude, location_longitude, is_primary')
+      .eq('provider_id', id)
+      .order('created_at');
+    const rows = data ?? [];
+    console.log('locations after save:', JSON.stringify(rows));
+    expect(rows).toHaveLength(3);
+    expect(rows.map((r) => r.address_street).sort()).toEqual([
+      'Hauptstr. 5',
+      'Münsterplatz 1',
+      'Olgastr. 9',
+    ]);
+    expect(rows.find((r) => r.address_street === 'Hauptstr. 5')).toMatchObject({
+      location_latitude: 48.1,
+      location_longitude: 9.1,
+    });
   });
 
   test('when the list fails to load, Retry re-fetches without a reload', async ({ page }) => {
