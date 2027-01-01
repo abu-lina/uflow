@@ -362,6 +362,31 @@ BEGIN
     RAISE EXCEPTION '#1312 check failed: dismissed report not stamped with admin: %', v_row;
   END IF;
 
+  -- closed_by (who closed it) is for staff only (foreman decision on PR #1386). Reporters read the rest of their row.
+  PERFORM pg_temp.as_user(v_a);
+  PERFORM pg_temp.expect_error('SELECT closed_by FROM public.listing_reports', '42501', '%',
+    'reporter cannot read closed_by on own report');
+  PERFORM pg_temp.expect_error('SELECT * FROM public.listing_reports', '42501', '%',
+    'reporter SELECT * includes closed_by, so it is refused');
+  PERFORM pg_temp.expect(format('SELECT id, provider_id, reporter_user_id, reason, note, status, closed_at, created_at
+    FROM public.listing_reports WHERE id = %L AND status = %L', v_ra, 'handled'), 1,
+    'reporter reads every other column of own report');
+  PERFORM pg_temp.expect('SELECT 1 FROM public.staff_listing_reports()', 0, 'reporter gets nothing from the staff read');
+  PERFORM pg_temp.as_user(v_meta);
+  PERFORM pg_temp.expect('SELECT 1 FROM public.staff_listing_reports()', 0,
+    'admin in JWT metadata only gets nothing from the staff read');
+  PERFORM pg_temp.as_anon();
+  PERFORM pg_temp.expect_error('SELECT 1 FROM public.staff_listing_reports()', '42501', '%',
+    'anon cannot call the staff read');
+  PERFORM pg_temp.as_user(v_mod);
+  PERFORM pg_temp.expect(format('SELECT 1 FROM public.staff_listing_reports() WHERE id = %L AND closed_by = %L',
+    v_ra, v_mod), 1, 'moderator reads closed_by');
+  PERFORM pg_temp.expect('SELECT 1 FROM public.staff_listing_reports()', 3, 'moderator staff read returns all');
+  PERFORM pg_temp.as_user(v_admin);
+  PERFORM pg_temp.expect(format('SELECT 1 FROM public.staff_listing_reports() WHERE id = %L AND closed_by = %L',
+    v_rb, v_admin), 1, 'admin reads closed_by');
+  PERFORM pg_temp.expect('SELECT 1 FROM public.staff_listing_reports()', 3, 'admin staff read returns all');
+
   -- Status moves only open -> dismissed | handled, once.
   PERFORM pg_temp.as_user(v_admin);
   PERFORM pg_temp.expect_error(format('UPDATE public.listing_reports SET status = %L WHERE id = %L', 'open', v_ra),
@@ -417,40 +442,43 @@ END $$;
 DO $$
 DECLARE
   v_bad text;
-  v_fn constant regprocedure := 'public.report_listing(text,uuid,text,text)';
+  v_fn regprocedure;
 BEGIN
+  -- No table-level privilege at all: reads are column grants, so closed_by can stay staff-only.
   SELECT string_agg(format('%s %s', r, p), ', ') INTO v_bad
     FROM unnest(ARRAY['anon', 'authenticated']) r
    CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
-   WHERE has_table_privilege(r, 'public.listing_reports', p)
-     AND NOT (r = 'authenticated' AND p = 'SELECT');
+   WHERE has_table_privilege(r, 'public.listing_reports', p);
   IF v_bad IS NOT NULL THEN
-    RAISE EXCEPTION '#1312 check failed: table privileges beyond authenticated SELECT: %', v_bad;
+    RAISE EXCEPTION '#1312 check failed: table-level privileges for API roles: %', v_bad;
   END IF;
+  -- Column privileges: authenticated SELECT on every column but closed_by, UPDATE on status; nothing else.
   SELECT string_agg(format('%s %s.%s', r, c.column_name, p), ', ') INTO v_bad
     FROM unnest(ARRAY['anon', 'authenticated']) r
-   CROSS JOIN unnest(ARRAY['INSERT', 'UPDATE', 'REFERENCES']) p
+   CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) p
    CROSS JOIN information_schema.columns c
    WHERE c.table_schema = 'public' AND c.table_name = 'listing_reports'
      AND has_column_privilege(r, 'public.listing_reports', c.column_name, p)
-     AND NOT (r = 'authenticated' AND p = 'UPDATE' AND c.column_name = 'status');
+        <> (r = 'authenticated' AND ((p = 'SELECT' AND c.column_name <> 'closed_by')
+                                     OR (p = 'UPDATE' AND c.column_name = 'status')));
   IF v_bad IS NOT NULL THEN
-    RAISE EXCEPTION '#1312 check failed: column privileges beyond authenticated UPDATE(status): %', v_bad;
-  END IF;
-  IF NOT has_column_privilege('authenticated', 'public.listing_reports', 'status', 'UPDATE') THEN
-    RAISE EXCEPTION '#1312 check failed: authenticated lacks UPDATE(status)';
+    RAISE EXCEPTION '#1312 check failed: column privileges differ from SELECT(all but closed_by) + UPDATE(status): %',
+      v_bad;
   END IF;
 
-  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_fn)
-     OR NOT EXISTS (SELECT 1 FROM pg_proc, unnest(proconfig) c WHERE oid = v_fn AND c LIKE 'search_path=%') THEN
-    RAISE EXCEPTION '#1312 check failed: report_listing must be SECURITY DEFINER with a pinned search_path';
-  END IF;
-  IF has_function_privilege('anon', v_fn, 'EXECUTE')
-     OR EXISTS (SELECT 1 FROM pg_proc, aclexplode(coalesce(proacl, acldefault('f', proowner))) a
-                 WHERE oid = v_fn AND a.grantee = 0 AND a.privilege_type = 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', v_fn, 'EXECUTE') THEN
-    RAISE EXCEPTION '#1312 check failed: report_listing EXECUTE must be authenticated only (not PUBLIC, not anon)';
-  END IF;
+  FOREACH v_fn IN ARRAY ARRAY['public.report_listing(text,uuid,text,text)'::regprocedure,
+                              'public.staff_listing_reports()'::regprocedure] LOOP
+    IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_fn)
+       OR NOT EXISTS (SELECT 1 FROM pg_proc, unnest(proconfig) c WHERE oid = v_fn AND c LIKE 'search_path=%') THEN
+      RAISE EXCEPTION '#1312 check failed: % must be SECURITY DEFINER with a pinned search_path', v_fn;
+    END IF;
+    IF has_function_privilege('anon', v_fn, 'EXECUTE')
+       OR EXISTS (SELECT 1 FROM pg_proc, aclexplode(coalesce(proacl, acldefault('f', proowner))) a
+                   WHERE oid = v_fn AND a.grantee = 0 AND a.privilege_type = 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', v_fn, 'EXECUTE') THEN
+      RAISE EXCEPTION '#1312 check failed: % EXECUTE must be authenticated only (not PUBLIC, not anon)', v_fn;
+    END IF;
+  END LOOP;
   IF NOT EXISTS (SELECT 1 FROM pg_proc, unnest(proconfig) c
                   WHERE oid = 'public.listing_reports_guard_update()'::regprocedure AND c LIKE 'search_path=%') THEN
     RAISE EXCEPTION '#1312 check failed: listing_reports_guard_update must pin search_path';
