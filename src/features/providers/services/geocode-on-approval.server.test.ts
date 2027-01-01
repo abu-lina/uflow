@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   locError: null as { message: string } | null,
   insertError: null as { code: string; message: string } | null,
   raceUpdates: [] as Record<string, unknown>[],
+  updateError: null as { message: string } | null,
 }));
 
 vi.mock('server-only', () => ({}));
@@ -34,14 +35,18 @@ vi.mock('@/lib/supabase/admin', () => ({
             return { eq: () => ({ is: () => Promise.resolve({ error: null }) }) };
           }
           state.updated.push({ values, id });
-          return Promise.resolve({ error: null });
+          return Promise.resolve({ error: state.updateError });
         },
       }),
     }),
   }),
 }));
 
-import { ensureProviderCoordinates } from './geocode-on-approval.server';
+import {
+  ensureProviderCoordinates,
+  geocodeChangedAddress,
+  readAddressSnapshot,
+} from './geocode-on-approval.server';
 import { logger } from '@/lib/logging/structuredLogger';
 
 const address = {
@@ -61,6 +66,7 @@ beforeEach(() => {
   state.insertError = null;
   state.locError = null;
   state.raceUpdates = [];
+  state.updateError = null;
   mockFetch.mockReset();
   vi.mocked(logger.warn).mockClear();
   vi.stubGlobal('fetch', mockFetch);
@@ -171,5 +177,57 @@ describe('ensureProviderCoordinates (#756)', () => {
     mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => hit });
     await expect(ensureProviderCoordinates('p1')).resolves.toBe('failed');
     expect(logger.warn).toHaveBeenCalled();
+  });
+});
+
+describe('ensureProviderCoordinates picks the location deterministically (#1370)', () => {
+  it('with no primary row, the oldest location (created_at) gets the coordinates', async () => {
+    const row = (id: string, created_at: string) => ({
+      location_id: id,
+      is_primary: false,
+      ...address,
+      created_at,
+      location_latitude: null,
+      location_longitude: null,
+    });
+    state.locations = [row('newer', '2026-02-01T00:00:00Z'), row('older', '2026-01-01T00:00:00Z')];
+    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => hit });
+    expect(await ensureProviderCoordinates('p1')).toBe('geocoded');
+    expect(state.updated.map((u) => u.id)).toEqual(['older']);
+  });
+});
+
+describe('geocodeChangedAddress never skips silently (#1370)', () => {
+  const location = {
+    location_id: 'l1',
+    is_primary: true,
+    ...address,
+    location_latitude: null,
+    location_longitude: null,
+  };
+  const before = () => ({
+    provider: { ...address, address_street: 'Old 1' },
+    locations: [{ ...location, address_street: 'Old 1' }],
+  });
+
+  it('a failed read before the save is reported as failed', async () => {
+    expect(await geocodeChangedAddress('p1', null)).toBe('failed');
+  });
+
+  it('a failed read after the save is reported as failed', async () => {
+    state.locError = { message: 'db down' };
+    expect(await geocodeChangedAddress('p1', before())).toBe('failed');
+  });
+
+  it('a failed coordinate write is reported as failed, not as not found', async () => {
+    state.locations = [{ ...location, address_street: 'Old 1' }];
+    state.updateError = { message: 'write failed' };
+    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => hit });
+    expect(await geocodeChangedAddress('p1', before())).toBe('failed');
+  });
+
+  it('readAddressSnapshot returns null on a read error', async () => {
+    state.locError = { message: 'db down' };
+    expect(await readAddressSnapshot('p1')).toBeNull();
   });
 });
