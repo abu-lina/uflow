@@ -86,3 +86,37 @@ export function addressFieldsToSend(form: AddressForm, stored: StoredAddress) {
     next.addressCountry !== (stored.address_country ?? null);
   return changed ? next : {};
 }
+
+// The location fields the admin save can write (locationSchema in adminSchemas.ts).
+const LOCATION_FIELDS = [
+  'location_id',
+  'location_name',
+  'address_street',
+  'address_zip',
+  'address_city',
+  'address_country',
+  'contact_phone',
+  'is_primary',
+] as const;
+type SendableLocation = Partial<Record<(typeof LOCATION_FIELDS)[number], unknown>>;
+
+const sameLocation = (a: SendableLocation, b: SendableLocation) =>
+  LOCATION_FIELDS.every((key) => (a[key] || null) === (b[key] || null));
+
+/**
+ * The locations an admin save sends: only when one changed (#1370), so the route can tell a real
+ * location edit from a re-send. An empty list is never sent; the RPC never wipes locations.
+ */
+export function locationsToSend<T extends SendableLocation>(
+  form: T[] | undefined,
+  stored: readonly SendableLocation[],
+): T[] | undefined {
+  if (!form || form.length === 0) return undefined;
+  const unchanged =
+    form.length === stored.length &&
+    form.every((loc) => {
+      const match = stored.find((s) => s.location_id === loc.location_id);
+      return !!match && sameLocation(loc, match);
+    });
+  return unchanged ? undefined : form;
+}

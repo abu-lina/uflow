@@ -9,9 +9,8 @@ import { updateProviderReview, REVIEW_RPC_UNAVAILABLE_MESSAGE } from '@/services
 import { rateLimiters, getClientIdentifier } from '@/lib/rate-limit';
 import { adminOnlyChanges } from '@/services/admin/trust-fields';
 import {
-  geocodeChangedAddress,
   readAddressSnapshot,
-  sentLocationsChangeAddress,
+  syncMapPosition,
 } from '@/features/providers/services/geocode-on-approval.server';
 
 /**
@@ -110,26 +109,23 @@ export async function PATCH(request: Request) {
       attestationBefore = await checkHalalAttestation(providerId);
     }
 
-    // #1370: decide "did an address change?" first; only then is the map position looked up. The
-    // client sends the listing address only when it changed. Locations are re-sent on every save, so
-    // they count only when a sent address differs from the stored one (which needs the pre-save read).
-    const listingAddressSent =
+    // #1370: after every save the map position is brought to the desired state (syncMapPosition).
+    // The pre-save read is only needed to see what this save changed: the listing address (sent only
+    // when changed) or the locations (sent only when one changed).
+    const addressSent =
       editFields.addressStreet !== undefined ||
       editFields.addressZip !== undefined ||
       editFields.addressCity !== undefined ||
       editFields.addressCountry !== undefined;
+    const locationsSent = editFields.locations !== undefined;
     const addressBefore =
-      listingAddressSent || editFields.locations !== undefined
-        ? await readAddressSnapshot(providerId)
-        : null;
-    const addressChanged =
-      listingAddressSent ||
-      (addressBefore !== null && sentLocationsChangeAddress(addressBefore, editFields.locations));
+      addressSent || locationsSent ? await readAddressSnapshot(providerId) : null;
 
     const updatedProvider = await updateProviderFields(providerId, editFields, user.id);
-    const mapPosition = addressChanged
-      ? await geocodeChangedAddress(providerId, addressBefore)
-      : null;
+    const mapPosition = await syncMapPosition(providerId, addressBefore, {
+      addressSent,
+      locationsSent,
+    });
 
     // Halal attestation gate: flag for revision when attestation becomes incomplete
     if (halalFieldsEdited) {

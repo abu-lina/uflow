@@ -21,6 +21,9 @@ vi.mock('@/services/admin/halal-gate', () => ({
 }));
 vi.mock('@/features/providers/services/geocode-on-approval.server', () => ({
   ensureProviderCoordinates: vi.fn(),
+  // #1370: edit-provider syncs the map position after every save.
+  readAddressSnapshot: vi.fn(async () => null),
+  syncMapPosition: vi.fn(async () => null),
 }));
 vi.mock('next/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/server')>()),

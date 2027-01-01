@@ -476,7 +476,8 @@ describe.skipIf(!STACK)('#1370 geocode on address save (real route and RPC)', ()
       },
     ]);
     const locs = await locationsOf(id);
-    const second = locs.find((l) => !l.is_primary)!;
+    const [primary, second] = [locs.find((l) => l.is_primary), locs.find((l) => !l.is_primary)];
+    if (!primary || !second) throw new Error('seed: two locations expected');
     preSaveRead.fail = true;
     const res = await save(id, {
       locations: [

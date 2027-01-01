@@ -28,6 +28,7 @@ import { StoreGateList, StoreNotCheckedBanner } from '@/features/admin/component
 import { storeHalalUnmet, type UnmetAnswers } from '@/features/admin/utils/storeHalal';
 import {
   addressFieldsToSend,
+  locationsToSend,
   noMapPositionReason,
   type MapPositionListing,
   type SaveGeocodeResult,
@@ -221,8 +222,10 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
           formData.deliveryLinks && formData.deliveryLinks.length > 0
             ? formData.deliveryLinks
             : undefined,
-        locations:
-          formData.locations && formData.locations.length > 0 ? formData.locations : undefined,
+        // #1370: only when a location changed, like the address fields above.
+        locations: provider
+          ? locationsToSend(formData.locations, provider.locations ?? [])
+          : undefined,
         openingHours: formData.openingHours || null,
         verificationMethod: formData.verificationMethod,
         hasCertificate: formData.hasCertificate,
