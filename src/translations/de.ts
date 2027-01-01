@@ -1553,6 +1553,23 @@ export const de = {
     halalAnswerUnsure: 'Not sure',
     approveRequiresHalal: 'Answer all halal questions to approve',
   },
+  noMapPosition: {
+    title: 'Keine Kartenposition',
+    loading: 'Einträge werden geladen…',
+    loadError: 'Die Einträge ohne Kartenposition konnten nicht geladen werden.',
+    empty: 'Jeder freigegebene Eintrag hat eine Kartenposition.',
+    name: 'Name',
+    section: 'Bereich',
+    city: 'Stadt',
+    reasonHeading: 'Grund',
+    edit: 'Bearbeiten',
+    badge: 'Keine Kartenposition',
+    reason: {
+      no_street: 'Keine Straße',
+      not_found: 'Straße nicht auf der Karte gefunden',
+    },
+    notFoundOnSave: 'Adresse nicht auf der Karte gefunden; Kartenposition unverändert',
+  },
   halalReview: {
     title: 'Halal-Prüfung',
     loading: 'Wird geladen...',

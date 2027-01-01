@@ -141,7 +141,9 @@ describe('#1370 geocode on address save', () => {
 
   it('a changed street on the location itself (locations editor) is looked up too', async () => {
     nominatim.mockResolvedValue(hit);
-    await save({ locations: [{ location_id: 'loc-1', address_street: 'Hauptstr. 5' }] });
+    await save({
+      locations: [{ location_id: 'loc-1', is_primary: true, address_street: 'Hauptstr. 5' }],
+    });
     expect(nominatimStreet()).toBe('Hauptstr. 5');
     expect(db.locations[0].location_latitude).toBe(48.3984);
   });
@@ -168,7 +170,9 @@ describe('#1370 geocode on address save', () => {
   });
 
   it('re-sending the stored locations unchanged does not geocode', async () => {
-    await save({ locations: [{ location_id: 'loc-1', address_street: bad.address_street }] });
+    await save({
+      locations: [{ location_id: 'loc-1', is_primary: true, address_street: bad.address_street }],
+    });
     expect(nominatim).not.toHaveBeenCalled();
   });
 

@@ -8,6 +8,10 @@ import { checkHalalAttestation } from '@/services/admin/halal-gate';
 import { updateProviderReview, REVIEW_RPC_UNAVAILABLE_MESSAGE } from '@/services/admin/providers';
 import { rateLimiters, getClientIdentifier } from '@/lib/rate-limit';
 import { adminOnlyChanges } from '@/services/admin/trust-fields';
+import {
+  geocodeChangedAddress,
+  readAddressSnapshot,
+} from '@/features/providers/services/geocode-on-approval.server';
 
 /**
  * PATCH /api/admin/edit-provider
@@ -105,7 +109,19 @@ export async function PATCH(request: Request) {
       attestationBefore = await checkHalalAttestation(providerId);
     }
 
+    // #1370: a save that may change an address is compared before/after to re-find the map position.
+    const addressEdited =
+      editFields.addressStreet !== undefined ||
+      editFields.addressZip !== undefined ||
+      editFields.addressCity !== undefined ||
+      editFields.addressCountry !== undefined ||
+      editFields.locations !== undefined;
+    const addressBefore = addressEdited ? await readAddressSnapshot(providerId) : null;
+
     const updatedProvider = await updateProviderFields(providerId, editFields, user.id);
+    const mapPosition = addressEdited
+      ? await geocodeChangedAddress(providerId, addressBefore)
+      : null;
 
     // Halal attestation gate: flag for revision when attestation becomes incomplete
     if (halalFieldsEdited) {
@@ -183,6 +199,7 @@ export async function PATCH(request: Request) {
         provider_name: updatedProvider.provider_name,
         review_status: updatedProvider.review_status,
         updated_at: updatedProvider.updated_at,
+        ...(mapPosition ? { mapPosition } : {}),
       },
     });
   } catch (error) {

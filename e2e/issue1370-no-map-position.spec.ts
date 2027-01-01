@@ -187,7 +187,8 @@ test.describe('issue 1370: no map position list', () => {
     await expect(badge).toContainText('Street not found on the map');
 
     await page.goto(`/dashboard/providers/${providerIds.OnMap}/edit`);
-    await expect(page.getByLabel(/name/i).first()).toBeVisible();
+    // Rendered only after the provider loaded, so the badge check below is not vacuous.
+    await expect(page.getByRole('button', { name: /delete provider/i })).toBeVisible();
     await expect(page.getByTestId('no-map-position-badge')).toHaveCount(0);
   });
 
@@ -198,9 +199,9 @@ test.describe('issue 1370: no map position list', () => {
       fail ? route.fulfill({ status: 500, body: '{}' }) : route.continue(),
     );
     await page.goto('/dashboard/providers/no-position');
-    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: /could not load/i })).toBeVisible();
     fail = false;
-    await page.getByRole('button', { name: /retry/i }).click();
+    await page.getByRole('button', { name: /try again/i }).click();
     await expect(page.getByRole('row', { name: new RegExp(name('NoStreet')) })).toBeVisible();
   });
 

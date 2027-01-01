@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,6 +26,11 @@ import type { Provider } from '@/services/providers';
 import { listingHref } from '@/lib/listing-address';
 import { StoreGateList, StoreNotCheckedBanner } from '@/features/admin/components/StoreHalalReview';
 import { storeHalalUnmet, type UnmetAnswers } from '@/features/admin/utils/storeHalal';
+import {
+  addressFieldsToSend,
+  noMapPositionReason,
+  type MapPositionListing,
+} from '@/features/admin/utils/noMapPosition';
 
 interface AdminProviderEditPageProps {
   params: Promise<{ id: string }>;
@@ -191,10 +197,8 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         providerDescription: formData.providerDescription || null,
         categoryId: formData.categoryId || undefined,
         listingType: formData.listingType,
-        addressStreet: formData.isOnlineBusiness ? null : formData.street || null,
-        addressZip: formData.isOnlineBusiness ? null : formData.zipCode || null,
-        addressCity: formData.isOnlineBusiness ? null : formData.city || null,
-        addressCountry: formData.isOnlineBusiness ? null : formData.country || null,
+        // #1370: only a changed address is sent; the route then looks up the map position.
+        ...(provider ? addressFieldsToSend(formData, provider) : {}),
         contactEmail: formData.email || null,
         contactPhone: formData.phone || null,
         socialWebsite: formData.website || null,
@@ -267,15 +271,20 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
         data?: {
           updated_at?: string;
           review_status?: string;
+          mapPosition?: 'geocoded' | 'not_found';
         };
       };
+
+      if (responseData.data?.mapPosition === 'not_found') {
+        toast.warning(t('noMapPosition.notFoundOnSave'));
+      }
 
       return {
         updatedAt: responseData.data?.updated_at,
         reviewStatus: responseData.data?.review_status,
       };
     },
-    [providerId, t],
+    [providerId, provider, t],
   );
 
   const handleDeleteClick = useCallback(() => {
@@ -357,6 +366,7 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
     storeGateError ??
     (storeUnmet && storeUnmet.denied.length + storeUnmet.unanswered.length > 0 ? storeUnmet : null);
   const isStore = provider.listing_type === 'store';
+  const mapReason = noMapPositionReason(provider as MapPositionListing);
   // #1319: "Open Halal check" lands on the first blocking question, in question order.
   const firstBlocking = storeQuestions?.find(
     (q) => storeBlocked?.denied.includes(q) || storeBlocked?.unanswered.includes(q),
@@ -426,6 +436,22 @@ export default function AdminProviderEditPage({ params }: AdminProviderEditPageP
               </div>
             )}
           </div>
+          {mapReason && (
+            <div
+              className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+              data-testid="no-map-position-badge"
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Icon
+                  aria-hidden="true"
+                  className="h-4 w-4"
+                  icon="material-symbols:location-off-outline"
+                />
+                {t('noMapPosition.badge')}
+              </span>
+              <span>{t(`noMapPosition.reason.${mapReason}`)}</span>
+            </div>
+          )}
           <ProviderEditForm
             afterFields={
               canEditListingAddress ? (

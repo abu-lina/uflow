@@ -1538,6 +1538,23 @@ export const tr = {
     halalAnswerUnsure: 'Not sure',
     approveRequiresHalal: 'Answer all halal questions to approve',
   },
+  noMapPosition: {
+    title: 'Harita konumu yok',
+    loading: 'Kayıtlar yükleniyor…',
+    loadError: 'Harita konumu olmayan kayıtlar yüklenemedi.',
+    empty: 'Onaylanan her kaydın bir harita konumu var.',
+    name: 'Ad',
+    section: 'Bölüm',
+    city: 'Şehir',
+    reasonHeading: 'Neden',
+    edit: 'Düzenle',
+    badge: 'Harita konumu yok',
+    reason: {
+      no_street: 'Sokak yok',
+      not_found: 'Sokak haritada bulunamadı',
+    },
+    notFoundOnSave: 'Adres haritada bulunamadı; harita konumu değişmedi',
+  },
   halalReview: {
     title: 'Helal İnceleme',
     loading: 'Yükleniyor...',

@@ -1516,6 +1516,23 @@ export const ar = {
     halalAnswerUnsure: 'Not sure',
     approveRequiresHalal: 'Answer all halal questions to approve',
   },
+  noMapPosition: {
+    title: 'لا يوجد موقع على الخريطة',
+    loading: 'جارٍ تحميل القوائم…',
+    loadError: 'تعذّر تحميل القوائم التي ليس لها موقع على الخريطة.',
+    empty: 'كل قائمة معتمدة لها موقع على الخريطة.',
+    name: 'الاسم',
+    section: 'القسم',
+    city: 'المدينة',
+    reasonHeading: 'السبب',
+    edit: 'تعديل',
+    badge: 'لا يوجد موقع على الخريطة',
+    reason: {
+      no_street: 'لا يوجد شارع',
+      not_found: 'لم يُعثر على الشارع في الخريطة',
+    },
+    notFoundOnSave: 'لم يُعثر على العنوان في الخريطة؛ لم يتغير الموقع على الخريطة',
+  },
   halalReview: {
     title: 'مراجعة الحلال',
     loading: 'جارٍ التحميل...',

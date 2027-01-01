@@ -1540,6 +1540,23 @@ export const ur = {
     halalAnswerUnsure: 'Not sure',
     approveRequiresHalal: 'Answer all halal questions to approve',
   },
+  noMapPosition: {
+    title: 'نقشے پر کوئی مقام نہیں',
+    loading: 'فہرستیں لوڈ ہو رہی ہیں…',
+    loadError: 'نقشے کے مقام کے بغیر فہرستیں لوڈ نہیں ہو سکیں۔',
+    empty: 'ہر منظور شدہ فہرست کا نقشے پر مقام موجود ہے۔',
+    name: 'نام',
+    section: 'سیکشن',
+    city: 'شہر',
+    reasonHeading: 'وجہ',
+    edit: 'ترمیم',
+    badge: 'نقشے پر کوئی مقام نہیں',
+    reason: {
+      no_street: 'کوئی گلی نہیں',
+      not_found: 'گلی نقشے پر نہیں ملی',
+    },
+    notFoundOnSave: 'پتہ نقشے پر نہیں ملا؛ نقشے کا مقام تبدیل نہیں ہوا',
+  },
   halalReview: {
     title: 'حلال جائزہ',
     loading: 'لوڈ ہو رہا ہے...',
