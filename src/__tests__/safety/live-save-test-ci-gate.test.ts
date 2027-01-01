@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -23,7 +25,8 @@ describe('live save test in CI (#1384)', () => {
     (job.steps ?? []).filter((s) => s.run?.includes(FILE)).map((step) => ({ job, step })),
   );
 
-  it('when a PR touches the edit-provider save path, CI runs the live save test against the smoke job local Supabase and fails the PR if it fails', () => {
+  // Runs on every PR, which covers every PR that touches the edit-provider save path.
+  it('on every PR, CI runs the live save test against the smoke job local Supabase and fails the PR if it fails', () => {
     expect(found).toHaveLength(1);
     const [{ job, step }] = found;
     expect(job.name).toBe('Playwright smoke suite');
@@ -34,12 +37,25 @@ describe('live save test in CI (#1384)', () => {
     }
     // After the stack is up, so the test finds it.
     const names = (job.steps ?? []).map((s) => s.name);
-    expect(names.indexOf(step.name)).toBeGreaterThan(names.indexOf('Wait for local Supabase'));
+    const wait = names.indexOf('Wait for local Supabase');
+    expect(wait).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf(step.name)).toBeGreaterThan(wait);
   });
 
   it('in CI a missing local stack fails the step instead of passing as a skip', () => {
     expect(found[0]?.step.env?.REQUIRE_LIVE_STACK).toBe('1');
-    const test = readFileSync(path.join(root, FILE), 'utf8');
-    expect(test).toContain('process.env.REQUIRE_LIVE_STACK');
-  });
+    // A `supabase` that fails stands in for a stack the gate cannot find; no DB is touched.
+    const bin = mkdtempSync(path.join(tmpdir(), 'no-supabase-1384-'));
+    writeFileSync(path.join(bin, 'supabase'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    const run = (extra: Record<string, string>) =>
+      spawnSync('npx', ['vitest', 'run', FILE], {
+        cwd: root,
+        env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...extra },
+        encoding: 'utf8',
+        timeout: 60_000,
+      });
+    expect(run({ REQUIRE_LIVE_STACK: '1' }).status).not.toBe(0);
+    // Control: without the flag (Run Tests job) the same file skips and passes.
+    expect(run({}).status).toBe(0);
+  }, 120_000);
 });
