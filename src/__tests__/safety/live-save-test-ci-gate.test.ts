@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
@@ -30,7 +31,8 @@ describe('live save test in CI (#1384)', () => {
     expect(found).toHaveLength(1);
     const [{ job, step }] = found;
     expect(job.name).toBe('Playwright smoke suite');
-    expect(step.run).toMatch(/npx vitest run /);
+    // Exact command: no `|| true` or anything else that could swallow the exit code.
+    expect(step.run?.trim()).toBe(`npx vitest run ${FILE}`);
     for (const key of ['if', 'continue-on-error'] as const) {
       expect(step[key], key).toBeUndefined();
       expect(job[key], key).toBeUndefined();
@@ -46,16 +48,35 @@ describe('live save test in CI (#1384)', () => {
     expect(found[0]?.step.env?.REQUIRE_LIVE_STACK).toBe('1');
     // A `supabase` that fails stands in for a stack the gate cannot find; no DB is touched.
     const bin = mkdtempSync(path.join(tmpdir(), 'no-supabase-1384-'));
-    writeFileSync(path.join(bin, 'supabase'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
-    const run = (extra: Record<string, string>) =>
-      spawnSync('npx', ['vitest', 'run', FILE], {
-        cwd: root,
-        env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...extra },
-        encoding: 'utf8',
-        timeout: 60_000,
-      });
-    expect(run({ REQUIRE_LIVE_STACK: '1' }).status).not.toBe(0);
-    // Control: without the flag (Run Tests job) the same file skips and passes.
-    expect(run({}).status).toBe(0);
+    try {
+      writeFileSync(path.join(bin, 'supabase'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+      const run = (flag: boolean) => {
+        const env: Record<string, string | undefined> = {
+          ...process.env,
+          PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+        };
+        if (flag) env.REQUIRE_LIVE_STACK = '1';
+        else delete env.REQUIRE_LIVE_STACK;
+        const r = spawnSync('npx', ['vitest', 'run', '--reporter=verbose', FILE], {
+          cwd: root,
+          env,
+          encoding: 'utf8',
+          timeout: 60_000,
+        });
+        return { status: r.status, out: stripVTControlCharacters(`${r.stdout}${r.stderr}`) };
+      };
+      // Exit 1 from the flag assertion itself, not a timeout (status null) or npx failing to start.
+      const flagged = run(true);
+      expect(flagged.status, flagged.out).toBe(1);
+      expect(flagged.out).toContain('REQUIRE_LIVE_STACK set but no local stack');
+      // Control (Run Tests job, no flag): the skip test ran and passed.
+      const control = run(false);
+      expect(control.status, control.out).toBe(0);
+      expect(control.out).toMatch(
+        /✓ .*#1370 live geocode-on-save tests skipped: no local Supabase stack/,
+      );
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
   }, 120_000);
 });
