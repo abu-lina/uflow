@@ -376,21 +376,39 @@ export function ProviderEditForm({
     if (storedInline) {
       try {
         const parsed = JSON.parse(storedInline);
-        setFormData((prev) => ({
-          ...prev,
-          providerName: parsed.providerName || prev.providerName,
-          providerDescription: parsed.providerDescription || prev.providerDescription,
-          listingType: parsed.listingType || prev.listingType,
-          street: parsed.street || prev.street,
-          zipCode: parsed.zipCode || prev.zipCode,
-          city: parsed.city || prev.city,
-          country: parsed.country || prev.country,
-          isOnlineBusiness: !(parsed.city || prev.city) && !(parsed.zipCode || prev.zipCode),
-          website: parsed.website || prev.website,
-          instagram: parsed.instagram || prev.instagram,
-          email: parsed.email || prev.email,
-          phone: parsed.phone || prev.phone,
-        }));
+        // #1370: an address field from the draft applies only where the admin had edited it against
+        // the server values the draft started from (`baseline`). An untouched or older draft never
+        // overrides the current server address, so it can't clear a map position.
+        const draftAddress = (
+          field: 'street' | 'zipCode' | 'city' | 'country',
+          current: string,
+        ) => {
+          const value = typeof parsed[field] === 'string' ? parsed[field] : '';
+          const base = parsed.baseline?.[field];
+          const edited = typeof base === 'string' && value.trim() !== base.trim();
+          return edited ? value : current;
+        };
+        setFormData((prev) => {
+          const street = draftAddress('street', prev.street);
+          const zipCode = draftAddress('zipCode', prev.zipCode);
+          const city = draftAddress('city', prev.city);
+          const country = draftAddress('country', prev.country);
+          return {
+            ...prev,
+            providerName: parsed.providerName || prev.providerName,
+            providerDescription: parsed.providerDescription || prev.providerDescription,
+            listingType: parsed.listingType || prev.listingType,
+            street,
+            zipCode,
+            city,
+            country,
+            isOnlineBusiness: !city && !zipCode,
+            website: parsed.website || prev.website,
+            instagram: parsed.instagram || prev.instagram,
+            email: parsed.email || prev.email,
+            phone: parsed.phone || prev.phone,
+          };
+        });
         // Guard: if isOnlineBusiness contradicts populated address data, reset
         if (
           parsed.isOnlineBusiness === true &&
@@ -433,9 +451,25 @@ export function ProviderEditForm({
       instagram: formData.instagram,
       email: formData.email,
       phone: formData.phone,
+      // #1370: the server address this draft started from; restore applies only edited fields.
+      baseline: {
+        street: provider.address_street || '',
+        zipCode: provider.address_zip || '',
+        city: provider.address_city || '',
+        country: provider.address_country || '',
+      },
     };
     localStorage.setItem(`${pfx}edit_inline_${pid}`, JSON.stringify(inlineData));
-  }, [enableLocalStorage, localStoragePrefix, provider.provider_id, formData]);
+  }, [
+    enableLocalStorage,
+    localStoragePrefix,
+    provider.provider_id,
+    provider.address_street,
+    provider.address_zip,
+    provider.address_city,
+    provider.address_country,
+    formData,
+  ]);
 
   const clearDraftLocalStorage = useCallback(() => {
     if (!enableLocalStorage) return;

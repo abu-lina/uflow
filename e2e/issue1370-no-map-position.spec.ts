@@ -299,7 +299,7 @@ test.describe('issue 1370: no map position list', () => {
 
   test('a signed-out visitor is sent away by the dashboard layout', async ({ page }) => {
     await page.goto('/dashboard/providers/no-position');
-    await expect(page).toHaveURL(/\/login(\?|$)/);
+    await expect(page).toHaveURL(/\/login(\?|$)/, { timeout: 20_000 });
   });
 
   test('a normal user is sent away by the dashboard layout and the API refuses them', async ({
@@ -307,7 +307,8 @@ test.describe('issue 1370: no map position list', () => {
   }) => {
     await signIn(page, USER_EMAIL);
     await page.goto('/dashboard/providers/no-position');
-    await expect(page).toHaveURL(/\/food(\?|$)/);
+    // The redirect target may compile on first hit under `next dev`; the destination is what counts.
+    await expect(page).toHaveURL(/\/food(\?|$)/, { timeout: 20_000 });
     const api = await page.context().request.get('/api/admin/no-map-position');
     expect(api.status()).toBe(403);
   });

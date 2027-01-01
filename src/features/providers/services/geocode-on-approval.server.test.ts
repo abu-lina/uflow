@@ -223,7 +223,8 @@ describe('syncMapPosition never skips silently (#1370)', () => {
     state.locations = [{ ...location }];
     state.updateError = { message: 'write failed' };
     mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => hit });
-    expect(await syncMapPosition('p1', null, sent)).toBe('failed');
+    const before = { provider: address, locations: [{ ...location }] };
+    expect(await syncMapPosition('p1', before, sent)).toBe('failed');
   });
 
   it('readAddressSnapshot returns null on a read error', async () => {

@@ -146,6 +146,9 @@ export async function readAddressSnapshot(providerId: string): Promise<AddressSn
   }
 }
 
+// '' , whitespace-only and null are the same address value; compared trimmed.
+const norm = (v: string | null | undefined) => v?.trim() || null;
+
 const ADDRESS_KEYS = ['address_street', 'address_zip', 'address_city', 'address_country'] as const;
 // Country is left out when comparing a location with the listing: a new location row defaults it to
 // 'DE' while the listing may hold null.
@@ -163,26 +166,29 @@ const sameAddress = (
   a: AddressFields | null | undefined,
   b: AddressFields | null | undefined,
   keys: readonly (typeof ADDRESS_KEYS)[number][] = ADDRESS_KEYS,
-) => keys.every((key) => (a?.[key] ?? null) === (b?.[key] ?? null));
+) => keys.every((key) => norm(a?.[key]) === norm(b?.[key]));
 
 const isBlank = (a: AddressFields | null | undefined) =>
   !a || (!a.address_street && !a.address_zip && !a.address_city);
 
 /**
- * After an admin save (#1370), owner rule: only a change to the listing address ever touches a pin.
+ * After an admin save (#1370), owner rule: only an address change ever touches a pin.
+ * - A location whose address changed in this save (locations editor, or a new location) has its
+ *   coordinates cleared and its new address looked up.
  * - This save changed the listing address (to one with a street and a city): the mirror target
- *   (the only location, or the target that matched the old listing address) takes the new address,
- *   its coordinates are cleared, then the lookup runs. A miss or an outage leaves it pinless, so the
- *   listing is on the No map position list, a plain re-save retries and approval geocodes the new
- *   street. With no location, a found address creates a primary one.
+ *   (the only location, or the target that matched the old listing address), unless its own address
+ *   was edited in this save, takes the new address, its coordinates are cleared, then the lookup
+ *   runs. With no location, a found address creates a primary one.
  * - Otherwise a target location without coordinates is looked up with its own address (a listing
- *   with no location: with the listing address), so "try again" works. A location with coordinates
- *   is never looked up, moved or overwritten, so locations-editor edits are never reverted.
- * `before` is the pre-save read (null when the request sent no address or locations, or the read
- * failed; then no pin is touched). Null when nothing needed a lookup; 'failed' when a read, the
- * geocoder or a write failed. Never throws.
- * shortcut: only the target location (pickTargetLocation) is looked up; geocode others when a
- * listing needs several pins.
+ *   with no location: with the listing address), so "try again" works. A pin is never looked up,
+ *   moved or overwritten by a save that changed no address.
+ * A miss or an outage leaves a location pinless: the listing is on the No map position list, a
+ * plain re-save retries and approval geocodes the new street.
+ * `before` is the pre-save read: null when the request sent no address or locations, or when the
+ * read failed. After a failed read nothing is looked up (we can't tell what changed); the save warns
+ * when it sent locations, or a listing address the target does not show.
+ * Null when nothing needed a lookup; 'failed' when a read, the geocoder or a write failed;
+ * 'not_found' when any lookup missed. Never throws.
  */
 export async function syncMapPosition(
   providerId: string,
@@ -194,46 +200,75 @@ export async function syncMapPosition(
 
   const listing = after.provider;
   const target = pickTargetLocation(after.locations);
-  const targetBefore = before?.locations.find((l) => l.location_id === target?.location_id);
-  // Without the pre-save read we can't see what this save changed, so no pin is touched; say so
-  // when the save sent locations, or sent a listing address the target does not show.
-  const unknownChange =
-    !before &&
-    (request.locationsSent ||
-      (request.addressSent && !!target && !sameAddress(target, listing, STREET_ZIP_CITY)));
 
+  if (!before && (request.addressSent || request.locationsSent)) {
+    const unknownChange =
+      request.locationsSent || !target || !sameAddress(target, listing, STREET_ZIP_CITY);
+    return unknownChange ? 'failed' : null;
+  }
+
+  const locationBefore = (l: LocationRow) =>
+    before?.locations.find((b) => b.location_id === l.location_id);
+  const edited = before
+    ? after.locations.filter((l) => !isBlank(l) && !sameAddress(l, locationBefore(l)))
+    : [];
   const listingChanged = !!before && !sameAddress(before.provider, listing);
-  const locationEdited = !!target && !!targetBefore && !sameAddress(target, targetBefore);
+  const targetEdited = !!target && edited.includes(target);
   const mirrorTarget =
     !target ||
     after.locations.length === 1 ||
-    (!!before && sameAddress(targetBefore, before.provider, STREET_ZIP_CITY));
+    (!!before && sameAddress(locationBefore(target), before.provider, STREET_ZIP_CITY));
   // Never blank a location's street or postcode with a listing address that lacks them.
   const copyable = !!listing?.address_street?.trim() && !!listing.address_city?.trim();
 
-  try {
-    if (listingChanged && mirrorTarget && !locationEdited && copyable && listing) {
-      if (target) {
-        const { error } = await getSupabaseAdmin()
-          .from('locations')
-          .update({ ...pickAddress(listing), location_latitude: null, location_longitude: null })
-          .eq('location_id', target.location_id);
-        if (error) throw error;
-      }
-      return await lookUp(providerId, target, listing);
+  const results: SaveGeocodeResult[] = [];
+  const attempt = async (run: () => Promise<SaveGeocodeResult>) => {
+    try {
+      results.push(await run());
+    } catch (error) {
+      logger.warn('geocode_on_save_failed', {
+        providerId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      results.push('failed');
     }
+  };
 
-    const pinless = target ? !hasCoordinates(target) : true;
-    const address = target ?? listing;
-    if (!pinless || isBlank(address) || !address) return unknownChange ? 'failed' : null;
-    return await lookUp(providerId, target, address);
-  } catch (error) {
-    logger.warn('geocode_on_save_failed', {
-      providerId,
-      error: error instanceof Error ? error.message : String(error),
+  for (const location of edited) {
+    await attempt(async () => {
+      await clearPin(location.location_id);
+      return lookUp(providerId, location, location);
     });
-    return 'failed';
   }
+
+  if (listingChanged && mirrorTarget && !targetEdited && copyable && listing) {
+    await attempt(async () => {
+      if (target) await clearPin(target.location_id, listing);
+      return lookUp(providerId, target, listing);
+    });
+  } else if (!targetEdited) {
+    const address = target ?? listing;
+    if ((!target || !hasCoordinates(target)) && !isBlank(address) && address) {
+      await attempt(() => lookUp(providerId, target, address));
+    }
+  }
+
+  if (results.includes('failed')) return 'failed';
+  if (results.includes('not_found')) return 'not_found';
+  return results.length > 0 ? 'geocoded' : null;
+}
+
+/** Clears a location's coordinates, optionally writing a new address with it; throws on error. */
+async function clearPin(locationId: string, address?: AddressFields): Promise<void> {
+  const { error } = await getSupabaseAdmin()
+    .from('locations')
+    .update({
+      ...(address ? pickAddress(address) : {}),
+      location_latitude: null,
+      location_longitude: null,
+    })
+    .eq('location_id', locationId);
+  if (error) throw error;
 }
 
 /** One lookup for syncMapPosition; throws on a geocoder or write error. */

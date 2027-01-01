@@ -71,8 +71,11 @@ type StoredAddress = {
 };
 
 /** The admin save sends the address only when it changed, so an unchanged save never geocodes (#1370). */
+// '', whitespace-only and null are the same address value (imports store ''); compared trimmed.
+const norm = (v: unknown) => (typeof v === 'string' ? v.trim() : v) || null;
+
 export function addressFieldsToSend(form: AddressForm, stored: StoredAddress) {
-  const value = (v: string) => (form.isOnlineBusiness ? null : v || null);
+  const value = (v: string | undefined) => (form.isOnlineBusiness ? null : v?.trim() || null);
   const next = {
     addressStreet: value(form.street),
     addressZip: value(form.zipCode),
@@ -80,10 +83,10 @@ export function addressFieldsToSend(form: AddressForm, stored: StoredAddress) {
     addressCountry: value(form.country),
   };
   const changed =
-    next.addressStreet !== (stored.address_street ?? null) ||
-    next.addressZip !== (stored.address_zip ?? null) ||
-    next.addressCity !== (stored.address_city ?? null) ||
-    next.addressCountry !== (stored.address_country ?? null);
+    next.addressStreet !== norm(stored.address_street) ||
+    next.addressZip !== norm(stored.address_zip) ||
+    next.addressCity !== norm(stored.address_city) ||
+    next.addressCountry !== norm(stored.address_country);
   return changed ? next : {};
 }
 
@@ -101,7 +104,7 @@ const LOCATION_FIELDS = [
 type SendableLocation = Partial<Record<(typeof LOCATION_FIELDS)[number], unknown>>;
 
 const sameLocation = (a: SendableLocation, b: SendableLocation) =>
-  LOCATION_FIELDS.every((key) => (a[key] || null) === (b[key] || null));
+  LOCATION_FIELDS.every((key) => norm(a[key]) === norm(b[key]));
 
 /**
  * The locations an admin save sends: only when one changed (#1370), so the route can tell a real
