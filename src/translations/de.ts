@@ -3,7 +3,7 @@ export const de = {
     trigger: 'Eintrag melden',
     signInToReport: 'Zum Melden anmelden',
     groupHalal: 'Halal-Bedenken',
-    groupRules: 'Verstößt gegen die Regeln von uflow',
+    groupRules: 'Verstößt gegen die Regeln von Ummah Flow',
     groupOther: 'Sonstiges',
     note: 'Notiz',
     noteOptional: '(optional)',

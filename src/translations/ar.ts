@@ -3,7 +3,7 @@ export const ar = {
     trigger: 'الإبلاغ عن هذا الإدراج',
     signInToReport: 'سجّل الدخول للإبلاغ',
     groupHalal: 'مخاوف حلال',
-    groupRules: 'مخالفة لقواعد uflow',
+    groupRules: 'مخالفة لقواعد Ummah Flow',
     groupOther: 'أخرى',
     note: 'ملاحظة',
     noteOptional: '(اختياري)',

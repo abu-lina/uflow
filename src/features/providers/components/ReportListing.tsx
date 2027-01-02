@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Flag, Loader2 } from 'lucide-react';
@@ -46,7 +46,7 @@ const SEND_ERROR_BY_CODE: Record<string, SendError> = {
 };
 
 const quietAction =
-  'inline-flex min-h-11 items-center gap-2 text-sm font-medium text-text-secondary underline-offset-4 hover:text-content hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-md';
+  'inline-flex min-h-11 self-start items-center gap-2 text-sm font-medium text-text-secondary underline-offset-4 hover:text-content hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-md';
 
 interface ReportListingProps {
   listingType: ReportListingType;
@@ -113,6 +113,12 @@ function ReportListingForm({
   const inFlight = useRef(false);
   const firstRadioRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const deadEnd = sendError === 'limit' || sendError === 'gone' || sendError === 'ineligible';
+  // Send had focus and is gone in a dead end: hand focus to Close, inside the dialog.
+  useEffect(() => {
+    if (deadEnd) closeRef.current?.focus();
+  }, [deadEnd]);
 
   const noteId = `${uid}-note`;
   const counterId = `${uid}-counter`;
@@ -199,7 +205,7 @@ function ReportListingForm({
 
           {sendError && (
             <div
-              className="mt-4 rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger-dark"
+              className="mt-4 rounded-2xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger-dark"
               role="alert"
             >
               <p>{t(SEND_ERROR_KEY[sendError], { count: REPORT_DAILY_MAX })}</p>
@@ -212,17 +218,6 @@ function ReportListingForm({
                   onClick={() => void send()}
                 >
                   {t('reportListing.retry')}
-                </Button>
-              )}
-              {(sendError === 'limit' || sendError === 'gone' || sendError === 'ineligible') && (
-                <Button
-                  className="mt-1 min-h-11"
-                  size="text"
-                  type="button"
-                  variant="link"
-                  onClick={onClose}
-                >
-                  {t('reportListing.close')}
                 </Button>
               )}
               {sendError === 'session' && (
@@ -301,7 +296,7 @@ function ReportListingForm({
                 ref={noteRef}
                 aria-describedby={noteHasError ? `${noteErrorId} ${counterId}` : counterId}
                 aria-invalid={noteHasError || tooLong || undefined}
-                className="mt-1 block min-h-24 w-full rounded-xl border border-neutral-300 px-3 py-2 text-base text-content focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 aria-[invalid=true]:border-danger"
+                className="mt-1 block min-h-24 w-full rounded-2xl border border-neutral-300 px-3 py-2 text-base text-content focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 aria-[invalid=true]:border-danger"
                 id={noteId}
                 required={noteRequired}
                 rows={3}
@@ -322,31 +317,46 @@ function ReportListingForm({
 
         {/* Send on top on a phone (column-reverse), Cancel then Send from md; DOM order Cancel, Send. */}
         <div className="flex flex-col-reverse gap-2 border-t border-neutral-100 px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3 md:flex-row md:justify-end md:px-6 md:pb-6">
-          <Button
-            aria-disabled={busy || undefined}
-            className="w-full aria-disabled:opacity-50 md:w-auto"
-            type="button"
-            variant="cancel"
-            onClick={busy ? undefined : onClose}
-          >
-            {t('common.cancel')}
-          </Button>
-          {/* aria-disabled, not disabled, while busy: a disabled button drops keyboard focus out of the modal. */}
-          <Button
-            aria-busy={busy}
-            aria-disabled={busy || undefined}
-            className="w-full whitespace-nowrap aria-disabled:opacity-70 md:w-auto"
-            type="submit"
-            variant="primary"
-          >
-            {busy && (
-              <Loader2
-                aria-hidden="true"
-                className="me-1.5 inline size-4 animate-spin align-[-0.125em]"
-              />
-            )}
-            {t(busy ? 'reportListing.sending' : 'reportListing.send')}
-          </Button>
+          {deadEnd ? (
+            // Limit, listing gone, not eligible: sending again cannot work, so Close is the only way out.
+            <Button
+              ref={closeRef}
+              className="w-full md:w-auto"
+              type="button"
+              variant="cancel"
+              onClick={onClose}
+            >
+              {t('reportListing.close')}
+            </Button>
+          ) : (
+            <>
+              <Button
+                aria-disabled={busy || undefined}
+                className="w-full aria-disabled:opacity-50 md:w-auto"
+                type="button"
+                variant="cancel"
+                onClick={busy ? undefined : onClose}
+              >
+                {t('common.cancel')}
+              </Button>
+              {/* aria-disabled, not disabled, while busy: a disabled button drops keyboard focus out of the modal. */}
+              <Button
+                aria-busy={busy}
+                aria-disabled={busy || undefined}
+                className="w-full whitespace-nowrap aria-disabled:opacity-70 md:w-auto"
+                type="submit"
+                variant="primary"
+              >
+                {busy && (
+                  <Loader2
+                    aria-hidden="true"
+                    className="me-1.5 inline size-4 animate-spin align-[-0.125em]"
+                  />
+                )}
+                {t(busy ? 'reportListing.sending' : 'reportListing.send')}
+              </Button>
+            </>
+          )}
         </div>
       </form>
     </Modal>

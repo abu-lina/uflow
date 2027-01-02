@@ -3,7 +3,7 @@ export const ps = {
     trigger: 'د دې لیست راپور ورکړئ',
     signInToReport: 'د راپور لپاره ننوځئ',
     groupHalal: 'د حلالو اندېښنه',
-    groupRules: 'د uflow قواعد ماتوي',
+    groupRules: 'د Ummah Flow قواعد ماتوي',
     groupOther: 'نور',
     note: 'یادښت',
     noteOptional: '(اختیاري)',

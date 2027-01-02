@@ -3,7 +3,7 @@ export const ur = {
     trigger: 'اس لسٹنگ کی رپورٹ کریں',
     signInToReport: 'رپورٹ کے لیے سائن اِن کریں',
     groupHalal: 'حلال سے متعلق تشویش',
-    groupRules: 'uflow کے قواعد کی خلاف ورزی',
+    groupRules: 'Ummah Flow کے قواعد کی خلاف ورزی',
     groupOther: 'دیگر',
     note: 'نوٹ',
     noteOptional: '(اختیاری)',

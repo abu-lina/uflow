@@ -3,7 +3,7 @@ export const en = {
     trigger: 'Report this listing',
     signInToReport: 'Sign in to report',
     groupHalal: 'Halal concern',
-    groupRules: "Breaks uflow's rules",
+    groupRules: "Breaks Ummah Flow's rules",
     groupOther: 'Other',
     note: 'Note',
     noteOptional: '(optional)',

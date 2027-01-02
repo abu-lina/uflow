@@ -3,7 +3,7 @@ export const tr = {
     trigger: 'Bu ilanı bildir',
     signInToReport: 'Bildirmek için giriş yap',
     groupHalal: 'Helal endişesi',
-    groupRules: 'uflow kurallarını ihlal ediyor',
+    groupRules: 'Ummah Flow kurallarını ihlal ediyor',
     groupOther: 'Diğer',
     note: 'Not',
     noteOptional: '(isteğe bağlı)',
