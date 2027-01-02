@@ -1,10 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Page } from '@playwright/test';
 
-import { expect, test, resolveLocalDbUrl, resolveSupabaseEnv, type SupabaseEnv } from './fixtures';
+import { expect, test, resolveSupabaseEnv, runLocalPsql, type SupabaseEnv } from './fixtures';
 
 /**
  * #1313 — "Report this listing" on provider and community-service pages.
@@ -19,11 +18,14 @@ const EMAIL = `e2e-report-1313-${RUN}@uflow.test`;
 const PASSWORD = `e2e-${randomUUID()}`;
 // A brand-new account: #1389 refuses its reports (UF001).
 const NEW_EMAIL = `e2e-report-new-1313-${RUN}@uflow.test`;
+// Its own eligible account, so the daily-limit test does not depend on the other tests' reports.
+const LIMIT_EMAIL = `e2e-report-limit-1313-${RUN}@uflow.test`;
 
 let env: SupabaseEnv;
 let admin: SupabaseClient;
 let userId: string;
 let newUserId: string;
+let limitUserId: string;
 let providerId: string;
 let serviceId: string;
 
@@ -56,20 +58,13 @@ async function signIn(page: Page): Promise<void> {
 
 /**
  * Set an account's age in days: 8 meets the #1389 reporter rule, 0 is brand new. auth.users is not reachable
- * through the API, so this is one psql UPDATE on the local database (resolveLocalDbUrl refuses any other host).
+ * through the API, so this is one psql UPDATE on the local database (runLocalPsql refuses any other host).
  */
 function ageUser(id: string, days: 0 | 8): void {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error(`not a user id: ${id}`);
-  const dbUrl = resolveLocalDbUrl();
-  execFileSync('psql', [
-    dbUrl,
-    '-X',
-    '-q',
-    '-v',
-    'ON_ERROR_STOP=1',
-    '-c',
+  runLocalPsql(
     `UPDATE auth.users SET created_at = now() - interval '${days} days' WHERE id = '${id}'`,
-  ]);
+  );
 }
 
 /** Through the real login form, as a user does: the page's auth state comes from the browser session. */
@@ -92,23 +87,24 @@ async function logInTo(page: Page, path: string, email = EMAIL): Promise<void> {
  * email pre-check (/api/check-email-exists) did not find a backdated account on the shared local stack
  * (2400+ users), so the account is briefly brand new while it logs in; reports are checked at send time.
  */
-async function logInEligible(page: Page, path: string): Promise<void> {
-  ageUser(userId, 0);
+async function logInEligible(page: Page, path: string, id = userId, email = EMAIL): Promise<void> {
+  ageUser(id, 0);
   try {
-    await logInTo(page, path);
+    await logInTo(page, path, email);
   } finally {
-    ageUser(userId, 8);
+    ageUser(id, 8);
   }
 }
 
 async function reportsFor(
   listingId: string,
+  reporter = userId,
 ): Promise<Array<{ reason: string; note: string | null }>> {
   const { data, error } = await admin
     .from('listing_reports')
     .select('reason, note')
     .eq('provider_id', listingId)
-    .eq('reporter_user_id', userId);
+    .eq('reporter_user_id', reporter);
   if (error) throw error;
   return data as Array<{ reason: string; note: string | null }>;
 }
@@ -151,6 +147,14 @@ test.describe('issue 1313 — report this listing', () => {
     });
     if (fresh.error) throw fresh.error;
     newUserId = fresh.data.user.id;
+    const limited = await admin.auth.admin.createUser({
+      email: LIMIT_EMAIL,
+      password: PASSWORD,
+      email_confirm: true,
+    });
+    if (limited.error) throw limited.error;
+    limitUserId = limited.data.user.id;
+    ageUser(limitUserId, 8);
     providerId = await insertListing(`E2E Report Bakery ${RUN}`, 'food');
     serviceId = await insertListing(`E2E Report Mosque ${RUN}`, 'ummah');
   });
@@ -164,6 +168,7 @@ test.describe('issue 1313 — report this listing', () => {
     }
     if (userId) await admin.auth.admin.deleteUser(userId);
     if (newUserId) await admin.auth.admin.deleteUser(newUserId);
+    if (limitUserId) await admin.auth.admin.deleteUser(limitUserId);
   });
 
   test('route, no mock: a real token creates a row; signed out is 401; an unknown listing is 404 with no row', async ({
@@ -243,15 +248,20 @@ test.describe('issue 1313 — report this listing', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await setLanguage(page, 'en');
     await logInEligible(page, `/p/${providerId}`);
-    const before = (await reportsFor(providerId)).length;
+    // A reason no other test uses, sent twice here: the test stands alone.
+    const scamRows = async () =>
+      (await reportsFor(providerId)).filter((r) => r.reason === 'fake_or_scam').length;
+    expect(await scamRows()).toBe(0);
 
-    await page.getByRole('button', { name: 'Report this listing' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Report this listing' });
-    await dialog.getByRole('radio', { name: 'Pork sold' }).check();
-    await dialog.getByRole('button', { name: 'Send report' }).click();
-
-    await expect(page.getByText('Thanks, our team will review it.')).toBeVisible();
-    expect((await reportsFor(providerId)).length).toBe(before);
+    for (const _send of [1, 2]) {
+      await page.getByRole('button', { name: 'Report this listing' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Report this listing' });
+      await dialog.getByRole('radio', { name: 'Fake listing or scam' }).check();
+      await dialog.getByRole('button', { name: 'Send report' }).click();
+      await expect(page.getByText('Thanks, our team will review it.').first()).toBeVisible();
+      await expect(dialog).toBeHidden();
+      expect(await scamRows()).toBe(1);
+    }
   });
 
   test('signed out: "Sign in to report" goes to login and back to the same page', async ({
@@ -302,35 +312,22 @@ test.describe('issue 1313 — report this listing', () => {
   test('6th report in 24 h: I see "please try again tomorrow" and no row is created', async ({
     page,
   }) => {
-    // Top up to exactly 5 reports in the last 24 h, then send a 6th through the form.
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const { count, error } = await admin
-      .from('listing_reports')
-      .select('id', { count: 'exact', head: true })
-      .eq('reporter_user_id', userId)
-      .gte('created_at', since);
-    if (error) throw error;
-    const filler = [
+    // Its own eligible account with exactly 5 reports in the last 24 h, then a 6th through the form.
+    const rows = [
       'fake_or_scam',
       'haram_or_offensive',
       'halal_alcohol',
       'wrong_info',
       'halal_pork',
-    ];
-    const have = new Set((await reportsFor(providerId)).map((r) => r.reason));
-    const rows = filler
-      .filter((reason) => !have.has(reason))
-      .slice(0, 5 - (count ?? 0))
-      .map((reason) => ({ provider_id: providerId, reporter_user_id: userId, reason }));
-    if (rows.length) {
-      const { error: insertError } = await admin.from('listing_reports').insert(rows);
-      if (insertError) throw insertError;
-    }
-    const before = await reportsFor(providerId);
+    ].map((reason) => ({ provider_id: providerId, reporter_user_id: limitUserId, reason }));
+    const { error: insertError } = await admin.from('listing_reports').insert(rows);
+    if (insertError) throw insertError;
+    const before = await reportsFor(providerId, limitUserId);
+    expect(before).toHaveLength(5);
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await setLanguage(page, 'en');
-    await logInEligible(page, `/p/${providerId}`);
+    await logInEligible(page, `/p/${providerId}`, limitUserId, LIMIT_EMAIL);
     await page.getByRole('button', { name: 'Report this listing' }).click();
     const dialog = page.getByRole('dialog', { name: 'Report this listing' });
     await dialog.getByRole('radio', { name: 'Gambling' }).check();
@@ -338,7 +335,7 @@ test.describe('issue 1313 — report this listing', () => {
 
     await expect(dialog.getByRole('alert')).toContainText('Please try again tomorrow.');
     await expect(dialog.getByRole('radio', { name: 'Gambling' })).toBeChecked();
-    expect(await reportsFor(providerId)).toEqual(before);
+    expect(await reportsFor(providerId, limitUserId)).toEqual(before);
   });
   test('a brand-new account is refused: I see when I can report, no thank-you, and no row', async ({
     page,

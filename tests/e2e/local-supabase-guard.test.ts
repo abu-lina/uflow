@@ -8,7 +8,7 @@ import { createClient } from '@supabase/supabase-js';
 
 import { resolveSupabaseEnv } from '../../e2e/fixtures';
 import globalSetup from '../../e2e/global-setup';
-import { assertLocalDbUrl, assertLocalSupabase } from '../../e2e/local-supabase';
+import { assertLocalDbUrl, assertLocalSupabase, cleanPsqlEnv } from '../../e2e/local-supabase';
 import reusedServerGuard from '../../e2e/reused-server-guard';
 import type { FullConfig } from '@playwright/test';
 
@@ -72,6 +72,13 @@ describe('#1182 e2e local-only Supabase guard', () => {
     // psql lets ?host= override the host in the URL (TRAP #1007).
     'postgresql://postgres:pw@127.0.0.1:54322/postgres?host=db.evil.example',
     'postgresql://postgres:pw@127.0.0.1:54322/postgres?hostaddr=203.0.113.9',
+    // review round 1: psql reads a fragment's ?host= as a parameter too.
+    'postgresql://postgres:pw@127.0.0.1:54322/postgres#?host=evil.example',
+    'postgresql://postgres:pw@127.0.0.1:54322/postgres#x',
+    'postgresql://postgres:pw@127.0.0.1:54322/postgres?sslmode=disable',
+    'postgresql://postgres:pw@evil.example:5432/postgres',
+    'postgresql://postgres:pw@127.0.0.1.evil.com:54322/postgres',
+    'postgresql://postgres:pw@127.0.0.1:54322/postgres/host=evil.example',
     'http://127.0.0.1:54322',
     'not a url',
     '',
@@ -84,6 +91,18 @@ describe('#1182 e2e local-only Supabase guard', () => {
     'postgres://postgres:postgres@localhost:54322/postgres',
   ])('allows local database URL %s', (url) => {
     expect(() => assertLocalDbUrl(url)).not.toThrow();
+  });
+
+  it('psql gets no inherited PG* variables (PGHOSTADDR could send it elsewhere)', () => {
+    expect(
+      cleanPsqlEnv({
+        PGHOSTADDR: '203.0.113.9',
+        PGHOST: 'evil.example',
+        PGPASSWORD: 'x',
+        PATH: '/bin',
+        HOME: '/h',
+      }),
+    ).toEqual({ PATH: '/bin', HOME: '/h' });
   });
 
   it('the database refusal does not echo the password', () => {

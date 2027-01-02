@@ -80,6 +80,16 @@ describe('#1313 POST /api/listings/report', () => {
     expect(state.rpcCalls).toEqual([]);
   });
 
+  it.each([['yes'], [null], [{ status: 'ok' }], [true]])(
+    'only exactly "ok" or "limit" from the database counts; %j is an error',
+    async (data) => {
+      state.rpcResult = { data, error: null };
+      const res = await post(valid);
+      expect(res.status).toBe(500);
+      expect((await res.json()).code).toBe('UNKNOWN');
+    },
+  );
+
   it('6th report in 24 h: the route passes on "limit"', async () => {
     state.rpcResult = { data: 'limit', error: null };
     const res = await post(valid);
@@ -96,6 +106,8 @@ describe('#1313 POST /api/listings/report', () => {
       ['note not a string', { ...valid, note: 42 }],
       ['"Something else" with no note', { ...valid, reason: 'other', note: '' }],
       ['"Something else" with only spaces', { ...valid, reason: 'other', note: '  \n\t ' }],
+      // Postgres text cannot hold NUL; refuse it here instead of a 500 from the database.
+      ['note with a NUL byte', { ...valid, note: 'bad\u0000note' }],
       ['body is not an object', '"just a string"'],
       ['body is not JSON', '{nope'],
     ])('%s → 400, no call', async (_label, body) => {
@@ -126,6 +138,8 @@ describe('#1313 POST /api/listings/report', () => {
       ['22023', 400, 'BAD_REQUEST'],
       // An expired JWT, rejected by PostgREST: the user is asked to sign in again.
       ['PGRST301', 401, 'UNAUTHENTICATED'],
+      // PostgREST v14 names an expired JWT PGRST303.
+      ['PGRST303', 401, 'UNAUTHENTICATED'],
       // #1389: the account does not meet the badge rule (verified email, 7+ days, not banned).
       ['UF001', 403, 'INELIGIBLE_ACCOUNT'],
       ['XX000', 500, 'UNKNOWN'],

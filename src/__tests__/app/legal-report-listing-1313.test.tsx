@@ -38,40 +38,50 @@ const BUTTON: Record<Locale, string> = {
   ps: ps.reportListing.trigger,
 };
 
+// Hand-written per locale: who may use the button in the terms (PO 2027-01-02: confirmed email, 7+ days).
+const TERMS_WHO: Record<Locale, string> = {
+  en: 'Signed-in users with a confirmed email and an account at least 7 days old can report a listing',
+  de: 'Angemeldete Nutzer mit bestätigter E-Mail-Adresse und einem mindestens 7 Tage alten Konto können einen Eintrag',
+  ar: 'يمكن للمستخدمين المسجلين الذين لديهم بريد إلكتروني مؤكد وحساب عمره 7 أيام على الأقل الإبلاغ عن إدراج',
+  tr: 'E-postası onaylı ve hesabı en az 7 günlük olan giriş yapmış kullanıcılar bir ilanı',
+  ur: 'تصدیق شدہ ای میل اور کم از کم 7 دن پرانے اکاؤنٹ والے سائن اِن صارفین',
+  ps: 'هغه ننوتي کاروونکي چې برېښنالیک یې تایید شوی او حساب یې لږ تر لږه 7 ورځې زوړ وي',
+};
+
 // Hand-written per locale: who can report, what is stored, why, and when it is deleted.
 const PRIVACY: Record<Locale, string[]> = {
   en: [
-    'if you are signed in, you can report a listing',
+    'if you are signed in, your email is confirmed and your account is at least 7 days old, you can report a listing',
     'your account, the listing, the reason and your note',
     'to moderate listings',
     '6 months after the report is closed',
   ],
   de: [
-    'Wenn Sie angemeldet sind, können Sie einen Eintrag melden',
+    'Wenn Sie angemeldet sind, Ihre E-Mail-Adresse bestätigt ist und Ihr Konto mindestens 7 Tage alt ist, können Sie einen Eintrag melden',
     'Ihr Konto, den Eintrag, den Grund und Ihre Notiz',
     'zur Moderation von Einträgen',
     '6 Monate nachdem die Meldung abgeschlossen wurde',
   ],
   ar: [
-    'إذا كنت مسجلاً الدخول، يمكنك الإبلاغ عن إدراج',
+    'إذا كنت مسجلاً الدخول وكان بريدك الإلكتروني مؤكدًا وعمر حسابك 7 أيام على الأقل، يمكنك الإبلاغ عن إدراج',
     'حسابك والإدراج والسبب وملاحظتك',
     'للإشراف على الإدراجات',
     'بعد 6 أشهر من إغلاق البلاغ',
   ],
   tr: [
-    'Giriş yaptıysanız bir ilanı bildirebilirsiniz',
+    'Giriş yaptıysanız, e-postanız onaylıysa ve hesabınız en az 7 günlükse bir ilanı bildirebilirsiniz',
     'hesabınızı, ilanı, nedeni ve notunuzu',
     'ilanları denetlemek için',
     'bildirim kapatıldıktan 6 ay sonra',
   ],
   ur: [
-    'اگر آپ سائن اِن ہیں تو آپ کسی لسٹنگ کی رپورٹ کر سکتے ہیں',
+    'اگر آپ سائن اِن ہیں، آپ کا ای میل تصدیق شدہ ہے اور آپ کا اکاؤنٹ کم از کم 7 دن پرانا ہے تو آپ کسی لسٹنگ کی رپورٹ کر سکتے ہیں',
     'آپ کا اکاؤنٹ، لسٹنگ، وجہ اور آپ کا نوٹ',
     'لسٹنگز کی نگرانی کے لیے',
     'رپورٹ بند ہونے کے 6 ماہ بعد',
   ],
   ps: [
-    'که تاسو ننوتي یاست، کولی شئ د یوه لیست راپور ورکړئ',
+    'که تاسو ننوتي یاست، ستاسو برېښنالیک تایید شوی وي او ستاسو حساب لږ تر لږه 7 ورځې زوړ وي، کولی شئ د یوه لیست راپور ورکړئ',
     'ستاسو حساب، لیست، دلیل او یادښت',
     'د لیستونو د څارنې لپاره',
     'د راپور له تړل کېدو 6 میاشتې وروسته',
@@ -100,6 +110,7 @@ describe('#1313 legal pages mention "Report this listing"', () => {
     (locale) => {
       const text = textIn(locale, TermsOfServiceContent);
       expect(text).toContain(BUTTON[locale]);
+      expect(text).toContain(TERMS_WHO[locale]);
       expect(text).toContain(LEGAL_OPERATOR.email);
     },
   );

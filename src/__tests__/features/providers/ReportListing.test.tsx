@@ -226,6 +226,53 @@ describe('#1313 Report this listing', () => {
     },
   );
 
+  it.each([
+    ['another status', json({ status: 'yes' })],
+    ['no status', json({})],
+    ['not JSON', new Response('<html>', { status: 200 })],
+  ])(
+    'a 2xx answer that is not exactly "ok" (%s) is an error with retry, not a thank-you',
+    async (_s, res) => {
+      fetchMock.mockResolvedValue(res);
+      render(ui());
+      const d = within(await openForm());
+      fireEvent.click(d.getByRole('radio', { name: 'Gambling' }));
+      fireEvent.click(d.getByRole('button', { name: 'Send report' }));
+      const alert = await d.findByRole('alert');
+      expect(alert).toHaveTextContent("Couldn't send the report.");
+      expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      expect(toasts()).toEqual([]);
+    },
+  );
+
+  it('keyboard: after an error focus is on Try again, and after pressing it focus stays in the dialog', async () => {
+    let resolve: (r: Response) => void = () => {};
+    fetchMock
+      .mockResolvedValueOnce(json({ code: 'UNKNOWN' }, 500))
+      .mockReturnValueOnce(new Promise<Response>((r) => (resolve = r)));
+    render(ui());
+    const dialog = await openForm();
+    const d = within(dialog);
+    fireEvent.click(d.getByRole('radio', { name: 'Gambling' }));
+    fireEvent.click(d.getByRole('button', { name: 'Send report' }));
+    const retry = await d.findByRole('button', { name: 'Try again' });
+    await waitFor(() => expect(retry).toHaveFocus());
+    fireEvent.click(retry);
+    await d.findByRole('button', { name: 'Sending…' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    resolve(json({ status: 'ok' }));
+    await waitFor(() => expect(toasts()).toHaveLength(1));
+  });
+
+  it('401: focus moves to the Sign in link inside the dialog', async () => {
+    fetchMock.mockResolvedValue(json({ code: 'UNAUTHENTICATED' }, 401));
+    render(ui());
+    const d = within(await openForm());
+    fireEvent.click(d.getByRole('radio', { name: 'Gambling' }));
+    fireEvent.click(d.getByRole('button', { name: 'Send report' }));
+    await waitFor(() => expect(d.getByRole('link', { name: 'Sign in' })).toHaveFocus());
+  });
+
   it('busy: Send shows "Sending…" and a second click sends nothing more', async () => {
     let resolve: (r: Response) => void = () => {};
     fetchMock.mockReturnValue(new Promise<Response>((r) => (resolve = r)));
