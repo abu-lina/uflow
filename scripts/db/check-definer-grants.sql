@@ -22,7 +22,11 @@ BEGIN
     -- listing address or ID to the current address (#1276); approved listings only, reads the private history
     ('public.resolve_listing_address(text)', ARRAY['anon', 'authenticated']),
     -- checks provider ownership against auth.uid()
-    ('public.owner_update_provider_categories(uuid,uuid[])', ARRAY['authenticated'])
+    ('public.owner_update_provider_categories(uuid,uuid[])', ARRAY['authenticated']),
+    -- the only create path for listing_reports (#1312); reporter is auth.uid(), limits enforced inside
+    ('public.report_listing(text,uuid,text,text)', ARRAY['authenticated']),
+    -- listing_reports with closed_by for admin/moderator (public.users.role) only; no rows for anyone else (#1312)
+    ('public.staff_listing_reports()', ARRAY['authenticated'])
   )
   SELECT string_agg(format('%s to %s', p.oid::regprocedure, r.rolname), ', ' ORDER BY p.oid::regprocedure::text, r.rolname)
     INTO v_bad
