@@ -191,6 +191,22 @@ describe('#1313 Report this listing', () => {
     expect(within(d.getByRole('alert')).getByRole('button', { name: 'Close' })).toBeInTheDocument();
   });
 
+  it('ineligible account (403): I am told when I can report, with Close; no thank-you, no retry', async () => {
+    fetchMock.mockResolvedValue(json({ code: 'INELIGIBLE_ACCOUNT' }, 403));
+    render(ui());
+    const d = within(await openForm());
+    fireEvent.click(d.getByRole('radio', { name: 'Gambling' }));
+    fireEvent.click(d.getByRole('button', { name: 'Send report' }));
+    const alert = await d.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'You can report listings once your email is confirmed and your account is at least 7 days old.',
+    );
+    expect(toasts()).toEqual([]);
+    expect(within(alert).queryByRole('button', { name: 'Try again' })).toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
   it('busy: Send shows "Sending…" and a second click sends nothing more', async () => {
     let resolve: (r: Response) => void = () => {};
     fetchMock.mockReturnValue(new Promise<Response>((r) => (resolve = r)));

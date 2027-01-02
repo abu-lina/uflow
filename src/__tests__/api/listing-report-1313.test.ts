@@ -126,6 +126,8 @@ describe('#1313 POST /api/listings/report', () => {
       ['22023', 400, 'BAD_REQUEST'],
       // An expired JWT, rejected by PostgREST: the user is asked to sign in again.
       ['PGRST301', 401, 'UNAUTHENTICATED'],
+      // #1389: the account does not meet the badge rule (verified email, 7+ days, not banned).
+      ['UF001', 403, 'INELIGIBLE_ACCOUNT'],
       ['XX000', 500, 'UNKNOWN'],
     ])('%s → %i %s', async (code, status, appCode) => {
       state.rpcResult = { data: null, error: { code, message: 'db said no' } };
