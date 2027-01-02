@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Page } from '@playwright/test';
 
-import { expect, test, resolveSupabaseEnv, type SupabaseEnv } from './fixtures';
+import { expect, test, resolveLocalDbUrl, resolveSupabaseEnv, type SupabaseEnv } from './fixtures';
 
 /**
  * #1313 — "Report this listing" on provider and community-service pages.
@@ -56,17 +56,11 @@ async function signIn(page: Page): Promise<void> {
 
 /**
  * Set an account's age in days: 8 meets the #1389 reporter rule, 0 is brand new. auth.users is not reachable
- * through the API, so this is one psql UPDATE on the local database. Refuses anything but a local host.
+ * through the API, so this is one psql UPDATE on the local database (resolveLocalDbUrl refuses any other host).
  */
 function ageUser(id: string, days: 0 | 8): void {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error(`not a user id: ${id}`);
-  const { DB_URL: dbUrl } = JSON.parse(
-    execFileSync('supabase', ['status', '-o', 'json'], { encoding: 'utf-8' }),
-  ) as { DB_URL: string };
-  const host = new URL(dbUrl).hostname;
-  if (host !== '127.0.0.1' && host !== 'localhost') {
-    throw new Error(`Refusing to age a user on a non-local database (${host})`);
-  }
+  const dbUrl = resolveLocalDbUrl();
   execFileSync('psql', [
     dbUrl,
     '-X',

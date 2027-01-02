@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { test as base, type Page, type TestInfo } from '@playwright/test';
 
 import { ownUrl } from './lane-check-path';
-import { assertLocalSupabase } from './local-supabase';
+import { assertLocalDbUrl, assertLocalSupabase } from './local-supabase';
 
 export const TEST_EMAIL = 'e2e-smoke@uflow.test';
 export const TEST_PASSWORD = 'e2e-smoke-pw-276';
@@ -20,6 +20,16 @@ interface SupabaseStatusJson {
   PUBLISHABLE_KEY?: string;
   SERVICE_ROLE_KEY?: string;
   SECRET_KEY?: string;
+  DB_URL?: string;
+}
+
+/** The local stack's Postgres URL, for the rare spec that must write auth.users. Refuses any non-local host. */
+export function resolveLocalDbUrl(): string {
+  const { DB_URL } = JSON.parse(
+    execFileSync('supabase', ['status', '-o', 'json'], { encoding: 'utf-8' }),
+  ) as SupabaseStatusJson;
+  assertLocalDbUrl(DB_URL ?? '');
+  return DB_URL as string;
 }
 
 export function resolveSupabaseEnv(): SupabaseEnv {

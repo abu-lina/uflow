@@ -33,3 +33,26 @@ export function assertLocalSupabase(apiUrl: string): void {
     'Unset NEXT_PUBLIC_SUPABASE_URL and run `supabase start`.',
   );
 }
+
+// #1313: a spec that must write auth.users (aging a test account) connects with psql; same allowlist, and the
+// refusal names only the host, never the password in the URL.
+export function assertLocalDbUrl(raw: string): void {
+  let url: URL | undefined;
+  try {
+    url = new URL(raw);
+  } catch {
+    // fall through to the refusal
+  }
+  const local =
+    url !== undefined &&
+    (url.protocol === 'postgresql:' || url.protocol === 'postgres:') &&
+    LOCAL_HOSTS.includes(url.hostname) &&
+    // psql lets ?host= / ?hostaddr= override the host above (TRAP #1007), so no query string at all.
+    url.search === '';
+  if (!local) {
+    throw new Error(
+      `Refusing to run e2e: database host ${url ? url.hostname : '<unparseable>'} is not local. ` +
+        'Only postgresql://…@127.0.0.1 or @localhost is allowed. Run `supabase start`.',
+    );
+  }
+}
