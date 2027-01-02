@@ -13,9 +13,9 @@ export const de = {
     close: 'Schließen',
     errReason: 'Wähle einen Grund.',
     errNoteRequired: 'Bitte schreib eine Notiz zu „Etwas anderes“.',
-    errNoteTooLong: 'Die Notiz darf höchstens 500 Zeichen lang sein.',
+    errNoteTooLong: 'Die Notiz darf höchstens {{max}} Zeichen lang sein.',
     thanks: 'Danke, unser Team prüft das.',
-    limit: 'Du hast heute 5 Meldungen gesendet. Bitte versuch es morgen wieder.',
+    limit: 'Du hast heute {{count}} Meldungen gesendet. Bitte versuch es morgen wieder.',
     errGeneric:
       'Die Meldung konnte nicht gesendet werden. Prüf deine Verbindung und versuch es noch einmal.',
     retry: 'Erneut versuchen',

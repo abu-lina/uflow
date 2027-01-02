@@ -9,12 +9,13 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import {
+  REPORT_DAILY_MAX,
   REPORT_NOTE_MAX,
   REPORT_REASON_GROUPS,
   noteLength,
   type ReportListingType,
   type ReportReason,
-} from '@/lib/listingReports';
+} from '@/constants/listingReports';
 import { useAuth } from '@/providers/auth-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
 
@@ -197,7 +198,7 @@ function ReportListingForm({
               className="mt-4 rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger-dark"
               role="alert"
             >
-              <p>{t(SEND_ERROR_KEY[sendError])}</p>
+              <p>{t(SEND_ERROR_KEY[sendError], { count: REPORT_DAILY_MAX })}</p>
               {sendError === 'generic' && (
                 <Button
                   className="mt-1 min-h-11"
@@ -207,6 +208,17 @@ function ReportListingForm({
                   onClick={() => void send()}
                 >
                   {t('reportListing.retry')}
+                </Button>
+              )}
+              {(sendError === 'limit' || sendError === 'gone') && (
+                <Button
+                  className="mt-1 min-h-11"
+                  size="text"
+                  type="button"
+                  variant="link"
+                  onClick={onClose}
+                >
+                  {t('reportListing.close')}
                 </Button>
               )}
               {sendError === 'session' && (
@@ -295,7 +307,7 @@ function ReportListingForm({
               />
               {noteHasError && (
                 <p className="mt-1 text-sm text-danger-dark" id={noteErrorId} role="alert">
-                  {t(FIELD_ERROR_KEY[fieldError])}
+                  {t(FIELD_ERROR_KEY[fieldError], { max: REPORT_NOTE_MAX })}
                 </p>
               )}
             </div>

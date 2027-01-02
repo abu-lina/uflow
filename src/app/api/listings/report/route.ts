@@ -5,7 +5,7 @@ import {
   REPORT_NOTE_MAX,
   REPORT_REASONS,
   noteLength,
-} from '@/lib/listingReports';
+} from '@/constants/listingReports';
 import { createSupabaseCallerClient } from '@/lib/supabase/server';
 import { getCallerSession } from '@/lib/supabase/getUserFromCookie';
 
@@ -13,11 +13,13 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const fail = (code: string, status: number) => NextResponse.json({ code }, { status });
 
-// report_listing's documented error codes (migration 182).
+// report_listing's documented error codes (migration 182), plus PostgREST's expired-token code.
 const DB_ERRORS: Record<string, [string, number]> = {
   '42501': ['UNAUTHENTICATED', 401],
   '22023': ['BAD_REQUEST', 400],
   P0002: ['NOT_FOUND', 404],
+  // PostgREST: the caller's JWT expired between the session check and the call.
+  PGRST301: ['UNAUTHENTICATED', 401],
 };
 
 /**

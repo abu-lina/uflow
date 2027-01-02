@@ -136,10 +136,10 @@ describe('#1313 Report this listing', () => {
       "You've sent 5 reports today. Please try again tomorrow.",
     );
     expect(toasts()).toEqual([]);
+    expect(d.getByRole('radio', { name: 'Pork sold' })).toBeChecked();
     // The limit message offers its own Close, which closes the form.
     fireEvent.click(within(d.getByRole('alert')).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(d.getByRole('radio', { name: 'Pork sold' })).toBeChecked();
   });
 
   it('server fails: I see an error with a retry, reason and note still filled in; retry resends', async () => {
