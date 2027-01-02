@@ -22,6 +22,8 @@
 -- Verification: scripts/db/verify-1312-listing-reports.sql (rows marked #1389).
 SET LOCAL lock_timeout = '5s';
 
+-- Change both: 171 guard_badge_confirmation_eligibility and 183 listing_report_reporter_check (the #1389 test fails
+-- if their conditions differ).
 CREATE OR REPLACE FUNCTION public.listing_report_reporter_check(p_user_id uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -40,7 +42,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Account not eligible to report listings: a verified email and an account at least 7 days old are required'
       USING ERRCODE = 'UF001',
-            HINT = 'Verify your email address and try again once the account is 7 days old.';
+            HINT = 'Your account can''t report listings yet.';
   END IF;
 END;
 $$;

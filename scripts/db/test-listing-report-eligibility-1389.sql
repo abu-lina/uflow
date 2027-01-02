@@ -113,6 +113,25 @@ BEGIN
   RAISE NOTICE '#1389 report_listing eligibility checks: all passed';
 END $$;
 
+-- The hint is neutral: a banned account is not told to verify its email. SQLSTATE stays UF001.
+DO $$
+DECLARE
+  v_state text;
+  v_hint text;
+BEGIN
+  PERFORM pg_temp.as_user('00000000-0000-0000-0000-000000041389');
+  BEGIN
+    PERFORM public.report_listing('provider', '10000000-0000-0000-0000-000000001389', 'wrong_info', NULL);
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_hint = PG_EXCEPTION_HINT;
+  END;
+  PERFORM pg_temp.as_postgres();
+  IF v_state IS DISTINCT FROM 'UF001' OR v_hint IS DISTINCT FROM 'Your account can''t report listings yet.' THEN
+    RAISE EXCEPTION '#1389 check failed: banned refusal is % with hint "%"', v_state, v_hint;
+  END IF;
+  RAISE NOTICE '#1389 neutral hint: passed';
+END $$;
+
 -- AC1 + AC3: direct inserts by writers that bypass grants (service_role, the SQL editor as postgres).
 DO $$
 DECLARE
@@ -201,6 +220,42 @@ BEGIN
     RAISE EXCEPTION '#1389 check failed: trigger listing_reports_guard_reporter missing or disabled';
   END IF;
   RAISE NOTICE '#1389 function and trigger settings: all passed';
+END $$;
+
+-- Same rule as badge endorsements: 183's condition must equal 171's guard_badge_confirmation_eligibility, with the
+-- user id normalised. A change to one copy only fails here.
+CREATE FUNCTION pg_temp.rule_of(p_fn regprocedure, p_id text) RETURNS text LANGUAGE sql AS $f$
+  SELECT replace(regexp_replace(substring(pg_get_functiondef(p_fn) FROM 'FROM auth\.users u(.*?)\) THEN'),
+                                '\s+', ' ', 'g'), p_id, '<uid>');
+$f$;
+CREATE FUNCTION pg_temp.assert_same_rule() RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE
+  v_171 text := pg_temp.rule_of('public.guard_badge_confirmation_eligibility()', 'NEW.user_id');
+  v_183 text := pg_temp.rule_of('public.listing_report_reporter_check(uuid)', 'p_user_id');
+BEGIN
+  IF v_171 IS NULL OR v_183 IS NULL OR v_171 NOT LIKE '%<uid>%' OR v_171 <> v_183 THEN
+    RAISE EXCEPTION '#1389 check failed: eligibility rule differs between 171 and 183: 171 [%] 183 [%]', v_171, v_183;
+  END IF;
+END $f$;
+DO $$
+DECLARE
+  v_fn text;
+BEGIN
+  PERFORM pg_temp.assert_same_rule();
+  -- Red proof, each copy changed alone (rolled back by the exception block).
+  FOREACH v_fn IN ARRAY ARRAY['public.guard_badge_confirmation_eligibility()',
+                              'public.listing_report_reporter_check(uuid)'] LOOP
+    BEGIN
+      EXECUTE replace(pg_get_functiondef(v_fn::regprocedure), '''7 days''', '''8 days''');
+      PERFORM pg_temp.assert_same_rule();
+      RAISE EXCEPTION 'drift not caught';
+    EXCEPTION WHEN raise_exception THEN
+      IF SQLERRM NOT LIKE '#1389 check failed: eligibility rule differs%' THEN
+        RAISE EXCEPTION '#1389 check failed: changing only % was not caught (%)', v_fn, SQLERRM;
+      END IF;
+    END;
+  END LOOP;
+  RAISE NOTICE '#1389 same rule as 171: all passed';
 END $$;
 
 -- AC4: the 1312 verification file (with its new #1389 rows) shows ok = t on every row.
