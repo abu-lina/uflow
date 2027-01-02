@@ -265,7 +265,7 @@ test.describe('issue 1313 — report this listing', () => {
       (await reportsFor(providerId)).filter((r) => r.reason === 'fake_or_scam').length;
     expect(await scamRows()).toBe(0);
 
-    for (const _send of [1, 2]) {
+    for (let send = 1; send <= 2; send++) {
       await page.getByRole('button', { name: 'Report this listing' }).click();
       const dialog = page.getByRole('dialog', { name: 'Report this listing' });
       await dialog.getByRole('radio', { name: 'Fake listing or scam' }).check();
