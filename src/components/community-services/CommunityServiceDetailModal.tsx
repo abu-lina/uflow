@@ -20,6 +20,7 @@ import { MobileProviderDetail } from '@/features/providers/components/MobileProv
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { useImageSwipe } from '@/hooks/useImageSwipe';
 import { supabase } from '@/lib/supabase/client';
+import { ReportListing } from '@/features/providers/components/ReportListing';
 import { useAuth } from '@/providers/auth-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useListingPaths } from '@/hooks/useListingPaths';
@@ -550,6 +551,11 @@ export const CommunityServiceDetailModal: React.FC<CommunityServiceDetailModalPr
                 </div>
               </div>
             )}
+            <ReportListing
+              listingId={communityService.community_service_id}
+              listingName={communityService.community_service_name}
+              listingType="community_service"
+            />
           </div>
         </div>
         {/* Actions Bar */}

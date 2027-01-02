@@ -33,7 +33,7 @@ export function PrivacyPolicyContent() {
   const content: Record<string, Record<string, string>> = {
     en: {
       title: 'Privacy Policy',
-      lastUpdated: 'Last updated: December 2026',
+      lastUpdated: 'Last updated: January 2027',
       intro:
         'This policy explains in plain language which personal data Ummah Flow processes, why, where it goes and which rights you have under the EU General Data Protection Regulation (GDPR).',
 
@@ -43,7 +43,7 @@ export function PrivacyPolicyContent() {
       dataCollection: 'What data we process',
       dataCollectionText: 'We process:',
       dataCollectionList:
-        '• Account data: email address and name\n• Content you add: listings, recommendations, bookmarks and photos\n• Language and city preferences\n• Location searches: the city or address you type\n• Technical data: IP address, browser type and time of each request (for security and to run the service)',
+        '• Account data: email address and name\n• Content you add: listings, recommendations, bookmarks and photos\n• Language and city preferences\n• Location searches: the city or address you type\n• Technical data: IP address, browser type and time of each request (for security and to run the service)\n• Listing reports: if you are signed in, you can report a listing. We store your account, the listing, the reason and your note, use them only to moderate listings (legitimate interest, Art. 6(1)(f) GDPR), and delete them 6 months after the report is closed',
 
       legalBasis: 'Legal basis',
       legalBasisText: 'We rely on these legal bases under Art. 6(1) GDPR:',
@@ -98,7 +98,7 @@ export function PrivacyPolicyContent() {
     },
     de: {
       title: 'Datenschutzerklärung',
-      lastUpdated: 'Zuletzt aktualisiert: Dezember 2026',
+      lastUpdated: 'Zuletzt aktualisiert: Januar 2027',
       intro:
         'Diese Erklärung beschreibt in einfacher Sprache, welche personenbezogenen Daten Ummah Flow verarbeitet, warum, wohin sie gehen und welche Rechte Sie nach der Datenschutz-Grundverordnung (DSGVO) haben.',
 
@@ -108,7 +108,7 @@ export function PrivacyPolicyContent() {
       dataCollection: 'Welche Daten wir verarbeiten',
       dataCollectionText: 'Wir verarbeiten:',
       dataCollectionList:
-        '• Kontodaten: E-Mail-Adresse und Name\n• Inhalte, die Sie hinzufügen: Einträge, Empfehlungen, Lesezeichen und Fotos\n• Sprach- und Stadteinstellungen\n• Ortssuchen: die Stadt oder Adresse, die Sie eingeben\n• Technische Daten: IP-Adresse, Browsertyp und Zeitpunkt jeder Anfrage (für die Sicherheit und den Betrieb des Dienstes)',
+        '• Kontodaten: E-Mail-Adresse und Name\n• Inhalte, die Sie hinzufügen: Einträge, Empfehlungen, Lesezeichen und Fotos\n• Sprach- und Stadteinstellungen\n• Ortssuchen: die Stadt oder Adresse, die Sie eingeben\n• Technische Daten: IP-Adresse, Browsertyp und Zeitpunkt jeder Anfrage (für die Sicherheit und den Betrieb des Dienstes)\n• Meldungen zu Einträgen: Wenn Sie angemeldet sind, können Sie einen Eintrag melden. Wir speichern Ihr Konto, den Eintrag, den Grund und Ihre Notiz, nutzen sie nur zur Moderation von Einträgen (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO) und löschen sie 6 Monate nachdem die Meldung abgeschlossen wurde',
 
       legalBasis: 'Rechtsgrundlagen',
       legalBasisText: 'Wir stützen uns auf diese Rechtsgrundlagen nach Art. 6 Abs. 1 DSGVO:',
@@ -163,7 +163,7 @@ export function PrivacyPolicyContent() {
     },
     ar: {
       title: 'سياسة الخصوصية',
-      lastUpdated: 'آخر تحديث: ديسمبر 2026',
+      lastUpdated: 'آخر تحديث: يناير 2027',
       intro:
         'توضح هذه السياسة بلغة بسيطة البيانات الشخصية التي يعالجها Ummah Flow، ولماذا، وإلى أين تذهب، وما هي حقوقك بموجب اللائحة العامة لحماية البيانات في الاتحاد الأوروبي (GDPR).',
 
@@ -173,7 +173,7 @@ export function PrivacyPolicyContent() {
       dataCollection: 'البيانات التي نعالجها',
       dataCollectionText: 'نعالج:',
       dataCollectionList:
-        '• بيانات الحساب: البريد الإلكتروني والاسم\n• المحتوى الذي تضيفه: القوائم والتوصيات والإشارات المرجعية والصور\n• تفضيلات اللغة والمدينة\n• عمليات البحث عن المواقع: المدينة أو العنوان الذي تكتبه\n• البيانات التقنية: عنوان IP ونوع المتصفح ووقت كل طلب (للأمان ولتشغيل الخدمة)',
+        '• بيانات الحساب: البريد الإلكتروني والاسم\n• المحتوى الذي تضيفه: القوائم والتوصيات والإشارات المرجعية والصور\n• تفضيلات اللغة والمدينة\n• عمليات البحث عن المواقع: المدينة أو العنوان الذي تكتبه\n• البيانات التقنية: عنوان IP ونوع المتصفح ووقت كل طلب (للأمان ولتشغيل الخدمة)\n• بلاغات الإدراجات: إذا كنت مسجلاً الدخول، يمكنك الإبلاغ عن إدراج. نخزن حسابك والإدراج والسبب وملاحظتك، ونستخدمها فقط للإشراف على الإدراجات (المصلحة المشروعة، المادة 6(1)(و) من اللائحة العامة لحماية البيانات)، ونحذفها بعد 6 أشهر من إغلاق البلاغ',
 
       legalBasis: 'الأساس القانوني',
       legalBasisText: 'نعتمد على الأسس القانونية التالية وفق المادة 6(1) من GDPR:',
@@ -228,7 +228,7 @@ export function PrivacyPolicyContent() {
     },
     tr: {
       title: 'Gizlilik Politikası',
-      lastUpdated: 'Son güncelleme: Aralık 2026',
+      lastUpdated: 'Son güncelleme: Ocak 2027',
       intro:
         "Bu politika, Ummah Flow'un hangi kişisel verileri işlediğini, neden işlediğini, verilerin nereye gittiğini ve AB Genel Veri Koruma Yönetmeliği (GDPR) kapsamındaki haklarınızı sade bir dille açıklar.",
 
@@ -238,7 +238,7 @@ export function PrivacyPolicyContent() {
       dataCollection: 'Hangi verileri işliyoruz',
       dataCollectionText: 'Şunları işliyoruz:',
       dataCollectionList:
-        '• Hesap verileri: e-posta adresi ve isim\n• Eklediğiniz içerik: kayıtlar, öneriler, yer imleri ve fotoğraflar\n• Dil ve şehir tercihleri\n• Konum aramaları: yazdığınız şehir veya adres\n• Teknik veriler: IP adresi, tarayıcı türü ve her isteğin zamanı (güvenlik ve hizmetin çalışması için)',
+        '• Hesap verileri: e-posta adresi ve isim\n• Eklediğiniz içerik: kayıtlar, öneriler, yer imleri ve fotoğraflar\n• Dil ve şehir tercihleri\n• Konum aramaları: yazdığınız şehir veya adres\n• Teknik veriler: IP adresi, tarayıcı türü ve her isteğin zamanı (güvenlik ve hizmetin çalışması için)\n• İlan bildirimleri: Giriş yaptıysanız bir ilanı bildirebilirsiniz. Bildirimde hesabınızı, ilanı, nedeni ve notunuzu saklarız; bunları yalnızca ilanları denetlemek için kullanırız (meşru menfaat, GDPR md. 6(1)(f)) ve bildirim kapatıldıktan 6 ay sonra sileriz',
 
       legalBasis: 'Hukuki dayanak',
       legalBasisText: "GDPR Madde 6(1)'deki şu hukuki dayanaklara dayanıyoruz:",
@@ -293,7 +293,7 @@ export function PrivacyPolicyContent() {
     },
     ur: {
       title: 'رازداری کی پالیسی',
-      lastUpdated: 'آخری تازہ کاری: دسمبر 2026',
+      lastUpdated: 'آخری تازہ کاری: جنوری 2027',
       intro:
         'یہ پالیسی آسان زبان میں بتاتی ہے کہ Ummah Flow کون سا ذاتی ڈیٹا استعمال کرتا ہے، کیوں، یہ کہاں جاتا ہے اور یورپی یونین کے جنرل ڈیٹا پروٹیکشن ریگولیشن (GDPR) کے تحت آپ کے کیا حقوق ہیں۔',
 
@@ -303,7 +303,7 @@ export function PrivacyPolicyContent() {
       dataCollection: 'ہم کون سا ڈیٹا استعمال کرتے ہیں',
       dataCollectionText: 'ہم یہ ڈیٹا استعمال کرتے ہیں:',
       dataCollectionList:
-        '• اکاؤنٹ کا ڈیٹا: ای میل ایڈریس اور نام\n• آپ کا شامل کردہ مواد: فہرستیں، سفارشات، بُک مارکس اور تصاویر\n• زبان اور شہر کی ترجیحات\n• مقام کی تلاش: وہ شہر یا پتہ جو آپ لکھتے ہیں\n• تکنیکی ڈیٹا: IP ایڈریس، براؤزر کی قسم اور ہر درخواست کا وقت (سیکیورٹی اور سروس چلانے کے لیے)',
+        '• اکاؤنٹ کا ڈیٹا: ای میل ایڈریس اور نام\n• آپ کا شامل کردہ مواد: فہرستیں، سفارشات، بُک مارکس اور تصاویر\n• زبان اور شہر کی ترجیحات\n• مقام کی تلاش: وہ شہر یا پتہ جو آپ لکھتے ہیں\n• تکنیکی ڈیٹا: IP ایڈریس، براؤزر کی قسم اور ہر درخواست کا وقت (سیکیورٹی اور سروس چلانے کے لیے)\n• لسٹنگ کی رپورٹس: اگر آپ سائن اِن ہیں تو آپ کسی لسٹنگ کی رپورٹ کر سکتے ہیں۔ ہم آپ کا اکاؤنٹ، لسٹنگ، وجہ اور آپ کا نوٹ محفوظ کرتے ہیں، انہیں صرف لسٹنگز کی نگرانی کے لیے استعمال کرتے ہیں (جائز مفاد، GDPR آرٹیکل 6(1)(f))، اور رپورٹ بند ہونے کے 6 ماہ بعد حذف کر دیتے ہیں',
 
       legalBasis: 'قانونی بنیاد',
       legalBasisText: 'ہم GDPR کے آرٹیکل 6(1) کی ان قانونی بنیادوں پر انحصار کرتے ہیں:',
@@ -358,7 +358,7 @@ export function PrivacyPolicyContent() {
     },
     ps: {
       title: 'د محرمیت تګلاره',
-      lastUpdated: 'وروستی تازه کول: دسمبر 2026',
+      lastUpdated: 'وروستی تازه کول: جنوري 2027',
       intro:
         'دا تګلاره په ساده ژبه تشریح کوي چې Ummah Flow کوم شخصي معلومات کاروي، ولې یې کاروي، چېرته ځي او د اروپايي اتحادیې د معلوماتو د ساتنې د عمومي مقرراتو (GDPR) له مخې ستاسو حقونه کوم دي.',
 
@@ -368,7 +368,7 @@ export function PrivacyPolicyContent() {
       dataCollection: 'موږ کوم معلومات کاروو',
       dataCollectionText: 'موږ دا معلومات کاروو:',
       dataCollectionList:
-        '• د حساب معلومات: برېښنالیک پته او نوم\n• هغه منځپانګه چې تاسو یې اضافه کوئ: لیستونه، سپارښتنې، نښانې او انځورونه\n• د ژبې او ښار غوره توبونه\n• د ځای لټونونه: هغه ښار یا پته چې تاسو یې لیکئ\n• تخنیکي معلومات: IP پته، د براوزر ډول او د هرې غوښتنې وخت (د امنیت او خدمت د چلولو لپاره)',
+        '• د حساب معلومات: برېښنالیک پته او نوم\n• هغه منځپانګه چې تاسو یې اضافه کوئ: لیستونه، سپارښتنې، نښانې او انځورونه\n• د ژبې او ښار غوره توبونه\n• د ځای لټونونه: هغه ښار یا پته چې تاسو یې لیکئ\n• تخنیکي معلومات: IP پته، د براوزر ډول او د هرې غوښتنې وخت (د امنیت او خدمت د چلولو لپاره)\n• د لیستونو راپورونه: که تاسو ننوتي یاست، کولی شئ د یوه لیست راپور ورکړئ. موږ ستاسو حساب، لیست، دلیل او یادښت ساتو، یوازې یې د لیستونو د څارنې لپاره کاروو (مشروع ګټه، د GDPR ماده 6(1)(f))، او د راپور له تړل کېدو 6 میاشتې وروسته یې ړنګوو',
 
       legalBasis: 'قانوني بنسټ',
       legalBasisText: 'موږ د GDPR د 6(1) مادې پر دې قانوني بنسټونو تکیه کوو:',

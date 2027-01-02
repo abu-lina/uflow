@@ -45,6 +45,21 @@ async function signIn(page: Page): Promise<void> {
   expect(setRes.ok(), 'cookie write via /api/auth/set').toBe(true);
 }
 
+/** Through the real login form, as a user does: the page's auth state comes from the browser session. */
+async function logInViaForm(page: Page): Promise<void> {
+  await page.locator('input[type="email"]:visible').fill(EMAIL);
+  await page.locator('input[type="password"]:visible').fill(PASSWORD);
+  await page.locator('button[type="submit"]:visible').click();
+  await page.waitForURL((url) => url.pathname !== '/login', { timeout: 15_000 });
+}
+
+/** Open the login page with a return path, log in, land on that page. */
+async function logInTo(page: Page, path: string): Promise<void> {
+  // 'load' so hydration is complete before the submit click (e2e/auth.spec.ts).
+  await page.goto(`/login?returnUrl=${encodeURIComponent(path)}`, { waitUntil: 'load' });
+  await logInViaForm(page);
+}
+
 async function reportsFor(
   listingId: string,
 ): Promise<Array<{ reason: string; note: string | null }>> {
@@ -134,8 +149,7 @@ test.describe('issue 1313 — report this listing', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await setLanguage(page, 'en');
-    await signIn(page);
-    await page.goto(`/p/${providerId}`);
+    await logInTo(page, `/p/${providerId}`);
 
     const trigger = page.getByRole('button', { name: 'Report this listing' });
     await trigger.focus();
@@ -171,8 +185,7 @@ test.describe('issue 1313 — report this listing', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await setLanguage(page, 'en');
-    await signIn(page);
-    await page.goto(`/p/${providerId}`);
+    await logInTo(page, `/p/${providerId}`);
     const before = (await reportsFor(providerId)).length;
 
     await page.getByRole('button', { name: 'Report this listing' }).click();
@@ -184,7 +197,7 @@ test.describe('issue 1313 — report this listing', () => {
     expect((await reportsFor(providerId)).length).toBe(before);
   });
 
-  test('signed out: "Sign in to report" goes to login and names this page to come back to', async ({
+  test('signed out: "Sign in to report" goes to login and back to the same page', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -195,6 +208,12 @@ test.describe('issue 1313 — report this listing', () => {
     await page.getByRole('link', { name: 'Sign in to report' }).click();
     await page.waitForURL(/\/login\?/);
     expect(new URL(page.url()).searchParams.get('returnUrl')).toBe(listingPath);
+
+    // Logging in brings me back to the same listing, now with the report control.
+    await page.waitForLoadState('load');
+    await logInViaForm(page);
+    await expect(page).toHaveURL((url) => url.pathname === listingPath);
+    await expect(page.getByRole('button', { name: 'Report this listing' })).toBeVisible();
   });
 
   test('phone, Arabic, community service: the sheet sends a report in my language', async ({
@@ -202,8 +221,7 @@ test.describe('issue 1313 — report this listing', () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await setLanguage(page, 'ar');
-    await signIn(page);
-    await page.goto(`/community-services/${serviceId}`);
+    await logInTo(page, `/community-services/${serviceId}`);
 
     // A real Arabic string, not the German fallback.
     const trigger = page.getByRole('button', { name: 'الإبلاغ عن هذا الإدراج' });

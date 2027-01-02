@@ -1,20 +1,24 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { render } from '../../utils/test-utils';
 import { ReportListing } from '@/features/providers/components/ReportListing';
 
-const { auth, toasts } = vi.hoisted(() => ({
+const { auth } = vi.hoisted(() => ({
   auth: { value: {} as Record<string, unknown> },
-  toasts: [] as string[],
 }));
+// test-utils mocks sonner. Read it at run time: a static import can resolve before that mock is registered.
+let toastSuccess: ReturnType<typeof vi.fn>;
+beforeAll(async () => {
+  toastSuccess = vi.mocked((await import('sonner')).toast.success) as unknown as ReturnType<
+    typeof vi.fn
+  >;
+});
+const toasts = () => toastSuccess.mock.calls.map((c) => c[0]);
 vi.mock('@/providers/auth-provider', async (orig) => ({
   ...(await orig<typeof import('@/providers/auth-provider')>()),
   useAuth: () => auth.value,
-}));
-vi.mock('sonner', () => ({
-  toast: { success: (msg: string) => toasts.push(msg), error: vi.fn() },
 }));
 
 const LID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
@@ -27,7 +31,7 @@ let fetchMock: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   localStorage.setItem('preferred-language', 'en');
   auth.value = { user: { id: 'viewer' }, isLoading: false };
-  toasts.length = 0;
+  toastSuccess.mockClear();
   fetchMock = vi.spyOn(global, 'fetch').mockResolvedValue(json({ status: 'ok' }));
 });
 afterEach(() => {
@@ -110,7 +114,7 @@ describe('#1313 Report this listing', () => {
       target: { value: 'Beer on the menu' },
     });
     fireEvent.click(d.getByRole('button', { name: 'Send report' }));
-    await waitFor(() => expect(toasts).toEqual(['Thanks, our team will review it.']));
+    await waitFor(() => expect(toasts()).toEqual(['Thanks, our team will review it.']));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('/api/listings/report');
@@ -131,7 +135,7 @@ describe('#1313 Report this listing', () => {
     expect(await d.findByRole('alert')).toHaveTextContent(
       "You've sent 5 reports today. Please try again tomorrow.",
     );
-    expect(toasts).toEqual([]);
+    expect(toasts()).toEqual([]);
     expect(d.getByRole('radio', { name: 'Pork sold' })).toBeChecked();
   });
 
@@ -147,7 +151,7 @@ describe('#1313 Report this listing', () => {
     expect(d.getByRole('radio', { name: 'Something else' })).toBeChecked();
     expect(d.getByRole('textbox', { name: /Note/ })).toHaveValue('Closed');
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(toasts).toEqual(['Thanks, our team will review it.']));
+    await waitFor(() => expect(toasts()).toEqual(['Thanks, our team will review it.']));
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -194,6 +198,6 @@ describe('#1313 Report this listing', () => {
     fireEvent.click(busy);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     resolve(json({ status: 'ok' }));
-    await waitFor(() => expect(toasts).toHaveLength(1));
+    await waitFor(() => expect(toasts()).toHaveLength(1));
   });
 });
