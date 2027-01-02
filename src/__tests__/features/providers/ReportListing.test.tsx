@@ -48,7 +48,7 @@ describe('#1313 Report this listing', () => {
     render(ui());
     const dialog = await openForm();
     const d = within(dialog);
-    for (const group of ['Halal concern', "Breaks uflow's rules", 'Other']) {
+    for (const group of ['Halal concern', "Breaks Ummah Flow's rules", 'Other']) {
       expect(d.getByRole('group', { name: group })).toBeInTheDocument();
     }
     for (const reason of [
@@ -138,7 +138,7 @@ describe('#1313 Report this listing', () => {
     expect(toasts()).toEqual([]);
     expect(d.getByRole('radio', { name: 'Pork sold' })).toBeChecked();
     // The limit message offers its own Close, which closes the form.
-    fireEvent.click(within(d.getByRole('alert')).getByRole('button', { name: 'Close' }));
+    fireEvent.click(d.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
@@ -188,7 +188,7 @@ describe('#1313 Report this listing', () => {
     fireEvent.click(d.getByRole('button', { name: 'Send report' }));
     expect(await d.findByRole('alert')).toHaveTextContent('This listing is no longer available.');
     expect(within(d.getByRole('alert')).queryByRole('button', { name: 'Try again' })).toBeNull();
-    expect(within(d.getByRole('alert')).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(d.getByRole('button', { name: 'Close' })).toBeInTheDocument();
   });
 
   it('ineligible account (403): I am told when I can report, with Close; no thank-you, no retry', async () => {
@@ -203,9 +203,28 @@ describe('#1313 Report this listing', () => {
     );
     expect(toasts()).toEqual([]);
     expect(within(alert).queryByRole('button', { name: 'Try again' })).toBeNull();
-    fireEvent.click(within(alert).getByRole('button', { name: 'Close' }));
+    fireEvent.click(d.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
+
+  it.each([
+    ['limit', json({ status: 'limit' })],
+    ['listing gone', json({ code: 'NOT_FOUND' }, 404)],
+    ['not eligible', json({ code: 'INELIGIBLE_ACCOUNT' }, 403)],
+  ])(
+    'dead end (%s): the message and one way out, a single Close that closes the form',
+    async (_s, res) => {
+      fetchMock.mockResolvedValue(res);
+      render(ui());
+      const d = within(await openForm());
+      fireEvent.click(d.getByRole('radio', { name: 'Gambling' }));
+      fireEvent.click(d.getByRole('button', { name: 'Send report' }));
+      await d.findByRole('alert');
+      expect(d.getAllByRole('button').map((b) => b.textContent)).toEqual(['Close']);
+      fireEvent.click(d.getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    },
+  );
 
   it('busy: Send shows "Sending…" and a second click sends nothing more', async () => {
     let resolve: (r: Response) => void = () => {};

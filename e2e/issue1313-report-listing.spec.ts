@@ -208,6 +208,8 @@ test.describe('issue 1313 — report this listing', () => {
     await logInEligible(page, `/p/${providerId}`);
 
     const trigger = page.getByRole('button', { name: 'Report this listing' });
+    // The trigger hugs its text: empty space beside it must not open the form.
+    expect((await trigger.boundingBox())?.width ?? 999).toBeLessThan(240);
     await trigger.focus();
     await expect(trigger).toBeFocused();
     await page.keyboard.press('Enter');
@@ -292,6 +294,7 @@ test.describe('issue 1313 — report this listing', () => {
     // A real Arabic string, not the German fallback.
     const trigger = page.getByRole('button', { name: 'الإبلاغ عن هذا الإدراج' });
     await expect(trigger).toBeVisible();
+    expect((await trigger.boundingBox())?.width ?? 999).toBeLessThan(240);
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: 'الإبلاغ عن هذا الإدراج' });
     await dialog.getByRole('radio', { name: 'معلومات خاطئة أو قديمة' }).check();
