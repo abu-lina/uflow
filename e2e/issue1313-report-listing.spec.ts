@@ -316,6 +316,12 @@ test.describe('issue 1313 — report this listing', () => {
     await dialog.getByRole('radio', { name: 'معلومات خاطئة أو قديمة' }).check();
     const send = dialog.getByRole('button', { name: 'إرسال البلاغ' });
     await expect(send).toBeInViewport();
+    // PO item 12: on a phone Cancel and Send sit side by side, equal width (house footer); RTL mirrors it.
+    const cancelBox = await dialog.getByRole('button', { name: 'إلغاء' }).boundingBox();
+    const sendBox = await send.boundingBox();
+    expect(Math.abs((cancelBox?.y ?? 0) - (sendBox?.y ?? 999))).toBeLessThanOrEqual(1);
+    expect(Math.abs((cancelBox?.width ?? 0) - (sendBox?.width ?? 999))).toBeLessThanOrEqual(1);
+    expect(cancelBox?.x ?? 0).toBeGreaterThan(sendBox?.x ?? 0);
     await send.click();
 
     await expect(page.getByText('شكرًا، سيراجعه فريقنا.')).toBeVisible();
