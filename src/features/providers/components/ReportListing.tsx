@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Flag, Loader2 } from 'lucide-react';
+import { Flag, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/Button';
@@ -46,7 +46,7 @@ const SEND_ERROR_BY_CODE: Record<string, SendError> = {
 };
 
 const quietAction =
-  'inline-flex min-h-11 self-start items-center gap-2 text-sm font-medium text-text-secondary underline-offset-4 hover:text-content hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-md';
+  'inline-flex min-h-11 self-start items-center gap-2 text-sm font-medium text-text-secondary underline-offset-4 hover:text-content hover:underline focus:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-md';
 
 interface ReportListingProps {
   listingType: ReportListingType;
@@ -117,17 +117,23 @@ function ReportListingForm({
   const retryRef = useRef<HTMLButtonElement>(null);
   const signInRef = useRef<HTMLAnchorElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
-  const deadEnd = sendError === 'limit' || sendError === 'gone' || sendError === 'ineligible';
+  // States where sending again cannot work: no Send, one way out (signed out mid-session also offers Sign in).
+  const deadEnd =
+    sendError === 'limit' ||
+    sendError === 'gone' ||
+    sendError === 'ineligible' ||
+    sendError === 'session';
   // Keep focus inside the dialog on every change: the element that had it may be gone (Send in a dead end,
   // Try again once a retry starts), so move it to the one action the new state offers.
   useEffect(() => {
-    const target = deadEnd
-      ? closeRef
-      : sendError === 'generic'
-        ? retryRef
-        : sendError === 'session'
-          ? signInRef
-          : null;
+    const target =
+      sendError === 'session'
+        ? signInRef
+        : deadEnd
+          ? closeRef
+          : sendError === 'generic'
+            ? retryRef
+            : null;
     target?.current?.focus();
   }, [sendError, deadEnd]);
 
@@ -207,13 +213,13 @@ function ReportListingForm({
     >
       <form
         noValidate
-        className="flex max-h-[90dvh] flex-col rounded-t-2xl bg-white shadow-xl md:rounded-2xl"
+        className="relative flex max-h-[90dvh] flex-col rounded-t-2xl bg-white shadow-xl md:rounded-2xl"
         onSubmit={onSubmit}
       >
         <div className="overflow-y-auto px-5 pb-4 pt-5 md:px-6 md:pt-6">
           <h2
             aria-hidden="true"
-            className="font-inter-tight text-lg font-semibold text-content-heading"
+            className="font-inter-tight text-lg font-semibold text-content-heading md:pe-10"
           >
             {t('reportListing.trigger')}
           </h2>
@@ -228,7 +234,7 @@ function ReportListingForm({
               {sendError === 'generic' && (
                 <Button
                   ref={retryRef}
-                  className="mt-1 min-h-11"
+                  className="mt-1 min-h-11 text-sm font-medium text-primary-dark hover:text-primary-dark focus:text-primary-dark"
                   size="text"
                   type="button"
                   variant="link"
@@ -240,7 +246,7 @@ function ReportListingForm({
               {sendError === 'session' && (
                 <Link
                   ref={signInRef}
-                  className="mt-1 inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+                  className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary-dark underline-offset-4 hover:text-primary-dark hover:underline focus:text-primary-dark"
                   href={loginHref}
                   prefetch={false}
                 >
@@ -253,7 +259,7 @@ function ReportListingForm({
           <fieldset
             aria-describedby={fieldError === 'reason' ? reasonErrorId : undefined}
             className="mt-4"
-            disabled={busy}
+            disabled={busy || deadEnd}
           >
             {REPORT_REASON_GROUPS.map((group, gi) => (
               <div
@@ -274,7 +280,7 @@ function ReportListingForm({
                     <input
                       ref={gi === 0 && ri === 0 ? firstRadioRef : undefined}
                       checked={reason === r}
-                      className="size-5 shrink-0 cursor-pointer border-neutral-500 text-primary-dark focus:ring-2 focus:ring-primary-dark focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="size-5 shrink-0 cursor-pointer border-neutral-500 text-primary-dark focus:ring-0 focus:ring-offset-0 focus-visible:ring-2 focus-visible:ring-primary-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                       name={`${uid}-reason`}
                       type="radio"
                       value={r}
@@ -314,7 +320,7 @@ function ReportListingForm({
                 ref={noteRef}
                 aria-describedby={noteHasError ? `${noteErrorId} ${counterId}` : counterId}
                 aria-invalid={noteHasError || tooLong || undefined}
-                className="mt-1 block min-h-24 w-full rounded-2xl border border-neutral-300 px-3 py-2 text-base text-content focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 aria-[invalid=true]:border-danger"
+                className="mt-1 block min-h-24 w-full resize-y rounded-2xl border border-neutral-300 px-3 py-2 text-base text-content focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 aria-[invalid=true]:border-danger"
                 id={noteId}
                 required={noteRequired}
                 rows={3}
@@ -339,7 +345,8 @@ function ReportListingForm({
             // Limit, listing gone, not eligible: sending again cannot work, so Close is the only way out.
             <Button
               ref={closeRef}
-              className="w-full md:w-auto"
+              // Touch screens keep :hover on the tapped spot, which made Close look disabled; hover-less pointers stay at rest.
+              className="w-full md:w-auto [@media(hover:none)]:hover:bg-neutral-100"
               type="button"
               variant="cancel"
               onClick={onClose}
@@ -377,6 +384,17 @@ function ReportListingForm({
             </>
           )}
         </div>
+        {/* The house pop-up close button, drawn top right but last in the DOM: the focus trap starts at the first
+              reason, not here. The phone sheet closes by Cancel/Close and the backdrop. */}
+        <button
+          aria-disabled={busy || undefined}
+          aria-label={t('common.close')}
+          className="absolute end-3 top-3 hidden size-10 shrink-0 items-center justify-center rounded-full text-content transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark focus-visible:ring-offset-2 aria-disabled:opacity-50 md:flex"
+          type="button"
+          onClick={busy ? undefined : onClose}
+        >
+          <X aria-hidden className="size-5" />
+        </button>
       </form>
     </Modal>
   );

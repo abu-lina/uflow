@@ -50,6 +50,9 @@ export function assertLocalDbUrl(raw: string): void {
     // psql reads host= / hostaddr= from a query string, and from a fragment's "?" too (TRAP #1007, #1313 review),
     // so the raw string holds neither "?" nor "#", and the path is one plain database name.
     !/[?#]/.test(raw) &&
+    // One "@" and no whitespace, so this check and psql split the URL the same way (#1313 review round 3).
+    !/\s/.test(raw) &&
+    (raw.match(/@/g) ?? []).length <= 1 &&
     /^\/[A-Za-z0-9_-]+$/.test(url.pathname);
   if (!local) {
     throw new Error(
