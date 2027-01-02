@@ -21,11 +21,14 @@ BEGIN;
 
 \ir ../../supabase/migrations/182_issue1312_listing_reports.sql
 \ir ../../supabase/migrations/182_issue1312_listing_reports.sql
+-- #1389: re-running 182 drops report_listing's eligibility step; 183 puts it back (the final state).
+\ir ../../supabase/migrations/183_issue1389_report_eligibility.sql
 
 -- Users: A, B, moderator, admin, and M (role 'user' in public.users, 'admin' only in JWT metadata). Ids end in 1312.
-INSERT INTO auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
+-- All eligible to report (#1389: confirmed email, 7+ days old); ineligible reporters are covered by the #1389 test.
+INSERT INTO auth.users (id, email, raw_user_meta_data, raw_app_meta_data, email_confirmed_at, created_at)
 SELECT format('00000000-0000-0000-0000-%s', lpad(n || '1312', 12, '0'))::uuid, format('u%s-1312@example.com', n),
-       '{"role": "admin"}', '{"role": "admin"}'
+       '{"role": "admin"}', '{"role": "admin"}', now() - interval '30 days', now() - interval '30 days'
   FROM generate_series(1, 5) n
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.users (user_id, email, role)
@@ -136,16 +139,17 @@ BEGIN
   END IF;
 
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (provider_id, reason) VALUES (%L, %L)', v_food, 'spam'),
+    'INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason) VALUES (%L, %L, %L)', v_food, v_a, 'spam'),
     '23514', '%', 'CHECK refuses an unknown reason');
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (provider_id, reason, note) VALUES (%L, %L, %L)', v_food, 'wrong_info',
-    repeat('x', 501)), '23514', '%', 'CHECK refuses a 501-char note');
+    'INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason, note) VALUES (%L, %L, %L, %L)', v_food,
+    v_a, 'wrong_info', repeat('x', 501)), '23514', '%', 'CHECK refuses a 501-char note');
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (provider_id, reason) VALUES (%L, %L)', v_food, 'other'),
+    'INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason) VALUES (%L, %L, %L)', v_food, v_a, 'other'),
     '23514', '%', 'CHECK refuses other without a note');
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (provider_id, reason, note) VALUES (%L, %L, %L)', v_food, 'other', '   '),
+    'INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason, note) VALUES (%L, %L, %L, %L)', v_food, v_a,
+    'other', '   '),
     '23514', '%', 'CHECK refuses other with a blank note');
   -- The INSERT guard trigger refuses this first; switch it off to prove the CHECK holds on its own.
   ALTER TABLE public.listing_reports DISABLE TRIGGER USER;
@@ -154,15 +158,17 @@ BEGIN
     'handled'), '23514', '%', 'CHECK refuses a closed status without closed_at');
   ALTER TABLE public.listing_reports ENABLE TRIGGER USER;
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (provider_id, reason) VALUES (%L, %L)', gen_random_uuid(), 'wrong_info'),
+    'INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason) VALUES (%L, %L, %L)', gen_random_uuid(), v_a,
+    'wrong_info'),
     '23503', '%', 'FK refuses an unknown provider');
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (reason) VALUES (%L)', 'wrong_info'),
+    'INSERT INTO public.listing_reports (reporter_user_id, reason) VALUES (%L, %L)', v_a, 'wrong_info'),
     '23502', '%', 'provider_id is required');
-  INSERT INTO public.listing_reports (provider_id, reason, note) VALUES (v_food, 'other', repeat('x', 500));
+  INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason, note) VALUES (v_food, v_a, 'other', repeat('x', 500));
 
   -- Reporter account deleted: report stays, reporter becomes NULL.
-  INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-000000091312', 'gone-1312@example.com');
+  INSERT INTO auth.users (id, email, email_confirmed_at, created_at)
+  VALUES ('00000000-0000-0000-0000-000000091312', 'gone-1312@example.com', now() - interval '30 days', now() - interval '30 days');
   INSERT INTO public.listing_reports (id, provider_id, reporter_user_id, reason)
   VALUES ('30000000-0000-0000-0000-000000001312', v_food, '00000000-0000-0000-0000-000000091312', 'fake_or_scam');
   DELETE FROM auth.users WHERE id = '00000000-0000-0000-0000-000000091312';
@@ -173,8 +179,8 @@ BEGIN
   -- Listing deleted: its reports go too.
   INSERT INTO public.providers (provider_id, provider_name, listing_type, address_city)
   VALUES ('10000000-0000-0000-0000-000000009312', 'Doomed 1312', 'food', 'Berlin');
-  INSERT INTO public.listing_reports (provider_id, reason)
-  VALUES ('10000000-0000-0000-0000-000000009312', 'wrong_info');
+  INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason)
+  VALUES ('10000000-0000-0000-0000-000000009312', v_a, 'wrong_info');
   DELETE FROM public.providers WHERE provider_id = '10000000-0000-0000-0000-000000009312';
   PERFORM pg_temp.expect(
     'SELECT 1 FROM public.listing_reports WHERE provider_id = ''10000000-0000-0000-0000-000000009312''', 0,
@@ -442,20 +448,22 @@ BEGIN
   -- INSERT path, every writer: a new report starts open with no closer, so a closed row cannot be planted.
   PERFORM set_config('role', 'service_role', true);
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (provider_id, reason, status, closed_at, closed_by) VALUES (%L, %L, %L, now(), %L)',
-    '10000000-0000-0000-0000-000000001312', 'wrong_info', 'dismissed', v_admin), '42501', '%must start open%',
+    'INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason, status, closed_at, closed_by)
+     VALUES (%L, %L, %L, %L, now(), %L)',
+    '10000000-0000-0000-0000-000000001312', v_a, 'wrong_info', 'dismissed', v_admin), '42501', '%must start open%',
     'service_role cannot insert a closed report');
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (provider_id, reason, closed_by) VALUES (%L, %L, %L)',
-    '10000000-0000-0000-0000-000000001312', 'wrong_info', v_admin), '42501', '%must start open%',
+    'INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason, closed_by) VALUES (%L, %L, %L, %L)',
+    '10000000-0000-0000-0000-000000001312', v_a, 'wrong_info', v_admin), '42501', '%must start open%',
     'service_role cannot insert an open report with a closer');
   PERFORM pg_temp.as_postgres();
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (provider_id, reason, status, closed_at) VALUES (%L, %L, %L, now())',
-    '10000000-0000-0000-0000-000000001312', 'wrong_info', 'handled'), '42501', '%must start open%',
+    'INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason, status, closed_at) VALUES (%L, %L, %L, %L, now())',
+    '10000000-0000-0000-0000-000000001312', v_a, 'wrong_info', 'handled'), '42501', '%must start open%',
     'SQL editor cannot insert a closed report');
-  PERFORM pg_temp.expect_rows(format('INSERT INTO public.listing_reports (id, provider_id, reason) VALUES (%L, %L, %L)',
-    '20000000-0000-0000-0000-000000009312', '10000000-0000-0000-0000-000000001312', 'wrong_info'), 1,
+  PERFORM pg_temp.expect_rows(format(
+    'INSERT INTO public.listing_reports (id, provider_id, reporter_user_id, reason) VALUES (%L, %L, %L, %L)',
+    '20000000-0000-0000-0000-000000009312', '10000000-0000-0000-0000-000000001312', v_a, 'wrong_info'), 1,
     'an open report with no closer still inserts');
   DELETE FROM public.listing_reports WHERE id = '20000000-0000-0000-0000-000000009312';
   RAISE NOTICE '#1312 AC5 read and close checks: all passed';

@@ -73,4 +73,22 @@ UNION ALL
 SELECT format('trigger %s enabled', t),
        EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = to_regclass('public.listing_reports')
                 AND tgname = t AND tgenabled = 'O')
-  FROM unnest(ARRAY['listing_reports_guard_update', 'listing_reports_guard_insert']) t;
+  FROM unnest(ARRAY['listing_reports_guard_update', 'listing_reports_guard_insert']) t
+UNION ALL
+-- #1389 (migration 183): eligibility guard on every insert and in report_listing.
+SELECT format('#1389 %s: SECURITY DEFINER, empty search_path, no EXECUTE for PUBLIC, anon, authenticated', f),
+       coalesce((SELECT p.prosecdef AND p.proconfig @> ARRAY['search_path=""']
+                        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('public', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure(f)), false)
+  FROM unnest(ARRAY['public.listing_report_reporter_check(uuid)', 'public.listing_reports_guard_reporter()']) f
+UNION ALL
+SELECT '#1389 trigger listing_reports_guard_reporter enabled',
+       EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = to_regclass('public.listing_reports')
+                AND tgname = 'listing_reports_guard_reporter' AND tgenabled = 'O')
+UNION ALL
+SELECT '#1389 report_listing checks the reporter before its first ''ok'' answer',
+       coalesce((SELECT strpos(prosrc, E'\n  PERFORM public.listing_report_reporter_check(v_uid);')
+                          BETWEEN 1 AND strpos(prosrc, 'RETURN ''ok''') FROM pg_proc
+                  WHERE oid = to_regprocedure('public.report_listing(text,uuid,text,text)')), false);

@@ -34,7 +34,9 @@ cleanup() {
 trap cleanup EXIT
 cleanup
 
-q -c "INSERT INTO auth.users (id, email) VALUES ('$U', 'race-1312@example.com');
+# Eligible reporter (#1389: confirmed email, 7+ days old).
+q -c "INSERT INTO auth.users (id, email, email_confirmed_at, created_at)
+      VALUES ('$U', 'race-1312@example.com', now() - interval '30 days', now() - interval '30 days');
       INSERT INTO public.users (user_id, email) VALUES ('$U', 'race-1312@example.com') ON CONFLICT (user_id) DO NOTHING;
       INSERT INTO public.providers (provider_id, provider_name, listing_type, review_status, address_city)
       VALUES ('$P', 'Race Community 1312', 'ummah', 'approved', 'Testort');" >/dev/null
