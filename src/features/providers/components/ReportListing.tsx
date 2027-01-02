@@ -57,6 +57,8 @@ export function ReportListing({ listingType, listingId, listingName }: ReportLis
   const { t } = useLanguage();
   const { user, isLoading } = useAuth();
   const pathname = usePathname();
+  // No prefetch on the login links: each listing page has two copies (phone page + desktop modal), and every
+  // prefetch counts against the per-IP page rate limit (#1283).
   const loginHref = `/login?returnUrl=${encodeURIComponent(pathname || '/')}`;
   const [open, setOpen] = useState(false);
 
@@ -65,7 +67,7 @@ export function ReportListing({ listingType, listingId, listingName }: ReportLis
 
   if (!user) {
     return (
-      <Link className={quietAction} href={loginHref}>
+      <Link className={quietAction} href={loginHref} prefetch={false}>
         <Flag aria-hidden="true" className="size-4" />
         {t('reportListing.signInToReport')}
       </Link>
@@ -225,6 +227,7 @@ function ReportListingForm({
                 <Link
                   className="mt-1 inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
                   href={loginHref}
+                  prefetch={false}
                 >
                   {t('reportListing.signIn')}
                 </Link>

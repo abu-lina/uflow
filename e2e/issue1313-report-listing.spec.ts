@@ -24,7 +24,11 @@ let serviceId: string;
 
 async function setLanguage(page: Page, lang: string): Promise<void> {
   // One init script per page (TRAP: locale test passes on the fallback language).
-  await page.addInitScript((l) => localStorage.setItem('preferred-language', l), lang);
+  // The halal info popup opens by itself on a phone listing visit and covers the page; mark it as seen.
+  await page.addInitScript((l) => {
+    localStorage.setItem('preferred-language', l);
+    localStorage.setItem('uf_halal_popup_view_count', '10');
+  }, lang);
 }
 
 async function signIn(page: Page): Promise<void> {
