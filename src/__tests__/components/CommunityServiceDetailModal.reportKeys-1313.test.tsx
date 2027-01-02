@@ -69,6 +69,20 @@ describe('#1313 report dialog over the community-service pop-up', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('Escape and arrows on a report-dialog button (Cancel) leave the pop-up open and its image unchanged', async () => {
+    const onClose = vi.fn();
+    render(
+      <CommunityServiceDetailModal communityService={service('approved')} onClose={onClose} />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Report this listing' }));
+    const cancel = await screen.findByRole('button', { name: 'Cancel' });
+    fireEvent.keyDown(cancel, { key: 'ArrowRight', code: 'ArrowRight' });
+    fireEvent.keyDown(cancel, { key: 'Escape', code: 'Escape' });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(movedPastFirst()).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('arrows still flip the gallery when focus is on the pop-up itself', async () => {
     render(
       <CommunityServiceDetailModal communityService={service('approved')} onClose={vi.fn()} />,

@@ -377,4 +377,57 @@ test.describe('issue 1313 — report this listing', () => {
     if (error) throw error;
     expect(count).toBe(0);
   });
+  test('focused links and buttons stay readable: Sign in (401) and Try again are primary-dark; no Send after 401', async ({
+    page,
+  }) => {
+    const PRIMARY_DARK = /^rgb\(7[34], 120, 120\)$/;
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await setLanguage(page, 'en');
+    await logInEligible(page, `/p/${providerId}`);
+    // Faked answers: this test is about how the states look, not about the route.
+    let reply = { status: 401, json: { code: 'UNAUTHENTICATED' } };
+    await page.route('**/api/listings/report', (r) => r.fulfill(reply));
+
+    await page.getByRole('button', { name: 'Report this listing' }).click();
+    let dialog = page.getByRole('dialog', { name: 'Report this listing' });
+    await dialog.getByRole('radio', { name: 'Gambling' }).check();
+    await dialog.getByRole('button', { name: 'Send report' }).click();
+    const signIn = dialog.getByRole('link', { name: 'Sign in' });
+    await expect(signIn).toBeFocused();
+    // globals.css a:focus paints links primary-light (~1.5:1 on the banner); this link must not follow it.
+    await expect(signIn).toHaveCSS('color', PRIMARY_DARK);
+    await expect(dialog.getByRole('button', { name: 'Send report' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    reply = { status: 500, json: { code: 'UNKNOWN' } };
+    await page.getByRole('button', { name: 'Report this listing' }).click();
+    dialog = page.getByRole('dialog', { name: 'Report this listing' });
+    await dialog.getByRole('radio', { name: 'Gambling' }).check();
+    await dialog.getByRole('button', { name: 'Send report' }).click();
+    const retry = dialog.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeFocused();
+    await expect(retry).toHaveCSS('color', PRIMARY_DARK);
+    const size = (el: Element) => getComputedStyle(el).fontSize;
+    expect(await retry.evaluate(size)).toBe(
+      await dialog.locator('p', { hasText: "Couldn't send" }).evaluate(size),
+    );
+  });
+
+  test('signed out: the "Sign in to report" link keeps its colour when focused', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await setLanguage(page, 'en');
+    await page.goto(`/p/${providerId}`);
+    const link = page.getByRole('link', { name: 'Sign in to report' });
+    await expect(link).toBeVisible();
+    const color = (el: Element) => getComputedStyle(el).color;
+    const before = await link.evaluate(color);
+    await link.focus();
+    await expect(link).toBeFocused();
+    // Links fade colour over 200 ms (globals.css); read after the transition, or the old colour passes.
+    await page.waitForTimeout(400);
+    expect(await link.evaluate(color)).toBe(before);
+  });
 });

@@ -38,6 +38,12 @@ afterEach(() => {
   fetchMock.mockRestore();
 });
 
+/** The footer's text button "Close" (the header X carries the same accessible name). */
+const footerClose = (d: ReturnType<typeof within>) =>
+  d
+    .getAllByRole('button', { name: 'Close' })
+    .find((b: HTMLElement) => b.textContent === 'Close') as HTMLElement;
+
 async function openForm() {
   fireEvent.click(await screen.findByRole('button', { name: 'Report this listing' }));
   return screen.findByRole('dialog');
@@ -138,7 +144,7 @@ describe('#1313 Report this listing', () => {
     expect(toasts()).toEqual([]);
     expect(d.getByRole('radio', { name: 'Pork sold' })).toBeChecked();
     // The limit message offers its own Close, which closes the form.
-    fireEvent.click(d.getByRole('button', { name: 'Close' }));
+    fireEvent.click(footerClose(d));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
@@ -178,6 +184,16 @@ describe('#1313 Report this listing', () => {
     expect(d.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toMatch(
       /^\/login\?returnUrl=/,
     );
+    expect(d.queryByRole('button', { name: 'Send report' })).toBeNull();
+  });
+
+  it('the dialog has a close X in its header that closes it', async () => {
+    render(ui());
+    const dialog = await openForm();
+    const x = within(dialog).getAllByRole('button', { name: 'Close' });
+    expect(x).toHaveLength(1);
+    fireEvent.click(x[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('404: I am told the listing is no longer available', async () => {
@@ -188,7 +204,7 @@ describe('#1313 Report this listing', () => {
     fireEvent.click(d.getByRole('button', { name: 'Send report' }));
     expect(await d.findByRole('alert')).toHaveTextContent('This listing is no longer available.');
     expect(within(d.getByRole('alert')).queryByRole('button', { name: 'Try again' })).toBeNull();
-    expect(d.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(footerClose(d)).toBeInTheDocument();
   });
 
   it('ineligible account (403): I am told when I can report, with Close; no thank-you, no retry', async () => {
@@ -203,7 +219,7 @@ describe('#1313 Report this listing', () => {
     );
     expect(toasts()).toEqual([]);
     expect(within(alert).queryByRole('button', { name: 'Try again' })).toBeNull();
-    fireEvent.click(d.getByRole('button', { name: 'Close' }));
+    fireEvent.click(footerClose(d));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
@@ -211,6 +227,8 @@ describe('#1313 Report this listing', () => {
     ['limit', json({ status: 'limit' })],
     ['listing gone', json({ code: 'NOT_FOUND' }, 404)],
     ['not eligible', json({ code: 'INELIGIBLE_ACCOUNT' }, 403)],
+    // round 3: signed out mid-session cannot send either; Sign in sits in the message.
+    ['signed out mid-session', json({ code: 'UNAUTHENTICATED' }, 401)],
   ])(
     'dead end (%s): the message and one way out, a single Close that closes the form',
     async (_s, res) => {
@@ -220,8 +238,15 @@ describe('#1313 Report this listing', () => {
       fireEvent.click(d.getByRole('radio', { name: 'Gambling' }));
       fireEvent.click(d.getByRole('button', { name: 'Send report' }));
       await d.findByRole('alert');
-      expect(d.getAllByRole('button').map((b) => b.textContent)).toEqual(['Close']);
-      fireEvent.click(d.getByRole('button', { name: 'Close' }));
+      // One way out: besides the header X, the only action is Close; the reasons are locked.
+      expect(
+        d
+          .getAllByRole('button')
+          .map((b) => b.textContent)
+          .filter(Boolean),
+      ).toEqual(['Close']);
+      for (const radio of d.getAllByRole('radio')) expect(radio).toBeDisabled();
+      fireEvent.click(footerClose(d));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     },
   );

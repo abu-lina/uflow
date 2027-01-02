@@ -79,6 +79,11 @@ describe('#1182 e2e local-only Supabase guard', () => {
     'postgresql://postgres:pw@evil.example:5432/postgres',
     'postgresql://postgres:pw@127.0.0.1.evil.com:54322/postgres',
     'postgresql://postgres:pw@127.0.0.1:54322/postgres/host=evil.example',
+    // round 3: guard and psql must read the URL the same way, so no second "@" and no whitespace.
+    'postgresql://postgres:pw@evil.example@127.0.0.1:54322/postgres',
+    'postgresql://postgres:p w@127.0.0.1:54322/postgres',
+    'postgresql://postgres:pw@127.0.0.1:54322/postgres\n',
+    ' postgresql://postgres:pw@127.0.0.1:54322/postgres',
     'http://127.0.0.1:54322',
     'not a url',
     '',
