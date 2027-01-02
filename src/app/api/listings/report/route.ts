@@ -6,10 +6,9 @@ import {
   REPORT_REASONS,
   noteLength,
 } from '@/constants/listingReports';
+import { isUuid } from '@/lib/listing-address';
 import { createSupabaseCallerClient } from '@/lib/supabase/server';
 import { getCallerSession } from '@/lib/supabase/getUserFromCookie';
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const fail = (code: string, status: number) => NextResponse.json({ code }, { status });
 
@@ -18,8 +17,9 @@ const DB_ERRORS: Record<string, [string, number]> = {
   '42501': ['UNAUTHENTICATED', 401],
   '22023': ['BAD_REQUEST', 400],
   P0002: ['NOT_FOUND', 404],
-  // PostgREST: the caller's JWT expired between the session check and the call.
+  // PostgREST: the caller's JWT expired between the session check and the call (PGRST303 from v14).
   PGRST301: ['UNAUTHENTICATED', 401],
+  PGRST303: ['UNAUTHENTICATED', 401],
   // #1389: the account does not meet the badge rule (verified email, 7+ days, not banned or deleted).
   UF001: ['INELIGIBLE_ACCOUNT', 403],
 };
@@ -43,9 +43,11 @@ export async function POST(request: NextRequest) {
   if (
     !REPORT_LISTING_TYPES.includes(listingType as never) ||
     typeof listingId !== 'string' ||
-    !UUID_RE.test(listingId) ||
+    !isUuid(listingId) ||
     !REPORT_REASONS.includes(reason as never) ||
     (note != null && typeof note !== 'string') ||
+    // Postgres text cannot hold NUL: refuse it here, not as a 500 from the database.
+    (typeof note === 'string' && note.includes('\u0000')) ||
     noteLength(sentNote) > REPORT_NOTE_MAX ||
     (reason === 'other' && !sentNote)
   ) {
@@ -65,7 +67,12 @@ export async function POST(request: NextRequest) {
       if (status === 500) console.error('[LISTING REPORT API] rpc error:', error);
       return fail(code, status);
     }
-    return NextResponse.json({ status: data === 'limit' ? 'limit' : 'ok' });
+    // Only the two documented answers count; anything else is not a thank-you.
+    if (data !== 'ok' && data !== 'limit') {
+      console.error('[LISTING REPORT API] unexpected rpc result:', data);
+      return fail('UNKNOWN', 500);
+    }
+    return NextResponse.json({ status: data });
   } catch (error) {
     console.error('[LISTING REPORT API] Error:', error);
     return fail('UNKNOWN', 500);

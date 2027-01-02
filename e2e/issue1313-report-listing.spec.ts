@@ -223,7 +223,11 @@ test.describe('issue 1313 — report this listing', () => {
     const rowBox = await row.boundingBox();
     expect(rowBox?.height ?? 0).toBeGreaterThanOrEqual(34);
     expect(rowBox?.height ?? 99).toBeLessThanOrEqual(38);
-    expect(await row.evaluate((el) => getComputedStyle(el).fontSize)).toBe('14px');
+    // text-sm, the same size as the form's other small labels (the Note label).
+    const size = (el: Element) => getComputedStyle(el).fontSize;
+    expect(await row.evaluate(size)).toBe(
+      await dialog.locator('label', { hasText: 'Note' }).evaluate(size),
+    );
     await expect(first).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(dialog.getByRole('radio', { name: 'Pork sold' })).toBeChecked();

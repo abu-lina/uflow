@@ -114,11 +114,22 @@ function ReportListingForm({
   const firstRadioRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
+  const signInRef = useRef<HTMLAnchorElement>(null);
+  const sendRef = useRef<HTMLButtonElement>(null);
   const deadEnd = sendError === 'limit' || sendError === 'gone' || sendError === 'ineligible';
-  // Send had focus and is gone in a dead end: hand focus to Close, inside the dialog.
+  // Keep focus inside the dialog on every change: the element that had it may be gone (Send in a dead end,
+  // Try again once a retry starts), so move it to the one action the new state offers.
   useEffect(() => {
-    if (deadEnd) closeRef.current?.focus();
-  }, [deadEnd]);
+    const target = deadEnd
+      ? closeRef
+      : sendError === 'generic'
+        ? retryRef
+        : sendError === 'session'
+          ? signInRef
+          : null;
+    target?.current?.focus();
+  }, [sendError, deadEnd]);
 
   const noteId = `${uid}-note`;
   const counterId = `${uid}-counter`;
@@ -151,6 +162,8 @@ function ReportListingForm({
     }
 
     inFlight.current = true;
+    // Try again disappears with its message; Send (busy, still focusable) keeps focus in the dialog.
+    sendRef.current?.focus();
     setBusy(true);
     let outcome: SendError | 'ok' = 'generic';
     try {
@@ -160,8 +173,11 @@ function ReportListingForm({
         body: JSON.stringify({ listingType, listingId, reason, note }),
       });
       const body = (await res.json().catch(() => ({}))) as { status?: string; code?: string };
-      if (res.ok) outcome = body.status === 'limit' ? 'limit' : 'ok';
-      else outcome = SEND_ERROR_BY_CODE[body.code ?? ''] ?? 'generic';
+      if (res.ok) {
+        // Only the two documented answers count; any other 2xx body stays 'generic' (error with retry).
+        if (body.status === 'ok') outcome = 'ok';
+        else if (body.status === 'limit') outcome = 'limit';
+      } else outcome = SEND_ERROR_BY_CODE[body.code ?? ''] ?? 'generic';
     } catch {
       // Network failure: stays 'generic', which offers a retry.
     }
@@ -211,6 +227,7 @@ function ReportListingForm({
               <p>{t(SEND_ERROR_KEY[sendError], { count: REPORT_DAILY_MAX })}</p>
               {sendError === 'generic' && (
                 <Button
+                  ref={retryRef}
                   className="mt-1 min-h-11"
                   size="text"
                   type="button"
@@ -222,6 +239,7 @@ function ReportListingForm({
               )}
               {sendError === 'session' && (
                 <Link
+                  ref={signInRef}
                   className="mt-1 inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
                   href={loginHref}
                   prefetch={false}
@@ -250,7 +268,7 @@ function ReportListingForm({
                 {group.reasons.map((r, ri) => (
                   <label
                     key={r}
-                    className="flex min-h-11 cursor-pointer items-center gap-3 text-base text-content"
+                    className="flex min-h-9 cursor-pointer items-center gap-3 text-sm text-content"
                   >
                     {/* @tailwindcss/forms draws this radio: text-primary-dark is the checked fill (about 4.9:1 on white). */}
                     <input
@@ -341,6 +359,7 @@ function ReportListingForm({
               </Button>
               {/* aria-disabled, not disabled, while busy: a disabled button drops keyboard focus out of the modal. */}
               <Button
+                ref={sendRef}
                 aria-busy={busy}
                 aria-disabled={busy || undefined}
                 className="w-full whitespace-nowrap aria-disabled:opacity-70 md:w-auto"

@@ -438,11 +438,14 @@ export function ProviderDetailSections({
         </div>
       </ExpandSection>
 
-      <ReportListing
-        listingId={provider.provider_id}
-        listingName={provider.provider_name}
-        listingType={provider.listing_type === 'ummah' ? 'community_service' : 'provider'}
-      />
+      {/* Only published listings can be reported (report_listing answers "not found" otherwise). */}
+      {provider.review_status === 'approved' && (
+        <ReportListing
+          listingId={provider.provider_id}
+          listingName={provider.provider_name}
+          listingType={provider.listing_type === 'ummah' ? 'community_service' : 'provider'}
+        />
+      )}
     </div>
   );
 }
