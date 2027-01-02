@@ -20,6 +20,8 @@ export const tr = {
     retry: 'Tekrar dene',
     errSession: 'Lütfen tekrar giriş yapın.',
     signIn: 'Giriş yap',
+    errIneligible:
+      'E-postanız onaylandıktan ve hesabınız en az 7 günlük olduktan sonra ilanları bildirebilirsiniz.',
     errGone: 'Bu ilan artık mevcut değil.',
     reasons: {
       halal_alcohol: 'Alkol satılıyor',

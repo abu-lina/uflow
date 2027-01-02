@@ -20,7 +20,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
 
 type FieldError = 'reason' | 'noteRequired' | 'noteTooLong';
-type SendError = 'generic' | 'limit' | 'session' | 'gone';
+type SendError = 'generic' | 'limit' | 'session' | 'gone' | 'ineligible';
 
 const GROUP_LABEL = {
   halal: 'reportListing.groupHalal',
@@ -37,10 +37,12 @@ const SEND_ERROR_KEY: Record<SendError, string> = {
   limit: 'reportListing.limit',
   session: 'reportListing.errSession',
   gone: 'reportListing.errGone',
+  ineligible: 'reportListing.errIneligible',
 };
 const SEND_ERROR_BY_CODE: Record<string, SendError> = {
   UNAUTHENTICATED: 'session',
   NOT_FOUND: 'gone',
+  INELIGIBLE_ACCOUNT: 'ineligible',
 };
 
 const quietAction =
@@ -212,7 +214,7 @@ function ReportListingForm({
                   {t('reportListing.retry')}
                 </Button>
               )}
-              {(sendError === 'limit' || sendError === 'gone') && (
+              {(sendError === 'limit' || sendError === 'gone' || sendError === 'ineligible') && (
                 <Button
                   className="mt-1 min-h-11"
                   size="text"
@@ -255,10 +257,11 @@ function ReportListingForm({
                     key={r}
                     className="flex min-h-11 cursor-pointer items-center gap-3 text-base text-content"
                   >
+                    {/* @tailwindcss/forms draws this radio: text-primary-dark is the checked fill (about 4.9:1 on white). */}
                     <input
                       ref={gi === 0 && ri === 0 ? firstRadioRef : undefined}
                       checked={reason === r}
-                      className="size-5 shrink-0 accent-primary"
+                      className="size-5 shrink-0 cursor-pointer border-neutral-500 text-primary-dark focus:ring-2 focus:ring-primary-dark focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                       name={`${uid}-reason`}
                       type="radio"
                       value={r}
@@ -332,11 +335,16 @@ function ReportListingForm({
           <Button
             aria-busy={busy}
             aria-disabled={busy || undefined}
-            className="w-full aria-disabled:opacity-70 md:w-auto"
+            className="w-full whitespace-nowrap aria-disabled:opacity-70 md:w-auto"
             type="submit"
             variant="primary"
           >
-            {busy && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+            {busy && (
+              <Loader2
+                aria-hidden="true"
+                className="me-1.5 inline size-4 animate-spin align-[-0.125em]"
+              />
+            )}
             {t(busy ? 'reportListing.sending' : 'reportListing.send')}
           </Button>
         </div>

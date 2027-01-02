@@ -20,6 +20,8 @@ export const en = {
     retry: 'Try again',
     errSession: 'Please sign in again.',
     signIn: 'Sign in',
+    errIneligible:
+      'You can report listings once your email is confirmed and your account is at least 7 days old.',
     errGone: 'This listing is no longer available.',
     reasons: {
       halal_alcohol: 'Alcohol sold',

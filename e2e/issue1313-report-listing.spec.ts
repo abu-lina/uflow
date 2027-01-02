@@ -166,9 +166,9 @@ test.describe('issue 1313 — report this listing', () => {
     await expect(first).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(dialog.getByRole('radio', { name: 'Pork sold' })).toBeChecked();
-    // The chosen reason is drawn in brand teal (primary-dark, about 4.9:1 on white), not browser blue.
+    // The chosen reason is filled in brand teal (primary-dark, about 4.9:1 on white), not the forms plugin's blue.
     await expect(dialog.getByRole('radio', { name: 'Pork sold' })).toHaveCSS(
-      'border-top-color',
+      'background-color',
       /^rgb\(7[34], 120, 120\)$/,
     );
 

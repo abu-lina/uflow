@@ -20,6 +20,8 @@ const DB_ERRORS: Record<string, [string, number]> = {
   P0002: ['NOT_FOUND', 404],
   // PostgREST: the caller's JWT expired between the session check and the call.
   PGRST301: ['UNAUTHENTICATED', 401],
+  // #1389: the account does not meet the badge rule (verified email, 7+ days, not banned or deleted).
+  UF001: ['INELIGIBLE_ACCOUNT', 403],
 };
 
 /**

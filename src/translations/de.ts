@@ -21,6 +21,8 @@ export const de = {
     retry: 'Erneut versuchen',
     errSession: 'Bitte melde dich erneut an.',
     signIn: 'Anmelden',
+    errIneligible:
+      'Du kannst Einträge melden, sobald deine E-Mail-Adresse bestätigt und dein Konto mindestens 7 Tage alt ist.',
     errGone: 'Dieser Eintrag ist nicht mehr verfügbar.',
     reasons: {
       halal_alcohol: 'Verkauft Alkohol',
