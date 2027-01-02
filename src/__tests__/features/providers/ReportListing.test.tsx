@@ -136,6 +136,9 @@ describe('#1313 Report this listing', () => {
       "You've sent 5 reports today. Please try again tomorrow.",
     );
     expect(toasts()).toEqual([]);
+    // The limit message offers its own Close, which closes the form.
+    fireEvent.click(within(d.getByRole('alert')).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(d.getByRole('radio', { name: 'Pork sold' })).toBeChecked();
   });
 
@@ -185,6 +188,7 @@ describe('#1313 Report this listing', () => {
     fireEvent.click(d.getByRole('button', { name: 'Send report' }));
     expect(await d.findByRole('alert')).toHaveTextContent('This listing is no longer available.');
     expect(within(d.getByRole('alert')).queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(within(d.getByRole('alert')).getByRole('button', { name: 'Close' })).toBeInTheDocument();
   });
 
   it('busy: Send shows "Sending…" and a second click sends nothing more', async () => {

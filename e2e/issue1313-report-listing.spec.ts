@@ -236,4 +236,45 @@ test.describe('issue 1313 — report this listing', () => {
     await expect(page.getByText('شكرًا، سيراجعه فريقنا.')).toBeVisible();
     expect(await reportsFor(serviceId)).toEqual([{ reason: 'wrong_info', note: null }]);
   });
+  test('6th report in 24 h: I see "please try again tomorrow" and no row is created', async ({
+    page,
+  }) => {
+    // Top up to exactly 5 reports in the last 24 h, then send a 6th through the form.
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { count, error } = await admin
+      .from('listing_reports')
+      .select('id', { count: 'exact', head: true })
+      .eq('reporter_user_id', userId)
+      .gte('created_at', since);
+    if (error) throw error;
+    const filler = [
+      'fake_or_scam',
+      'haram_or_offensive',
+      'halal_alcohol',
+      'wrong_info',
+      'halal_pork',
+    ];
+    const have = new Set((await reportsFor(providerId)).map((r) => r.reason));
+    const rows = filler
+      .filter((reason) => !have.has(reason))
+      .slice(0, 5 - (count ?? 0))
+      .map((reason) => ({ provider_id: providerId, reporter_user_id: userId, reason }));
+    if (rows.length) {
+      const { error: insertError } = await admin.from('listing_reports').insert(rows);
+      if (insertError) throw insertError;
+    }
+    const before = await reportsFor(providerId);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await setLanguage(page, 'en');
+    await logInTo(page, `/p/${providerId}`);
+    await page.getByRole('button', { name: 'Report this listing' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Report this listing' });
+    await dialog.getByRole('radio', { name: 'Gambling' }).check();
+    await dialog.getByRole('button', { name: 'Send report' }).click();
+
+    await expect(dialog.getByRole('alert')).toContainText('Please try again tomorrow.');
+    await expect(dialog.getByRole('radio', { name: 'Gambling' })).toBeChecked();
+    expect(await reportsFor(providerId)).toEqual(before);
+  });
 });
