@@ -11,15 +11,14 @@
 --      every writer is checked, service_role and the SQL editor included, and no row is created.
 --   2. report_listing calls the check right after the sign-in check. Its duplicate and daily-limit branches
 --      return 'ok' / 'limit' before any INSERT, so the trigger alone would tell an ineligible account 'ok'.
---   Existing rows are not re-checked. Both functions are SECURITY DEFINER (they read auth.users) with an empty
+--   Existing rows are not re-checked. Like every ENABLE (origin) trigger, the guard does not fire under
+--   session_replication_role = replica (data-only restores); the table owner could disable it anyway. Both functions are SECURITY DEFINER (they read auth.users) with an empty
 --   search_path and no EXECUTE for PUBLIC, anon or authenticated (pattern of 157/171), so no entry in
 --   scripts/db/check-definer-grants.sql.
 --
 -- Re-running 182 after this file puts back report_listing without the check (the trigger stays, so no ineligible
 -- row can be stored, but a duplicate would answer 'ok' again): re-run this file after 182.
--- Rollback: restore report_listing from 182, then
---   DROP TRIGGER listing_reports_guard_reporter ON public.listing_reports;
---   DROP FUNCTION public.listing_reports_guard_reporter(), public.listing_report_reporter_check(uuid);
+-- Rollback: scripts/db/rollback-1389-report-eligibility.sql (182's report_listing back, trigger and functions dropped).
 -- Verification: scripts/db/verify-1312-listing-reports.sql (rows marked #1389).
 SET LOCAL lock_timeout = '5s';
 
@@ -149,8 +148,10 @@ BEGIN
                   AND tgname = 'listing_reports_guard_reporter' AND tgenabled = 'O') THEN
     RAISE EXCEPTION '#1389: trigger listing_reports_guard_reporter missing or disabled';
   END IF;
-  IF (SELECT prosrc FROM pg_proc WHERE oid = 'public.report_listing(text,uuid,text,text)'::regprocedure)
-     NOT LIKE '%PERFORM public.listing_report_reporter_check(v_uid);%' THEN
+  -- A real statement (own line, not commented out) before the first 'ok' answer, not just the text somewhere.
+  IF NOT (SELECT strpos(prosrc, E'\n  PERFORM public.listing_report_reporter_check(v_uid);')
+                 BETWEEN 1 AND strpos(prosrc, 'RETURN ''ok''')
+            FROM pg_proc WHERE oid = 'public.report_listing(text,uuid,text,text)'::regprocedure) THEN
     RAISE EXCEPTION '#1389: report_listing does not check the reporter (re-run 183 after 182)';
   END IF;
 END $$;

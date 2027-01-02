@@ -88,6 +88,7 @@ SELECT '#1389 trigger listing_reports_guard_reporter enabled',
        EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = to_regclass('public.listing_reports')
                 AND tgname = 'listing_reports_guard_reporter' AND tgenabled = 'O')
 UNION ALL
-SELECT '#1389 report_listing checks the reporter',
-       coalesce((SELECT prosrc LIKE '%PERFORM public.listing_report_reporter_check(v_uid);%' FROM pg_proc
+SELECT '#1389 report_listing checks the reporter before its first ''ok'' answer',
+       coalesce((SELECT strpos(prosrc, E'\n  PERFORM public.listing_report_reporter_check(v_uid);')
+                          BETWEEN 1 AND strpos(prosrc, 'RETURN ''ok''') FROM pg_proc
                   WHERE oid = to_regprocedure('public.report_listing(text,uuid,text,text)')), false);

@@ -243,6 +243,8 @@ BEGIN
   END;
   RAISE EXCEPTION '#1389 check failed: self-check passed after: %', p_setup;
 END $f$;
+SELECT set_config('uf1389.report_listing_def',
+  pg_get_functiondef('public.report_listing(text,uuid,text,text)'::regprocedure), true) IS NOT NULL AS def_loaded \gset
 DO $$
 BEGIN
   EXECUTE current_setting('uf1389.selfcheck');
@@ -256,7 +258,35 @@ BEGIN
     $s$CREATE OR REPLACE FUNCTION public.report_listing(p_listing_type text, p_listing_id uuid, p_reason text, p_note text)
        RETURNS text LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS 'SELECT ''ok''::text'$s$,
     '#1389: report_listing does not check the reporter%');
+  -- Text present but not a live statement before 'ok': commented out, or moved below the duplicate / limit answers.
+  PERFORM pg_temp.expect_selfcheck(replace(current_setting('uf1389.report_listing_def'),
+    E'\n  PERFORM public.listing_report_reporter_check(v_uid);',
+    E'\n  -- PERFORM public.listing_report_reporter_check(v_uid);'), '#1389: report_listing does not check the reporter%');
+  PERFORM pg_temp.expect_selfcheck(replace(replace(current_setting('uf1389.report_listing_def'),
+    E'\n  PERFORM public.listing_report_reporter_check(v_uid);', ''),
+    E'\n  INSERT INTO public.listing_reports', E'\n  PERFORM public.listing_report_reporter_check(v_uid);\n  INSERT INTO public.listing_reports'),
+    '#1389: report_listing does not check the reporter%');
   RAISE NOTICE '#1389 migration self-check guards: all passed';
+END $$;
+
+-- AC5: the rollback file restores 182's behaviour (last: it removes what the checks above need).
+\ir rollback-1389-report-eligibility.sql
+\ir rollback-1389-report-eligibility.sql
+DO $$
+BEGIN
+  IF to_regprocedure('public.listing_report_reporter_check(uuid)') IS NOT NULL
+     OR to_regprocedure('public.listing_reports_guard_reporter()') IS NOT NULL
+     OR EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'listing_reports_guard_reporter') THEN
+    RAISE EXCEPTION '#1389 check failed: rollback left a #1389 function or trigger';
+  END IF;
+  PERFORM pg_temp.as_user('00000000-0000-0000-0000-000000021389');
+  PERFORM pg_temp.expect_report('wrong_info', 'ok', 'after rollback an unconfirmed account can report again (182)');
+  PERFORM pg_temp.as_postgres();
+  IF NOT has_function_privilege('authenticated', 'public.report_listing(text,uuid,text,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.report_listing(text,uuid,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION '#1389 check failed: rollback changed report_listing grants';
+  END IF;
+  RAISE NOTICE '#1389 rollback checks: all passed';
 END $$;
 
 ROLLBACK;

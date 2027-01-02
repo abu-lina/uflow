@@ -448,17 +448,18 @@ BEGIN
   -- INSERT path, every writer: a new report starts open with no closer, so a closed row cannot be planted.
   PERFORM set_config('role', 'service_role', true);
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (provider_id, reason, status, closed_at, closed_by) VALUES (%L, %L, %L, now(), %L)',
-    '10000000-0000-0000-0000-000000001312', 'wrong_info', 'dismissed', v_admin), '42501', '%must start open%',
+    'INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason, status, closed_at, closed_by)
+     VALUES (%L, %L, %L, %L, now(), %L)',
+    '10000000-0000-0000-0000-000000001312', v_a, 'wrong_info', 'dismissed', v_admin), '42501', '%must start open%',
     'service_role cannot insert a closed report');
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (provider_id, reason, closed_by) VALUES (%L, %L, %L)',
-    '10000000-0000-0000-0000-000000001312', 'wrong_info', v_admin), '42501', '%must start open%',
+    'INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason, closed_by) VALUES (%L, %L, %L, %L)',
+    '10000000-0000-0000-0000-000000001312', v_a, 'wrong_info', v_admin), '42501', '%must start open%',
     'service_role cannot insert an open report with a closer');
   PERFORM pg_temp.as_postgres();
   PERFORM pg_temp.expect_error(format(
-    'INSERT INTO public.listing_reports (provider_id, reason, status, closed_at) VALUES (%L, %L, %L, now())',
-    '10000000-0000-0000-0000-000000001312', 'wrong_info', 'handled'), '42501', '%must start open%',
+    'INSERT INTO public.listing_reports (provider_id, reporter_user_id, reason, status, closed_at) VALUES (%L, %L, %L, %L, now())',
+    '10000000-0000-0000-0000-000000001312', v_a, 'wrong_info', 'handled'), '42501', '%must start open%',
     'SQL editor cannot insert a closed report');
   PERFORM pg_temp.expect_rows(format(
     'INSERT INTO public.listing_reports (id, provider_id, reporter_user_id, reason) VALUES (%L, %L, %L, %L)',
