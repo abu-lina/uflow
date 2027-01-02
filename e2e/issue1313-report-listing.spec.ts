@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -8,17 +9,21 @@ import { expect, test, resolveSupabaseEnv, type SupabaseEnv } from './fixtures';
 /**
  * #1313 — "Report this listing" on provider and community-service pages.
  * The route checks use a real user token against the real database (no mocked client), see the TRAP
- * "mocked identity hid an auth bug". Needs migration 182. Creates real auth users, so it only runs
+ * "mocked identity hid an auth bug". Needs migrations 182 and 183 (reporters need the badge rule: a
+ * confirmed email and an account at least 7 days old, so the main test user is aged with psql). Creates real auth users, so it only runs
  * against the local stack: `resolveSupabaseEnv()` refuses any non-local Supabase URL.
  */
 
 const RUN = randomUUID().slice(0, 8);
 const EMAIL = `e2e-report-1313-${RUN}@uflow.test`;
 const PASSWORD = `e2e-${randomUUID()}`;
+// A brand-new account: #1389 refuses its reports (UF001).
+const NEW_EMAIL = `e2e-report-new-1313-${RUN}@uflow.test`;
 
 let env: SupabaseEnv;
 let admin: SupabaseClient;
 let userId: string;
+let newUserId: string;
 let providerId: string;
 let serviceId: string;
 
@@ -49,19 +54,57 @@ async function signIn(page: Page): Promise<void> {
   expect(setRes.ok(), 'cookie write via /api/auth/set').toBe(true);
 }
 
+/**
+ * Set an account's age in days: 8 meets the #1389 reporter rule, 0 is brand new. auth.users is not reachable
+ * through the API, so this is one psql UPDATE on the local database. Refuses anything but a local host.
+ */
+function ageUser(id: string, days: 0 | 8): void {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error(`not a user id: ${id}`);
+  const { DB_URL: dbUrl } = JSON.parse(
+    execFileSync('supabase', ['status', '-o', 'json'], { encoding: 'utf-8' }),
+  ) as { DB_URL: string };
+  const host = new URL(dbUrl).hostname;
+  if (host !== '127.0.0.1' && host !== 'localhost') {
+    throw new Error(`Refusing to age a user on a non-local database (${host})`);
+  }
+  execFileSync('psql', [
+    dbUrl,
+    '-X',
+    '-q',
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-c',
+    `UPDATE auth.users SET created_at = now() - interval '${days} days' WHERE id = '${id}'`,
+  ]);
+}
+
 /** Through the real login form, as a user does: the page's auth state comes from the browser session. */
-async function logInViaForm(page: Page): Promise<void> {
-  await page.locator('input[type="email"]:visible').fill(EMAIL);
+async function logInViaForm(page: Page, email = EMAIL): Promise<void> {
+  await page.locator('input[type="email"]:visible').fill(email);
   await page.locator('input[type="password"]:visible').fill(PASSWORD);
   await page.locator('button[type="submit"]:visible').click();
   await page.waitForURL((url) => url.pathname !== '/login', { timeout: 15_000 });
 }
 
 /** Open the login page with a return path, log in, land on that page. */
-async function logInTo(page: Page, path: string): Promise<void> {
+async function logInTo(page: Page, path: string, email = EMAIL): Promise<void> {
   // 'load' so hydration is complete before the submit click (e2e/auth.spec.ts).
   await page.goto(`/login?returnUrl=${encodeURIComponent(path)}`, { waitUntil: 'load' });
-  await logInViaForm(page);
+  await logInViaForm(page, email);
+}
+
+/**
+ * Log the main (eligible) user in through the form, then make the account 8 days old again. The login form's
+ * email pre-check (/api/check-email-exists) did not find a backdated account on the shared local stack
+ * (2400+ users), so the account is briefly brand new while it logs in; reports are checked at send time.
+ */
+async function logInEligible(page: Page, path: string): Promise<void> {
+  ageUser(userId, 0);
+  try {
+    await logInTo(page, path);
+  } finally {
+    ageUser(userId, 8);
+  }
 }
 
 async function reportsFor(
@@ -106,6 +149,14 @@ test.describe('issue 1313 — report this listing', () => {
     });
     if (error) throw error;
     userId = data.user.id;
+    ageUser(userId, 8);
+    const fresh = await admin.auth.admin.createUser({
+      email: NEW_EMAIL,
+      password: PASSWORD,
+      email_confirm: true,
+    });
+    if (fresh.error) throw fresh.error;
+    newUserId = fresh.data.user.id;
     providerId = await insertListing(`E2E Report Bakery ${RUN}`, 'food');
     serviceId = await insertListing(`E2E Report Mosque ${RUN}`, 'ummah');
   });
@@ -118,6 +169,7 @@ test.describe('issue 1313 — report this listing', () => {
       await admin.from('providers').delete().eq('provider_id', id);
     }
     if (userId) await admin.auth.admin.deleteUser(userId);
+    if (newUserId) await admin.auth.admin.deleteUser(newUserId);
   });
 
   test('route, no mock: a real token creates a row; signed out is 401; an unknown listing is 404 with no row', async ({
@@ -153,7 +205,7 @@ test.describe('issue 1313 — report this listing', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await setLanguage(page, 'en');
-    await logInTo(page, `/p/${providerId}`);
+    await logInEligible(page, `/p/${providerId}`);
 
     const trigger = page.getByRole('button', { name: 'Report this listing' });
     await trigger.focus();
@@ -194,7 +246,7 @@ test.describe('issue 1313 — report this listing', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await setLanguage(page, 'en');
-    await logInTo(page, `/p/${providerId}`);
+    await logInEligible(page, `/p/${providerId}`);
     const before = (await reportsFor(providerId)).length;
 
     await page.getByRole('button', { name: 'Report this listing' }).click();
@@ -220,7 +272,12 @@ test.describe('issue 1313 — report this listing', () => {
 
     // Logging in brings me back to the same listing, now with the report control.
     await page.waitForLoadState('load');
-    await logInViaForm(page);
+    ageUser(userId, 0); // see logInEligible
+    try {
+      await logInViaForm(page);
+    } finally {
+      ageUser(userId, 8);
+    }
     await expect(page).toHaveURL((url) => url.pathname === listingPath);
     await expect(page.getByRole('button', { name: 'Report this listing' })).toBeVisible();
   });
@@ -230,7 +287,7 @@ test.describe('issue 1313 — report this listing', () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await setLanguage(page, 'ar');
-    await logInTo(page, `/community-services/${serviceId}`);
+    await logInEligible(page, `/community-services/${serviceId}`);
 
     // A real Arabic string, not the German fallback.
     const trigger = page.getByRole('button', { name: 'الإبلاغ عن هذا الإدراج' });
@@ -276,7 +333,7 @@ test.describe('issue 1313 — report this listing', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await setLanguage(page, 'en');
-    await logInTo(page, `/p/${providerId}`);
+    await logInEligible(page, `/p/${providerId}`);
     await page.getByRole('button', { name: 'Report this listing' }).click();
     const dialog = page.getByRole('dialog', { name: 'Report this listing' });
     await dialog.getByRole('radio', { name: 'Gambling' }).check();
@@ -285,5 +342,27 @@ test.describe('issue 1313 — report this listing', () => {
     await expect(dialog.getByRole('alert')).toContainText('Please try again tomorrow.');
     await expect(dialog.getByRole('radio', { name: 'Gambling' })).toBeChecked();
     expect(await reportsFor(providerId)).toEqual(before);
+  });
+  test('a brand-new account is refused: I see when I can report, no thank-you, and no row', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await setLanguage(page, 'en');
+    await logInTo(page, `/p/${providerId}`, NEW_EMAIL);
+    await page.getByRole('button', { name: 'Report this listing' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Report this listing' });
+    await dialog.getByRole('radio', { name: 'Gambling' }).check();
+    await dialog.getByRole('button', { name: 'Send report' }).click();
+
+    await expect(dialog.getByRole('alert')).toContainText(
+      'You can report listings once your email is confirmed and your account is at least 7 days old.',
+    );
+    await expect(page.getByText('Thanks, our team will review it.')).toHaveCount(0);
+    const { count, error } = await admin
+      .from('listing_reports')
+      .select('id', { count: 'exact', head: true })
+      .eq('reporter_user_id', newUserId);
+    if (error) throw error;
+    expect(count).toBe(0);
   });
 });
