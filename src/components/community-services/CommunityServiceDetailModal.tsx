@@ -6,7 +6,7 @@
  * DO NOT DELETE until a full import-site audit confirms no other components reference this.
  * Tracked in agent-output/planning/082-open-actions.md.
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -20,6 +20,7 @@ import { MobileProviderDetail } from '@/features/providers/components/MobileProv
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { useImageSwipe } from '@/hooks/useImageSwipe';
 import { supabase } from '@/lib/supabase/client';
+import { ReportListing } from '@/features/providers/components/ReportListing';
 import { useAuth } from '@/providers/auth-provider';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { useListingPaths } from '@/hooks/useListingPaths';
@@ -172,8 +173,23 @@ export const CommunityServiceDetailModal: React.FC<CommunityServiceDetailModalPr
   };
 
   // Keyboard navigation
+  const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      // Same rule as ProviderDetailModal (#1176): a window listener sees keys from every dialog, so skip keys
+      // another handler used, keys typed in a field, and keys from a dialog that is not this pop-up (the report
+      // form, #1313: its reason radios move with the arrow keys).
+      const target = e.target instanceof Element ? e.target : null;
+      const dialog = target?.closest('[role="dialog"], [aria-modal="true"]');
+      if (
+        e.defaultPrevented ||
+        target?.closest(
+          'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+        ) ||
+        (dialog && !(sectionRef.current && dialog.contains(sectionRef.current)))
+      ) {
+        return;
+      }
       if (e.key === 'Escape') {
         onClose();
       } else if (e.key === 'ArrowLeft') {
@@ -322,6 +338,7 @@ export const CommunityServiceDetailModal: React.FC<CommunityServiceDetailModalPr
   return (
     <Modal isOpen={true} title={communityService.community_service_name} onClose={onClose}>
       <section
+        ref={sectionRef}
         aria-modal="true"
         className="relative flex h-[900px] w-[1200px] cursor-default bg-transparent"
         role="dialog"
@@ -549,6 +566,14 @@ export const CommunityServiceDetailModal: React.FC<CommunityServiceDetailModalPr
                   )}
                 </div>
               </div>
+            )}
+            {/* Only published listings can be reported (report_listing answers "not found" otherwise). */}
+            {communityService.review_status === 'approved' && (
+              <ReportListing
+                listingId={communityService.community_service_id}
+                listingName={communityService.community_service_name}
+                listingType="community_service"
+              />
             )}
           </div>
         </div>

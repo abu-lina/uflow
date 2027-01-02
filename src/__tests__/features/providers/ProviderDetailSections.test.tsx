@@ -47,6 +47,28 @@ describe('ProviderDetailSections', () => {
     localStorage.setItem('preferred-language', 'en');
   });
 
+  it.each([
+    ['pending', false],
+    ['rejected', false],
+    ['approved', true],
+  ])('#1313: a %s listing shows the report control: %s', async (review_status, shown) => {
+    useQueryMock.mockReturnValue({ data: [], isLoading: false, isFetching: false });
+    render(
+      <ProviderDetailSections
+        badges={[]}
+        provider={{
+          ...mockProviders[0],
+          offers: [],
+          needs: [],
+          review_status: review_status as 'approved' | 'pending' | 'rejected',
+        }}
+      />,
+    );
+    // Signed out in this harness, so the control is the "Sign in to report" link, once auth has settled.
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByRole('link', { name: 'Sign in to report' }) !== null).toBe(shown);
+  });
+
   it('[post-review fix] shows loading state instead of empty-state while nearby query is loading', () => {
     useQueryMock.mockReturnValue({
       data: [],

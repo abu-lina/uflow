@@ -34,6 +34,7 @@ export const API_RATE_LIMIT_SEGMENTS = new Set([
   'generate-confirmation-token',
   'health',
   'instagram',
+  'listings',
   'manifest',
   'outreach',
   'places',

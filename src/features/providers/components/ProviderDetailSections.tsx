@@ -17,6 +17,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { DetailListItem } from '@/features/providers/components/DetailListItem';
 import { EndorsableAmenityList } from '@/features/providers/components/EndorsableAmenityList';
+import { ReportListing } from '@/features/providers/components/ReportListing';
 import { ExpandSection } from '@/components/ui/ExpandSection';
 import { ProofTierCard, computeSealTier } from '@/features/providers/components/ProofTierCard';
 import { PrayerRug } from '@/components/icons/PrayerRug';
@@ -436,6 +437,15 @@ export function ProviderDetailSections({
           )}
         </div>
       </ExpandSection>
+
+      {/* Only published listings can be reported (report_listing answers "not found" otherwise). */}
+      {provider.review_status === 'approved' && (
+        <ReportListing
+          listingId={provider.provider_id}
+          listingName={provider.provider_name}
+          listingType={provider.listing_type === 'ummah' ? 'community_service' : 'provider'}
+        />
+      )}
     </div>
   );
 }
