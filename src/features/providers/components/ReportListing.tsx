@@ -333,8 +333,8 @@ function ReportListingForm({
           </fieldset>
         </div>
 
-        {/* Send on top on a phone (column-reverse), Cancel then Send from md; DOM order Cancel, Send. */}
-        <div className="flex flex-col-reverse gap-2 border-t border-neutral-100 px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3 md:flex-row md:justify-end md:px-6 md:pb-6">
+        {/* House two-button footer (flex gap-3, equal flex-1): Cancel then Send, mirrored by dir="rtl"; right-aligned from md. */}
+        <div className="flex gap-3 border-t border-neutral-100 px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3 md:justify-end md:px-6 md:pb-6">
           {deadEnd ? (
             // Limit, listing gone, not eligible: sending again cannot work, so Close is the only way out.
             <Button
@@ -350,7 +350,7 @@ function ReportListingForm({
             <>
               <Button
                 aria-disabled={busy || undefined}
-                className="w-full aria-disabled:opacity-50 md:w-auto"
+                className="flex-1 aria-disabled:opacity-50 md:flex-none"
                 type="button"
                 variant="cancel"
                 onClick={busy ? undefined : onClose}
@@ -362,7 +362,7 @@ function ReportListingForm({
                 ref={sendRef}
                 aria-busy={busy}
                 aria-disabled={busy || undefined}
-                className="w-full whitespace-nowrap aria-disabled:opacity-70 md:w-auto"
+                className="flex-1 whitespace-nowrap aria-disabled:opacity-70 md:flex-none"
                 type="submit"
                 variant="primary"
               >
