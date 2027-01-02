@@ -1,0 +1,221 @@
+import { randomUUID } from 'node:crypto';
+
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Page } from '@playwright/test';
+
+import { expect, test, resolveSupabaseEnv, type SupabaseEnv } from './fixtures';
+
+/**
+ * #1313 — "Report this listing" on provider and community-service pages.
+ * The route checks use a real user token against the real database (no mocked client), see the TRAP
+ * "mocked identity hid an auth bug". Needs migration 182. Creates real auth users, so it only runs
+ * against the local stack: `resolveSupabaseEnv()` refuses any non-local Supabase URL.
+ */
+
+const RUN = randomUUID().slice(0, 8);
+const EMAIL = `e2e-report-1313-${RUN}@uflow.test`;
+const PASSWORD = `e2e-${randomUUID()}`;
+
+let env: SupabaseEnv;
+let admin: SupabaseClient;
+let userId: string;
+let providerId: string;
+let serviceId: string;
+
+async function setLanguage(page: Page, lang: string): Promise<void> {
+  // One init script per page (TRAP: locale test passes on the fallback language).
+  await page.addInitScript((l) => localStorage.setItem('preferred-language', l), lang);
+}
+
+async function signIn(page: Page): Promise<void> {
+  const tokenRes = await page
+    .context()
+    .request.post(`${env.apiUrl}/auth/v1/token?grant_type=password`, {
+      headers: { apikey: env.anonKey, 'Content-Type': 'application/json' },
+      data: { email: EMAIL, password: PASSWORD },
+    });
+  expect(tokenRes.ok(), 'password sign-in').toBe(true);
+  const { access_token, refresh_token } = (await tokenRes.json()) as {
+    access_token: string;
+    refresh_token: string;
+  };
+  const setRes = await page.context().request.post('/api/auth/set', {
+    data: { access_token, refresh_token },
+  });
+  expect(setRes.ok(), 'cookie write via /api/auth/set').toBe(true);
+}
+
+async function reportsFor(
+  listingId: string,
+): Promise<Array<{ reason: string; note: string | null }>> {
+  const { data, error } = await admin
+    .from('listing_reports')
+    .select('reason, note')
+    .eq('provider_id', listingId)
+    .eq('reporter_user_id', userId);
+  if (error) throw error;
+  return data as Array<{ reason: string; note: string | null }>;
+}
+
+async function insertListing(name: string, listingType: 'food' | 'ummah'): Promise<string> {
+  const { data, error } = await admin
+    .from('providers')
+    .insert({
+      provider_name: name,
+      listing_type: listingType,
+      address_city: 'Berlin',
+      review_status: 'approved',
+    })
+    .select('provider_id')
+    .single();
+  if (error) throw error;
+  return data.provider_id as string;
+}
+
+test.describe('issue 1313 — report this listing', () => {
+  test.describe.configure({ mode: 'serial' });
+
+  test.beforeAll(async () => {
+    env = resolveSupabaseEnv();
+    admin = createClient(env.apiUrl, env.serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data, error } = await admin.auth.admin.createUser({
+      email: EMAIL,
+      password: PASSWORD,
+      email_confirm: true,
+    });
+    if (error) throw error;
+    userId = data.user.id;
+    providerId = await insertListing(`E2E Report Bakery ${RUN}`, 'food');
+    serviceId = await insertListing(`E2E Report Mosque ${RUN}`, 'ummah');
+  });
+
+  test.afterAll(async () => {
+    if (!admin) return;
+    for (const id of [providerId, serviceId]) {
+      if (!id) continue;
+      await admin.from('listing_reports').delete().eq('provider_id', id);
+      await admin.from('providers').delete().eq('provider_id', id);
+    }
+    if (userId) await admin.auth.admin.deleteUser(userId);
+  });
+
+  test('route, no mock: a real token creates a row; signed out is 401; an unknown listing is 404 with no row', async ({
+    page,
+    request,
+  }) => {
+    const body = { listingType: 'provider', listingId: providerId, reason: 'wrong_info', note: '' };
+
+    const anon = await request.post('/api/listings/report', { data: body });
+    expect(anon.status()).toBe(401);
+    expect(await reportsFor(providerId)).toEqual([]);
+
+    await signIn(page);
+    const ok = await page.context().request.post('/api/listings/report', { data: body });
+    expect(ok.status()).toBe(200);
+    expect(await ok.json()).toEqual({ status: 'ok' });
+    expect(await reportsFor(providerId)).toEqual([{ reason: 'wrong_info', note: null }]);
+
+    const ghost = randomUUID();
+    const missing = await page
+      .context()
+      .request.post('/api/listings/report', { data: { ...body, listingId: ghost } });
+    expect(missing.status()).toBe(404);
+    const { count } = await admin
+      .from('listing_reports')
+      .select('id', { count: 'exact', head: true })
+      .eq('provider_id', ghost);
+    expect(count).toBe(0);
+  });
+
+  test('desktop, keyboard only: open, choose a reason with the arrows, type a note, send; focus returns', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await setLanguage(page, 'en');
+    await signIn(page);
+    await page.goto(`/p/${providerId}`);
+
+    const trigger = page.getByRole('button', { name: 'Report this listing' });
+    await trigger.focus();
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const dialog = page.getByRole('dialog', { name: 'Report this listing' });
+    await expect(dialog).toBeVisible();
+    const first = dialog.getByRole('radio', { name: 'Alcohol sold' });
+    await expect(first).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(dialog.getByRole('radio', { name: 'Pork sold' })).toBeChecked();
+
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('textbox', { name: /Note/ })).toBeFocused();
+    await page.keyboard.type('Pork on the menu');
+    await page.keyboard.press('Tab'); // Cancel
+    await page.keyboard.press('Tab'); // Send report
+    await expect(dialog.getByRole('button', { name: 'Send report' })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByText('Thanks, our team will review it.')).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    expect(await reportsFor(providerId)).toContainEqual({
+      reason: 'halal_pork',
+      note: 'Pork on the menu',
+    });
+  });
+
+  test('duplicate: the same listing + reason again shows the same thank-you and adds no row', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await setLanguage(page, 'en');
+    await signIn(page);
+    await page.goto(`/p/${providerId}`);
+    const before = (await reportsFor(providerId)).length;
+
+    await page.getByRole('button', { name: 'Report this listing' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Report this listing' });
+    await dialog.getByRole('radio', { name: 'Pork sold' }).check();
+    await dialog.getByRole('button', { name: 'Send report' }).click();
+
+    await expect(page.getByText('Thanks, our team will review it.')).toBeVisible();
+    expect((await reportsFor(providerId)).length).toBe(before);
+  });
+
+  test('signed out: "Sign in to report" goes to login and names this page to come back to', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await setLanguage(page, 'en');
+    await page.goto(`/p/${providerId}`);
+    const listingPath = new URL(page.url()).pathname;
+
+    await page.getByRole('link', { name: 'Sign in to report' }).click();
+    await page.waitForURL(/\/login\?/);
+    expect(new URL(page.url()).searchParams.get('returnUrl')).toBe(listingPath);
+  });
+
+  test('phone, Arabic, community service: the sheet sends a report in my language', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setLanguage(page, 'ar');
+    await signIn(page);
+    await page.goto(`/community-services/${serviceId}`);
+
+    // A real Arabic string, not the German fallback.
+    const trigger = page.getByRole('button', { name: 'الإبلاغ عن هذا الإدراج' });
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: 'الإبلاغ عن هذا الإدراج' });
+    await dialog.getByRole('radio', { name: 'معلومات خاطئة أو قديمة' }).check();
+    const send = dialog.getByRole('button', { name: 'إرسال البلاغ' });
+    await expect(send).toBeInViewport();
+    await send.click();
+
+    await expect(page.getByText('شكرًا، سيراجعه فريقنا.')).toBeVisible();
+    expect(await reportsFor(serviceId)).toEqual([{ reason: 'wrong_info', note: null }]);
+  });
+});
