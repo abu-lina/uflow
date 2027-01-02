@@ -109,6 +109,10 @@ function ReportListingForm({
   const firstRadioRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
 
+  const noteId = `${uid}-note`;
+  const counterId = `${uid}-counter`;
+  const noteErrorId = `${uid}-note-error`;
+  const reasonErrorId = `${uid}-reason-error`;
   const length = noteLength(note);
   const tooLong = length > REPORT_NOTE_MAX;
   const noteRequired = reason === 'other';
@@ -126,6 +130,12 @@ function ReportListingForm({
     setSendError(null);
     if (error) {
       (error === 'reason' ? firstRadioRef : noteRef).current?.focus();
+      // The message sits below the focused field; bring it into the scroll box too.
+      requestAnimationFrame(() =>
+        document
+          .getElementById(error === 'reason' ? reasonErrorId : noteErrorId)
+          ?.scrollIntoView({ block: 'nearest' }),
+      );
       return;
     }
 
@@ -159,10 +169,6 @@ function ReportListingForm({
     void send();
   };
 
-  const noteId = `${uid}-note`;
-  const counterId = `${uid}-counter`;
-  const noteErrorId = `${uid}-note-error`;
-  const reasonErrorId = `${uid}-reason-error`;
   const noteHasError = fieldError === 'noteRequired' || fieldError === 'noteTooLong';
 
   return (
@@ -226,10 +232,7 @@ function ReportListingForm({
                 className="mt-3 first:mt-0"
                 role="group"
               >
-                <p
-                  className="text-xs font-semibold uppercase tracking-wide text-text-secondary"
-                  id={`${uid}-${group.key}`}
-                >
+                <p className="text-sm font-semibold text-text-secondary" id={`${uid}-${group.key}`}>
                   {t(GROUP_LABEL[group.key])}
                 </p>
                 {group.reasons.map((r, ri) => (
