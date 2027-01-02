@@ -216,6 +216,14 @@ test.describe('issue 1313 — report this listing', () => {
     const dialog = page.getByRole('dialog', { name: 'Report this listing' });
     await expect(dialog).toBeVisible();
     const first = dialog.getByRole('radio', { name: 'Alcohol sold' });
+    // PO 2027-01-02: compact rows (about 36 px, text-sm); the whole row is the click target.
+    const row = dialog.locator('label').filter({
+      has: page.getByRole('radio', { name: 'Alcohol sold' }),
+    });
+    const rowBox = await row.boundingBox();
+    expect(rowBox?.height ?? 0).toBeGreaterThanOrEqual(34);
+    expect(rowBox?.height ?? 99).toBeLessThanOrEqual(38);
+    expect(await row.evaluate((el) => getComputedStyle(el).fontSize)).toBe('14px');
     await expect(first).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(dialog.getByRole('radio', { name: 'Pork sold' })).toBeChecked();

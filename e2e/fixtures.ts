@@ -29,7 +29,7 @@ interface SupabaseStatusJson {
  */
 export function runLocalPsql(sql: string): void {
   execFileSync('psql', [resolveLocalDbUrl(), '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-c', sql], {
-    env: cleanPsqlEnv(process.env),
+    env: cleanPsqlEnv(process.env) as typeof process.env,
   });
 }
 

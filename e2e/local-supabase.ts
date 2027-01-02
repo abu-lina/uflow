@@ -47,12 +47,21 @@ export function assertLocalDbUrl(raw: string): void {
     url !== undefined &&
     (url.protocol === 'postgresql:' || url.protocol === 'postgres:') &&
     LOCAL_HOSTS.includes(url.hostname) &&
-    // psql lets ?host= / ?hostaddr= override the host above (TRAP #1007), so no query string at all.
-    url.search === '';
+    // psql reads host= / hostaddr= from a query string, and from a fragment's "?" too (TRAP #1007, #1313 review),
+    // so the raw string holds neither "?" nor "#", and the path is one plain database name.
+    !/[?#]/.test(raw) &&
+    /^\/[A-Za-z0-9_-]+$/.test(url.pathname);
   if (!local) {
     throw new Error(
       `Refusing to run e2e: database host ${url ? url.hostname : '<unparseable>'} is not local. ` +
         'Only postgresql://…@127.0.0.1 or @localhost is allowed. Run `supabase start`.',
     );
   }
+}
+
+/** The environment for a psql child: no inherited PG* variables, which could point it at another host. */
+export function cleanPsqlEnv(
+  env: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith('PG')));
 }
